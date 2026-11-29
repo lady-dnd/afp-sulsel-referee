@@ -1,11 +1,111 @@
 export const MATCH_INCIDENT_TYPES = [
   "goal",
+  "own_goal",
+  "penalty_goal",
   "yellow_card",
   "red_card",
+  "foul",
+  "timeout",
   "foul_accumulated",
 ] as const;
 
 export type MatchIncidentType = (typeof MATCH_INCIDENT_TYPES)[number];
+export type MatchPeriod =
+  "half_1" | "half_2" | "extra_time_1" | "extra_time_2" | "penalty_shootout";
+export type MatchStatus =
+  "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled" | "abandoned";
+
+export interface MatchIncident {
+  team: "team_a" | "team_b";
+  period: MatchPeriod;
+  incident_type: MatchIncidentType;
+}
+
+export interface EventMatch {
+  status: MatchStatus;
+}
+
+export interface MatchWithEvent extends EventMatch {
+  referee_1_id: string | null;
+  referee_2_id: string | null;
+  referee_3_id: string | null;
+  timekeeper_id: string | null;
+  event: { kabupaten_kota_id: string | null };
+}
+
+export function calculateMatchScore(incidents: MatchIncident[]): {
+  scoreA: number;
+  scoreB: number;
+} {
+  return incidents.reduce(
+    (score, incident) => {
+      if (
+        incident.incident_type !== "goal" &&
+        incident.incident_type !== "penalty_goal" &&
+        incident.incident_type !== "own_goal"
+      ) {
+        return score;
+      }
+
+      const scoringTeam =
+        incident.incident_type === "own_goal"
+          ? incident.team === "team_a"
+            ? "team_b"
+            : "team_a"
+          : incident.team;
+      if (scoringTeam === "team_a") score.scoreA += 1;
+      else score.scoreB += 1;
+      return score;
+    },
+    { scoreA: 0, scoreB: 0 },
+  );
+}
+
+export function countAccumulatedFouls(
+  incidents: MatchIncident[],
+  period: MatchPeriod,
+): { foulsA: number; foulsB: number; warningA: boolean; warningB: boolean } {
+  const counts = incidents.reduce(
+    (result, incident) => {
+      if (
+        incident.period !== period ||
+        (incident.incident_type !== "foul" && incident.incident_type !== "foul_accumulated")
+      ) {
+        return result;
+      }
+      if (incident.team === "team_a") result.foulsA += 1;
+      else result.foulsB += 1;
+      return result;
+    },
+    { foulsA: 0, foulsB: 0, warningA: false, warningB: false },
+  );
+
+  counts.warningA = counts.foulsA >= 5;
+  counts.warningB = counts.foulsB >= 5;
+  return counts;
+}
+
+export function canManageMatchSheet(
+  userId: string,
+  userRole: import("@/repositories/auth/auth-types").AppRole,
+  match: MatchWithEvent,
+  userKabupatenKotaId?: string | null,
+): boolean {
+  if (userRole === "admin_provinsi") return true;
+  if (userRole === "admin_kab_kota") {
+    return Boolean(userKabupatenKotaId && match.event.kabupaten_kota_id === userKabupatenKotaId);
+  }
+  return (
+    userRole === "wasit" &&
+    [match.referee_1_id, match.referee_2_id, match.referee_3_id, match.timekeeper_id].includes(
+      userId,
+    )
+  );
+}
+
+export function isMatchSheetLocked(match: EventMatch): boolean {
+  return match.status === "completed" || match.status === "abandoned";
+}
 
 export interface MatchIncidentInput {
   minute: number;

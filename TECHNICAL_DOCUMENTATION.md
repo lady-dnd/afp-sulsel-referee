@@ -483,6 +483,7 @@ Tombol `WA Manual` membuka `wa.me`. Itu bantuan operator, bukan pengiriman teruk
 |---|---|
 | Identitas dan wilayah | `profiles`, `user_roles`, `provinsi`, `kabupaten_kota`, `referee_contacts` |
 | Event | `events`, `event_assignments`, `event_approvals`, `event_logs` |
+| Pertandingan (draft offline 0016) | `event_matches`, `match_incidents` |
 | Honor | `honors` |
 | Notifikasi | `notifications`, `notification_preferences`, `assignment_notifications`, `event_completion_notifications`, `notification_channel_claims` |
 | Provider dan ledger | `message_delivery_ledger`, `meta_webhook_events`, `private_whatsapp_settings` |
@@ -508,6 +509,8 @@ profiles → referee_contacts / referee_cards
 profiles → kabupaten_kota → provinsi
 profiles (creator) → events
  events → event_assignments → profiles (referee)
+ events → event_matches → match_incidents
+ event_matches → profiles (referee crew, commissioner, finalizer)
  events → event_approvals
  events → honors → profiles (referee)
  event_assignments → assignment_notifications / notification_channel_claims
@@ -557,7 +560,7 @@ Jangan menjalankan ulang migrasi import/replace pada database produksi tanpa mem
 | Publik | `/`, `/verify/$code`, `/review`, `/review/$id`, `/review/$id/detail`, `/review/success` |
 | Akun | `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/pending-approval`, `/profile/complete` |
 | Dashboard | `/dashboard`, `/analytics`, `/notifications` |
-| Event | `/events`, `/events/calendar`, `/events/submit`, `/events/$id`, `/events/$id/edit`, `/events/$id/assign-referees`, `/approvals` |
+| Event | `/events`, `/events/calendar`, `/events/submit`, `/events/$id`, `/events/$id/edit`, `/events/$id/assign-referees`, `/events/$id/matches/$matchId`, `/approvals` |
 | Wasit | `/referees`, `/referees/$id`, `/referee`, `/referee/events`, `/referee/honor`, `/referee/id-card`, `/referee/profile`, `/referee/profile/complete` |
 | Evaluasi | `/evaluations`, `/evaluations/new`, `/evaluations/$id` |
 | Pembelajaran | `/admin/learning`, `/referee/learning`, `/referee/learning/$id` |
@@ -604,9 +607,11 @@ admin-reports                       auto-complete-events
 create-user                         create-users-bulk
 delete-user                         export-database
 event-whatsapp-status               generate-report-pdf
-import-database                     notification-orchestrator
-reset-user-password                 seed-database
-send-assignment-notification        send-event-completion-notification
+finalize-match-sheet                get-honor-bank-details
+get-own-bank-account                import-database
+notification-orchestrator           reset-user-password
+seed-database                       send-assignment-notification
+send-event-completion-notification
 send-event-notification             send-event-reminders
 send-license-reminder               send-profile-reminder
 send-whatsapp                       test-email-config

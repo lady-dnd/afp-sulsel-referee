@@ -3,30 +3,46 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { type MatchIncidentType, validateMatchIncident } from "@/lib/matchSheet";
+import { type MatchIncidentType, type MatchPeriod, validateMatchIncident } from "@/lib/matchSheet";
 
-export type MatchStatus = "scheduled" | "in_progress" | "completed" | "abandoned";
+export type MatchStatus =
+  "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled" | "abandoned";
 
 interface EventMatchRow {
   id: string;
   event_id: string;
   match_number: number;
+  stage_round: string | null;
   match_date: string;
   kickoff_time: string;
+  scheduled_kickoff: string;
   venue_court: string | null;
   team_a_name: string;
   team_b_name: string;
   score_team_a: number;
   score_team_b: number;
+  score_a: number;
+  score_b: number;
+  fouls_a_half_1: number;
+  fouls_b_half_1: number;
+  fouls_a_half_2: number;
+  fouls_b_half_2: number;
   referee_1_id: string | null;
   referee_2_id: string | null;
   referee_3_id: string | null;
   timekeeper_id: string | null;
+  match_commissioner_id: string | null;
   status: MatchStatus;
+  status_code: Exclude<MatchStatus, "abandoned">;
+  current_period: MatchPeriod;
   started_at: string | null;
   ended_at: string | null;
+  finalized_at: string | null;
+  finalized_by: string | null;
+  notes: string | null;
   match_notes: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 interface MatchIncidentRow {
@@ -34,9 +50,15 @@ interface MatchIncidentRow {
   match_id: string;
   minute: number;
   team_name: string;
+  team: "team_a" | "team_b";
   player_number: string | null;
+  player_name: string | null;
+  period: MatchPeriod;
   incident_type: MatchIncidentType;
+  incident_type_code: Exclude<MatchIncidentType, "foul_accumulated">;
   description: string | null;
+  notes: string | null;
+  recorded_by: string | null;
   created_at: string;
 }
 
@@ -45,22 +67,52 @@ interface EventMatchTable {
   Insert: Omit<
     EventMatchRow,
     | "id"
+    | "stage_round"
+    | "scheduled_kickoff"
     | "score_team_a"
     | "score_team_b"
+    | "score_a"
+    | "score_b"
+    | "fouls_a_half_1"
+    | "fouls_b_half_1"
+    | "fouls_a_half_2"
+    | "fouls_b_half_2"
+    | "match_commissioner_id"
     | "status"
+    | "status_code"
+    | "current_period"
     | "started_at"
     | "ended_at"
+    | "finalized_at"
+    | "finalized_by"
+    | "notes"
     | "match_notes"
     | "created_at"
+    | "updated_at"
   > & {
     id?: string;
     score_team_a?: number;
     score_team_b?: number;
+    stage_round?: string | null;
+    scheduled_kickoff?: string;
+    score_a?: number;
+    score_b?: number;
+    fouls_a_half_1?: number;
+    fouls_b_half_1?: number;
+    fouls_a_half_2?: number;
+    fouls_b_half_2?: number;
+    match_commissioner_id?: string | null;
     status?: MatchStatus;
+    status_code?: Exclude<MatchStatus, "abandoned">;
+    current_period?: MatchPeriod;
     started_at?: string | null;
     ended_at?: string | null;
+    finalized_at?: string | null;
+    finalized_by?: string | null;
+    notes?: string | null;
     match_notes?: string | null;
     created_at?: string;
+    updated_at?: string;
   };
   Update: Partial<EventMatchRow>;
   Relationships: [];
@@ -95,6 +147,7 @@ export interface EventMatch extends EventMatchRow {
   referee_2: MatchOfficial | null;
   referee_3: MatchOfficial | null;
   timekeeper: MatchOfficial | null;
+  match_commissioner: MatchOfficial | null;
 }
 
 export interface MatchSheet extends EventMatch {
@@ -104,6 +157,7 @@ export interface MatchSheet extends EventMatch {
 export interface CreateEventMatchInput {
   eventId: string;
   matchNumber: number;
+  stageRound: string;
   matchDate: string;
   kickoffTime: string;
   venueCourt: string;
@@ -113,6 +167,7 @@ export interface CreateEventMatchInput {
   referee2Id: string | null;
   referee3Id: string | null;
   timekeeperId: string | null;
+  matchCommissionerId: string | null;
 }
 
 export interface AddMatchIncidentInput {
@@ -120,9 +175,13 @@ export interface AddMatchIncidentInput {
   matchId: string;
   minute: number;
   teamName: string;
+  team: "team_a" | "team_b";
   playerNumber: string;
+  playerName: string;
+  period: MatchPeriod;
   incidentType: MatchIncidentType;
   description: string;
+  recordedBy: string;
 }
 
 async function loadMatchSheet(matchId: string): Promise<MatchSheet | null> {
@@ -147,9 +206,13 @@ async function loadMatchSheet(matchId: string): Promise<MatchSheet | null> {
       .select("id, full_name, license_level")
       .in(
         "id",
-        [match.referee_1_id, match.referee_2_id, match.referee_3_id, match.timekeeper_id].filter(
-          (id): id is string => Boolean(id),
-        ),
+        [
+          match.referee_1_id,
+          match.referee_2_id,
+          match.referee_3_id,
+          match.timekeeper_id,
+          match.match_commissioner_id,
+        ].filter((id): id is string => Boolean(id)),
       ),
   ]);
 
@@ -167,6 +230,7 @@ async function loadMatchSheet(matchId: string): Promise<MatchSheet | null> {
     referee_2: getOfficial(match.referee_2_id),
     referee_3: getOfficial(match.referee_3_id),
     timekeeper: getOfficial(match.timekeeper_id),
+    match_commissioner: getOfficial(match.match_commissioner_id),
     incidents: incidentResult.data ?? [],
   };
 }
@@ -245,6 +309,7 @@ export function useCreateEventMatch() {
         .insert({
           event_id: input.eventId,
           match_number: input.matchNumber,
+          stage_round: input.stageRound.trim() || null,
           match_date: input.matchDate,
           kickoff_time: input.kickoffTime,
           venue_court: input.venueCourt.trim() || null,
@@ -254,6 +319,7 @@ export function useCreateEventMatch() {
           referee_2_id: input.referee2Id,
           referee_3_id: input.referee3Id,
           timekeeper_id: input.timekeeperId,
+          match_commissioner_id: input.matchCommissionerId,
         })
         .select("*")
         .single();
@@ -293,6 +359,24 @@ export function useUpdateMatchStatus() {
   });
 }
 
+export function useUpdateMatchPeriod() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ matchId, period }: { matchId: string; period: MatchPeriod }) => {
+      const { data, error } = await matchSupabase
+        .from("event_matches")
+        .update({ current_period: period })
+        .eq("id", matchId)
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) =>
+      queryClient.invalidateQueries({ queryKey: ["match-sheet", input.matchId] }),
+  });
+}
+
 export function useAddMatchIncident() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -306,9 +390,16 @@ export function useAddMatchIncident() {
           match_id: input.matchId,
           minute: input.minute,
           team_name: input.teamName.trim(),
+          team: input.team,
           player_number: input.playerNumber.trim() || null,
-          incident_type: input.incidentType,
+          player_name: input.playerName.trim() || null,
+          period: input.period,
+          incident_type: input.incidentType === "foul" ? "foul_accumulated" : input.incidentType,
+          incident_type_code:
+            input.incidentType === "foul_accumulated" ? "foul" : input.incidentType,
           description: input.description.trim() || null,
+          notes: input.description.trim() || null,
+          recorded_by: input.recordedBy,
         })
         .select("*")
         .single();

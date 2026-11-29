@@ -195,6 +195,10 @@
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 
+.official-match-print {
+  display: none;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -234,5 +238,88 @@
     width: 100% !important;
     border: 0 !important;
     box-shadow: none !important;
+  }
+  body:has(.official-match-print) * {
+    visibility: hidden !important;
+  }
+  body:has(.official-match-print) .official-match-print,
+  body:has(.official-match-print) .official-match-print * {
+    visibility: visible !important;
+  }
+  .official-match-print {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    padding: 14mm !important;
+    background: white !important;
+    color: #111827 !important;
+    font: 10pt/1.35 Georgia, serif !important;
+  }
+  .match-print-header {
+    margin-bottom: 8mm;
+    text-align: center;
+  }
+  .match-print-header p,
+  .match-print-header h1,
+  .match-print-header span {
+    display: block;
+    margin: 0 0 2mm;
+  }
+  .match-print-header h1 {
+    font-size: 15pt;
+  }
+  .match-print-details,
+  .match-print-incidents {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .match-print-details th,
+  .match-print-details td,
+  .match-print-incidents th,
+  .match-print-incidents td {
+    border: 1px solid #6b7280;
+    padding: 2mm;
+    text-align: left;
+    vertical-align: top;
+  }
+  .match-print-score {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 5mm;
+    margin: 8mm 0;
+    text-align: center;
+  }
+  .match-print-score div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3mm;
+    border: 1px solid #374151;
+    padding: 4mm;
+  }
+  .match-print-score b {
+    font-size: 24pt;
+  }
+  .official-match-print h2 {
+    margin: 6mm 0 2mm;
+    font-size: 11pt;
+  }
+  .match-print-signatures {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8mm;
+    margin-top: 18mm;
+    text-align: center;
+  }
+  .match-print-signatures span,
+  .match-print-signatures small {
+    display: block;
+    min-height: 7mm;
+    margin-top: 2mm;
+  }
+  .match-print-signatures div div {
+    height: 18mm;
+    border-bottom: 1px solid #111827;
   }
 }

@@ -11,6 +11,7 @@ export const serverTasks: Record<string, Loader> = {
   "delete-user": () => import("./delete-user"),
   "export-database": () => import("./export-database"),
   "event-whatsapp-status": () => import("./event-whatsapp-status"),
+  "finalize-match-sheet": () => import("./finalize-match-sheet"),
   "get-honor-bank-details": () => import("./get-honor-bank-details"),
   "get-own-bank-account": () => import("./get-own-bank-account"),
   "generate-report-pdf": () => import("./generate-report-pdf"),
