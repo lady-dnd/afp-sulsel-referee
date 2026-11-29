@@ -31,6 +31,7 @@ import {
   filterPublicEvents,
   getMonthAvailabilitySummary,
   getPublicEventStatusLabel,
+  isDateInPast,
   type PublicEvent,
 } from "@/lib/publicCalendar";
 import { getToday } from "@/lib/currentYear";
@@ -69,8 +70,8 @@ export function PublicEventCalendar() {
   const dateEventMap = useMemo(() => buildDateEventMap(filteredEvents), [filteredEvents]);
 
   const summary = useMemo(
-    () => getMonthAvailabilitySummary(filteredEvents, currentMonth),
-    [filteredEvents, currentMonth],
+    () => getMonthAvailabilitySummary(filteredEvents, currentMonth, todayDate),
+    [filteredEvents, currentMonth, todayDate],
   );
 
   const selectedDateKey = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
@@ -185,17 +186,17 @@ export function PublicEventCalendar() {
         {/* Month Vacancy Stats */}
         <div className="grid grid-cols-3 gap-3 pt-3 border-t">
           <div className="rounded-lg bg-success/10 border border-success/20 px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">Jadwal Kosong</p>
+            <p className="text-xs text-muted-foreground">Tersedia Booking</p>
             <p className="text-lg sm:text-xl font-bold text-success">{summary.availableDays} hari</p>
           </div>
           <div className="rounded-lg bg-primary/10 border border-primary/20 px-3 py-2.5">
             <p className="text-xs text-muted-foreground">Tanggal Terisi</p>
             <p className="text-lg sm:text-xl font-bold text-primary">{summary.bookedDays} hari</p>
           </div>
-          <div className="rounded-lg bg-secondary px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">Event Bulan Ini</p>
-            <p className="text-lg sm:text-xl font-bold text-foreground">
-              {summary.monthEvents.length} event
+          <div className="rounded-lg bg-muted border border-border px-3 py-2.5">
+            <p className="text-xs text-muted-foreground">Telah Berlalu</p>
+            <p className="text-lg sm:text-xl font-bold text-muted-foreground">
+              {summary.expiredDays} hari
             </p>
           </div>
         </div>
@@ -247,6 +248,22 @@ export function PublicEventCalendar() {
                   const hasApproved = dayEvents.some((e) => e.status === "DISETUJUI");
                   const hasPending = dayEvents.some((e) => e.status === "DIAJUKAN");
                   const isOutside = dayModifiers.outside;
+                  const isPast = isDateInPast(day.date, todayDate);
+                  const isPastEmpty = isPast && dayEvents.length === 0;
+                  const isAvailable = !isPast && dayEvents.length === 0;
+                  const dateClassName = isOutside
+                    ? undefined
+                    : isPastEmpty
+                      ? "bg-muted/40 text-muted-foreground/35 border-dashed border-border/50 cursor-not-allowed pointer-events-none opacity-60"
+                      : isPast
+                        ? "bg-muted/80 text-muted-foreground border-border"
+                        : isAvailable
+                          ? "border-transparent hover:bg-success/10 hover:border-success/30 font-medium"
+                          : hasApproved
+                            ? "bg-primary/10 border-primary/30 font-semibold"
+                            : hasPending
+                              ? "bg-warning/15 border-warning/40 font-semibold"
+                              : "bg-muted border-border";
 
                   return (
                     <CalendarDayButton
@@ -254,20 +271,18 @@ export function PublicEventCalendar() {
                       modifiers={dayModifiers}
                       className={cn(
                         "relative h-11 sm:h-12 w-full flex flex-col items-center justify-center rounded-lg border transition-colors",
-                        !isOutside && dayEvents.length === 0 && "border-transparent hover:bg-success/10",
-                        !isOutside && hasApproved && "bg-primary/10 border-primary/30 font-semibold",
-                        !isOutside &&
-                          !hasApproved &&
-                          hasPending &&
-                          "bg-warning/15 border-warning/40 font-semibold",
-                        !isOutside &&
-                          !hasApproved &&
-                          !hasPending &&
-                          dayEvents.length > 0 &&
-                          "bg-muted border-border",
+                        dateClassName,
                         className,
                       )}
                       {...props}
+                      disabled={isPastEmpty || props.disabled}
+                      title={
+                        isPastEmpty
+                          ? "Telah Berlalu (Tidak Dapat Dipesan)"
+                          : isAvailable
+                            ? "Tersedia untuk Booking"
+                            : undefined
+                      }
                     >
                       <span className="text-sm leading-none">{day.date.getDate()}</span>
                       {!isOutside && dayEvents.length > 0 ? (
@@ -275,7 +290,9 @@ export function PublicEventCalendar() {
                           <span
                             className={cn(
                               "h-1.5 w-1.5 rounded-full",
-                              hasApproved
+                              isPast
+                                ? "bg-muted-foreground"
+                                : hasApproved
                                 ? "bg-primary"
                                 : hasPending
                                   ? "bg-warning"
@@ -289,19 +306,26 @@ export function PublicEventCalendar() {
                           )}
                         </span>
                       ) : (
-                        !isOutside && <span className="mt-1 h-1.5 w-1.5 rounded-full bg-success/50" />
+                        !isOutside &&
+                        isAvailable && (
+                          <span className="mt-1 h-1.5 w-1.5 rounded-full bg-success" />
+                        )
                       )}
                     </CalendarDayButton>
                   );
                 },
               }}
+              disabled={(date) =>
+                isDateInPast(date, todayDate) &&
+                (dateEventMap.get(format(date, "yyyy-MM-dd"))?.length ?? 0) === 0
+              }
             />
 
             {/* Legend */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 border-t text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-success/60" />
-                Jadwal Kosong
+                <span className="h-2.5 w-2.5 rounded-full bg-success" />
+                Tersedia Booking
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-primary" />
@@ -314,6 +338,10 @@ export function PublicEventCalendar() {
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground" />
                 Selesai
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full border border-dashed border-muted-foreground/50 bg-muted/40" />
+                Telah Berlalu (Tidak Dapat Dipesan)
               </span>
             </div>
           </CardContent>
@@ -419,8 +447,7 @@ export function PublicEventCalendar() {
         <CardContent>
           {summary.monthEvents.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4 text-center">
-              Belum ada event terdaftar pada bulan ini untuk {selectedRegionName}. Seluruh tanggal
-              tersedia untuk pengajuan event baru.
+              Belum ada event terdaftar pada bulan ini untuk {selectedRegionName}.
             </p>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">

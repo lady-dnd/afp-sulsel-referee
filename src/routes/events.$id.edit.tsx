@@ -34,6 +34,7 @@ const EventEdit = () => {
   const navigate = useNavigate();
   const { id: eventId } = useParams();
   const { user, isAdminProvinsi } = useAuth();
+  const canCreateHistoricalEvent = isAdminProvinsi();
   const { data: event, isLoading } = useEvent(eventId || "");
   const updateEvent = useUpdateEvent();
   const checkDuplicate = useCheckDuplicateEvent();
@@ -97,6 +98,7 @@ const EventEdit = () => {
     formData.eventName.trim() !== "" &&
     startDate &&
     endDate &&
+    (canCreateHistoricalEvent || (startDate >= today && endDate >= today)) &&
     formData.location.trim() !== "" &&
     !rangeConflict
   );
@@ -339,9 +341,13 @@ const EventEdit = () => {
                           }
                         }}
                         disabled={(date) =>
-                          (!isHistoricalEvent && date < today) ||
+                          (!canCreateHistoricalEvent && date < today) ||
                           Boolean(isDateBooked(date, bookedRanges))
                         }
+                        classNames={{
+                          disabled:
+                            "[&>button]:cursor-not-allowed [&>button]:bg-muted/50 [&>button]:text-muted-foreground/60",
+                        }}
                         initialFocus
                         className="pointer-events-auto"
                       />
@@ -374,10 +380,14 @@ const EventEdit = () => {
                         selected={endDate}
                         onSelect={setEndDate}
                         disabled={(date) =>
-                          (!isHistoricalEvent && date < today) ||
+                          (!canCreateHistoricalEvent && date < today) ||
                           (startDate ? date < startDate : false) ||
                           Boolean(isDateBooked(date, bookedRanges))
                         }
+                        classNames={{
+                          disabled:
+                            "[&>button]:cursor-not-allowed [&>button]:bg-muted/50 [&>button]:text-muted-foreground/60",
+                        }}
                         initialFocus
                         className="pointer-events-auto"
                       />

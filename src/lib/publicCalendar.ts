@@ -33,6 +33,18 @@ export const PUBLIC_EVENT_STATUSES: readonly PublicEventStatus[] = [
   "SELESAI",
 ];
 
+export interface MonthAvailabilitySummary {
+  totalDays: number;
+  bookedDays: number;
+  availableDays: number;
+  expiredDays: number;
+  monthEvents: PublicEvent[];
+}
+
+export function isDateInPast(date: Date, todayDate: Date): boolean {
+  return format(date, "yyyy-MM-dd") < format(todayDate, "yyyy-MM-dd");
+}
+
 export function getEventDateRange(event: Pick<PublicEvent, "date" | "start_date" | "end_date">) {
   const startStr = event.start_date ?? event.date;
   const endStr = event.end_date ?? startStr;
@@ -80,17 +92,27 @@ export function buildDateEventMap(events: PublicEvent[]): Map<string, PublicEven
   return map;
 }
 
-export function getMonthAvailabilitySummary(events: PublicEvent[], monthDate: Date) {
+export function getMonthAvailabilitySummary(
+  events: PublicEvent[],
+  monthDate: Date,
+  todayDate: Date = new Date(),
+): MonthAvailabilitySummary {
   const monthStart = startOfMonth(monthDate);
   const monthEnd = endOfMonth(monthDate);
   const allDays = eachDayOfInterval({ start: monthStart, end: monthEnd });
   const dateMap = buildDateEventMap(events);
 
   let bookedDays = 0;
+  let availableDays = 0;
+  let expiredDays = 0;
   for (const day of allDays) {
     const key = format(day, "yyyy-MM-dd");
     if ((dateMap.get(key)?.length ?? 0) > 0) {
       bookedDays += 1;
+    } else if (isDateInPast(day, todayDate)) {
+      expiredDays += 1;
+    } else {
+      availableDays += 1;
     }
   }
 
@@ -103,7 +125,8 @@ export function getMonthAvailabilitySummary(events: PublicEvent[], monthDate: Da
   return {
     totalDays: allDays.length,
     bookedDays,
-    availableDays: allDays.length - bookedDays,
+    availableDays,
+    expiredDays,
     monthEvents,
   };
 }

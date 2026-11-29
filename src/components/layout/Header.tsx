@@ -34,6 +34,7 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
             size="icon"
             className="hidden md:flex text-primary-foreground hover:bg-primary-foreground/10 min-h-[44px] min-w-[44px]"
             onClick={onMenuClick}
+            aria-label="Ciutkan atau lebarkan navigasi"
           >
             <Menu className="h-5 w-5" />
           </Button>

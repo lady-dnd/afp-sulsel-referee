@@ -4,6 +4,7 @@ import {
   expandEventDateKeys,
   filterPublicEvents,
   getMonthAvailabilitySummary,
+  isDateInPast,
   type PublicEvent,
 } from "../publicCalendar";
 
@@ -35,6 +36,11 @@ const sampleEvents: PublicEvent[] = [
 ];
 
 describe("publicCalendar helpers", () => {
+  it("compares calendar dates without considering local time", () => {
+    expect(isDateInPast(new Date(2026, 10, 28, 23, 59), new Date(2026, 10, 29, 0, 1))).toBe(true);
+    expect(isDateInPast(new Date(2026, 10, 29, 0, 0), new Date(2026, 10, 29, 23, 59))).toBe(false);
+  });
+
   it("expands multi-day event ranges into consecutive yyyy-MM-dd keys", () => {
     expect(expandEventDateKeys(sampleEvents[0]!)).toEqual([
       "2026-11-10",
@@ -64,11 +70,27 @@ describe("publicCalendar helpers", () => {
       regionId: "r-makassar",
       statusFilter: "all",
     });
-    const summary = getMonthAvailabilitySummary(makassarEvents, new Date(2026, 10, 1));
+    const summary = getMonthAvailabilitySummary(
+      makassarEvents,
+      new Date(2026, 10, 1),
+      new Date(2026, 10, 15),
+    );
     expect(summary.totalDays).toBe(30);
     expect(summary.bookedDays).toBe(3);
-    expect(summary.availableDays).toBe(27);
+    expect(summary.availableDays).toBe(16);
+    expect(summary.expiredDays).toBe(11);
     expect(summary.monthEvents).toHaveLength(1);
+  });
+
+  it("does not count empty past dates as bookable availability", () => {
+    const summary = getMonthAvailabilitySummary(
+      [],
+      new Date(2026, 10, 1),
+      new Date(2026, 10, 29),
+    );
+
+    expect(summary.availableDays).toBe(2);
+    expect(summary.expiredDays).toBe(28);
   });
 
   it("maps multiple events to their respective date keys", () => {

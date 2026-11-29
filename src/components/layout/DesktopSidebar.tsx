@@ -1,0 +1,177 @@
+import {
+  BookOpen,
+  Building2,
+  Calendar,
+  CalendarDays,
+  ClipboardCheck,
+  Database,
+  FileCheck,
+  FileText,
+  Home,
+  IdCard,
+  LogOut,
+  MessageSquare,
+  PlusCircle,
+  TrendingUp,
+  User,
+  UserCheck,
+  UserCog,
+  Users,
+} from "lucide-react";
+import { NavLink, useNavigate } from "@/lib/navigation";
+import { useAuth } from "@/contexts/AuthContext";
+import { usePendingEventsCount } from "@/hooks/useEvents";
+import { usePendingCount } from "@/hooks/useRegistrations";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { cn } from "@/lib/utils";
+
+interface DesktopSidebarProps {
+  collapsed: boolean;
+}
+
+export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
+  const navigate = useNavigate();
+  const { profile, signOut, isAdmin, isAdminProvinsi, kabupatenKotaId, role } = useAuth();
+  const { data: regions = [] } = useKabupatenKotaList();
+  const { data: pendingUserCount } = usePendingCount();
+  const { data: pendingEventCount } = usePendingEventsCount(
+    isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
+  );
+
+  const isPanitia = role === "panitia" && !isAdmin();
+  const mainItems = isPanitia
+    ? [
+        { icon: Calendar, label: "Event", path: "/events" },
+        { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
+        { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
+      ]
+    : [
+        { icon: Home, label: "Beranda", path: "/dashboard" },
+        { icon: Calendar, label: "Event", path: "/events" },
+        { icon: Users, label: "Wasit", path: "/referees" },
+        { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
+      ];
+
+  const moreItems = [
+    ...(isAdminProvinsi()
+      ? [
+          { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
+          { icon: ClipboardCheck, label: "Event Assignment", path: "/administration/event-assignments" },
+          { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
+          { icon: Building2, label: "Organisasi", path: "/organization" },
+          { icon: UserCog, label: "Manajemen User", path: "/users" },
+          { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
+          { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
+          { icon: Database, label: "Export Database", path: "/export" },
+          { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
+          { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
+        ]
+      : role === "admin_kab_kota"
+        ? [{ icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount }]
+        : []),
+    ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
+  ];
+
+  const regionName = isAdminProvinsi()
+    ? "Sulawesi Selatan"
+    : (regions.find((region) => region.id === kabupatenKotaId)?.name ?? "Wilayah belum diatur");
+  const profilePath = role === "wasit" ? "/referee/profile" : "/profile/complete";
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/login");
+  };
+
+  return (
+    <aside
+      className={cn(
+        "sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r border-border bg-card md:flex",
+        collapsed ? "w-16" : "w-64",
+      )}
+      aria-label="Navigasi utama"
+    >
+      <div className="min-h-0 flex-1">
+        <div className={cn("flex h-20 items-center gap-3 border-b border-border px-4", collapsed && "justify-center px-2")}>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <span className="text-sm font-bold">AF</span>
+          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">AFP Sulsel</p>
+              <p className="truncate text-xs text-muted-foreground">{regionName}</p>
+            </div>
+          )}
+        </div>
+
+        <nav className="h-[calc(100%-5rem)] space-y-1 overflow-y-auto p-2" aria-label="Menu aplikasi">
+          {[...mainItems, ...moreItems].map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              title={collapsed ? item.label : undefined}
+              className={({ isActive }) =>
+                cn(
+                  "relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+                  collapsed && "justify-center px-0",
+                  isActive
+                    ? "bg-primary/10 font-medium text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )
+              }
+            >
+              <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+              {!collapsed && item.badge !== undefined && item.badge > 0 && (
+                <span className="min-w-5 rounded-full bg-destructive px-1.5 py-0.5 text-center text-[10px] font-semibold text-destructive-foreground">
+                  {item.badge > 99 ? "99+" : item.badge}
+                </span>
+              )}
+              {collapsed && item.badge !== undefined && item.badge > 0 && (
+                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-destructive" />
+              )}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      <div className="space-y-1 border-t border-border p-2">
+        {isAdminProvinsi() && (
+          <NavLink
+            to="/settings"
+            title={collapsed ? "Pengaturan" : undefined}
+            className={({ isActive }) =>
+              cn(
+                "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
+                collapsed && "justify-center px-0",
+                isActive && "bg-primary/10 font-medium text-primary",
+              )
+            }
+          >
+            <UserCog className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>Pengaturan</span>}
+          </NavLink>
+        )}
+        <NavLink
+          to={profilePath}
+          title={collapsed ? "Profil" : undefined}
+          className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <User className="h-5 w-5 shrink-0" aria-hidden="true" />
+          {!collapsed && <span className="min-w-0 flex-1 truncate">{profile?.full_name || "Profil Saya"}</span>}
+        </NavLink>
+        <button
+          type="button"
+          onClick={() => void handleSignOut()}
+          title={collapsed ? "Keluar" : undefined}
+          className={cn(
+            "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-destructive hover:bg-destructive/10",
+            collapsed && "justify-center px-0",
+          )}
+        >
+          <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Keluar</span>}
+        </button>
+      </div>
+    </aside>
+  );
+};

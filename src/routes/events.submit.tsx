@@ -135,7 +135,13 @@ const EventSubmission = () => {
   };
 
   const isStep1Valid = formData.eventName.trim() !== "";
-  const isStep2Valid = Boolean(startDate && endDate && formData.location.trim() !== "" && !rangeConflict);
+  const isStep2Valid = Boolean(
+    startDate &&
+    endDate &&
+    (canCreateHistoricalEvent || (startDate >= today && endDate >= today)) &&
+    formData.location.trim() !== "" &&
+    !rangeConflict
+  );
   const isStep3Valid = true; // Optional fields
 
   const canProceed = () => {
@@ -469,6 +475,10 @@ const EventSubmission = () => {
                           (!canCreateHistoricalEvent && date < today) ||
                           Boolean(isDateBooked(date, bookedRanges))
                         }
+                        classNames={{
+                          disabled:
+                            "[&>button]:cursor-not-allowed [&>button]:bg-muted/50 [&>button]:text-muted-foreground/60",
+                        }}
                         initialFocus
                         className="pointer-events-auto"
                       />
@@ -505,6 +515,10 @@ const EventSubmission = () => {
                           (startDate ? date < startDate : false) ||
                           Boolean(isDateBooked(date, bookedRanges))
                         }
+                        classNames={{
+                          disabled:
+                            "[&>button]:cursor-not-allowed [&>button]:bg-muted/50 [&>button]:text-muted-foreground/60",
+                        }}
                         initialFocus
                         className="pointer-events-auto"
                       />
