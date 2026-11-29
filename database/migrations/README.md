@@ -9,9 +9,16 @@ drizzle/migrations/                  # Riwayat yang dikelola Lovable; jangan die
 database/
   migrations/
     0011_add_whatsapp_settings.sql   # Draft rekonsiliasi; tidak terdaftar di journal
+    0012_add_referee_bank_and_honor_disbursement.sql # Draft honor; tidak terdaftar di journal
+    0013_event_match_sheet.sql       # Draft match sheet; tidak terdaftar di journal
+    0014_referee_assessments.sql   # Draft evaluasi teknis wasit; tidak terdaftar di journal
+    0015_referee_license_fitness_logbook.sql # Draft logbook lisensi/tes; tidak terdaftar di journal
     README.md
   scripts/
     verify_whatsapp_settings.sql     # Audit read-only, tidak mencetak secret
+    verify_referee_license_fitness.sql # Verifikasi metadata logbook tanpa membaca isi
+    preflight_0012_honor_disbursement.sql # Preflight read-only sebelum draft 0012
+    verify_0012_honor_disbursement.sql # Verifikasi metadata sesudah draft 0012
   templates/
     migration.sql.template          # Salin sebelum menulis perubahan baru
   COPILOT_INSTRUCTIONS.md
@@ -19,7 +26,25 @@ database/
 
 `private_whatsapp_settings` sudah didefinisikan pada migrasi historis `0003`. Draft `0011` hanya untuk production eksternal yang kekurangan objek tersebut. **Jangan replay migrasi 0000–0010 pada database live**: beberapa berisi penggantian skema dan data baseline.
 
-Penomoran draft berikutnya dimulai `0012`, setelah memeriksa riwayat tim eksternal. Nomor file bukan bukti sinkronisasi atau status applied. Jangan menambah draft ini ke `drizzle/migrations/meta/_journal.json` dan jangan menduplikasi perubahan dalam dua runner.
+Draft `0013_event_match_sheet.sql` menambahkan jadwal pertandingan, insiden, policy baca publik, izin tulis wasit yang ditugaskan/admin event, sinkron skor gol, serta penguncian lembar final. Draft juga menambah tabel ke publikasi Realtime. `started_at` dan `ended_at` menyimpan durasi pertandingan agar timer bertahan setelah halaman dimuat ulang dan finalisasi. Konfirmasi riwayat dan persetujuan tim database terlebih dahulu; nomor file bukan bukti status applied. Jangan menambah draft ini ke `drizzle/migrations/meta/_journal.json` atau menjalankannya melalui runner.
+
+Sesudah draft 0013 disetujui dan diterapkan ke staging, jalankan `database/scripts/verify_match_sheet.sql` untuk memeriksa tabel, kolom, RLS, grants, policy, trigger, dan publikasi Realtime tanpa membaca data pertandingan.
+
+Draft `0014_referee_assessments.sql` bergantung pada `event_matches` dari draft 0013 dan PostgreSQL 15+. Draft ini menyimpan skor akhir berbobot sebagai generated column, membatasi baca wasit ke penilaian `published`, menyediakan agregat per tahun/wilayah, serta RPC leaderboard khusus Admin Provinsi. Terapkan draft 0013 lebih dahulu dan pastikan `event_matches`, helpers otorisasi, grants baca `events`/`profiles`, serta role evaluator telah disetujui di staging.
+
+Setelah review keamanan, ekspos `referee_assessments`, `referee_performance_index`, dan RPC pada pengaturan Data API proyek; grants SQL dan RLS tidak mengekspos objek baru secara otomatis.
+
+Setelah draft 0014 disetujui dan diterapkan ke staging, jalankan `database/scripts/verify_referee_assessments.sql` untuk memeriksa objek, kolom, policy, grants, dan izin RPC tanpa membaca isi penilaian. Uji matriks evaluator, Admin Provinsi, Admin Kabupaten/Kota lintas wilayah, serta wasit sebelum deploy UI.
+
+Draft `0015_referee_license_fitness_logbook.sql` menambah logbook lisensi dan tes fisik dengan RLS self-read untuk wasit serta write/verify untuk Admin Provinsi dan Admin Kabupaten/Kota sesuai wilayah. Draft tidak membackfill atau menghapus `profiles.license_level`/`license_expiry`; aplikasi tetap memakai nilai lama sebagai fallback. Setelah disetujui dan diterapkan ke staging, jalankan `database/scripts/verify_referee_license_fitness.sql`, ekspos kedua tabel pada Data API, dan uji matriks role.
+
+Endpoint reminder harian `POST /api/public/license-expiry-check` dilindungi `LOVABLE_CRON_SECRET`; jadwalkan pemanggilan harian dari scheduler deployment/eksternal dengan header `Authorization: Bearer <secret>`. Simpan secret hanya di konfigurasi Lovable, bukan di repository. Template WhatsApp `afp_sulsel_referee_license_expiry` (bahasa `id`, empat parameter: nama, level, tanggal berakhir, sisa hari) harus disetujui pada provider dan mengarahkan wasit ke pendaftaran refreshing. Untuk Kirisan, isi secret `KIRISAN_LICENSE_EXPIRY_TEMPLATE_ID` dengan ID template yang disetujui. Uji endpoint di staging dengan pengiriman WhatsApp dinonaktifkan terlebih dahulu.
+
+Pastikan `event_matches` dan `match_incidents` juga diekspos pada pengaturan Data API proyek. Grant SQL dan RLS tidak mengaktifkan eksposur API secara otomatis pada proyek Supabase baru.
+
+Draft `0012_add_referee_bank_and_honor_disbursement.sql` menambah rekening wasit, metadata tanggal/referensi pencairan, pembatasan honor admin per wilayah event, outbox privat notifikasi status, dan bucket privat `honor-proofs`. `transfer_proof_url` harus berisi path objek bucket privat, bukan URL publik. Draft mencabut SELECT tabel profil dan mengembalikan hak baca kolom nonrekening; kode membaca detail rekening melalui server task atau milik wasit sendiri. Trigger memvalidasi nama pemilik terhadap nama profil. Template WhatsApp `afp_sulsel_honor_disbursed` (bahasa `id`, empat parameter body: nama wasit, event, nominal, referensi) harus disetujui di Meta. Untuk Kirisan, isi secret `KIRISAN_HONOR_TEMPLATE_ID` dengan ID template yang sesuai; variabel template adalah `referee_name`, `event_name`, `amount`, dan `payment_reference`. Notifikasi verified memerlukan template Meta `afp_sulsel_honor_verified` dengan tiga parameter body (nama, event, nominal), atau secret Kirisan `KIRISAN_HONOR_VERIFIED_TEMPLATE_ID` untuk template yang setara. Terapkan draft melalui alur persetujuan Lovable/tim database, lalu deploy kode; jangan jalankan langsung dari aplikasi.
+
+Jalankan `database/scripts/preflight_0012_honor_disbursement.sql` sebelum migrasi. Setelah draft disetujui dan diterapkan ke staging, pastikan `honor_status_notification_outbox` diekspos ke Data API agar task server dapat memprosesnya; grant tetap hanya untuk `service_role`, dan RLS tetap aktif tanpa policy untuk client roles. Jalankan `database/scripts/verify_0012_honor_disbursement.sql` untuk memeriksa metadata kolom, akses rekening, policy, bucket privat, outbox, dan trigger tanpa membaca nilai rekening.
 
 ## Alur eksekusi aman
 
@@ -47,6 +72,27 @@ PGSERVICE=afp_staging psql -X --set=ON_ERROR_STOP=1 \
 ```
 
 Production menggunakan prosedur manual tim yang disetujui, bukan tombol/scheduler otomatis. Repo ini **tidak menyediakan** script `db:migrate`; jangan menganggap perintah itu tersedia. Jangan menjalankan `db push`, `db reset`, `drizzle-kit migrate`, seed, atau perintah sinkronisasi otomatis terhadap production yang belum dibaseline.
+
+## Uji lokal dengan Docker
+
+Draft 0012 tidak terdaftar sebagai migrasi Supabase/Drizzle dan repositori ini tidak menyediakan baseline database lokal lengkap. Gunakan hanya proyek Supabase lokal khusus uji yang sudah dimuat dengan baseline tersanitasi dan dependensi `auth`/`storage`; jangan replay `drizzle/migrations/0000` sampai `0010` sebagai baseline production. Jika baseline lokal belum tersedia, hentikan di sini dan siapkan melalui prosedur Lovable/tim database.
+
+Urutan manual pada container lokal khusus uji:
+
+```bash
+supabase start
+supabase status
+# Opsional hanya untuk volume uji lokal yang boleh dihapus, lalu pulihkan
+# baseline tersanitasi memakai prosedur tim yang tidak disimpan di repository:
+supabase db reset --local
+# Jalankan langkah selanjutnya hanya setelah baseline dan dependensi tersedia.
+PGSERVICE=afp_local psql -X --set=ON_ERROR_STOP=1 --file=database/scripts/preflight_0012_honor_disbursement.sql
+PGSERVICE=afp_local psql -X --set=ON_ERROR_STOP=1 --file=database/migrations/0012_add_referee_bank_and_honor_disbursement.sql
+PGSERVICE=afp_local psql -X --set=ON_ERROR_STOP=1 --file=database/scripts/verify_0012_honor_disbursement.sql
+bun test
+```
+
+Konfigurasikan `afp_local` di service file PostgreSQL di luar repository. Jalankan reset hanya pada proyek lokal yang memang boleh dihapus; perintah itu akan menghilangkan data lokal dan tidak boleh diarahkan ke staging/production. Preflight harus menunjukkan seluruh tabel dan helper yang dibutuhkan sebelum migrasi dijalankan. Uji RLS lanjutan harus memakai sesi terpisah Admin Provinsi, Admin Kab/Kota lintas wilayah, Wasit, Panitia, dan anon; hasil metadata saja bukan bukti isolasi baris.
 
 ## Batasan dan keamanan
 

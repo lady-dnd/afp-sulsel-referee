@@ -30,6 +30,7 @@ import { Route as AdminDiscussionsRouteImport } from './routes/admin.discussions
 import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
 import { Route as AdminLearningRouteImport } from './routes/admin.learning'
+import { Route as AdminRefereePerformanceRouteImport } from './routes/admin.referee-performance'
 import { Route as AdministrationEventAssignmentsRouteImport } from './routes/administration.event-assignments'
 import { Route as EvaluationsIndexRouteImport } from './routes/evaluations.index'
 import { Route as EvaluationsIdRouteImport } from './routes/evaluations.$id'
@@ -38,6 +39,7 @@ import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsCalendarRouteImport } from './routes/events.calendar'
 import { Route as EventsSubmitRouteImport } from './routes/events.submit'
 import { Route as ProfileCompleteRouteImport } from './routes/profile.complete'
+import { Route as RefereeAssessmentsNewRouteImport } from './routes/referee-assessments.new'
 import { Route as RefereeIndexRouteImport } from './routes/referee.index'
 import { Route as RefereeEventsRouteImport } from './routes/referee.events'
 import { Route as RefereeHonorRouteImport } from './routes/referee.honor'
@@ -52,6 +54,7 @@ import { Route as ReviewSuccessRouteImport } from './routes/review.success'
 import { Route as VerifyCodeRouteImport } from './routes/verify.$code'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
 import { Route as ApiPublicKirisanWebhookRouteImport } from './routes/api/public/kirisan-webhook'
+import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
 import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/public/meta-whatsapp-webhook'
 import { Route as EventsIdIndexRouteImport } from './routes/events.$id.index'
 import { Route as EventsIdAssignRefereesRouteImport } from './routes/events.$id.assign-referees'
@@ -66,6 +69,7 @@ import { Route as RefereeProfileCompleteRouteImport } from './routes/referee.pro
 import { Route as ReviewIdIndexRouteImport } from './routes/review.$id.index'
 import { Route as ReviewIdDetailRouteImport } from './routes/review.$id.detail'
 import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/avatars.$'
+import { Route as EventsIdMatchesMatchIdRouteImport } from './routes/events.$id.matches.$matchId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -172,6 +176,11 @@ const AdminLearningRoute = AdminLearningRouteImport.update({
   path: '/admin/learning',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRefereePerformanceRoute = AdminRefereePerformanceRouteImport.update({
+  id: '/admin/referee-performance',
+  path: '/admin/referee-performance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdministrationEventAssignmentsRoute =
   AdministrationEventAssignmentsRouteImport.update({
     id: '/administration/event-assignments',
@@ -211,6 +220,11 @@ const EventsSubmitRoute = EventsSubmitRouteImport.update({
 const ProfileCompleteRoute = ProfileCompleteRouteImport.update({
   id: '/profile/complete',
   path: '/profile/complete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefereeAssessmentsNewRoute = RefereeAssessmentsNewRouteImport.update({
+  id: '/referee-assessments/new',
+  path: '/referee-assessments/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RefereeIndexRoute = RefereeIndexRouteImport.update({
@@ -284,6 +298,12 @@ const ApiPublicKirisanWebhookRoute = ApiPublicKirisanWebhookRouteImport.update({
   path: '/api/public/kirisan-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLicenseExpiryCheckRoute =
+  ApiPublicLicenseExpiryCheckRouteImport.update({
+    id: '/api/public/license-expiry-check',
+    path: '/api/public/license-expiry-check',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicMetaWhatsappWebhookRoute =
   ApiPublicMetaWhatsappWebhookRouteImport.update({
     id: '/api/public/meta-whatsapp-webhook',
@@ -355,6 +375,11 @@ const ApiPublicAvatarsSplatRoute = ApiPublicAvatarsSplatRouteImport.update({
   path: '/api/public/avatars/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsIdMatchesMatchIdRoute = EventsIdMatchesMatchIdRouteImport.update({
+  id: '/events/$id/matches/$matchId',
+  path: '/events/$id/matches/$matchId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -378,12 +403,14 @@ export interface FileRoutesByFullPath {
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
+  '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
   '/evaluations/$id': typeof EvaluationsIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/events/calendar': typeof EventsCalendarRoute
   '/events/submit': typeof EventsSubmitRoute
   '/profile/complete': typeof ProfileCompleteRoute
+  '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
   '/referee/id-card': typeof RefereeIdCardRoute
@@ -400,6 +427,7 @@ export interface FileRoutesByFullPath {
   '/review/': typeof ReviewIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
+  '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
@@ -414,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/referee/profile/': typeof RefereeProfileIndexRoute
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
+  '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -437,12 +466,14 @@ export interface FileRoutesByTo {
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
+  '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
   '/evaluations/$id': typeof EvaluationsIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/events/calendar': typeof EventsCalendarRoute
   '/events/submit': typeof EventsSubmitRoute
   '/profile/complete': typeof ProfileCompleteRoute
+  '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
   '/referee/id-card': typeof RefereeIdCardRoute
@@ -459,6 +490,7 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
+  '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
@@ -473,6 +505,7 @@ export interface FileRoutesByTo {
   '/referee/profile': typeof RefereeProfileIndexRoute
   '/review/$id': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
+  '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -497,12 +530,14 @@ export interface FileRoutesById {
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
+  '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
   '/evaluations/$id': typeof EvaluationsIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/events/calendar': typeof EventsCalendarRoute
   '/events/submit': typeof EventsSubmitRoute
   '/profile/complete': typeof ProfileCompleteRoute
+  '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
   '/referee/id-card': typeof RefereeIdCardRoute
@@ -519,6 +554,7 @@ export interface FileRoutesById {
   '/review/': typeof ReviewIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
+  '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
@@ -533,6 +569,7 @@ export interface FileRoutesById {
   '/referee/profile/': typeof RefereeProfileIndexRoute
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
+  '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -558,12 +595,14 @@ export interface FileRouteTypes {
     | '/admin/honor'
     | '/admin/id-cards'
     | '/admin/learning'
+    | '/admin/referee-performance'
     | '/administration/event-assignments'
     | '/evaluations/$id'
     | '/evaluations/new'
     | '/events/calendar'
     | '/events/submit'
     | '/profile/complete'
+    | '/referee-assessments/new'
     | '/referee/events'
     | '/referee/honor'
     | '/referee/id-card'
@@ -580,6 +619,7 @@ export interface FileRouteTypes {
     | '/review/'
     | '/api/functions/$name'
     | '/api/public/kirisan-webhook'
+    | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/events/$id/assign-referees'
     | '/events/$id/edit'
@@ -594,6 +634,7 @@ export interface FileRouteTypes {
     | '/referee/profile/'
     | '/review/$id/'
     | '/api/public/avatars/$'
+    | '/events/$id/matches/$matchId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -617,12 +658,14 @@ export interface FileRouteTypes {
     | '/admin/honor'
     | '/admin/id-cards'
     | '/admin/learning'
+    | '/admin/referee-performance'
     | '/administration/event-assignments'
     | '/evaluations/$id'
     | '/evaluations/new'
     | '/events/calendar'
     | '/events/submit'
     | '/profile/complete'
+    | '/referee-assessments/new'
     | '/referee/events'
     | '/referee/honor'
     | '/referee/id-card'
@@ -639,6 +682,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/api/functions/$name'
     | '/api/public/kirisan-webhook'
+    | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/events/$id/assign-referees'
     | '/events/$id/edit'
@@ -653,6 +697,7 @@ export interface FileRouteTypes {
     | '/referee/profile'
     | '/review/$id'
     | '/api/public/avatars/$'
+    | '/events/$id/matches/$matchId'
   id:
     | '__root__'
     | '/'
@@ -676,12 +721,14 @@ export interface FileRouteTypes {
     | '/admin/honor'
     | '/admin/id-cards'
     | '/admin/learning'
+    | '/admin/referee-performance'
     | '/administration/event-assignments'
     | '/evaluations/$id'
     | '/evaluations/new'
     | '/events/calendar'
     | '/events/submit'
     | '/profile/complete'
+    | '/referee-assessments/new'
     | '/referee/events'
     | '/referee/honor'
     | '/referee/id-card'
@@ -698,6 +745,7 @@ export interface FileRouteTypes {
     | '/review/'
     | '/api/functions/$name'
     | '/api/public/kirisan-webhook'
+    | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/events/$id/assign-referees'
     | '/events/$id/edit'
@@ -712,6 +760,7 @@ export interface FileRouteTypes {
     | '/referee/profile/'
     | '/review/$id/'
     | '/api/public/avatars/$'
+    | '/events/$id/matches/$matchId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -736,12 +785,14 @@ export interface RootRouteChildren {
   AdminHonorRoute: typeof AdminHonorRoute
   AdminIdCardsRoute: typeof AdminIdCardsRoute
   AdminLearningRoute: typeof AdminLearningRoute
+  AdminRefereePerformanceRoute: typeof AdminRefereePerformanceRoute
   AdministrationEventAssignmentsRoute: typeof AdministrationEventAssignmentsRoute
   EvaluationsIdRoute: typeof EvaluationsIdRoute
   EvaluationsNewRoute: typeof EvaluationsNewRoute
   EventsCalendarRoute: typeof EventsCalendarRoute
   EventsSubmitRoute: typeof EventsSubmitRoute
   ProfileCompleteRoute: typeof ProfileCompleteRoute
+  RefereeAssessmentsNewRoute: typeof RefereeAssessmentsNewRoute
   RefereeEventsRoute: typeof RefereeEventsRoute
   RefereeHonorRoute: typeof RefereeHonorRoute
   RefereeIdCardRoute: typeof RefereeIdCardRoute
@@ -758,6 +809,7 @@ export interface RootRouteChildren {
   ReviewIndexRoute: typeof ReviewIndexRoute
   ApiFunctionsNameRoute: typeof ApiFunctionsNameRoute
   ApiPublicKirisanWebhookRoute: typeof ApiPublicKirisanWebhookRoute
+  ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
   EventsIdAssignRefereesRoute: typeof EventsIdAssignRefereesRoute
   EventsIdEditRoute: typeof EventsIdEditRoute
@@ -772,6 +824,7 @@ export interface RootRouteChildren {
   RefereeProfileIndexRoute: typeof RefereeProfileIndexRoute
   ReviewIdIndexRoute: typeof ReviewIdIndexRoute
   ApiPublicAvatarsSplatRoute: typeof ApiPublicAvatarsSplatRoute
+  EventsIdMatchesMatchIdRoute: typeof EventsIdMatchesMatchIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -923,6 +976,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLearningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/referee-performance': {
+      id: '/admin/referee-performance'
+      path: '/admin/referee-performance'
+      fullPath: '/admin/referee-performance'
+      preLoaderRoute: typeof AdminRefereePerformanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/administration/event-assignments': {
       id: '/administration/event-assignments'
       path: '/administration/event-assignments'
@@ -977,6 +1037,13 @@ declare module '@tanstack/react-router' {
       path: '/profile/complete'
       fullPath: '/profile/complete'
       preLoaderRoute: typeof ProfileCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/referee-assessments/new': {
+      id: '/referee-assessments/new'
+      path: '/referee-assessments/new'
+      fullPath: '/referee-assessments/new'
+      preLoaderRoute: typeof RefereeAssessmentsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/referee/': {
@@ -1077,6 +1144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicKirisanWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/license-expiry-check': {
+      id: '/api/public/license-expiry-check'
+      path: '/api/public/license-expiry-check'
+      fullPath: '/api/public/license-expiry-check'
+      preLoaderRoute: typeof ApiPublicLicenseExpiryCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/meta-whatsapp-webhook': {
       id: '/api/public/meta-whatsapp-webhook'
       path: '/api/public/meta-whatsapp-webhook'
@@ -1175,6 +1249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAvatarsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$id/matches/$matchId': {
+      id: '/events/$id/matches/$matchId'
+      path: '/events/$id/matches/$matchId'
+      fullPath: '/events/$id/matches/$matchId'
+      preLoaderRoute: typeof EventsIdMatchesMatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1200,12 +1281,14 @@ const rootRouteChildren: RootRouteChildren = {
   AdminHonorRoute: AdminHonorRoute,
   AdminIdCardsRoute: AdminIdCardsRoute,
   AdminLearningRoute: AdminLearningRoute,
+  AdminRefereePerformanceRoute: AdminRefereePerformanceRoute,
   AdministrationEventAssignmentsRoute: AdministrationEventAssignmentsRoute,
   EvaluationsIdRoute: EvaluationsIdRoute,
   EvaluationsNewRoute: EvaluationsNewRoute,
   EventsCalendarRoute: EventsCalendarRoute,
   EventsSubmitRoute: EventsSubmitRoute,
   ProfileCompleteRoute: ProfileCompleteRoute,
+  RefereeAssessmentsNewRoute: RefereeAssessmentsNewRoute,
   RefereeEventsRoute: RefereeEventsRoute,
   RefereeHonorRoute: RefereeHonorRoute,
   RefereeIdCardRoute: RefereeIdCardRoute,
@@ -1222,6 +1305,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIndexRoute: ReviewIndexRoute,
   ApiFunctionsNameRoute: ApiFunctionsNameRoute,
   ApiPublicKirisanWebhookRoute: ApiPublicKirisanWebhookRoute,
+  ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,
   ApiPublicMetaWhatsappWebhookRoute: ApiPublicMetaWhatsappWebhookRoute,
   EventsIdAssignRefereesRoute: EventsIdAssignRefereesRoute,
   EventsIdEditRoute: EventsIdEditRoute,
@@ -1236,6 +1320,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeProfileIndexRoute: RefereeProfileIndexRoute,
   ReviewIdIndexRoute: ReviewIdIndexRoute,
   ApiPublicAvatarsSplatRoute: ApiPublicAvatarsSplatRoute,
+  EventsIdMatchesMatchIdRoute: EventsIdMatchesMatchIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -8,6 +8,13 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 
+## Project rules (AFP Sulsel)
+
+- Staging and local migrations for Docker / Supabase CLI must use drafts under `database/migrations/NNNN_*.sql` and follow `database/COPILOT_INSTRUCTIONS.md`; why: prevents accidental schema breakage or direct changes to managed drizzle migrations while enabling local Docker/staging testing.
+- Database test harness on Docker must use isolated credentials from `.env.local` (never production secrets); why: protects live database integrity and avoids sending real WhatsApp/email during local tests.
+- Execution order for local Docker migration: backup/reset test container -> apply preflight audit (`database/scripts/`) -> apply draft migration (`database/migrations/`) -> run schema verification -> run `bun test` to confirm test suite passes against new contracts.
+
+
 ## What Lovable manages
 
 Rules outside this block are the project's own. Change the pieces below in

@@ -1,0 +1,323 @@
+import { useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { type MatchIncidentType, validateMatchIncident } from "@/lib/matchSheet";
+
+export type MatchStatus = "scheduled" | "in_progress" | "completed" | "abandoned";
+
+interface EventMatchRow {
+  id: string;
+  event_id: string;
+  match_number: number;
+  match_date: string;
+  kickoff_time: string;
+  venue_court: string | null;
+  team_a_name: string;
+  team_b_name: string;
+  score_team_a: number;
+  score_team_b: number;
+  referee_1_id: string | null;
+  referee_2_id: string | null;
+  referee_3_id: string | null;
+  timekeeper_id: string | null;
+  status: MatchStatus;
+  started_at: string | null;
+  ended_at: string | null;
+  match_notes: string | null;
+  created_at: string;
+}
+
+interface MatchIncidentRow {
+  id: string;
+  match_id: string;
+  minute: number;
+  team_name: string;
+  player_number: string | null;
+  incident_type: MatchIncidentType;
+  description: string | null;
+  created_at: string;
+}
+
+interface EventMatchTable {
+  Row: EventMatchRow;
+  Insert: Omit<
+    EventMatchRow,
+    | "id"
+    | "score_team_a"
+    | "score_team_b"
+    | "status"
+    | "started_at"
+    | "ended_at"
+    | "match_notes"
+    | "created_at"
+  > & {
+    id?: string;
+    score_team_a?: number;
+    score_team_b?: number;
+    status?: MatchStatus;
+    started_at?: string | null;
+    ended_at?: string | null;
+    match_notes?: string | null;
+    created_at?: string;
+  };
+  Update: Partial<EventMatchRow>;
+  Relationships: [];
+}
+
+interface MatchIncidentTable {
+  Row: MatchIncidentRow;
+  Insert: Omit<MatchIncidentRow, "id" | "created_at"> & { id?: string; created_at?: string };
+  Update: Partial<MatchIncidentRow>;
+  Relationships: [];
+}
+
+type MatchSheetDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables"> & {
+    Tables: Database["public"]["Tables"] & {
+      event_matches: EventMatchTable;
+      match_incidents: MatchIncidentTable;
+    };
+  };
+};
+
+const matchSupabase = supabase as unknown as SupabaseClient<MatchSheetDatabase>;
+
+export interface MatchOfficial {
+  id: string;
+  full_name: string;
+  license_level: string | null;
+}
+
+export interface EventMatch extends EventMatchRow {
+  referee_1: MatchOfficial | null;
+  referee_2: MatchOfficial | null;
+  referee_3: MatchOfficial | null;
+  timekeeper: MatchOfficial | null;
+}
+
+export interface MatchSheet extends EventMatch {
+  incidents: MatchIncidentRow[];
+}
+
+export interface CreateEventMatchInput {
+  eventId: string;
+  matchNumber: number;
+  matchDate: string;
+  kickoffTime: string;
+  venueCourt: string;
+  teamAName: string;
+  teamBName: string;
+  referee1Id: string | null;
+  referee2Id: string | null;
+  referee3Id: string | null;
+  timekeeperId: string | null;
+}
+
+export interface AddMatchIncidentInput {
+  eventId: string;
+  matchId: string;
+  minute: number;
+  teamName: string;
+  playerNumber: string;
+  incidentType: MatchIncidentType;
+  description: string;
+}
+
+async function loadMatchSheet(matchId: string): Promise<MatchSheet | null> {
+  const { data: match, error: matchError } = await matchSupabase
+    .from("event_matches")
+    .select("*")
+    .eq("id", matchId)
+    .maybeSingle();
+
+  if (matchError) throw matchError;
+  if (!match) return null;
+
+  const [incidentResult, officialResult] = await Promise.all([
+    matchSupabase
+      .from("match_incidents")
+      .select("*")
+      .eq("match_id", matchId)
+      .order("minute", { ascending: true })
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("profiles")
+      .select("id, full_name, license_level")
+      .in(
+        "id",
+        [match.referee_1_id, match.referee_2_id, match.referee_3_id, match.timekeeper_id].filter(
+          (id): id is string => Boolean(id),
+        ),
+      ),
+  ]);
+
+  if (incidentResult.error) throw incidentResult.error;
+  if (officialResult.error) throw officialResult.error;
+
+  const officialById = new Map(
+    (officialResult.data ?? []).map((official) => [official.id, official]),
+  );
+  const getOfficial = (id: string | null) => (id ? (officialById.get(id) ?? null) : null);
+
+  return {
+    ...match,
+    referee_1: getOfficial(match.referee_1_id),
+    referee_2: getOfficial(match.referee_2_id),
+    referee_3: getOfficial(match.referee_3_id),
+    timekeeper: getOfficial(match.timekeeper_id),
+    incidents: incidentResult.data ?? [],
+  };
+}
+
+export function useEventMatches(eventId: string) {
+  return useQuery({
+    queryKey: ["event-matches", eventId],
+    queryFn: async () => {
+      const { data, error } = await matchSupabase
+        .from("event_matches")
+        .select("*")
+        .eq("event_id", eventId)
+        .order("match_date", { ascending: true })
+        .order("kickoff_time", { ascending: true })
+        .order("match_number", { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+    enabled: Boolean(eventId),
+  });
+}
+
+export function useMatchSheet(matchId: string) {
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: ["match-sheet", matchId],
+    queryFn: () => loadMatchSheet(matchId),
+    enabled: Boolean(matchId),
+  });
+
+  useEffect(() => {
+    if (!matchId) return;
+    const channel = supabase
+      .channel(`match-sheet-${matchId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "event_matches",
+          filter: `id=eq.${matchId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["match-sheet", matchId] });
+          void queryClient.invalidateQueries({ queryKey: ["event-matches"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "match_incidents",
+          filter: `match_id=eq.${matchId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["match-sheet", matchId] });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [matchId, queryClient]);
+
+  return query;
+}
+
+export function useCreateEventMatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateEventMatchInput) => {
+      const { data, error } = await matchSupabase
+        .from("event_matches")
+        .insert({
+          event_id: input.eventId,
+          match_number: input.matchNumber,
+          match_date: input.matchDate,
+          kickoff_time: input.kickoffTime,
+          venue_court: input.venueCourt.trim() || null,
+          team_a_name: input.teamAName.trim(),
+          team_b_name: input.teamBName.trim(),
+          referee_1_id: input.referee1Id,
+          referee_2_id: input.referee2Id,
+          referee_3_id: input.referee3Id,
+          timekeeper_id: input.timekeeperId,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) =>
+      queryClient.invalidateQueries({ queryKey: ["event-matches", input.eventId] }),
+  });
+}
+
+export function useUpdateMatchStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      eventId,
+      matchId,
+      status,
+    }: {
+      eventId: string;
+      matchId: string;
+      status: MatchStatus;
+    }) => {
+      const { data, error } = await matchSupabase
+        .from("event_matches")
+        .update({ status })
+        .eq("id", matchId)
+        .select("id")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["match-sheet", input.matchId] });
+      void queryClient.invalidateQueries({ queryKey: ["event-matches", input.eventId] });
+    },
+  });
+}
+
+export function useAddMatchIncident() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: AddMatchIncidentInput) => {
+      const validationError = validateMatchIncident(input);
+      if (validationError) throw new Error(validationError);
+
+      const { data, error } = await matchSupabase
+        .from("match_incidents")
+        .insert({
+          match_id: input.matchId,
+          minute: input.minute,
+          team_name: input.teamName.trim(),
+          player_number: input.playerNumber.trim() || null,
+          incident_type: input.incidentType,
+          description: input.description.trim() || null,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["match-sheet", input.matchId] });
+      void queryClient.invalidateQueries({ queryKey: ["event-matches", input.eventId] });
+    },
+  });
+}

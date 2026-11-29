@@ -16,6 +16,8 @@ import {
   ArrowUpRight,
   FileText,
   ShieldCheck,
+  Download,
+  Printer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,11 @@ import { formatCurrency } from "@/lib/formatters";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { RefereeNav } from "@/components/layout/RefereeNav";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { createSignedDownloadUrl } from "@/hooks/useSignedUrl";
+import { toast } from "sonner";
+import { useOwnBankAccount, useProfile } from "@/hooks/useProfile";
+import { accountHolderMatchesReferee, isBankAccountComplete } from "@/lib/honorWorkflow";
 
 // Remove duplicate formatCurrency - now imported from formatters
 
@@ -70,6 +77,13 @@ const getStatusConfig = (status: Honor["status"]) => {
         variant: "success" as const,
         icon: CheckCircle2,
         color: "text-success"
+      };
+    case "disbursed":
+      return {
+        label: "Sudah Ditransfer",
+        variant: "success" as const,
+        icon: FileCheck,
+        color: "text-success",
       };
     case "rejected":
       return { 
@@ -100,15 +114,34 @@ function RefereeHonor() {
   const [honorAmount, setHonorAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [receiptHonor, setReceiptHonor] = useState<Honor | null>(null);
 
   // Hooks
   const { data: honors, isLoading: honorsLoading } = useHonors();
   const { data: eligibleEvents, isLoading: eventsLoading } = useEligibleHonorEvents();
   const { data: honorExists } = useCheckHonorExists(selectedEvent || null);
   const { data: honorStats } = useHonorStatistics();
+  const { data: bankAccount } = useOwnBankAccount();
+  const { data: refereeProfile } = useProfile();
   const createHonor = useCreateHonor();
   const updateHonor = useUpdateHonor();
   const submitHonor = useSubmitHonor();
+  const bankAccountReady = Boolean(
+    bankAccount &&
+      isBankAccountComplete(bankAccount) &&
+      refereeProfile?.full_name &&
+      accountHolderMatchesReferee(bankAccount.bank_account_holder ?? "", refereeProfile.full_name),
+  );
+
+  const handleDownloadTransferProof = async (entry: Honor) => {
+    if (!entry.transfer_proof_url) return;
+    const signedUrl = await createSignedDownloadUrl(entry.transfer_proof_url, "honor-proofs");
+    if (!signedUrl) {
+      toast.error("Bukti transfer tidak dapat diakses.");
+      return;
+    }
+    window.open(signedUrl, "_blank", "noopener,noreferrer");
+  };
 
   const validateForm = (): boolean => {
     if (!selectedEvent) {
@@ -151,11 +184,20 @@ function RefereeHonor() {
   };
 
   const handleSubmit = () => {
+    if (!bankAccountReady) {
+      setFormError("Lengkapi rekening di profil dan pastikan nama pemilik sama dengan nama wasit sebelum mengajukan.");
+      return;
+    }
     if (!validateForm()) return;
     setShowSubmitDrawer(true);
   };
 
   const confirmSubmit = async () => {
+    if (!bankAccountReady) {
+      setShowSubmitDrawer(false);
+      setFormError("Lengkapi rekening di profil sebelum mengajukan honor.");
+      return;
+    }
     await createHonor.mutateAsync({
       event_id: selectedEvent,
       amount: parseInt(honorAmount.replace(/\D/g, "")),
@@ -186,6 +228,10 @@ function RefereeHonor() {
   };
 
   const submitDraft = async (entry: Honor) => {
+    if (!bankAccountReady) {
+      toast.error("Lengkapi rekening di profil sebelum mengajukan honor.");
+      return;
+    }
     if (!entry.amount || entry.amount <= 0) {
       setEditingDraft(entry);
       setDraftAmount("");
@@ -199,6 +245,10 @@ function RefereeHonor() {
 
   const handleSaveAndSubmitDraft = async () => {
     if (!editingDraft) return;
+    if (!bankAccountReady) {
+      toast.error("Lengkapi rekening di profil sebelum mengajukan honor.");
+      return;
+    }
     const amount = parseInt(draftAmount.replace(/\D/g, ""), 10);
     if (!amount || amount <= 0 || amount > 10000000) return;
     await updateHonor.mutateAsync({
@@ -250,7 +300,7 @@ function RefereeHonor() {
               <CardContent className="p-5">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground"><ShieldCheck className="h-4 w-4 text-success" /> Terverifikasi</div>
                 <p className="mt-3 text-xl font-bold text-success">{formatCurrency(honorStats?.total_earned || 0)}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Honor dengan status verified</p>
+                <p className="mt-1 text-xs text-muted-foreground">Honor terverifikasi atau sudah ditransfer</p>
               </CardContent>
             </Card>
             <Card className="border-border/80 shadow-none">
@@ -280,6 +330,14 @@ function RefereeHonor() {
             </CardHeader>
             <CardContent className="space-y-5 p-5 sm:p-6">
               <Alert className="border-warning/30 bg-warning/10"><AlertCircle className="h-4 w-4 text-warning" /><AlertDescription className="text-sm text-warning">Honor akan diverifikasi oleh Admin sebelum diproses.</AlertDescription></Alert>
+              {!bankAccountReady && (
+                <Alert className="border-warning/40 bg-warning/10" role="status">
+                  <AlertCircle className="h-4 w-4 text-warning" />
+                  <AlertDescription className="text-sm text-warning">
+                    Rekening belum lengkap atau nama pemilik tidak sesuai profil. Lengkapi rekening pada halaman Profil sebelum mengajukan honor.
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="grid gap-5 lg:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="event">Event <span className="text-destructive">*</span></Label>
@@ -308,7 +366,69 @@ function RefereeHonor() {
           <div className="mb-3 flex items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Aktivitas</p><h2 id="honor-history-heading" className="mt-1 text-lg font-bold">Riwayat honor</h2></div><span className="text-xs text-muted-foreground">{honors?.length || 0} pengajuan</span></div>
           {!honors || honors.length === 0 ? <Card className="border-dashed"><CardContent className="p-10 text-center"><Wallet className="mx-auto mb-3 h-9 w-9 text-muted-foreground/40" /><p className="font-semibold">Belum ada data honor</p><p className="mt-1 text-sm text-muted-foreground">Informasi honorarium akan muncul setelah event dan proses terkait tersedia.</p></CardContent></Card> : <Card className="overflow-hidden"><CardContent className="p-0"><div className="divide-y divide-border">{honors.map((entry) => { const statusConfig = getStatusConfig(entry.status); const StatusIcon = statusConfig.icon; return <div key={entry.id} className="p-4 transition-colors hover:bg-muted/20 sm:p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-start gap-3"><div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted ${statusConfig.color}`}><StatusIcon className="h-4 w-4" /></div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{entry.events?.name || "Event tidak ditemukan"}</h3><StatusBadge status={entry.status === "verified" ? "success" : entry.status === "submitted" ? "warning" : entry.status === "rejected" ? "error" : "neutral"}>{statusConfig.label}</StatusBadge></div><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" />{entry.events?.start_date ? format(new Date(entry.events.start_date), "dd MMM yyyy", { locale: id }) : "Tanggal belum tersedia"}</span>{entry.notes && <span className="max-w-full truncate">{entry.notes}</span>}</div></div></div><div className="flex items-center justify-between gap-4 border-t border-border/70 pt-3 sm:min-w-44 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0"><p className={`text-lg font-bold ${statusConfig.color}`}>{formatCurrency(entry.amount)}</p>{entry.status === "draft" && <Button size="sm" onClick={() => submitDraft(entry)} disabled={updateHonor.isPending} className="min-h-[36px]"><Send className="mr-1 h-3 w-3" /> Ajukan</Button>}</div></div></div>; })}</div></CardContent></Card>}
         </section>
+
+        <section aria-labelledby="disbursed-honors-heading">
+          <div className="mb-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Pembayaran</p>
+            <h2 id="disbursed-honors-heading" className="mt-1 text-lg font-bold">Honor sudah ditransfer</h2>
+          </div>
+          <div className="divide-y divide-border rounded-md border bg-card">
+            {(honors || []).filter((entry) => entry.status === "disbursed").length === 0 ? (
+              <p className="p-5 text-sm text-muted-foreground">Belum ada honor yang ditransfer.</p>
+            ) : (honors || []).filter((entry) => entry.status === "disbursed").map((entry) => (
+              <div key={entry.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold">{entry.events?.name || "Event tidak ditemukan"}</p>
+                    <StatusBadge status="success">Sudah Ditransfer</StatusBadge>
+                  </div>
+                  <p className="mt-1 text-sm font-semibold">{formatCurrency(entry.amount)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {entry.disbursed_at ? format(new Date(entry.disbursed_at), "dd MMM yyyy, HH:mm", { locale: id }) : "Tanggal tidak tersedia"}
+                    {entry.payment_reference ? ` · Ref: ${entry.payment_reference}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => void handleDownloadTransferProof(entry)} disabled={!entry.transfer_proof_url}>
+                    <Download className="mr-2 h-4 w-4" /> Unduh Bukti Transfer
+                  </Button>
+                  <Button size="sm" onClick={() => setReceiptHonor(entry)}>
+                    <FileText className="mr-2 h-4 w-4" /> Lihat E-Receipt Honor
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
+
+      <Dialog open={Boolean(receiptHonor)} onOpenChange={(open) => !open && setReceiptHonor(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>E-Receipt Honor</DialogTitle>
+            <DialogDescription>Rincian pencairan honorarium wasit.</DialogDescription>
+          </DialogHeader>
+          {receiptHonor && (
+                <div className="space-y-4 rounded-md border border-dashed p-5 print-receipt">
+              <div className="border-b pb-3">
+                <p className="text-xs uppercase text-muted-foreground">Asosiasi Futsal Provinsi Sulawesi Selatan</p>
+                <p className="mt-2 font-semibold">{receiptHonor.events?.name || "Event"}</p>
+              </div>
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Penerima</dt><dd className="text-right font-medium">{receiptHonor.referee?.full_name || "Wasit"}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Nominal</dt><dd className="text-right font-semibold">{formatCurrency(receiptHonor.amount)}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Referensi</dt><dd className="text-right font-medium">{receiptHonor.payment_reference || "-"}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Tanggal transfer</dt><dd className="text-right font-medium">{(receiptHonor as Honor & { transfer_date?: string | null }).transfer_date ? format(new Date(`${(receiptHonor as Honor & { transfer_date?: string | null }).transfer_date}T00:00:00`), "dd MMMM yyyy", { locale: id }) : "-"}</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Waktu pencatatan</dt><dd className="text-right font-medium">{receiptHonor.disbursed_at ? format(new Date(receiptHonor.disbursed_at), "dd MMMM yyyy, HH:mm", { locale: id }) : "-"}</dd></div>
+              </dl>
+              <p className="border-t pt-3 text-xs font-semibold">Status pembayaran: DISBURSED</p>
+              <Button className="w-full print:hidden" variant="outline" onClick={() => window.print()}>
+                <Printer className="mr-2 h-4 w-4" /> Cetak / Simpan E-Receipt
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Submit Confirmation Drawer (Mobile-optimized) */}
       <Drawer open={showSubmitDrawer} onOpenChange={setShowSubmitDrawer}>

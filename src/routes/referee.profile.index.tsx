@@ -36,11 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import {
   Dialog,
@@ -56,11 +52,20 @@ import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { CalendarIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useProfile, useUpdateProfile, uploadProfileImage } from "@/hooks/useProfile";
+import {
+  useProfile,
+  useOwnBankAccount,
+  useUpdateProfile,
+  useUpdateBankAccount,
+  uploadProfileImage,
+} from "@/hooks/useProfile";
 import { toast } from "sonner";
 import { NotificationPreferences } from "@/components/notifications/NotificationPreferences";
 import { useRefereeContact, useUpsertRefereeContact } from "@/hooks/useRefereeContact";
 import { normalizeRefereeContactNumber } from "@/lib/refereeContact";
+import { RefereePerformanceCard } from "@/components/referee/RefereePerformanceCard";
+import { RefereeLogbook } from "@/components/referee/RefereeLogbook";
+import { BankAccountForm } from "@/components/profile/BankAccountForm";
 
 // AFK options
 const afkOptions = [
@@ -98,7 +103,12 @@ function RefereeProfile() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, signOut, role } = useAuth();
-  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile } = useProfile();
+  const {
+    data: profile,
+    isLoading: profileLoading,
+    isError: profileError,
+    refetch: refetchProfile,
+  } = useProfile();
   const updateProfile = useUpdateProfile();
   const { data: refereeContact } = useRefereeContact();
   const upsertRefereeContact = useUpsertRefereeContact();
@@ -161,7 +171,7 @@ function RefereeProfile() {
     field: "profilePhoto" | "licensePhoto" | "ktpPhoto",
     fileField: "profilePhotoFile" | "licensePhotoFile" | "ktpPhotoFile",
     value: string | undefined,
-    file?: File
+    file?: File,
   ) => {
     setEditData((prev) => ({
       ...prev,
@@ -190,9 +200,9 @@ function RefereeProfile() {
 
   const handleSaveEdit = async () => {
     if (!user) return;
-    
+
     setIsLoading(true);
-    
+
     try {
       let profilePhotoUrl = editData.profilePhoto;
       let licensePhotoUrl = editData.licensePhoto;
@@ -204,7 +214,7 @@ function RefereeProfile() {
           user.id,
           editData.profilePhotoFile,
           "avatars",
-          "profile"
+          "profile",
         );
       }
 
@@ -213,17 +223,12 @@ function RefereeProfile() {
           user.id,
           editData.licensePhotoFile,
           "documents",
-          "license"
+          "license",
         );
       }
 
       if (editData.ktpPhotoFile) {
-        ktpPhotoUrl = await uploadProfileImage(
-          user.id,
-          editData.ktpPhotoFile,
-          "documents",
-          "ktp"
-        );
+        ktpPhotoUrl = await uploadProfileImage(user.id, editData.ktpPhotoFile, "documents", "ktp");
       }
 
       await updateProfile.mutateAsync({
@@ -284,7 +289,7 @@ function RefereeProfile() {
     panitia: "Panitia",
     wasit: "Wasit",
   };
-  const displayRole = role ? roleLabels[role] ?? role : "Pengguna AFP Sulsel";
+  const displayRole = role ? (roleLabels[role] ?? role) : "Pengguna AFP Sulsel";
   const initials = (profileData.fullName || user?.email || "AF")
     .split(/\s+/)
     .map((part) => part[0])
@@ -316,7 +321,9 @@ function RefereeProfile() {
             </div>
             <div>
               <h1 className="text-lg font-semibold">Profil tidak dapat dimuat</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Terjadi masalah saat mengambil data profil.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Terjadi masalah saat mengambil data profil.
+              </p>
             </div>
             <Button onClick={() => void refetchProfile()} className="min-h-11">
               <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -334,66 +341,86 @@ function RefereeProfile() {
         <div className="mx-auto max-w-5xl">
           <div className="mb-8 flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/70">AFP Sulsel Referee</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/70">
+                AFP Sulsel Referee
+              </p>
               <h1 className="mt-1 text-xl font-bold text-primary-foreground">Profil Saya</h1>
             </div>
-          {!isEditing ? (
-            <Button
-              variant="ghost"
-              className="min-h-11 text-primary-foreground hover:bg-primary-foreground/10"
-              onClick={handleStartEdit}
-            >
-              <Edit3 className="w-4 h-4 mr-1" />
-              Edit Profil
-            </Button>
-          ) : (
-            <div className="flex gap-2">
+            {!isEditing ? (
               <Button
-                variant="outline"
-                className="min-h-11 border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
-                onClick={handleCancelEdit}
+                variant="ghost"
+                className="min-h-11 text-primary-foreground hover:bg-primary-foreground/10"
+                onClick={handleStartEdit}
               >
-                <X className="mr-1 h-4 w-4" />
-                Batal
+                <Edit3 className="w-4 h-4 mr-1" />
+                Edit Profil
               </Button>
-              <Button
-                className="min-h-11 bg-primary-foreground text-primary hover:bg-primary-foreground/90"
-                onClick={handleSaveEdit}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <><Loader2 className="mr-1 h-4 w-4 animate-spin" />Menyimpan…</>
-                ) : (
-                  <><Check className="mr-1 h-4 w-4" />Simpan</>
-                )}
-              </Button>
-            </div>
-          )}
+            ) : (
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="min-h-11 border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
+                  onClick={handleCancelEdit}
+                >
+                  <X className="mr-1 h-4 w-4" />
+                  Batal
+                </Button>
+                <Button
+                  className="min-h-11 bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+                  onClick={handleSaveEdit}
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                      Menyimpan…
+                    </>
+                  ) : (
+                    <>
+                      <Check className="mr-1 h-4 w-4" />
+                      Simpan
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col items-center text-center">
-          {isEditing ? (
-            <ImageUpload
-              variant="avatar"
-              value={editData.profilePhoto || undefined}
-              onChange={(val, file) => handleImageChange("profilePhoto", "profilePhotoFile", val, file)}
-            />
+            {isEditing ? (
+              <ImageUpload
+                variant="avatar"
+                value={editData.profilePhoto || undefined}
+                onChange={(val, file) =>
+                  handleImageChange("profilePhoto", "profilePhotoFile", val, file)
+                }
+              />
             ) : (
               <Avatar className="h-28 w-28 border-4 border-primary-foreground/30 shadow-xl">
-                <AvatarImage src={profileData.profilePhoto || undefined} alt={`Foto ${profileData.fullName || "profil"}`} />
-                <AvatarFallback className="bg-primary-foreground/20 text-2xl font-semibold text-primary-foreground">{initials}</AvatarFallback>
+                <AvatarImage
+                  src={profileData.profilePhoto || undefined}
+                  alt={`Foto ${profileData.fullName || "profil"}`}
+                />
+                <AvatarFallback className="bg-primary-foreground/20 text-2xl font-semibold text-primary-foreground">
+                  {initials}
+                </AvatarFallback>
               </Avatar>
             )}
 
             {!isEditing && (
               <>
-                <h2 className="mt-4 text-2xl font-bold text-primary-foreground">{profileData.fullName || "Nama belum diisi"}</h2>
+                <h2 className="mt-4 text-2xl font-bold text-primary-foreground">
+                  {profileData.fullName || "Nama belum diisi"}
+                </h2>
                 <p className="mt-1 text-sm text-primary-foreground/75">{displayRole}</p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <StatusBadge status={profile?.is_profile_complete ? "success" : "warning"}>
                     {profile?.is_profile_complete ? "Profil lengkap" : "Profil perlu dilengkapi"}
                   </StatusBadge>
-                  <Badge variant="secondary" className="bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/20">
+                  <Badge
+                    variant="secondary"
+                    className="bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/20"
+                  >
                     {getLicenseLabel(profileData.licenseLevel) || "Lisensi belum diatur"}
                   </Badge>
                 </div>
@@ -409,32 +436,50 @@ function RefereeProfile() {
           {isEditing ? (
             <div className="space-y-6 p-5 sm:p-7">
               <div className="border-b pb-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Pengaturan profile</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  Pengaturan profile
+                </p>
                 <h2 className="mt-1 text-xl font-semibold">Perbarui informasi Anda</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Simpan perubahan setelah semua data yang diperlukan sudah sesuai.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Simpan perubahan setelah semua data yang diperlukan sudah sesuai.
+                </p>
               </div>
 
               <div className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Email akun</p>
-                  <p className="mt-1 truncate text-sm font-medium">{user?.email || "Email belum tersedia"}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Dikelola oleh akun dan tidak dapat diubah di sini.</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Email akun
+                  </p>
+                  <p className="mt-1 truncate text-sm font-medium">
+                    {user?.email || "Email belum tersedia"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Dikelola oleh akun dan tidak dapat diubah di sini.
+                  </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Role</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Role
+                  </p>
                   <p className="mt-1 text-sm font-medium">{displayRole}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Role dikelola oleh administrator.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Role dikelola oleh administrator.
+                  </p>
                 </div>
               </div>
 
               <div>
                 <h3 className="text-sm font-semibold">Data pribadi</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Informasi dasar yang tampil di profil Anda.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Informasi dasar yang tampil di profil Anda.
+                </p>
               </div>
 
               {/* Full Name */}
               <div className="space-y-2">
-                <Label htmlFor="profile-full-name" className="text-sm font-medium">Nama Lengkap</Label>
+                <Label htmlFor="profile-full-name" className="text-sm font-medium">
+                  Nama Lengkap
+                </Label>
                 <Input
                   id="profile-full-name"
                   value={editData.fullName}
@@ -472,14 +517,15 @@ function RefereeProfile() {
               {/* AFK */}
               <div className="border-t pt-5">
                 <h3 className="text-sm font-semibold">Wilayah dan pekerjaan</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Data organisasi yang melekat pada profil Anda.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Data organisasi yang melekat pada profil Anda.
+                </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="profile-afk" className="text-sm font-medium">Asal AFK</Label>
-                <Select
-                  value={editData.afk}
-                  onValueChange={(val) => updateEditData("afk", val)}
-                >
+                <Label htmlFor="profile-afk" className="text-sm font-medium">
+                  Asal AFK
+                </Label>
+                <Select value={editData.afk} onValueChange={(val) => updateEditData("afk", val)}>
                   <SelectTrigger className="h-11">
                     <SelectValue />
                   </SelectTrigger>
@@ -495,7 +541,9 @@ function RefereeProfile() {
 
               {/* Occupation */}
               <div className="space-y-2">
-                <Label htmlFor="profile-occupation" className="text-sm font-medium">Pekerjaan</Label>
+                <Label htmlFor="profile-occupation" className="text-sm font-medium">
+                  Pekerjaan
+                </Label>
                 <Input
                   id="profile-occupation"
                   value={editData.occupation}
@@ -507,7 +555,9 @@ function RefereeProfile() {
               {/* License Level */}
               <div className="border-t pt-5">
                 <h3 className="text-sm font-semibold">Lisensi dan dokumen</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Pilih level lisensi dan kelola dokumen yang sudah tersedia.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Pilih level lisensi dan kelola dokumen yang sudah tersedia.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Level Lisensi</Label>
@@ -523,7 +573,7 @@ function RefereeProfile() {
                         "flex items-center space-x-3 rounded-lg border p-3 cursor-pointer",
                         editData.licenseLevel === option.value
                           ? "border-primary bg-primary/5"
-                          : "border-border"
+                          : "border-border",
                       )}
                       onClick={() => updateEditData("licenseLevel", option.value)}
                     >
@@ -540,7 +590,9 @@ function RefereeProfile() {
               <ImageUpload
                 label="Foto Lisensi"
                 value={editData.licensePhoto || undefined}
-                onChange={(val, file) => handleImageChange("licensePhoto", "licensePhotoFile", val, file)}
+                onChange={(val, file) =>
+                  handleImageChange("licensePhoto", "licensePhotoFile", val, file)
+                }
               />
 
               {/* KTP Photo */}
@@ -555,62 +607,66 @@ function RefereeProfile() {
               {/* Info Section */}
               <div className="p-5 sm:p-7">
                 <div className="mb-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Informasi profile</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    Informasi profile
+                  </p>
                   <h2 className="mt-1 text-xl font-semibold">Data utama</h2>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex items-center gap-4 p-4">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Calendar className="w-5 h-5 text-primary" />
+                  <div className="flex items-center gap-4 p-4">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Calendar className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs text-muted-foreground">Tanggal Lahir</p>
+                      <p className="text-sm font-medium">
+                        {profileData.birthDate
+                          ? format(profileData.birthDate, "dd MMMM yyyy", { locale: id })
+                          : "-"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Tanggal Lahir</p>
-                    <p className="text-sm font-medium">
-                      {profileData.birthDate
-                        ? format(profileData.birthDate, "dd MMMM yyyy", { locale: id })
-                        : "-"}
-                    </p>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-4 p-4">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <MapPin className="w-5 h-5 text-primary" />
+                  <div className="flex items-center gap-4 p-4">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <MapPin className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs text-muted-foreground">Asal AFK</p>
+                      <p className="text-sm font-medium">{getAfkLabel(profileData.afk) || "-"}</p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Asal AFK</p>
-                    <p className="text-sm font-medium">{getAfkLabel(profileData.afk) || "-"}</p>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-4 p-4">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Briefcase className="w-5 h-5 text-primary" />
+                  <div className="flex items-center gap-4 p-4">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Briefcase className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs text-muted-foreground">Pekerjaan</p>
+                      <p className="text-sm font-medium">{profileData.occupation || "-"}</p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Pekerjaan</p>
-                    <p className="text-sm font-medium">{profileData.occupation || "-"}</p>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-4 p-4">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Award className="w-5 h-5 text-primary" />
+                  <div className="flex items-center gap-4 p-4">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Award className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs text-muted-foreground">Level Lisensi</p>
+                      <p className="text-sm font-medium">
+                        {getLicenseLabel(profileData.licenseLevel) || "-"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-xs text-muted-foreground">Level Lisensi</p>
-                    <p className="text-sm font-medium">
-                      {getLicenseLabel(profileData.licenseLevel) || "-"}
-                    </p>
-                  </div>
-                </div>
                 </div>
               </div>
 
               {/* Documents Section */}
               <div className="border-t bg-muted/30 p-5 sm:p-7">
                 <h3 className="text-lg font-semibold">Dokumen</h3>
-                <p className="mt-1 mb-4 text-sm text-muted-foreground">Akses dokumen profil dan kartu identitas yang tersimpan.</p>
+                <p className="mt-1 mb-4 text-sm text-muted-foreground">
+                  Akses dokumen profil dan kartu identitas yang tersimpan.
+                </p>
                 <div className="space-y-2">
                   <Link to="/referee/id-card">
                     <button className="w-full flex items-center gap-3 p-3 bg-background rounded-lg border border-border hover:bg-muted/50 transition-colors">
@@ -644,21 +700,35 @@ function RefereeProfile() {
               <div className="border-t border-border p-5 sm:p-7">
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold">Informasi kontak</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Email akun bersifat read-only. Nomor WhatsApp dikelola melalui mekanisme kontak yang tersedia.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Email akun bersifat read-only. Nomor WhatsApp dikelola melalui mekanisme kontak
+                    yang tersedia.
+                  </p>
                 </div>
                 <div className="mb-5 rounded-lg border bg-muted/20 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Email terdaftar</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Email terdaftar
+                  </p>
                   {user?.email ? (
-                    <a href={`mailto:${user.email}`} className="mt-1 block truncate text-sm font-medium text-primary underline-offset-4 hover:underline">{user.email}</a>
+                    <a
+                      href={`mailto:${user.email}`}
+                      className="mt-1 block truncate text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      {user.email}
+                    </a>
                   ) : (
                     <p className="mt-1 text-sm text-muted-foreground">Email belum tersedia.</p>
                   )}
-                  <p className="mt-1 text-xs text-muted-foreground">Dikelola oleh akun dan tidak diubah dari halaman ini.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Dikelola oleh akun dan tidak diubah dari halaman ini.
+                  </p>
                 </div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div>
                     <h4 className="text-sm font-semibold">Nomor WhatsApp</h4>
-                    <p className="text-xs text-muted-foreground">Digunakan untuk menerima notifikasi penugasan wasit melalui WhatsApp.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Digunakan untuk menerima notifikasi penugasan wasit melalui WhatsApp.
+                    </p>
                   </div>
                 </div>
                 <div className="space-y-3">
@@ -687,6 +757,8 @@ function RefereeProfile() {
               </div>
 
               {/* Notification Preferences Section */}
+              {role === "wasit" && <BankAccountForm />}
+
               <div className="p-4">
                 <NotificationPreferences />
               </div>
@@ -707,11 +779,17 @@ function RefereeProfile() {
         </div>
       </div>
 
+      {role === "wasit" && user?.id && (
+        <div className="mx-auto mt-6 max-w-5xl space-y-4 px-4 sm:px-6">
+          <RefereeLogbook refereeId={user.id} refereeName={profileData.fullName} />
+          <section aria-label="Kartu rapor kinerja">
+            <RefereePerformanceCard refereeId={user.id} />
+          </section>
+        </div>
+      )}
+
       {/* Document Preview Dialog */}
-      <Dialog
-        open={showDocumentDialog !== null}
-        onOpenChange={() => setShowDocumentDialog(null)}
-      >
+      <Dialog open={showDocumentDialog !== null} onOpenChange={() => setShowDocumentDialog(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>
@@ -742,18 +820,10 @@ function RefereeProfile() {
             Apakah Anda yakin ingin keluar dari akun ini?
           </p>
           <DialogFooter className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setShowLogoutDialog(false)}
-              className="flex-1"
-            >
+            <Button variant="outline" onClick={() => setShowLogoutDialog(false)} className="flex-1">
               Batal
             </Button>
-            <Button
-              variant="destructive"
-              onClick={handleLogout}
-              className="flex-1"
-            >
+            <Button variant="destructive" onClick={handleLogout} className="flex-1">
               Keluar
             </Button>
           </DialogFooter>
@@ -770,9 +840,7 @@ function RefereeProfile() {
                 key={item.path}
                 to={item.path}
                 className={`flex flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
+                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <item.icon className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : ""}`} />
@@ -791,9 +859,17 @@ export const Route = createFileRoute("/referee/profile/")({
   head: () => ({
     meta: [
       { title: "Profil Saya \u2014 AFP Sulsel" },
-      { name: "description", content: "Profil Saya \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      {
+        name: "description",
+        content:
+          "Profil Saya \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan.",
+      },
       { property: "og:title", content: "Profil Saya \u2014 AFP Sulsel" },
-      { property: "og:description", content: "Profil Saya \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      {
+        property: "og:description",
+        content:
+          "Profil Saya \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan.",
+      },
     ],
   }),
   component: () => (

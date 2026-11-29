@@ -1,7 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
-import { Plus, Search, Filter, Star, ClipboardCheck, TrendingUp, TrendingDown, Calendar, MapPin } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Filter,
+  Star,
+  ClipboardCheck,
+  TrendingUp,
+  TrendingDown,
+  Calendar,
+  MapPin,
+} from "lucide-react";
 import { useNavigate } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -16,9 +26,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useEvaluations, useEvaluationCriteria } from "@/hooks/useEvaluations";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
+import { useAuth } from "@/contexts/AuthContext";
 
 function Evaluations() {
   const navigate = useNavigate();
+  const { role } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("pending");
 
@@ -26,22 +38,31 @@ function Evaluations() {
   const { data: completedEvaluations, isLoading: loadingCompleted } = useEvaluations("submitted");
   const { data: criteria } = useEvaluationCriteria();
 
-  const filteredPending = pendingEvaluations?.filter((e) =>
-    e.referee?.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    e.event?.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
+  const filteredPending =
+    pendingEvaluations?.filter(
+      (e) =>
+        e.referee?.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        e.event?.name?.toLowerCase().includes(searchQuery.toLowerCase()),
+    ) || [];
 
-  const filteredCompleted = completedEvaluations?.filter((e) =>
-    e.referee?.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    e.event?.name?.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
+  const filteredCompleted =
+    completedEvaluations?.filter(
+      (e) =>
+        e.referee?.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        e.event?.name?.toLowerCase().includes(searchQuery.toLowerCase()),
+    ) || [];
 
   const avgScore = completedEvaluations?.length
-    ? completedEvaluations.reduce((acc, e) => acc + (e.total_score || 0), 0) / completedEvaluations.length
+    ? completedEvaluations.reduce((acc, e) => acc + (e.total_score || 0), 0) /
+      completedEvaluations.length
     : 0;
 
   const getInitials = (name: string) =>
-    name?.split(" ").map((n) => n[0]).join("").toUpperCase() || "?";
+    name
+      ?.split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase() || "?";
 
   const getScoreColor = (score: number) => {
     if (score >= 90) return "text-success";
@@ -53,6 +74,16 @@ function Evaluations() {
   return (
     <AppLayout title="Evaluasi">
       <div className="p-4 space-y-4 animate-fade-in">
+        {role && ["evaluator", "admin_provinsi", "admin_kab_kota"].includes(role) && (
+          <Button
+            variant="outline"
+            className="w-full justify-start"
+            onClick={() => navigate("/referee-assessments/new")}
+          >
+            <ClipboardCheck className="mr-2 h-4 w-4" />
+            Evaluasi teknis per pertandingan
+          </Button>
+        )}
         {/* Stats Summary */}
         <div className="grid grid-cols-2 gap-3">
           <Card>
@@ -174,7 +205,9 @@ function Evaluations() {
                           {item.event?.start_date && (
                             <span className="flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
-                              {format(new Date(item.event.start_date), "d MMM yyyy", { locale: localeId })}
+                              {format(new Date(item.event.start_date), "d MMM yyyy", {
+                                locale: localeId,
+                              })}
                             </span>
                           )}
                           {item.event?.location && (
@@ -243,7 +276,9 @@ function Evaluations() {
                           </div>
                           <div className="flex items-center gap-1">
                             <TrendingUp className="h-4 w-4 text-success" />
-                            <span className={`text-lg font-bold ${getScoreColor(item.total_score || 0)}`}>
+                            <span
+                              className={`text-lg font-bold ${getScoreColor(item.total_score || 0)}`}
+                            >
                               {item.total_score?.toFixed(1)}
                             </span>
                           </div>
@@ -252,12 +287,17 @@ function Evaluations() {
                           {item.event?.start_date && (
                             <span className="flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
-                              {format(new Date(item.event.start_date), "d MMM yyyy", { locale: localeId })}
+                              {format(new Date(item.event.start_date), "d MMM yyyy", {
+                                locale: localeId,
+                              })}
                             </span>
                           )}
                           {item.submitted_at && (
                             <span>
-                              Disubmit: {format(new Date(item.submitted_at), "d MMM yyyy", { locale: localeId })}
+                              Disubmit:{" "}
+                              {format(new Date(item.submitted_at), "d MMM yyyy", {
+                                locale: localeId,
+                              })}
                             </span>
                           )}
                         </div>
@@ -289,13 +329,24 @@ export const Route = createFileRoute("/evaluations/")({
   head: () => ({
     meta: [
       { title: "Evaluasi \u2014 AFP Sulsel" },
-      { name: "description", content: "Evaluasi \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      {
+        name: "description",
+        content:
+          "Evaluasi \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan.",
+      },
       { property: "og:title", content: "Evaluasi \u2014 AFP Sulsel" },
-      { property: "og:description", content: "Evaluasi \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      {
+        property: "og:description",
+        content:
+          "Evaluasi \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan.",
+      },
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "evaluator"]} requireProfileComplete>
+    <ProtectedRoute
+      requireRole={["admin_provinsi", "admin_kab_kota", "evaluator"]}
+      requireProfileComplete
+    >
       <Evaluations />
     </ProtectedRoute>
   ),

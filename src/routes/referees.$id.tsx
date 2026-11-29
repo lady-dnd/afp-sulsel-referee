@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
@@ -24,6 +23,7 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { toast } from "sonner";
 import { formatLicenseLevel, isLicenseExpiringSoon, isLicenseExpired, getDaysUntilExpiry } from "@/lib/formatters";
+import { RefereeLogbook } from "@/components/referee/RefereeLogbook";
 
 function RefereeDetail() {
   const { id: refereeId } = useParams();
@@ -36,8 +36,8 @@ function RefereeDetail() {
   const toggleStatus = useToggleRefereeStatus();
 
   // Signed URLs for private documents
-  const { data: licenseSignedUrl } = useSignedUrl(referee?.license_photo_url);
-  const { data: ktpSignedUrl } = useSignedUrl(referee?.ktp_photo_url);
+  const { data: licenseSignedUrl } = useSignedUrl(referee?.license_photo_url ?? null);
+  const { data: ktpSignedUrl } = useSignedUrl(referee?.ktp_photo_url ?? null);
 
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showPreviewDialog, setShowPreviewDialog] = useState(false);
@@ -232,7 +232,9 @@ function RefereeDetail() {
               )}
               <div className="flex items-center gap-3 text-sm">
                 <User className="h-4 w-4 text-muted-foreground" />
-                <span>Bergabung: {format(new Date(referee.created_at), "d MMMM yyyy", { locale: id })}</span>
+                <span>
+                  Bergabung: {referee.created_at ? format(new Date(referee.created_at), "d MMMM yyyy", { locale: id }) : "-"}
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -260,9 +262,10 @@ function RefereeDetail() {
 
         {/* Tabs */}
         <Tabs defaultValue="info" className="px-4 pb-8">
-          <TabsList className="w-full grid grid-cols-2">
+          <TabsList className="w-full grid grid-cols-3">
             <TabsTrigger value="info">Informasi</TabsTrigger>
             <TabsTrigger value="documents">Dokumen</TabsTrigger>
+            <TabsTrigger value="logbook">Logbook</TabsTrigger>
           </TabsList>
 
           <TabsContent value="info" className="mt-4 space-y-3">
@@ -369,6 +372,14 @@ function RefereeDetail() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="logbook" className="mt-4">
+            <RefereeLogbook
+              refereeId={referee.id}
+              refereeName={referee.full_name}
+              regionId={referee.kabupaten_kota_id}
+            />
           </TabsContent>
         </Tabs>
       </div>

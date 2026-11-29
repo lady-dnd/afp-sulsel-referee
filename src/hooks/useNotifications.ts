@@ -119,10 +119,7 @@ export const useMarkAllAsRead = () => {
 // Checks user preferences before creating notification
 export const createNotification = async (input: CreateNotificationInput) => {
   // Check if notification type is enabled for user
-  const isEnabled = await checkNotificationEnabled(
-    input.userId,
-    input.type as NotificationType
-  );
+  const isEnabled = await checkNotificationEnabled(input.userId, input.type as NotificationType);
 
   if (!isEnabled) {
     console.log(`Notification type "${input.type}" is disabled for user ${input.userId}`);
@@ -148,16 +145,13 @@ export const createNotification = async (input: CreateNotificationInput) => {
 // Checks each user's preferences before creating notification
 export const createNotifications = async (
   userIds: string[],
-  notification: Omit<CreateNotificationInput, "userId">
+  notification: Omit<CreateNotificationInput, "userId">,
 ) => {
   // Filter users who have this notification type enabled
   const enabledUsers: string[] = [];
-  
+
   for (const userId of userIds) {
-    const isEnabled = await checkNotificationEnabled(
-      userId,
-      notification.type as NotificationType
-    );
+    const isEnabled = await checkNotificationEnabled(userId, notification.type as NotificationType);
     if (isEnabled) {
       enabledUsers.push(userId);
     }
@@ -188,7 +182,7 @@ export const createNotifications = async (
 // Get entity URL for navigation
 export const getEntityUrl = (type: string, entityId: string | null): string => {
   if (!entityId) return "/notifications";
-  
+
   switch (type) {
     case "honor":
       return "/referee/honor";
@@ -206,6 +200,8 @@ export const getEntityUrl = (type: string, entityId: string | null): string => {
       return "/organization";
     case "event":
       return `/events/${entityId}`;
+    case "license":
+      return "/referee/profile";
     default:
       return "/notifications";
   }

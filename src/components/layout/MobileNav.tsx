@@ -1,30 +1,44 @@
 import { useState } from "react";
-import { Home, Calendar, Users, ClipboardCheck, MoreHorizontal, Building2, UserCog, UserCheck, Database, BookOpen, MessageSquare, IdCard, FileCheck, FileText, PlusCircle, CalendarDays } from "lucide-react";
+import {
+  Home,
+  Calendar,
+  Users,
+  ClipboardCheck,
+  MoreHorizontal,
+  Building2,
+  UserCog,
+  UserCheck,
+  Database,
+  BookOpen,
+  MessageSquare,
+  IdCard,
+  FileCheck,
+  FileText,
+  PlusCircle,
+  CalendarDays,
+  TrendingUp,
+} from "lucide-react";
 import { NavLink, useNavigate, useLocation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePendingCount } from "@/hooks/useRegistrations";
 import { usePendingEventsCount } from "@/hooks/useEvents";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export const MobileNav = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdminProvinsi, isAdmin, kabupatenKotaId, role } = useAuth();
   const { data: pendingUserCount } = usePendingCount();
-  const { data: pendingEventCount } = usePendingEventsCount(isAdminProvinsi() ? undefined : kabupatenKotaId || undefined);
+  const { data: pendingEventCount } = usePendingEventsCount(
+    isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
-  
+
   // Total pending for badge on "More" button
   const totalPendingCount = (pendingUserCount || 0) + (pendingEventCount || 0);
   const isPanitia = role === "panitia" && !isAdmin();
-  
+
   // Main nav items (max 5)
   const mainNavItems = isPanitia
     ? [
@@ -41,24 +55,46 @@ export const MobileNav = () => {
 
   // Additional items for "More" menu
   const moreNavItems = [
-    ...(isAdminProvinsi() ? [
-      { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
-      { icon: ClipboardCheck, label: "Event Assignment", path: "/administration/event-assignments" },
-      { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
-      { icon: Building2, label: "Organisasi", path: "/organization" },
-      { icon: UserCog, label: "Manajemen User", path: "/users" },
-      { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
-      { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
-      { icon: Database, label: "Export Database", path: "/export" },
-      { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
-    ] : [
-      ...(role === "admin_kab_kota" ? [
-        { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
-      ] : []),
-    ]),
-    ...(isAdmin() ? [
-      { icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" },
-    ] : []),
+    ...(isAdminProvinsi()
+      ? [
+          {
+            icon: FileCheck,
+            label: "Event Approval",
+            path: "/approvals",
+            badge: pendingEventCount,
+          },
+          {
+            icon: ClipboardCheck,
+            label: "Event Assignment",
+            path: "/administration/event-assignments",
+          },
+          {
+            icon: UserCheck,
+            label: "User Approval",
+            path: "/user-approvals",
+            badge: pendingUserCount,
+          },
+          { icon: Building2, label: "Organisasi", path: "/organization" },
+          { icon: UserCog, label: "Manajemen User", path: "/users" },
+          { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
+          { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
+          { icon: Database, label: "Export Database", path: "/export" },
+          { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
+          { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
+        ]
+      : [
+          ...(role === "admin_kab_kota"
+            ? [
+                {
+                  icon: FileCheck,
+                  label: "Event Approval",
+                  path: "/approvals",
+                  badge: pendingEventCount,
+                },
+              ]
+            : []),
+        ]),
+    ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
   ];
 
   const hasMoreItems = moreNavItems.length > 0;
@@ -81,24 +117,19 @@ export const MobileNav = () => {
                 "flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all min-w-[60px] min-h-[44px] relative",
                 isActive
                   ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground active:bg-muted"
+                  : "text-muted-foreground hover:text-foreground active:bg-muted",
               )}
             >
-              {isActive && (
-                <span className="absolute top-0.5 w-8 h-1 rounded-full bg-primary" />
-              )}
+              {isActive && <span className="absolute top-0.5 w-8 h-1 rounded-full bg-primary" />}
               <div
                 className={cn(
                   "flex items-center justify-center w-10 h-10 rounded-xl transition-all",
-                  isActive && "bg-primary/10"
+                  isActive && "bg-primary/10",
                 )}
               >
                 <item.icon className={cn("h-5 w-5", isActive && "stroke-[2.5]")} />
               </div>
-              <span className={cn(
-                "text-[10px] font-medium",
-                isActive && "font-semibold"
-              )}>
+              <span className={cn("text-[10px] font-medium", isActive && "font-semibold")}>
                 {item.label}
               </span>
             </NavLink>
@@ -111,7 +142,7 @@ export const MobileNav = () => {
               <button
                 className={cn(
                   "flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all min-w-[60px] min-h-[44px] relative",
-                  "text-muted-foreground hover:text-foreground active:bg-muted"
+                  "text-muted-foreground hover:text-foreground active:bg-muted",
                 )}
               >
                 <div className="relative flex items-center justify-center w-10 h-10 rounded-xl">
@@ -136,7 +167,7 @@ export const MobileNav = () => {
                     onClick={() => handleMoreItemClick(item.path)}
                     className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-muted active:bg-muted transition-all min-h-[80px] relative"
                   >
-                    {'badge' in item && item.badge && item.badge > 0 && (
+                    {"badge" in item && item.badge && item.badge > 0 && (
                       <span className="absolute top-1 right-1 h-5 min-w-[20px] px-1.5 bg-destructive text-destructive-foreground text-[10px] rounded-full flex items-center justify-center font-semibold">
                         {item.badge}
                       </span>
@@ -144,7 +175,9 @@ export const MobileNav = () => {
                     <div className="icon-circle-sm bg-primary/10">
                       <item.icon className="h-5 w-5 text-primary" />
                     </div>
-                    <span className="text-xs font-medium text-center leading-tight">{item.label}</span>
+                    <span className="text-xs font-medium text-center leading-tight">
+                      {item.label}
+                    </span>
                   </button>
                 ))}
               </div>

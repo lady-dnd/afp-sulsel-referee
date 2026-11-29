@@ -4,8 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { createNotification } from "@/hooks/useNotifications";
+import { invokeServerTask } from "@/lib/server-tasks";
+import { calculateHonorTotal, isValidHonorTransition } from "@/lib/honorWorkflow";
 
-export type HonorStatus = "draft" | "submitted" | "verified" | "rejected";
+export type HonorStatus = "draft" | "submitted" | "verified" | "rejected" | "disbursed";
 
 export interface Honor {
   id: string;
@@ -16,6 +18,10 @@ export interface Honor {
   status: HonorStatus;
   verified_by: string | null;
   verified_at: string | null;
+  disbursed_at: string | null;
+  disbursed_by: string | null;
+  transfer_proof_url: string | null;
+  payment_reference: string | null;
   created_at: string;
   updated_at: string;
   events?: {
@@ -28,6 +34,9 @@ export interface Honor {
   referee?: {
     id: string;
     full_name: string;
+    bank_name: string | null;
+    bank_account_number: string | null;
+    bank_account_holder: string | null;
   } | null;
   verifier?: {
     id: string;
@@ -81,10 +90,33 @@ export function useHonors(filters?: { status?: HonorStatus; refereeId?: string }
       if (error) throw error;
       
       // Map the joined data to match interface
-      return (data || []).map(honor => ({
+      const honors = (data || []).map(honor => ({
         ...honor,
         referee: (honor as any).referee || null,
       })) as Honor[];
+
+      if (!isAdmin() || honors.length === 0) return honors;
+
+      const { data: bankDetails, error: bankDetailsError } = await invokeServerTask<{
+        accounts: Record<string, {
+          bank_name: string | null;
+          bank_account_number: string | null;
+          bank_account_holder: string | null;
+        }>;
+      }>("get-honor-bank-details", { body: { honor_ids: honors.map((honor) => honor.id) } });
+      if (bankDetailsError) throw bankDetailsError;
+
+      return honors.map((honor) => ({
+        ...honor,
+        referee: honor.referee ? {
+          ...honor.referee,
+          ...(bankDetails?.accounts[honor.id] ?? {
+            bank_name: null,
+            bank_account_number: null,
+            bank_account_holder: null,
+          }),
+        } : null,
+      }));
     },
     enabled: !!user,
   });
@@ -119,9 +151,9 @@ export function useHonorStatistics(refereeId?: string) {
 
       const stats = (data || []).reduce(
         (acc, honor) => {
-          if (honor.status === "verified") {
+          if (honor.status === "verified" || honor.status === "disbursed") {
             acc.total_verified += 1;
-            acc.total_earned += honor.amount;
+            acc.total_earned = calculateHonorTotal([{ amount: acc.total_earned }, { amount: honor.amount }]);
           } else if (honor.status === "submitted" || honor.status === "draft") {
             acc.total_pending += 1;
             acc.pending_amount += honor.amount;
@@ -270,6 +302,7 @@ export function useSubmitHonor() {
 
   return useMutation({
     mutationFn: async ({ id }: { id: string }) => {
+      if (!isValidHonorTransition("draft", "submitted")) throw new Error("Transisi honor tidak valid");
       const { data, error } = await supabase
         .from("honors")
         .update({ status: "submitted" })
@@ -299,6 +332,7 @@ export function useVerifyHonor() {
   return useMutation({
     mutationFn: async ({ id, status, notes }: { id: string; status: "verified" | "rejected"; notes?: string }) => {
       if (!user) throw new Error("User not authenticated");
+      if (!isValidHonorTransition("submitted", status)) throw new Error("Transisi honor tidak valid");
 
       const updates: Record<string, unknown> = {
         status,
@@ -347,6 +381,43 @@ export function useVerifyHonor() {
   });
 }
 
+export function useDisburseHonor() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: { honorId: string; paymentReference: string; transferProofUrl: string }) => {
+      const { data, error } = await invokeServerTask<{
+        honor_id: string;
+        whatsapp_status: "sent" | "skipped" | "failed";
+        notification_created: boolean;
+      }>("disburse-honor", {
+        body: {
+          honor_id: input.honorId,
+          payment_reference: input.paymentReference,
+          transfer_proof_url: input.transferProofUrl,
+        },
+      });
+
+      if (error) throw error;
+      if (!data) throw new Error("Server tidak mengembalikan hasil pencairan");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["honors"] });
+      queryClient.invalidateQueries({ queryKey: ["honor-statistics"] });
+      toast.success("Pencairan honor berhasil dicatat");
+      if (data.whatsapp_status !== "sent") {
+        toast.warning(data.whatsapp_status === "skipped"
+          ? "Nomor WhatsApp wasit belum tersedia; pemberitahuan WA tidak dikirim."
+          : "Pencairan tercatat, tetapi pengiriman WhatsApp gagal.");
+      }
+    },
+    onError: (error: Error) => {
+      toast.error("Gagal memproses pencairan: " + error.message);
+    },
+  });
+}
+
 // Delete draft honor (by referee)
 export function useDeleteHonor() {
   const queryClient = useQueryClient();
@@ -390,6 +461,8 @@ export function getHonorStatusDisplay(status: HonorStatus) {
       return { label: "Diajukan", variant: "warning" as const, color: "text-yellow-600" };
     case "verified":
       return { label: "Diverifikasi", variant: "success" as const, color: "text-green-600" };
+    case "disbursed":
+      return { label: "Sudah Ditransfer", variant: "success" as const, color: "text-green-700" };
     case "rejected":
       return { label: "Ditolak", variant: "error" as const, color: "text-red-600" };
     default:

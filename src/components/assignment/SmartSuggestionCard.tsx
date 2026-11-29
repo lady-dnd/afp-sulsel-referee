@@ -4,21 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  MapPin,
-  Award,
-  Calendar,
-  Star,
-  AlertTriangle,
-  UserPlus,
-  Sparkles,
-} from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { MapPin, Award, Calendar, Star, AlertTriangle, UserPlus, Sparkles } from "lucide-react";
 import { getLicenseBadgeColor } from "@/hooks/useReferees";
 import type { SmartReferee } from "@/hooks/useSmartAssignment";
 
@@ -28,6 +15,7 @@ interface SmartSuggestionCardProps {
   onSelect: (selected: boolean) => void;
   onAssign: () => void;
   isAssigning?: boolean;
+  disabled?: boolean;
   showScores?: boolean;
 }
 
@@ -37,6 +25,7 @@ export function SmartSuggestionCard({
   onSelect,
   onAssign,
   isAssigning,
+  disabled = false,
   showScores = true,
 }: SmartSuggestionCardProps) {
   const getInitials = (name: string) => {
@@ -76,8 +65,8 @@ export function SmartSuggestionCard({
         referee.has_conflict
           ? "opacity-60 bg-muted/30"
           : selected
-          ? "border-primary ring-2 ring-primary/20"
-          : "hover:border-primary/30"
+            ? "border-primary ring-2 ring-primary/20"
+            : "hover:border-primary/30"
       }`}
     >
       <CardContent className="p-4">
@@ -87,6 +76,7 @@ export function SmartSuggestionCard({
             <Checkbox
               checked={selected}
               onCheckedChange={onSelect}
+              disabled={disabled}
               className="mt-1"
             />
           )}
@@ -127,9 +117,7 @@ export function SmartSuggestionCard({
                 variant="outline"
                 className={`text-xs shrink-0 ${getRecommendationColor(referee.recommendation)}`}
               >
-                {referee.recommendation === "high" && (
-                  <Sparkles className="h-3 w-3 mr-1" />
-                )}
+                {referee.recommendation === "high" && <Sparkles className="h-3 w-3 mr-1" />}
                 {getRecommendationLabel(referee.recommendation)}
               </Badge>
             </div>
@@ -199,9 +187,7 @@ export function SmartSuggestionCard({
                     <Star className="h-3 w-3 text-primary" />
                     <span>Skor Total</span>
                   </div>
-                  <span className="text-sm font-bold text-primary">
-                    {referee.totalScore}
-                  </span>
+                  <span className="text-sm font-bold text-primary">{referee.totalScore}</span>
                 </div>
               </div>
             )}
@@ -217,11 +203,7 @@ export function SmartSuggestionCard({
             {/* Action button */}
             {!referee.has_conflict && (
               <div className="flex justify-end mt-3 pt-3 border-t">
-                <Button
-                  size="sm"
-                  onClick={onAssign}
-                  disabled={isAssigning}
-                >
+                <Button size="sm" onClick={onAssign} disabled={isAssigning || disabled}>
                   <UserPlus className="h-4 w-4 mr-1" />
                   Tugaskan
                 </Button>

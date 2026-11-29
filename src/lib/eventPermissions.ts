@@ -1,4 +1,5 @@
 import type { AppRole } from "@/repositories/auth/auth-types";
+export { getRefereeAssignmentWarnings } from "./refereeEligibility";
 
 export interface EventPermissionTarget {
   status: string | null | undefined;

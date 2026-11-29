@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent } from "@/lib/eventPermissions";
 import { useEventWhatsAppStatus } from "@/hooks/useEventWhatsAppStatus";
 import { EventWhatsAppStatusTab } from "@/components/events/EventWhatsAppStatusTab";
+import { EventMatchesTab } from "@/components/events/EventMatchesTab";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { formatEventDateRangeFull } from "@/lib/dateUtils";
@@ -285,7 +286,7 @@ function EventDetail() {
 
         {/* Tabs */}
         <Tabs defaultValue="history" className="px-4 pb-8">
-          <TabsList className={`w-full grid ${canViewWhatsAppStatus ? "grid-cols-3" : "grid-cols-2"}`}>
+          <TabsList className={`w-full grid ${canViewWhatsAppStatus ? "grid-cols-4" : "grid-cols-3"}`}>
             <TabsTrigger value="history">Riwayat</TabsTrigger>
             <TabsTrigger value="referees">
               Wasit
@@ -295,6 +296,7 @@ function EventDetail() {
                 </span>
               )}
             </TabsTrigger>
+            <TabsTrigger value="matches">Jadwal &amp; Lembar Pertandingan</TabsTrigger>
             {canViewWhatsAppStatus && (
               <TabsTrigger value="whatsapp">
                 Notifikasi WA
@@ -454,6 +456,14 @@ function EventDetail() {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="matches" className="mt-4">
+            <EventMatchesTab
+              eventId={event.id}
+              eventDate={event.start_date}
+              canManage={canAssignReferees}
+            />
           </TabsContent>
 
           {canViewWhatsAppStatus && (

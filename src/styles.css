@@ -221,4 +221,18 @@
   .report-print-surface table {
     font-size: 9pt;
   }
+  body:has(.print-receipt) * {
+    visibility: hidden !important;
+  }
+  body:has(.print-receipt) .print-receipt,
+  body:has(.print-receipt) .print-receipt * {
+    visibility: visible !important;
+  }
+  .print-receipt {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
 }

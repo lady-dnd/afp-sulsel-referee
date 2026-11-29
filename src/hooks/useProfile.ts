@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { invokeServerTask } from "@/lib/server-tasks";
 
 export interface Profile {
   id: string;
@@ -18,6 +19,12 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface BankAccountDetails {
+  bank_name: string;
+  bank_account_number: string;
+  bank_account_holder: string;
+}
+
 export function useProfile() {
   const { user } = useAuth();
 
@@ -28,7 +35,7 @@ export function useProfile() {
       
       const { data, error } = await supabase
         .from("profiles")
-        .select("*")
+        .select("id, full_name, birth_date, afk_origin, occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -51,7 +58,7 @@ export function useUpdateProfile() {
         .from("profiles")
         .update(updates)
         .eq("id", user.id)
-        .select()
+        .select("id, full_name, birth_date, afk_origin, occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
         .single();
 
       if (error) throw error;
@@ -65,6 +72,51 @@ export function useUpdateProfile() {
     onError: (error) => {
       console.error("Profile update failed:", error);
       toast.error("Profil gagal diperbarui. Silakan coba lagi.");
+    },
+  });
+}
+
+export function useOwnBankAccount() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["own-bank-account", user?.id],
+    queryFn: async () => {
+      const { data, error } = await invokeServerTask<BankAccountDetails | {
+        bank_name: string | null;
+        bank_account_number: string | null;
+        bank_account_holder: string | null;
+      }>("get-own-bank-account");
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+}
+
+export function useUpdateBankAccount() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: async (details: BankAccountDetails) => {
+      if (!user) throw new Error("User not authenticated");
+
+      const { error } = await supabase
+        .from("profiles")
+        .update(details as never)
+        .eq("id", user.id);
+
+      if (error) throw error;
+      return details;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["profile", user?.id] });
+      queryClient.invalidateQueries({ queryKey: ["own-bank-account", user?.id] });
+      toast.success("Informasi rekening berhasil diperbarui");
+    },
+    onError: (error) => {
+      toast.error("Informasi rekening gagal diperbarui: " + error.message);
     },
   });
 }

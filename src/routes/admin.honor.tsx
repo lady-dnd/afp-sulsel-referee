@@ -18,7 +18,8 @@ import {
   Loader2,
   FileText,
   Check,
-  X
+  X,
+  Upload,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -70,10 +71,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useRefereeIncomeSummary, formatCurrency, RefereeIncomeSummary } from "@/hooks/useReports";
-import { useHonors, useVerifyHonor, Honor, HonorStatus, getHonorStatusDisplay } from "@/hooks/useHonors";
+import { useHonors, Honor, HonorStatus, getHonorStatusDisplay } from "@/hooks/useHonors";
+import { useDisburseHonor, useVerifyHonor } from "@/hooks/useHonorAdminActions";
+import { DisburseHonorModal, type DisbursementFormValues } from "@/components/admin/DisburseHonorModal";
+import { supabase } from "@/integrations/supabase/client";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
+import { toast } from "sonner";
 
 type RefereeStatus = "all_verified" | "has_pending" | "no_submission";
 
@@ -118,6 +123,8 @@ function AdminHonorMonitoring() {
   const [showVerifyDialog, setShowVerifyDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [showDisburseDialog, setShowDisburseDialog] = useState(false);
+  const [isUploadingProof, setIsUploadingProof] = useState(false);
 
   const { data: kabupatenKotaList } = useKabupatenKota();
   
@@ -167,6 +174,7 @@ function AdminHonorMonitoring() {
   });
 
   const verifyHonor = useVerifyHonor();
+  const disburseHonor = useDisburseHonor();
 
   // Filter honors by status
   const filteredHonors = useMemo(() => {
@@ -201,6 +209,42 @@ function AdminHonorMonitoring() {
     setShowRejectDialog(false);
     setSelectedHonor(null);
     setRejectReason("");
+  };
+
+  const handleDisburse = async (values: DisbursementFormValues) => {
+    if (!selectedHonor) return;
+    if (!selectedHonor.referee?.bank_account_number) {
+      toast.error("Rekening bank wasit belum lengkap.");
+      return;
+    }
+
+    const safeFileName = values.proofFile.name.replace(/[^A-Za-z0-9._-]/g, "_").slice(-120);
+    const proofPath = `${selectedHonor.id}/${crypto.randomUUID()}-${safeFileName}`;
+    setIsUploadingProof(true);
+    try {
+      const { data: uploadedProof, error: uploadError } = await supabase.storage
+        .from("honor-proofs")
+        .upload(proofPath, values.proofFile, { contentType: values.proofFile.type, upsert: false });
+
+      if (uploadError || !uploadedProof) {
+        toast.error("Bukti transfer gagal diunggah. Periksa akses penyimpanan dan coba lagi.");
+        return;
+      }
+
+      await disburseHonor.mutateAsync({
+        honorId: selectedHonor.id,
+        transferReference: values.transferReference,
+        transferDate: values.transferDate,
+        transferProofUrl: uploadedProof.path,
+        notes: values.notes,
+      });
+      setShowDisburseDialog(false);
+      setSelectedHonor(null);
+    } catch {
+      // The mutation already reports task failures; this handles upload/network exceptions.
+    } finally {
+      setIsUploadingProof(false);
+    }
   };
 
   // Reset honor filters when dialog closes
@@ -659,6 +703,7 @@ function AdminHonorMonitoring() {
                       <SelectItem value="all">Semua Status</SelectItem>
                       <SelectItem value="submitted">Menunggu</SelectItem>
                       <SelectItem value="verified">Terverifikasi</SelectItem>
+                      <SelectItem value="disbursed">Sudah Ditransfer</SelectItem>
                       <SelectItem value="rejected">Ditolak</SelectItem>
                       <SelectItem value="draft">Draft</SelectItem>
                     </SelectContent>
@@ -704,6 +749,11 @@ function AdminHonorMonitoring() {
                                     {honor.notes && (
                                       <p className="text-xs italic">Catatan: {honor.notes}</p>
                                     )}
+                                    <div className="mt-2 border-t pt-2 text-xs">
+                                      <p className="font-medium text-foreground">Rekening pencairan</p>
+                                      <p>{honor.referee?.bank_name || "Bank belum diatur"} · {honor.referee?.bank_account_number || "-"}</p>
+                                      <p>{honor.referee?.bank_account_holder || "Nama pemilik belum diatur"}</p>
+                                    </div>
                                   </div>
                                 </div>
                                 <StatusBadge status={statusDisplay.variant}>
@@ -757,6 +807,27 @@ function AdminHonorMonitoring() {
                                   </Button>
                                 </div>
                               )}
+                              {honor.status === "verified" && (
+                                <div className="mt-3 border-t pt-3">
+                                  <Button
+                                    size="sm"
+                                    className="w-full"
+                                    onClick={() => {
+                                      setSelectedHonor(honor);
+                                      setShowDisburseDialog(true);
+                                    }}
+                                    disabled={!honor.referee?.bank_name || !honor.referee.bank_account_number || !honor.referee.bank_account_holder}
+                                  >
+                                    <Upload className="mr-2 h-4 w-4" /> Proses Pencairan
+                                  </Button>
+                                </div>
+                              )}
+                              {honor.status === "disbursed" && (
+                                <div className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+                                  <p>Referensi transfer: {honor.payment_reference || "-"}</p>
+                                  {honor.disbursed_at && <p>Ditransfer {format(new Date(honor.disbursed_at), "dd MMM yyyy, HH:mm")}</p>}
+                                </div>
+                              )}
                             </CardContent>
                           </Card>
                         );
@@ -793,63 +864,7 @@ function AdminHonorMonitoring() {
           )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={verifyHonor.isPending}>Batal</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleVerify}
-              disabled={verifyHonor.isPending}
-              className="bg-success hover:bg-success/90"
-            >
-              {verifyHonor.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <Check className="h-4 w-4 mr-2" />
-              )}
-              Ya, Verifikasi
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Reject Dialog */}
-      <AlertDialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Tolak Honor</AlertDialogTitle>
-            <AlertDialogDescription>
-              Berikan alasan penolakan honor ini.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {selectedHonor && (
-            <div className="space-y-4">
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Event:</span>
-                  <span className="font-medium">{selectedHonor.events?.name || "-"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Jumlah:</span>
-                  <span className="font-medium">{formatCurrency(selectedHonor.amount)}</span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Alasan Penolakan *</label>
-                <Textarea
-                  placeholder="Masukkan alasan penolakan..."
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  rows={3}
-                />
-              </div>
-            </div>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel 
-              disabled={verifyHonor.isPending}
-              onClick={() => setRejectReason("")}
-            >
-              Batal
-            </AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleReject}
+            <AlertDialogAction
               disabled={verifyHonor.isPending || !rejectReason.trim()}
               className="bg-destructive hover:bg-destructive/90"
             >
@@ -863,6 +878,14 @@ function AdminHonorMonitoring() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <DisburseHonorModal
+        open={showDisburseDialog}
+        onOpenChange={setShowDisburseDialog}
+        honor={selectedHonor}
+        isPending={isUploadingProof || disburseHonor.isPending}
+        onSubmit={handleDisburse}
+      />
     </AppLayout>
   );
 }

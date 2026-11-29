@@ -66,6 +66,23 @@ import { BatchAssignmentBar } from "@/components/assignment/BatchAssignmentBar";
 import { SaveTemplateDialog, ApplyTemplateDialog } from "@/components/assignment/AssignmentTemplateDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
+import { useRefereeEligibility, type RefereeEligibilitySnapshot } from "@/hooks/useRefereeLogbook";
+
+function matchesEligibilityFilters(
+  refereeId: string,
+  eligibility: Record<string, RefereeEligibilitySnapshot> | undefined,
+  licenseFilter: string,
+  fitnessFilter: string,
+): boolean {
+  const summary = eligibility?.[refereeId];
+  if (licenseFilter !== "all" && summary?.licenseStatus !== licenseFilter) return false;
+  if (fitnessFilter === "passed" && summary?.fitnessStatus !== "passed") return false;
+  if (fitnessFilter === "failed" && summary?.fitnessStatus !== "failed") return false;
+  if (fitnessFilter === "due" && summary?.fitnessStatus !== "missing" && summary?.fitnessStatus !== "stale") {
+    return false;
+  }
+  return true;
+}
 
 function RefereeAssignment() {
   const navigate = useNavigate();
@@ -76,6 +93,8 @@ function RefereeAssignment() {
   const [selectedReferees, setSelectedReferees] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<"smart" | "all">("smart");
   const [filterRecommendation, setFilterRecommendation] = useState<string>("all");
+  const [filterLicenseStatus, setFilterLicenseStatus] = useState("all");
+  const [filterFitnessStatus, setFilterFitnessStatus] = useState("all");
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [applyTemplateOpen, setApplyTemplateOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -99,6 +118,26 @@ function RefereeAssignment() {
   const removeMutation = useRemoveAssignment();
   const batchAssignMutation = useBatchAssignReferees();
 
+  const qualificationCandidates = useMemo(() => {
+    const candidates = new Map<string, { id: string; license_level?: string | null }>();
+    for (const referee of [...(availableReferees ?? []), ...(smartSuggestions ?? [])]) {
+      candidates.set(referee.id, { id: referee.id, license_level: referee.license_level });
+    }
+    for (const assignment of assignments ?? []) {
+      if (assignment.referee?.id) {
+        candidates.set(assignment.referee.id, {
+          id: assignment.referee.id,
+          license_level: assignment.referee.license_level,
+        });
+      }
+    }
+    return [...candidates.values()];
+  }, [availableReferees, smartSuggestions, assignments]);
+  const refereeEligibility = useRefereeEligibility(qualificationCandidates);
+  const eligibilityReady = qualificationCandidates.length === 0 || Boolean(
+    !refereeEligibility.isLoading && !refereeEligibility.isError && refereeEligibility.data,
+  );
+
   const assignmentQueryError = assignmentsError || refereesError || suggestionsError;
   const retryAssignmentQueries = () => {
     void Promise.all([refetchAssignments(), refetchReferees(), refetchSuggestions()]);
@@ -118,15 +157,27 @@ function RefereeAssignment() {
       filtered = filtered.filter((r) => r.recommendation === filterRecommendation);
     }
 
+    filtered = filtered.filter((referee) => matchesEligibilityFilters(
+      referee.id,
+      refereeEligibility.data,
+      filterLicenseStatus,
+      filterFitnessStatus,
+    ));
+
     return filtered;
-  }, [smartSuggestions, searchQuery, filterRecommendation]);
+  }, [smartSuggestions, searchQuery, filterRecommendation, filterLicenseStatus, filterFitnessStatus, refereeEligibility.data]);
 
   // Filter available referees (for "all" tab)
   const filteredReferees = useMemo(() => {
     return (availableReferees || []).filter((ref) =>
-      ref.full_name.toLowerCase().includes(searchQuery.toLowerCase())
+      ref.full_name.toLowerCase().includes(searchQuery.toLowerCase()) && matchesEligibilityFilters(
+        ref.id,
+        refereeEligibility.data,
+        filterLicenseStatus,
+        filterFitnessStatus,
+      )
     );
-  }, [availableReferees, searchQuery]);
+  }, [availableReferees, searchQuery, filterLicenseStatus, filterFitnessStatus, refereeEligibility.data]);
 
   const refereesWithoutConflict = filteredReferees.filter((r) => !r.has_conflict);
   const refereesWithConflict = filteredReferees.filter((r) => r.has_conflict);
@@ -170,7 +221,7 @@ function RefereeAssignment() {
   };
 
   const handleBatchAssign = async (role: RefereeRole) => {
-    if (selectedReferees.size === 0) return;
+    if (selectedReferees.size === 0 || !eligibilityReady) return;
 
     await batchAssignMutation.mutateAsync({
       eventId: eventId!,
@@ -184,6 +235,7 @@ function RefereeAssignment() {
   };
 
   const confirmAction = async () => {
+    if (confirmDialog.action === "assign" && !eligibilityReady) return;
     if (confirmDialog.action === "assign" && confirmDialog.referee) {
       await assignMutation.mutateAsync({
         eventId: eventId!,
@@ -294,6 +346,15 @@ function RefereeAssignment() {
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-destructive">Data penugasan atau rekomendasi gagal dimuat. Silakan coba lagi.</p>
                 <Button variant="outline" size="sm" onClick={retryAssignmentQueries}>Coba lagi</Button>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+        {refereeEligibility.isError && (
+          <div className="mx-auto max-w-7xl px-4 pt-4" role="alert">
+            <Card className="border-destructive/30 bg-destructive/5">
+              <CardContent className="p-4 text-sm text-destructive">
+                Status lisensi dan tes fisik gagal dimuat. Penugasan baru dinonaktifkan sampai data kelayakan dapat diverifikasi.
               </CardContent>
             </Card>
           </div>
@@ -415,6 +476,7 @@ function RefereeAssignment() {
                                   {assignment.referee.license_level}
                                 </Badge>
                               )}
+                              <EligibilityWarnings summary={refereeEligibility.data?.[assignment.referee_id]} loading={refereeEligibility.isLoading} />
                               <Select
                                 value={assignment.role}
                                 onValueChange={(value: RefereeRole) =>
@@ -521,8 +583,8 @@ function RefereeAssignment() {
                           </TabsTrigger>
                         </TabsList>
 
-                        <div className="flex items-center gap-2 flex-1">
-                          <div className="relative flex-1 sm:max-w-xs">
+                        <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          <div className="relative sm:col-span-2 lg:col-span-1">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                               placeholder="Cari wasit..."
@@ -532,17 +594,31 @@ function RefereeAssignment() {
                             />
                           </div>
 
+                          <Select value={filterLicenseStatus} onValueChange={setFilterLicenseStatus}>
+                            <SelectTrigger aria-label="Filter status lisensi"><SelectValue placeholder="Semua lisensi" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">Semua lisensi</SelectItem>
+                              <SelectItem value="active">Lisensi aktif</SelectItem>
+                              <SelectItem value="expiring">Segera berakhir</SelectItem>
+                              <SelectItem value="expired">Kedaluwarsa</SelectItem>
+                              <SelectItem value="inactive">Nonaktif</SelectItem>
+                              <SelectItem value="unknown">Belum tercatat</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Select value={filterFitnessStatus} onValueChange={setFilterFitnessStatus}>
+                            <SelectTrigger aria-label="Filter status tes fisik"><SelectValue placeholder="Semua tes fisik" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">Semua tes fisik</SelectItem>
+                              <SelectItem value="passed">Lulus tahunan</SelectItem>
+                              <SelectItem value="failed">Tes terakhir gagal</SelectItem>
+                              <SelectItem value="due">Belum / kedaluwarsa</SelectItem>
+                            </SelectContent>
+                          </Select>
                           {activeTab === "smart" && (
-                            <Select
-                              value={filterRecommendation}
-                              onValueChange={setFilterRecommendation}
-                            >
-                              <SelectTrigger className="w-36">
-                                <Filter className="h-4 w-4 mr-2" />
-                                <SelectValue />
-                              </SelectTrigger>
+                            <Select value={filterRecommendation} onValueChange={setFilterRecommendation}>
+                              <SelectTrigger aria-label="Filter rekomendasi"><Filter className="mr-2 h-4 w-4" /><SelectValue /></SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="all">Semua</SelectItem>
+                                <SelectItem value="all">Semua rekomendasi</SelectItem>
                                 <SelectItem value="high">Sangat Cocok</SelectItem>
                                 <SelectItem value="medium">Cukup Cocok</SelectItem>
                                 <SelectItem value="low">Kurang Cocok</SelectItem>
@@ -584,14 +660,17 @@ function RefereeAssignment() {
                   ) : (
                     <div className="grid grid-cols-1 gap-3">
                       {filteredSmartSuggestions.map((referee) => (
-                        <SmartSuggestionCard
-                          key={referee.id}
-                          referee={referee}
-                          selected={selectedReferees.has(referee.id)}
-                          onSelect={(selected) => handleSelectReferee(referee.id, selected)}
-                          onAssign={() => handleAssign(referee)}
-                          isAssigning={assignMutation.isPending}
-                        />
+                        <div key={referee.id} className="space-y-2">
+                          <SmartSuggestionCard
+                            referee={referee}
+                            selected={selectedReferees.has(referee.id)}
+                            onSelect={(selected) => handleSelectReferee(referee.id, selected)}
+                            onAssign={() => handleAssign(referee)}
+                            isAssigning={assignMutation.isPending}
+                            disabled={!eligibilityReady}
+                          />
+                          <EligibilityWarnings summary={refereeEligibility.data?.[referee.id]} loading={refereeEligibility.isLoading} />
+                        </div>
                       ))}
                     </div>
                   )
@@ -653,11 +732,12 @@ function RefereeAssignment() {
                                   </div>
                                 </div>
                               </div>
+                              <EligibilityWarnings summary={refereeEligibility.data?.[referee.id]} loading={refereeEligibility.isLoading} />
                               <div className="flex items-center justify-end mt-3 pt-3 border-t">
                                 <Button
                                   size="sm"
                                   onClick={() => handleAssign(referee)}
-                                  disabled={assignMutation.isPending}
+                                  disabled={assignMutation.isPending || !eligibilityReady}
                                 >
                                   <UserPlus className="h-4 w-4 mr-1" />
                                   Tugaskan
@@ -712,6 +792,7 @@ function RefereeAssignment() {
                                       </p>
                                     </div>
                                   </div>
+                                  <EligibilityWarnings summary={refereeEligibility.data?.[referee.id]} loading={refereeEligibility.isLoading} />
                                 </CardContent>
                               </Card>
                             ))}
@@ -734,6 +815,7 @@ function RefereeAssignment() {
         onClear={() => setSelectedReferees(new Set())}
         onSaveAsTemplate={() => setSaveTemplateOpen(true)}
         isAssigning={batchAssignMutation.isPending}
+        disabled={!eligibilityReady}
       />
 
       {/* Confirmation Dialog */}
@@ -800,6 +882,31 @@ function RefereeAssignment() {
         eventId={eventId || ""}
         onApply={() => {}}
       />
+    </div>
+  );
+}
+
+function EligibilityWarnings({
+  summary,
+  loading,
+}: {
+  summary: RefereeEligibilitySnapshot | undefined;
+  loading: boolean;
+}) {
+  if (loading) {
+    return <p className="text-xs text-muted-foreground">Memeriksa lisensi dan tes tahunan...</p>;
+  }
+  if (!summary) return null;
+  if (summary.warnings.length === 0) {
+    return <span className="inline-flex rounded-md border border-green-700/30 bg-green-700/10 px-2 py-0.5 text-xs font-medium text-green-800">Lisensi & tes memenuhi syarat</span>;
+  }
+  return (
+    <div className="flex flex-wrap gap-1.5" role="status" aria-label="Peringatan kelayakan wasit">
+      {summary.warnings.map((warning) => (
+        <span key={warning} className="inline-flex rounded-md border border-amber-600/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-900">
+          <AlertTriangle className="mr-1 h-3 w-3" />{warning}
+        </span>
+      ))}
     </div>
   );
 }

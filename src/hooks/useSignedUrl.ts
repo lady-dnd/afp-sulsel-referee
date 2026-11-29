@@ -56,7 +56,7 @@ export async function createSignedDownloadUrl(
   
   const { data, error } = await supabase.storage
     .from(bucket)
-    .createSignedUrl(path, 60); // Short-lived for download
+    .createSignedUrl(path, 60, { download: true }); // Short-lived, attachment response
   
   if (error) {
     console.error('Error creating signed URL:', error);

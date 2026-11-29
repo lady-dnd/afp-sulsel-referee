@@ -26,6 +26,7 @@ interface BatchAssignmentBarProps {
   onClear: () => void;
   onSaveAsTemplate: () => void;
   isAssigning?: boolean;
+  disabled?: boolean;
 }
 
 export function BatchAssignmentBar({
@@ -34,6 +35,7 @@ export function BatchAssignmentBar({
   onClear,
   onSaveAsTemplate,
   isAssigning,
+  disabled = false,
 }: BatchAssignmentBarProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<"UTAMA" | "CADANGAN">("CADANGAN");
@@ -45,12 +47,13 @@ export function BatchAssignmentBar({
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
         <div className="flex items-center gap-3 bg-background border border-border rounded-lg shadow-lg px-4 py-3">
           <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="h-8 w-8 rounded-full p-0 flex items-center justify-center">
+            <Badge
+              variant="secondary"
+              className="h-8 w-8 rounded-full p-0 flex items-center justify-center"
+            >
               <Users className="h-4 w-4" />
             </Badge>
-            <span className="font-medium">
-              {selectedCount} wasit dipilih
-            </span>
+            <span className="font-medium">{selectedCount} wasit dipilih</span>
           </div>
 
           <div className="h-6 border-l border-border" />
@@ -78,10 +81,7 @@ export function BatchAssignmentBar({
             </SelectContent>
           </Select>
 
-          <Button
-            onClick={() => setConfirmOpen(true)}
-            disabled={isAssigning}
-          >
+          <Button onClick={() => setConfirmOpen(true)} disabled={isAssigning || disabled}>
             {isAssigning ? "Menugaskan..." : "Tugaskan Semua"}
           </Button>
 
@@ -89,12 +89,7 @@ export function BatchAssignmentBar({
             <Save className="h-4 w-4" />
           </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClear}
-            className="text-muted-foreground"
-          >
+          <Button variant="ghost" size="icon" onClick={onClear} className="text-muted-foreground">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -119,6 +114,7 @@ export function BatchAssignmentBar({
                 onAssign(selectedRole);
                 setConfirmOpen(false);
               }}
+              disabled={disabled || isAssigning}
             >
               Tugaskan
             </AlertDialogAction>
