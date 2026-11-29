@@ -62,6 +62,7 @@ type AssessmentMatchRow = {
   referee_2_id: string | null;
   referee_3_id: string | null;
   timekeeper_id: string | null;
+  status: string;
 };
 
 type AssessmentMatchTable = {
