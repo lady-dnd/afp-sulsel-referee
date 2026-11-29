@@ -75,14 +75,14 @@ export async function handler(req: Request): Promise<Response> {
     .maybeSingle();
   if (honorError) return jsonResponse({ error: "Gagal membaca data honor" }, 500);
   if (!honor || !honor.event_id) return jsonResponse({ error: "Honor tidak ditemukan" }, 404);
-  const event = honor.events;
+  const event = Array.isArray(honor.events) ? honor.events[0] : honor.events;
   if (!event) return jsonResponse({ error: "Event honor tidak ditemukan" }, 404);
   const callerRole = caller.roles.includes("admin_provinsi") ? "admin_provinsi" : "admin_kab_kota";
   if (!canDisburseHonor(callerRole, caller.kabupatenKotaId, event.kabupaten_kota_id)) {
     return jsonResponse({ error: "Honor berada di luar wilayah admin" }, 403);
   }
 
-  const referee = honor.referee;
+  const referee = Array.isArray(honor.referee) ? honor.referee[0] : honor.referee;
   if (
     !referee ||
     !isBankAccountComplete(referee) ||

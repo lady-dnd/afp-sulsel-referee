@@ -55,7 +55,7 @@ export async function handler(req: Request): Promise<Response> {
   if (honorError) return response({ error: "Gagal membaca data honor" }, 500);
   if (!honor) return response({ error: "Honor tidak ditemukan" }, 404);
 
-  const event = honor.events;
+  const event = Array.isArray(honor.events) ? honor.events[0] : honor.events;
   const callerRole = caller.roles.includes("admin_provinsi") ? "admin_provinsi" : "admin_kab_kota";
   if (!canDisburseHonor(callerRole, caller.kabupatenKotaId, event?.kabupaten_kota_id)) {
     return response({ error: "Honor berada di luar wilayah admin" }, 403);

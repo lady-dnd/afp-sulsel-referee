@@ -66,7 +66,7 @@ function officialDisplay(official: MatchSheet["referee_1"]) {
 }
 
 function DigitalMatchSheet() {
-  const { id: eventId, matchId } = useParams();
+  const { id: eventId = "", matchId = "" } = useParams();
   const { user, role, roles, kabupatenKotaId } = useAuth();
   const { data: event } = useEvent(eventId);
   const { data: match, isLoading, error, refetch } = useMatchSheet(matchId);
@@ -226,7 +226,7 @@ function DigitalMatchSheet() {
       <div className="mx-auto max-w-5xl space-y-5 p-4 pb-10 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/events/$id/" params={{ id: eventId }}>
+            <Link to={`/events/${eventId}`}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Detail Event
             </Link>

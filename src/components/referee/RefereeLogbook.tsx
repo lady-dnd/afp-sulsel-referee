@@ -169,7 +169,7 @@ async function downloadPassportPdf(
   const bytes = await document.save();
   const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
   const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+  const link = window.document.createElement("a");
   link.href = objectUrl;
   link.download = `paspor-wasit-${refereeName.trim().replace(/\s+/g, "-").toLowerCase() || "referee"}.pdf`;
   link.click();
@@ -278,7 +278,7 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
     try {
       const legacyPassport = legacyProfile?.license_level || legacyProfile?.license_expiry
         ? {
-            level: legacyProfile.license_level,
+            level: legacyProfile.license_level ?? "",
             expiryDate: legacyProfile.license_expiry,
             isActive: legacyProfile.is_active === true,
           }

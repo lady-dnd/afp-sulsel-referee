@@ -9,7 +9,7 @@ import type { AssessmentScores } from "@/lib/refereeAssessment";
 export type AssessmentDifficulty = "low" | "normal" | "high" | "critical";
 export type AssessmentStatus = "draft" | "published";
 
-export interface RefereeAssessmentRow extends AssessmentScores {
+export type RefereeAssessmentRow = AssessmentScores & {
   id: string;
   match_id: string;
   referee_id: string;
@@ -23,9 +23,9 @@ export interface RefereeAssessmentRow extends AssessmentScores {
   published_at: string | null;
   created_at: string;
   updated_at: string;
-}
+};
 
-export interface RefereePerformanceIndexRow {
+export type RefereePerformanceIndexRow = {
   referee_id: string;
   full_name: string;
   license_level: string | null;
@@ -37,9 +37,9 @@ export interface RefereePerformanceIndexRow {
   avg_positioning_movement_score: number;
   avg_match_control_score: number;
   avg_teamwork_communication_score: number;
-}
+};
 
-export interface RefereeLeaderboardRow {
+export type RefereeLeaderboardRow = {
   referee_id: string;
   full_name: string;
   license_level: string | null;
@@ -49,9 +49,9 @@ export interface RefereeLeaderboardRow {
   avg_final_score: number;
   season_year: number;
   rank: number;
-}
+};
 
-interface AssessmentMatchRow {
+type AssessmentMatchRow = {
   id: string;
   event_id: string;
   match_number: number;
@@ -62,16 +62,16 @@ interface AssessmentMatchRow {
   referee_2_id: string | null;
   referee_3_id: string | null;
   timekeeper_id: string | null;
-}
+};
 
-interface AssessmentMatchTable {
+type AssessmentMatchTable = {
   Row: AssessmentMatchRow;
   Insert: Partial<AssessmentMatchRow>;
   Update: Partial<AssessmentMatchRow>;
   Relationships: [];
-}
+};
 
-interface AssessmentTable {
+type AssessmentTable = {
   Row: RefereeAssessmentRow;
   Insert: Omit<
     RefereeAssessmentRow,
@@ -84,7 +84,7 @@ interface AssessmentTable {
     Omit<RefereeAssessmentRow, "id" | "match_id" | "referee_id" | "assessor_id" | "final_score">
   >;
   Relationships: [];
-}
+};
 
 type AssessmentDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Tables" | "Views" | "Functions"> & {
@@ -180,8 +180,15 @@ export function useAssessmentMatches() {
       if (eventResult.error) throw eventResult.error;
       if (refereeResult.error) throw refereeResult.error;
 
-      const eventNames = new Map((eventResult.data ?? []).map((event) => [event.id, event.name]));
-      const referees = new Map((refereeResult.data ?? []).map((referee) => [referee.id, referee]));
+      const eventNames = new Map<string, string>(
+        (eventResult.data ?? []).map((event): [string, string] => [event.id, event.name]),
+      );
+      const referees = new Map<
+        string,
+        { id: string; full_name: string; license_level: string | null }
+      >(
+        (refereeResult.data ?? []).map((referee) => [referee.id, referee] as const),
+      );
       return matches.map((match) => ({
         ...match,
         event_name: eventNames.get(match.event_id) ?? "Event",

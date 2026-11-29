@@ -280,8 +280,7 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
           {matches.map((match) => (
             <Link
               key={match.id}
-              to="/events/$id/matches/$matchId"
-              params={{ id: eventId, matchId: match.id }}
+              to={`/events/${eventId}/matches/${match.id}`}
               className="flex flex-wrap items-center justify-between gap-4 p-4 transition-colors hover:bg-muted/50"
             >
               <div className="flex min-w-0 items-center gap-4">

@@ -8,7 +8,7 @@ import { type MatchIncidentType, type MatchPeriod, validateMatchIncident } from 
 export type MatchStatus =
   "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled" | "abandoned";
 
-interface EventMatchRow {
+type EventMatchRow = {
   id: string;
   event_id: string;
   match_number: number;
@@ -43,9 +43,9 @@ interface EventMatchRow {
   match_notes: string | null;
   created_at: string;
   updated_at: string;
-}
+};
 
-interface MatchIncidentRow {
+type MatchIncidentRow = {
   id: string;
   match_id: string;
   minute: number;
@@ -60,9 +60,9 @@ interface MatchIncidentRow {
   notes: string | null;
   recorded_by: string | null;
   created_at: string;
-}
+};
 
-interface EventMatchTable {
+type EventMatchTable = {
   Row: EventMatchRow;
   Insert: Omit<
     EventMatchRow,
@@ -116,14 +116,14 @@ interface EventMatchTable {
   };
   Update: Partial<EventMatchRow>;
   Relationships: [];
-}
+};
 
-interface MatchIncidentTable {
+type MatchIncidentTable = {
   Row: MatchIncidentRow;
   Insert: Omit<MatchIncidentRow, "id" | "created_at"> & { id?: string; created_at?: string };
   Update: Partial<MatchIncidentRow>;
   Relationships: [];
-}
+};
 
 type MatchSheetDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Tables"> & {

@@ -30,7 +30,7 @@ export type RefereeLicenseLevel = (typeof LICENSE_LEVELS)[number];
 export type RefereeFitnessTestType = (typeof FITNESS_TEST_TYPES)[number];
 export type RefereeFitnessTestResult = "passed" | "failed";
 
-export interface RefereeLicenseRow {
+export type RefereeLicenseRow = {
   id: string;
   user_id: string;
   license_level: RefereeLicenseLevel;
@@ -41,9 +41,9 @@ export interface RefereeLicenseRow {
   verified_by: string | null;
   is_active: boolean;
   created_at: string;
-}
+};
 
-export interface RefereeFitnessTestRow {
+export type RefereeFitnessTestRow = {
   id: string;
   user_id: string;
   test_date: string;
@@ -54,9 +54,9 @@ export interface RefereeFitnessTestRow {
   assessor_id: string;
   notes: string | null;
   created_at: string;
-}
+};
 
-interface RefereeLicenseTable {
+type RefereeLicenseTable = {
   Row: RefereeLicenseRow;
   Insert: Omit<RefereeLicenseRow, "id" | "created_at"> & {
     id?: string;
@@ -64,17 +64,17 @@ interface RefereeLicenseTable {
   };
   Update: Partial<Omit<RefereeLicenseRow, "id" | "user_id" | "created_at">>;
   Relationships: [];
-}
+};
 
-interface RefereeFitnessTestTable {
+type RefereeFitnessTestTable = {
   Row: RefereeFitnessTestRow;
   Insert: Omit<RefereeFitnessTestRow, "id" | "created_at"> & {
     id?: string;
     created_at?: string;
   };
-  Update: never;
+  Update: Partial<Omit<RefereeFitnessTestRow, "id" | "user_id" | "created_at">>;
   Relationships: [];
-}
+};
 
 type LogbookDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Tables"> & {

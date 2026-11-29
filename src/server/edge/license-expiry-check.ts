@@ -171,8 +171,8 @@ export async function handler(req: Request): Promise<Response> {
   if (contactError)
     return Response.json({ error: "Gagal membaca kontak notifikasi" }, { status: 500 });
 
-  const phoneByUser = new Map(
-    (contacts ?? []).map((contact: { referee_id: string; whatsapp_number: string }) => [
+  const phoneByUser = new Map<string, string>(
+    (contacts ?? []).map((contact: { referee_id: string; whatsapp_number: string }): [string, string] => [
       contact.referee_id,
       contact.whatsapp_number,
     ]),
