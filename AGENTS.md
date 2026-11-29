@@ -36,3 +36,4 @@ use the editor.
 - Provider webhooks live under `src/routes/api/public/*` and verify the provider signature/token inside the handler; why: that prefix bypasses site auth.
 - The avatars bucket is private; profile photos are stored as `/api/public/avatars/<user-id>/<file>` and served by that route; why: public pages show referee photos without exposing other storage files.
 - Many ported files carry `// @ts-nocheck`; remove it file by file when touching them; why: inherited source code was not type-clean.
+- Keep external-production SQL drafts and runbooks under `database/`, outside managed migration history; why: offline handover files must never automatically alter the connected database.

@@ -1,0 +1,21 @@
+-- DRAFT OFFLINE: salin menjadi database/migrations/NNNN_deskripsi.sql.
+-- Tujuan:
+-- Dependensi dan versi PostgreSQL:
+-- Kompatibilitas aplikasi lama:
+-- Backup/restore staging teruji:
+-- Review/persetujuan:
+-- Verifikasi SQL + alur UI + matriks role:
+-- Rollback kode / forward-fix tanpa menghapus data:
+
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
+-- Preflight: periksa struktur eksisting; hentikan bila tidak cocok.
+-- Tambahkan perubahan nullable/defaulted, tanpa mengubah tipe/menamai ulang.
+-- Tabel baru: CREATE TABLE -> GRANT -> ENABLE RLS -> POLICY.
+-- Fungsi harus dibuat sebelum policy/trigger yang memanggilnya.
+-- Backfill besar dipisahkan, dibatasi per batch, dan diverifikasi.
+-- Tidak menjalankan seed production atau menyimpan secret.
+
+COMMIT;
