@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useRef, useState } from "react";
 import { Link } from "@/lib/navigation";
 import { toPng } from "html-to-image";
@@ -16,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { RefereeNav } from "@/components/layout/RefereeNav";
 import { RefereeIDCard } from "@/components/referee/RefereeIDCard";
 import {
   useMyRefereeCard,
@@ -97,14 +97,17 @@ function RefereeIDCardPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <AppLayout title="Kartu Wasit">
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <AppLayout title="Kartu Wasit">
+      <div className="min-h-screen bg-background pb-24">
       {/* Header */}
       <header className="gradient-primary text-primary-foreground p-4">
         <div className="flex items-center gap-3">
@@ -292,8 +295,8 @@ function RefereeIDCardPage() {
         )}
       </main>
 
-      <RefereeNav />
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 

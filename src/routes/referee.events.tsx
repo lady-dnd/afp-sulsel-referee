@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "@/lib/navigation";
+import { useNavigate } from "@/lib/navigation";
 import {
   CalendarDays,
   MapPin,
@@ -10,9 +11,6 @@ import {
   XCircle,
   AlertCircle,
   ChevronRight,
-  LayoutDashboard,
-  Wallet,
-  User,
   Loader2,
   Calendar,
   Trophy,
@@ -79,7 +77,6 @@ const getHonorStatusLabel = (status: string | undefined) => {
 
 function RefereeEvents() {
   const { user } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("upcoming");
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -107,13 +104,6 @@ function RefereeEvents() {
   } = usePendingAssignments();
   const confirmAssignment = useConfirmAssignment();
 
-  const navItems = [
-    { icon: LayoutDashboard, label: "Dashboard", path: "/referee" },
-    { icon: CalendarDays, label: "Event", path: "/referee/events" },
-    { icon: Wallet, label: "Honor", path: "/referee/honor" },
-    { icon: User, label: "Profil", path: "/referee/profile" },
-  ];
-
   const handleConfirmAction = async () => {
     if (!confirmDialog.assignment) return;
 
@@ -134,27 +124,31 @@ function RefereeEvents() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <AppLayout title="Event Saya">
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
     );
   }
 
   if (refereeEventsError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4" role="alert">
-        <div className="text-center max-w-md">
-          <h2 className="text-xl font-semibold mb-2">Event gagal dimuat</h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            Data penugasan Anda tidak dapat dimuat. Silakan coba lagi.
-          </p>
-          <Button
-            onClick={() => void Promise.all([refetchUpcoming(), refetchPast(), refetchPending()])}
-          >
-            Coba lagi
-          </Button>
+      <AppLayout title="Event Saya">
+        <div className="min-h-screen flex items-center justify-center bg-background p-4" role="alert">
+          <div className="text-center max-w-md">
+            <h2 className="text-xl font-semibold mb-2">Event gagal dimuat</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              Data penugasan Anda tidak dapat dimuat. Silakan coba lagi.
+            </p>
+            <Button
+              onClick={() => void Promise.all([refetchUpcoming(), refetchPast(), refetchPending()])}
+            >
+              Coba lagi
+            </Button>
+          </div>
         </div>
-      </div>
+      </AppLayout>
     );
   }
 
@@ -283,7 +277,8 @@ function RefereeEvents() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <AppLayout title="Event Saya">
+      <div className="min-h-screen bg-background pb-20">
       <header className="border-b border-primary/10 bg-primary text-primary-foreground">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/65">
@@ -433,27 +428,8 @@ function RefereeEvents() {
         </DialogContent>
       </Dialog>
 
-      {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-background border-t border-border z-50">
-        <div className="grid grid-cols-4 h-16">
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <item.icon className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : ""}`} />
-                <span className="text-[10px] font-medium">{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 

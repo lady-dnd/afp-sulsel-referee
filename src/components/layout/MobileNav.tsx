@@ -17,12 +17,17 @@ import {
   PlusCircle,
   CalendarDays,
   TrendingUp,
+  LayoutDashboard,
+  Wallet,
+  User,
+  type LucideIcon,
 } from "lucide-react";
 import { NavLink, useNavigate, useLocation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePendingCount } from "@/hooks/useRegistrations";
 import { usePendingEventsCount } from "@/hooks/useEvents";
+import { usePendingAssignments } from "@/hooks/useRefereeEvents";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export const MobileNav = () => {
@@ -33,28 +38,46 @@ export const MobileNav = () => {
   const { data: pendingEventCount } = usePendingEventsCount(
     isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
   );
+  const { data: pendingAssignments } = usePendingAssignments();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Total pending for badge on "More" button
   const totalPendingCount = (pendingUserCount || 0) + (pendingEventCount || 0);
   const isPanitia = role === "panitia" && !isAdmin();
+  const isWasit = role === "wasit";
+  const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
 
-  // Main nav items (max 5)
-  const mainNavItems = isPanitia
-    ? [
+  const panitiaMainNavItems = [
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
         { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
-      ]
-    : [
+      ];
+  const adminMainNavItems = [
         { icon: Home, label: "Beranda", path: "/dashboard" },
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: Users, label: "Wasit", path: "/referees" },
         { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
       ];
+  const wasitMainNavItems = [
+    { icon: LayoutDashboard, label: "Home", path: "/referee" },
+    { icon: CalendarDays, label: "Event", path: "/referee/events", badge: pendingAssignmentsCount },
+    { icon: Wallet, label: "Honor", path: "/referee/honor" },
+    { icon: MessageSquare, label: "Diskusi", path: "/referee/discussions" },
+    { icon: User, label: "Profil", path: "/referee/profile" },
+  ];
+  const mainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isWasit
+    ? wasitMainNavItems
+    : isPanitia
+      ? panitiaMainNavItems
+      : adminMainNavItems;
 
   // Additional items for "More" menu
-  const moreNavItems = [
+  const moreNavItems = isWasit
+    ? [
+        { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
+        { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
+      ]
+    : [
     ...(isAdminProvinsi()
       ? [
           {
@@ -95,7 +118,7 @@ export const MobileNav = () => {
             : []),
         ]),
     ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
-  ];
+      ];
 
   const hasMoreItems = moreNavItems.length > 0;
 
@@ -128,6 +151,11 @@ export const MobileNav = () => {
                 )}
               >
                 <item.icon className={cn("h-5 w-5", isActive && "stroke-[2.5]")} />
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute right-2 top-1 h-4 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground">
+                    {item.badge > 9 ? "9+" : item.badge}
+                  </span>
+                )}
               </div>
               <span className={cn("text-[10px] font-medium", isActive && "font-semibold")}>
                 {item.label}

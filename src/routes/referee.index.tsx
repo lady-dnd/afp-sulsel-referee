@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { Link } from "@/lib/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,6 @@ import { useAutoGenerateCard, useMyRefereeCard } from "@/hooks/useRefereeCard";
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
-import { RefereeNav } from "@/components/layout/RefereeNav";
 import { formatLicenseLevel, formatCurrency, formatCompactCurrency } from "@/lib/formatters";
 import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
 
@@ -136,27 +136,32 @@ function RefereeDashboard() {
 
   if (profileLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Memuat dashboard">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <AppLayout title="Dashboard Wasit">
+        <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Memuat dashboard">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
     );
   }
 
   if (profileError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-6">
-        <Card className="w-full max-w-md border-destructive/20">
-          <CardContent className="p-6 text-center">
-            <p className="font-semibold">Data belum dapat dimuat</p>
-            <p className="mt-1 text-sm text-muted-foreground">Silakan coba lagi beberapa saat.</p>
-          </CardContent>
-        </Card>
-      </div>
+      <AppLayout title="Dashboard Wasit">
+        <div className="min-h-screen flex items-center justify-center bg-background p-6">
+          <Card className="w-full max-w-md border-destructive/20">
+            <CardContent className="p-6 text-center">
+              <p className="font-semibold">Data belum dapat dimuat</p>
+              <p className="mt-1 text-sm text-muted-foreground">Silakan coba lagi beberapa saat.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <AppLayout title="Dashboard Wasit">
+      <div className="min-h-screen bg-background pb-24">
       <header className="border-b border-primary/10 bg-primary text-primary-foreground">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="flex items-start justify-between gap-4">
@@ -359,8 +364,8 @@ function RefereeDashboard() {
         </section>
       </main>
 
-      <RefereeNav />
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 

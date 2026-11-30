@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState } from "react";
 import { 
   Wallet, 
@@ -46,7 +47,6 @@ import { useEligibleHonorEvents, useCheckHonorExists } from "@/hooks/useEligible
 import { formatCurrency } from "@/lib/formatters";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
-import { RefereeNav } from "@/components/layout/RefereeNav";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createSignedDownloadUrl } from "@/hooks/useSignedUrl";
 import { toast } from "sonner";
@@ -264,14 +264,17 @@ function RefereeHonor() {
 
   if (honorsLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Memuat data honor">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <AppLayout title="Honor Saya">
+        <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Memuat data honor">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <AppLayout title="Honor Saya">
+      <div className="min-h-screen bg-background pb-24">
       <header className="border-b border-primary/10 bg-primary text-primary-foreground">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/65">Keuangan perwasitan</p>
@@ -504,9 +507,8 @@ function RefereeHonor() {
         </DrawerContent>
       </Drawer>
 
-      {/* Bottom Navigation */}
-      <RefereeNav />
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 

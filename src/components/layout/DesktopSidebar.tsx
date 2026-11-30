@@ -9,6 +9,7 @@ import {
   FileText,
   Home,
   IdCard,
+  LayoutDashboard,
   LogOut,
   MessageSquare,
   PlusCircle,
@@ -17,12 +18,14 @@ import {
   UserCheck,
   UserCog,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { NavLink, useNavigate } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePendingEventsCount } from "@/hooks/useEvents";
 import { usePendingCount } from "@/hooks/useRegistrations";
+import { usePendingAssignments } from "@/hooks/useRefereeEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { cn } from "@/lib/utils";
 
@@ -45,9 +48,22 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const { data: pendingEventCount } = usePendingEventsCount(
     isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
   );
+  const { data: pendingAssignments } = usePendingAssignments();
 
   const isPanitia = role === "panitia" && !isAdmin();
-  const mainItems: SidebarNavItem[] = isPanitia
+  const isWasit = role === "wasit";
+  const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
+  const wasitNavItems: SidebarNavItem[] = [
+    { icon: LayoutDashboard, label: "Dashboard Wasit", path: "/referee" },
+    { icon: CalendarDays, label: "Event Saya", path: "/referee/events", badge: pendingAssignmentsCount },
+    { icon: Wallet, label: "Honor Saya", path: "/referee/honor" },
+    { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
+    { icon: MessageSquare, label: "Forum Diskusi", path: "/referee/discussions" },
+    { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
+  ];
+  const mainItems: SidebarNavItem[] = isWasit
+    ? wasitNavItems
+    : isPanitia
     ? [
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
@@ -60,7 +76,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
       ];
 
-  const moreItems: SidebarNavItem[] = [
+  const moreItems: SidebarNavItem[] = isWasit ? [] : [
     ...(isAdminProvinsi()
       ? [
           { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },

@@ -17,7 +17,7 @@ interface HeaderProps {
 }
 
 export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
-  const { signOut, isAdminProvinsi } = useAuth();
+  const { signOut, isAdminProvinsi, role } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -63,7 +63,11 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem>Profil Saya</DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate(role === "wasit" ? "/referee/profile" : "/profile/complete")}
+              >
+                Profil Saya
+              </DropdownMenuItem>
               {isAdminProvinsi() && (
                 <DropdownMenuItem onClick={() => navigate("/settings")}>
                   Pengaturan

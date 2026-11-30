@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { useState, useEffect } from "react";
-import { useNavigate, Link, useLocation } from "@/lib/navigation";
+import { useNavigate, Link } from "@/lib/navigation";
 import {
   User,
   Calendar,
@@ -12,9 +13,6 @@ import {
   Edit3,
   LogOut,
   ChevronRight,
-  LayoutDashboard,
-  CalendarDays,
-  Wallet,
   Check,
   X,
   Loader2,
@@ -101,7 +99,6 @@ interface ProfileData {
 
 function RefereeProfile() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { user, signOut, role } = useAuth();
   const {
     data: profile,
@@ -275,13 +272,6 @@ function RefereeProfile() {
     navigate("/login");
   };
 
-  const navItems = [
-    { icon: LayoutDashboard, label: "Dashboard", path: "/referee" },
-    { icon: CalendarDays, label: "Event", path: "/referee/events" },
-    { icon: Wallet, label: "Honor", path: "/referee/honor" },
-    { icon: User, label: "Profil", path: "/referee/profile" },
-  ];
-
   const roleLabels: Record<string, string> = {
     admin_provinsi: "Admin Provinsi",
     admin_kab_kota: "Admin Kabupaten/Kota",
@@ -299,44 +289,49 @@ function RefereeProfile() {
 
   if (profileLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-full max-w-3xl space-y-4 px-4">
-          <Skeleton className="h-36 w-full rounded-2xl" />
-          <div className="grid gap-4 md:grid-cols-2">
-            <Skeleton className="h-64 w-full rounded-xl" />
-            <Skeleton className="h-64 w-full rounded-xl" />
+      <AppLayout title="Profil Saya">
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <div className="w-full max-w-3xl space-y-4 px-4">
+            <Skeleton className="h-36 w-full rounded-2xl" />
+            <div className="grid gap-4 md:grid-cols-2">
+              <Skeleton className="h-64 w-full rounded-xl" />
+              <Skeleton className="h-64 w-full rounded-xl" />
+            </div>
           </div>
         </div>
-      </div>
+      </AppLayout>
     );
   }
 
   if (profileError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
-            <div className="rounded-full bg-destructive/10 p-3 text-destructive">
-              <AlertCircle className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold">Profil tidak dapat dimuat</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Terjadi masalah saat mengambil data profil.
-              </p>
-            </div>
-            <Button onClick={() => void refetchProfile()} className="min-h-11">
-              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-              Coba Lagi
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <AppLayout title="Profil Saya">
+        <div className="min-h-screen flex items-center justify-center bg-background px-4">
+          <Card className="w-full max-w-md">
+            <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
+              <div className="rounded-full bg-destructive/10 p-3 text-destructive">
+                <AlertCircle className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <div>
+                <h1 className="text-lg font-semibold">Profil tidak dapat dimuat</h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Terjadi masalah saat mengambil data profil.
+                </p>
+              </div>
+              <Button onClick={() => void refetchProfile()} className="min-h-11">
+                <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+                Coba Lagi
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </AppLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <AppLayout title="Profil Saya">
+      <div className="min-h-screen bg-background pb-20">
       <div className="bg-gradient-to-br from-primary via-primary to-accent px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
         <div className="mx-auto max-w-5xl">
           <div className="mb-8 flex items-center justify-between gap-4">
@@ -830,27 +825,8 @@ function RefereeProfile() {
         </DialogContent>
       </Dialog>
 
-      {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-background border-t border-border z-50">
-        <div className="grid grid-cols-4 h-16">
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <item.icon className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : ""}`} />
-                <span className="text-[10px] font-medium">{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+      </div>
+    </AppLayout>
   );
 }
 
