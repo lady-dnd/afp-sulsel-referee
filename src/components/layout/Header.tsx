@@ -1,4 +1,4 @@
-import { Menu, User, LogOut } from "lucide-react";
+import { Menu, User, LogOut, Check, ChevronDown, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "@/lib/navigation";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { getDefaultRouteForRole, getRoleLabel } from "@/lib/roleLabels";
 
 interface HeaderProps {
   title?: string;
@@ -17,8 +18,9 @@ interface HeaderProps {
 }
 
 export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
-  const { signOut, isAdminProvinsi, role } = useAuth();
+  const { signOut, isAdminProvinsi, roles, activeRole, role, switchRole } = useAuth();
   const navigate = useNavigate();
+  const profileRole = activeRole ?? role;
 
   const handleLogout = async () => {
     await signOut();
@@ -50,6 +52,37 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
         </div>
 
         <div className="flex items-center gap-1">
+          {roles.length > 1 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 max-w-48 gap-1.5 rounded-full bg-primary-foreground/20 px-2.5 text-xs text-primary-foreground hover:bg-primary-foreground/30"
+                  aria-label={`Peran aktif: ${getRoleLabel(activeRole)}`}
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{getRoleLabel(activeRole)}</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {roles.map((availableRole) => (
+                  <DropdownMenuItem
+                    key={availableRole}
+                    onClick={() => {
+                      switchRole(availableRole);
+                      navigate(getDefaultRouteForRole(availableRole));
+                    }}
+                    aria-current={availableRole === activeRole ? "true" : undefined}
+                  >
+                    <span>{getRoleLabel(availableRole)}</span>
+                    {availableRole === activeRole && <Check className="ml-auto h-4 w-4" aria-hidden="true" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <NotificationBell />
 
           <DropdownMenu>
@@ -64,7 +97,7 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem
-                onClick={() => navigate(role === "wasit" ? "/referee/profile" : "/profile/complete")}
+                onClick={() => navigate(profileRole === "wasit" ? "/referee/profile" : "/profile/complete")}
               >
                 Profil Saya
               </DropdownMenuItem>

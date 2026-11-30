@@ -30,6 +30,7 @@ interface AuthContextType {
   profileResolution: ProfileResolution;
   roleResolution: RoleResolution;
   roles: AppRole[];
+  activeRole: AppRole | null;
   role: AppRole | null;
   isProfileComplete: boolean;
   kabupatenKotaId: string | null;
@@ -41,6 +42,7 @@ interface AuthContextType {
   hasRole: (requiredRole: AppRole) => boolean;
   hasAnyRole: (requiredRoles: readonly AppRole[]) => boolean;
   hasAllRoles: (requiredRoles: readonly AppRole[]) => boolean;
+  switchRole: (targetRole: AppRole) => void;
   isAdmin: () => boolean;
   isAdminProvinsi: () => boolean;
 }
@@ -57,6 +59,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileResolution, setProfileResolution] = useState<ProfileResolution>(emptyProfile);
   const [roleResolution, setRoleResolution] = useState<RoleResolution>(emptyRoles);
   const requestId = useRef(0);
+  const activeRoleUserId = useRef<string | null>(null);
+  const [activeRoleOverride, setActiveRoleOverride] = useState<AppRole | null>(null);
 
   const clearResolvedState = useCallback(() => {
     setProfileResolution(emptyProfile);
@@ -71,6 +75,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roleRepository.findRolesByUserId(nextUser.id),
     ]);
     if (request !== requestId.current) return;
+    let storedActiveRole: AppRole | null = null;
+    try {
+      const savedRole = window.localStorage.getItem(`afp_active_role_${nextUser.id}`);
+      const resolvedRoles: AppRole[] = roleResult.roles;
+      if (savedRole && resolvedRoles.includes(savedRole as AppRole)) {
+        storedActiveRole = savedRole as AppRole;
+      }
+    } catch (error) {
+      console.warn("Gagal membaca activeRole dari localStorage:", error);
+    }
+    setActiveRoleOverride(storedActiveRole);
     setProfileResolution(profileResult.error ? { status: "error", message: profileResult.error.message } : profileResult.profile ? { status: "ready", profile: profileResult.profile } : { status: "missing" });
     setRoleResolution(roleResult.error ? { status: "error", message: roleResult.error.message } : { status: "ready", roles: roleResult.roles });
     setIsLoading(false);
@@ -78,6 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const establishSession = useCallback(async (nextSession: Session | null) => {
     const request = ++requestId.current;
+    const nextUserId = nextSession?.user?.id ?? null;
+    if (activeRoleUserId.current !== nextUserId) {
+      activeRoleUserId.current = nextUserId;
+      setActiveRoleOverride(null);
+    }
     setSession(nextSession);
     setUser(nextSession?.user ?? null);
     setAuthError(null);
@@ -129,20 +149,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => (roleResolution.status === "ready" ? roleResolution.roles : []),
     [roleResolution],
   );
-  const role = rolePrecedence.find((candidate) => roles.includes(candidate)) ?? null;
+  const activeRole = activeRoleOverride && roles.includes(activeRoleOverride)
+    ? activeRoleOverride
+    : rolePrecedence.find((candidate) => roles.includes(candidate)) ?? null;
   const profile = profileResolution.status === "ready" ? profileResolution.profile : null;
   const isProfileComplete = profile?.is_profile_complete === true;
   const kabupatenKotaId = profile?.kabupaten_kota_id ?? null;
   const registrationStatus = (profile?.registration_status ?? null) as RegistrationStatus;
   const requestedRole = profile?.requested_role ?? null;
 
+  const switchRole = useCallback((targetRole: AppRole) => {
+    if (!roles.includes(targetRole)) {
+      console.warn(`Role ${targetRole} tidak dimiliki oleh pengguna.`);
+      return;
+    }
+    setActiveRoleOverride(targetRole);
+    if (user?.id) {
+      try {
+        window.localStorage.setItem(`afp_active_role_${user.id}`, targetRole);
+      } catch (error) {
+        console.warn("Gagal menyimpan activeRole ke localStorage:", error);
+      }
+    }
+  }, [roles, user?.id]);
+
   const value = useMemo<AuthContextType>(() => {
-    const hasRole = (requiredRole: AppRole) => roles.includes(requiredRole);
+    const hasRole = (requiredRole: AppRole) => activeRole === requiredRole;
     const hasAnyRole = (requiredRoles: readonly AppRole[]) => requiredRoles.some(hasRole);
     const hasAllRoles = (requiredRoles: readonly AppRole[]) => requiredRoles.every(hasRole);
     return {
-      user, session, isAuthenticated: Boolean(user && session), isLoading, authError, profile, profileResolution, roleResolution, roles, role,
+      user, session, isAuthenticated: Boolean(user && session), isLoading, authError, profile, profileResolution, roleResolution, roles,
+      activeRole, role: activeRole,
       isProfileComplete, kabupatenKotaId, registrationStatus, requestedRole,
+      switchRole,
       async signIn(email, password) {
         const result = await authRepository.signInWithPassword(email, password);
         return { error: result.error };
@@ -160,10 +199,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (user) await establishSession(session);
       },
       hasRole, hasAnyRole, hasAllRoles,
-      isAdmin: () => hasAnyRole(["admin_provinsi", "admin_kab_kota"]),
-      isAdminProvinsi: () => hasRole("admin_provinsi"),
+      isAdmin: () => activeRole === "admin_provinsi" || activeRole === "admin_kab_kota",
+      isAdminProvinsi: () => activeRole === "admin_provinsi",
     };
-  }, [authError, establishSession, isLoading, isProfileComplete, kabupatenKotaId, profile, profileResolution, registrationStatus, requestedRole, role, roleResolution, roles, session, user]);
+  }, [activeRole, authError, establishSession, isLoading, isProfileComplete, kabupatenKotaId, profile, profileResolution, registrationStatus, requestedRole, roleResolution, roles, session, switchRole, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
