@@ -151,7 +151,7 @@ export function useAssessmentMatches() {
       const { data: matches, error: matchError } = await assessmentSupabase
         .from("event_matches")
         .select(
-          "id, event_id, match_number, match_date, team_a_name, team_b_name, referee_1_id, referee_2_id, referee_3_id, timekeeper_id",
+          "id, event_id, match_number, match_date, team_a_name, team_b_name, status, referee_1_id, referee_2_id, referee_3_id, timekeeper_id",
         )
         .eq("status", "completed")
         .order("match_date", { ascending: false })

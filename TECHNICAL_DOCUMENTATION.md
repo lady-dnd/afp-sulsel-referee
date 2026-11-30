@@ -720,6 +720,7 @@ Build produksi dijalankan di lingkungan pengembangan/CI mandiri. Di editor Lovab
 | `WHATSAPP_ACCESS_TOKEN` | Dispatch penyelesaian Meta | Rahasia server |
 | `WHATSAPP_PHONE_NUMBER_ID` | Identitas nomor provider | Pengaturan server |
 | `WHATSAPP_API_VERSION` | Versi Graph API | Pengaturan server |
+| `KIRISAN_EVENT_COMPLETION_TEMPLATE_ID` | Template Kirisan untuk notifikasi event selesai | Rahasia/konfigurasi server; ID template numerik yang telah disetujui provider |
 
 Nama identifier dicantumkan untuk kompatibilitas source; **tidak ada nilai kredensial dalam dokumen ini**. Jangan memalsukan service credential atau menganggap dapat mengekspornya dari Cloud.
 

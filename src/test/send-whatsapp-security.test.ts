@@ -33,9 +33,9 @@ describe("send-whatsapp security contract", () => {
   });
 
   it("keeps provider credentials server-side and uses generic provider errors", () => {
-    expect(source).toContain('Deno.env.get("WHATSAPP_ACCESS_TOKEN")');
-    expect(source).toContain('Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")');
-    expect(source).toContain('Deno.env.get("WHATSAPP_API_VERSION")');
+    expect(source).toContain("process.env.WHATSAPP_ACCESS_TOKEN");
+    expect(source).toContain("process.env.WHATSAPP_PHONE_NUMBER_ID");
+    expect(source).toContain("process.env.WHATSAPP_API_VERSION");
     expect(source).not.toContain("WHATSAPP_ACCESS_TOKEN` in");
     expect(source).not.toContain("providerBody.error");
     expect(source).toContain("Pesan WhatsApp gagal dikirim");
@@ -51,8 +51,8 @@ describe("send-whatsapp security contract", () => {
 
   it("uses the verified Meta template language and named parameter contract", () => {
     const metaPayloadSource = source.slice(source.indexOf("function buildMetaNamedParameters"), source.indexOf("function validateKirisanBaseUrl"));
-    expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_referee_assignmen_new";');
-    expect(source).toContain('const META_TEMPLATE_LANGUAGE = "en";');
+    expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";');
+    expect(source).toContain('const META_TEMPLATE_LANGUAGE = "id";');
     expect(source).toContain('parameter_name: "referee_name"');
     expect(source).toContain('parameter_name: "assignment_role"');
     expect(source).toContain('parameter_name: "competition_name"');
@@ -61,6 +61,9 @@ describe("send-whatsapp security contract", () => {
     expect(source).toContain('parameter_name: "venue"');
     expect(source).toContain('parameter_name: "assignment_status"');
     expect(metaPayloadSource).not.toContain('"en_US"');
+    expect(metaPayloadSource.indexOf('parameter_name: "kickoff_time"')).toBeLessThan(
+      metaPayloadSource.indexOf('parameter_name: "match_date"'),
+    );
   });
 
   it("uses the narrow frontend request contract without provider secrets", () => {

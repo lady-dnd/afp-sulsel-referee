@@ -62,11 +62,13 @@ describe("Phase 2 notification orchestrator", () => {
   it("uses the canonical Meta template and persists the Meta wamid in the notification row", () => {
     const source = read("src/server/edge/notification-orchestrator.ts");
 
-    expect(source).toContain('name: "afp_sulsel_referee_assignmen_new"');
-    expect(source).toContain('"Hubungi Koordinator Wasit"');
+    expect(source).toContain('name: "afp_sulsel_penugasan_wasit"');
+    expect(source).toContain('language: "id"');
+    expect(source).toContain("buildKirisanTemplateParameters");
+    expect(source).toContain('"kickoff_time"');
     expect(source).toContain("whatsapp_message_id");
     expect(source).toContain("messageId");
-    expect(source).toContain("providerResult.messageId");
+    expect(source).toContain("result.messageId");
   });
 
   it("keeps the orchestrator server-side and free of browser secrets", () => {
@@ -76,8 +78,9 @@ describe("Phase 2 notification orchestrator", () => {
     expect(source).toContain("resolveCaller(req, supabase)");
     expect(source).toContain("hasAnyRole(caller, [\"admin_provinsi\", \"admin_kab_kota\"])");
     expect(source).toContain("send-assignment-notification");
-    expect(source).toContain("send-whatsapp");
-    expect(source).toContain("Deno.env.get(\"SUPABASE_SERVICE_ROLE_KEY\")");
+    expect(source).toContain("sendWhatsAppTemplate");
+    expect(source).toContain("getActiveWhatsAppProvider");
+    expect(source).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
     expect(source).not.toContain("KIRISAN_API_TOKEN");
     expect(source).not.toContain("WHATSAPP_ACCESS_TOKEN");
     expect(source).not.toContain("smtp_password");
@@ -91,7 +94,7 @@ describe("Phase 2 notification orchestrator", () => {
     const source = read("src/server/edge/notification-orchestrator.ts");
 
     expect(source).toContain("assignment_notifications");
-    expect(source).not.toContain("kickoff_time");
+    expect(source).toContain('"kickoff_time"');
     expect(source).not.toContain("match_time");
     expect(source).not.toContain("fixture_id");
     expect(source).not.toContain("match_id");

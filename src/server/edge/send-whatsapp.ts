@@ -1,5 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
-import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import { isWhatsAppProvider, type WhatsAppProvider } from "@/lib/whatsappProvider.ts";
@@ -12,8 +10,8 @@ const corsHeaders = {
 
 const GENERIC_CONFIGURATION_ERROR = "WhatsApp belum dikonfigurasi";
 const GENERIC_SEND_ERROR = "Pesan WhatsApp gagal dikirim";
-const META_TEMPLATE_NAME = "afp_sulsel_referee_assignmen_new";
-const META_TEMPLATE_LANGUAGE = "en";
+const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";
+const META_TEMPLATE_LANGUAGE = "id";
 const KIRISAN_TEMPLATE_ID = 6553;
 const KIRISAN_TEMPLATE_NAME = "afp_sulsel_referee_assignment";
 const KIRISAN_TEMPLATE_LANGUAGE = "en_US";
@@ -132,8 +130,8 @@ function buildMetaNamedParameters(parameters: string[]): Array<{ type: "text"; p
     { type: "text", parameter_name: "referee_name", text: valueMap.referee_name },
     { type: "text", parameter_name: "assignment_role", text: valueMap.assignment_role },
     { type: "text", parameter_name: "competition_name", text: valueMap.competition_name },
-    { type: "text", parameter_name: "match_date", text: valueMap.match_date },
     { type: "text", parameter_name: "kickoff_time", text: valueMap.kickoff_time },
+    { type: "text", parameter_name: "match_date", text: valueMap.match_date },
     { type: "text", parameter_name: "venue", text: valueMap.venue },
     { type: "text", parameter_name: "assignment_status", text: valueMap.assignment_status },
   ];
@@ -181,8 +179,11 @@ function validateKirisanBaseUrl(rawUrl: string | undefined): { ok: true; url: UR
 }
 
 function validateKirisanTemplateRequest(request: SendWhatsappRequest): { ok: true; payload: Record<string, unknown> } | { ok: false } {
-  if (request.template.name !== KIRISAN_TEMPLATE_NAME) return { ok: false };
-  if (request.template.language !== KIRISAN_TEMPLATE_LANGUAGE) return { ok: false };
+  const isCurrentAssignmentTemplate =
+    request.template.name === META_TEMPLATE_NAME && request.template.language === META_TEMPLATE_LANGUAGE;
+  const isLegacyAssignmentTemplate =
+    request.template.name === KIRISAN_TEMPLATE_NAME && request.template.language === KIRISAN_TEMPLATE_LANGUAGE;
+  if (!isCurrentAssignmentTemplate && !isLegacyAssignmentTemplate) return { ok: false };
   if (request.template.parameters.length !== KIRISAN_TEMPLATE_VARIABLES.length) return { ok: false };
 
   const variables: Record<string, string> = {};
@@ -397,8 +398,8 @@ const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) return jsonResponse({ success: false, error: "Internal server error" }, 500);
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -430,10 +431,10 @@ const handler = async (req: Request): Promise<Response> => {
   if (!parsed.ok) return jsonResponse({ success: false, error: "Invalid WhatsApp template request" }, 400);
 
   if (activeProvider === "kirisan") {
-    const rawBaseUrl = Deno.env.get("KIRISAN_API_BASE_URL");
+    const rawBaseUrl = process.env.KIRISAN_API_BASE_URL;
     const kirisanBaseUrl = rawBaseUrl ?? KIRISAN_API_URL;
-    const kirisanToken = Deno.env.get("KIRISAN_API_TOKEN");
-    const deviceToken = Deno.env.get("KIRISAN_WHATSAPP_DEVICE_TOKEN");
+    const kirisanToken = process.env.KIRISAN_API_TOKEN;
+    const deviceToken = process.env.KIRISAN_WHATSAPP_DEVICE_TOKEN;
     const baseUrlValidation = validateKirisanBaseUrl(rawBaseUrl);
 
     console.log("kirisan_runtime_config", {
@@ -454,9 +455,9 @@ const handler = async (req: Request): Promise<Response> => {
     return sendKirisanMessage(parsed.request, caller.user.id, kirisanToken, deviceToken, kirisanBaseUrl);
   }
 
-  const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN")?.trim();
-  const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")?.trim();
-  const apiVersionValue = Deno.env.get("WHATSAPP_API_VERSION");
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const apiVersionValue = process.env.WHATSAPP_API_VERSION;
   const apiVersion = typeof apiVersionValue === "string" ? apiVersionValue.trim() : undefined;
 
   if (!accessToken || !phoneNumberId || !apiVersion) {

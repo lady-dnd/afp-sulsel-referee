@@ -29,8 +29,8 @@ describe("WhatsApp provider contract", () => {
   it("uses the verified Meta template language and named parameter contract", () => {
     const source = read("src/server/edge/send-whatsapp.ts");
     const metaPayloadSource = source.slice(source.indexOf("function buildMetaNamedParameters"), source.indexOf("function validateKirisanBaseUrl"));
-    expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_referee_assignmen_new";');
-    expect(source).toContain('const META_TEMPLATE_LANGUAGE = "en";');
+    expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";');
+    expect(source).toContain('const META_TEMPLATE_LANGUAGE = "id";');
     expect(source).toContain('parameter_name: "referee_name"');
     expect(source).toContain('parameter_name: "assignment_role"');
     expect(source).toContain('parameter_name: "competition_name"');
@@ -70,6 +70,8 @@ describe("WhatsApp provider contract", () => {
     expect(source).toContain("KIRISAN_WHATSAPP_DEVICE_TOKEN");
     expect(source).toContain("afp_sulsel_referee_assignment");
     expect(source).toContain('"en_US"');
+    expect(source).toContain("isCurrentAssignmentTemplate");
+    expect(source).toContain("request.template.name === META_TEMPLATE_NAME");
     expect(source).toContain("channels.waba.status");
     expect(source).toContain("https://api.kirisan.com/v1/send");
     expect(source).not.toContain("KIRISAN_OUTBOUND_CONTRACT_OPEN");
@@ -80,8 +82,8 @@ describe("WhatsApp provider contract", () => {
     const source = read("src/server/edge/send-whatsapp.ts");
     const page = read("src/routes/settings.tsx");
 
-    expect(source).toContain('Deno.env.get("WHATSAPP_ACCESS_TOKEN")');
-    expect(source).toContain('Deno.env.get("KIRISAN_API_TOKEN")');
+    expect(source).toContain("process.env.WHATSAPP_ACCESS_TOKEN");
+    expect(source).toContain("process.env.KIRISAN_API_TOKEN");
     expect(page).not.toContain("WHATSAPP_ACCESS_TOKEN");
     expect(page).not.toContain("KIRISAN_API_TOKEN");
   });

@@ -76,20 +76,34 @@ $$;
 
 DO $$
 BEGIN
-  IF (
-    SELECT count(*) FROM pg_enum
-    WHERE enumtypid = 'public.match_status'::regtype
-      AND enumlabel IN ('scheduled', 'in_progress', 'completed', 'postponed', 'cancelled')
-  ) <> 5 OR (
-    SELECT count(*) FROM pg_enum
-    WHERE enumtypid = 'public.match_period'::regtype
-      AND enumlabel IN ('half_1', 'half_2', 'extra_time_1', 'extra_time_2', 'penalty_shootout')
-  ) <> 5 OR (
-    SELECT count(*) FROM pg_enum
-    WHERE enumtypid = 'public.incident_type'::regtype
-      AND enumlabel IN ('goal', 'own_goal', 'penalty_goal', 'yellow_card', 'red_card', 'foul', 'timeout')
-  ) <> 7 THEN
-    RAISE EXCEPTION 'Preflight failed: an existing match enum does not contain the expected values';
+  IF to_regtype('public.match_status') IS NOT NULL THEN
+    IF (
+      SELECT count(*) FROM pg_enum
+      WHERE enumtypid = to_regtype('public.match_status')
+        AND enumlabel IN ('scheduled', 'in_progress', 'completed', 'postponed', 'cancelled')
+    ) <> 5 THEN
+      RAISE EXCEPTION 'Preflight failed: public.match_status does not contain the expected values';
+    END IF;
+  END IF;
+
+  IF to_regtype('public.match_period') IS NOT NULL THEN
+    IF (
+      SELECT count(*) FROM pg_enum
+      WHERE enumtypid = to_regtype('public.match_period')
+        AND enumlabel IN ('half_1', 'half_2', 'extra_time_1', 'extra_time_2', 'penalty_shootout')
+    ) <> 5 THEN
+      RAISE EXCEPTION 'Preflight failed: public.match_period does not contain the expected values';
+    END IF;
+  END IF;
+
+  IF to_regtype('public.incident_type') IS NOT NULL THEN
+    IF (
+      SELECT count(*) FROM pg_enum
+      WHERE enumtypid = to_regtype('public.incident_type')
+        AND enumlabel IN ('goal', 'own_goal', 'penalty_goal', 'yellow_card', 'red_card', 'foul', 'timeout')
+    ) <> 7 THEN
+      RAISE EXCEPTION 'Preflight failed: public.incident_type does not contain the expected values';
+    END IF;
   END IF;
 END;
 $$;
@@ -581,13 +595,14 @@ BEGIN
     RAISE EXCEPTION 'INVALID_FINALIZER';
   END IF;
 
+  PERFORM pg_catalog.set_config('app.match_sheet_finalize_actor', _actor_id::text, true);
+
   SELECT
     COALESCE(sum(CASE
       WHEN incident_type_code IN ('goal', 'penalty_goal') AND team = 'team_a' THEN 1
       WHEN incident_type_code = 'own_goal' AND team = 'team_b' THEN 1
       ELSE 0
     END), 0)::integer,
-    PERFORM pg_catalog.set_config('app.match_sheet_finalize_actor', _actor_id::text, true);
     COALESCE(sum(CASE
       WHEN incident_type_code IN ('goal', 'penalty_goal') AND team = 'team_b' THEN 1
       WHEN incident_type_code = 'own_goal' AND team = 'team_a' THEN 1

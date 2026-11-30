@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose typings; remove after tightening types.
 import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,18 +6,51 @@ const GENERIC_CONFIGURATION_ERROR = "WhatsApp belum dikonfigurasi";
 const GENERIC_SEND_ERROR = "Pesan WhatsApp gagal dikirim";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-function jsonResponse(body, status) {
+interface SendWhatsappRequest {
+  to: string;
+  type: "template";
+  template: {
+    name: string;
+    language: string;
+    parameters: string[];
+  };
+}
+
+interface GraphParameter {
+  type: "text";
+  parameter_name: string;
+  text: string;
+}
+
+interface GraphPayload {
+  messaging_product: "whatsapp";
+  recipient_type: "individual";
+  to: string;
+  type: "template";
+  template: {
+    name: string;
+    language: { code: string };
+    components?: Array<{ type: "body"; parameters: GraphParameter[] }>;
+  };
+}
+
+type ProviderEnvironment = Record<
+  "WHATSAPP_ACCESS_TOKEN" | "WHATSAPP_PHONE_NUMBER_ID" | "WHATSAPP_API_VERSION",
+  string
+>;
+
+function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: JSON_HEADERS,
   });
 }
 
-function normalizeIndonesianPhone(value) {
+function normalizeIndonesianPhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
 
   const input = value.trim();
-  let digits;
+  let digits: string;
   if (input.startsWith("+62")) {
     digits = input.slice(1);
   } else if (input.startsWith("08")) {
@@ -31,9 +63,11 @@ function normalizeIndonesianPhone(value) {
   return digits;
 }
 
-function parseRequest(body) {
+function parseRequest(
+  body: unknown,
+): { ok: true; request: SendWhatsappRequest } | { ok: false } {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false };
-  const candidate = body;
+  const candidate = body as Record<string, unknown>;
   const topLevelKeys = Object.keys(candidate).sort();
   if (topLevelKeys.join(",") !== "template,to,type") return { ok: false };
   if (candidate.type !== "template") return { ok: false };
@@ -43,7 +77,7 @@ function parseRequest(body) {
     return { ok: false };
   }
 
-  const template = candidate.template;
+  const template = candidate.template as Record<string, unknown>;
   const templateKeys = Object.keys(template).sort();
   if (templateKeys.join(",") !== "language,name,parameters") return { ok: false };
   if (typeof template.name !== "string" || !/^[a-z0-9_]+$/i.test(template.name.trim()) || template.name.trim().length > 128) {
@@ -65,32 +99,32 @@ function parseRequest(body) {
       template: {
         name: template.name.trim(),
         language: template.language.trim(),
-        parameters: template.parameters,
+        parameters: template.parameters as string[],
       },
     },
   };
 }
 
-function validateMetaApiVersion(value) {
+function validateMetaApiVersion(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const candidate = value.trim();
   if (!candidate) return false;
   return /^v[0-9]+\.[0-9]+$/.test(candidate);
 }
 
-function buildGraphPayload(request) {
-  const template = {
-    name: request.template.name,
-    language: { code: request.template.language === "en_US" ? "en" : request.template.language },
+function buildGraphPayload(request: SendWhatsappRequest): GraphPayload {
+  const template: GraphPayload["template"] = {
+    name: "afp_sulsel_penugasan_wasit",
+    language: { code: "id" },
   };
 
   if (request.template.parameters.length > 0) {
-    const parameterMappings = [
+    const parameterMappings: Array<[string, number]> = [
       ["referee_name", 0],
       ["assignment_role", 1],
       ["competition_name", 2],
-      ["match_date", 4],
       ["kickoff_time", 3],
+      ["match_date", 4],
       ["venue", 5],
       ["assignment_status", 6],
     ];
@@ -113,7 +147,10 @@ function buildGraphPayload(request) {
   };
 }
 
-async function handler(req, envOverrides = {}) {
+async function handler(
+  req: Request,
+  envOverrides: Partial<ProviderEnvironment> = {},
+): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, {
       headers: {
@@ -128,7 +165,7 @@ async function handler(req, envOverrides = {}) {
     return jsonResponse({ success: false, error: "Method not allowed" }, 405);
   }
 
-  const env = {
+  const env: ProviderEnvironment = {
     WHATSAPP_ACCESS_TOKEN: "",
     WHATSAPP_PHONE_NUMBER_ID: "",
     WHATSAPP_API_VERSION: "",
@@ -147,7 +184,7 @@ async function handler(req, envOverrides = {}) {
     return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 503);
   }
 
-  let body;
+  let body: unknown;
   try {
     body = await req.json();
   } catch {
@@ -161,7 +198,7 @@ async function handler(req, envOverrides = {}) {
 
   const graphUrl = `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
 
-  let graphResponse;
+  let graphResponse: Response;
   try {
     graphResponse = await fetch(graphUrl, {
       method: "POST",
@@ -178,7 +215,7 @@ async function handler(req, envOverrides = {}) {
     return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
   }
 
-  let providerBody = null;
+  let providerBody: unknown = null;
   try {
     providerBody = await graphResponse.json();
   } catch {
@@ -187,7 +224,7 @@ async function handler(req, envOverrides = {}) {
 
   if (!graphResponse.ok) {
     const providerErrorObject = providerBody && typeof providerBody === "object" && !Array.isArray(providerBody)
-      ? providerBody.error
+      ? (providerBody as { error?: Record<string, unknown> }).error
       : undefined;
 
     console.error("whatsapp_provider_error", {
@@ -205,7 +242,13 @@ async function handler(req, envOverrides = {}) {
     return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
   }
 
-  const messageId = providerBody?.messages?.[0]?.id;
+  const messages = providerBody && typeof providerBody === "object" && "messages" in providerBody && Array.isArray(providerBody.messages)
+    ? providerBody.messages
+    : [];
+  const firstMessage = messages[0];
+  const messageId = firstMessage && typeof firstMessage === "object" && "id" in firstMessage
+    ? firstMessage.id
+    : undefined;
   if (typeof messageId !== "string" || !messageId) {
     return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
   }
@@ -219,12 +262,12 @@ async function handler(req, envOverrides = {}) {
   }, 200);
 }
 
-const buildValidRequest = () => ({
+const buildValidRequest = (): SendWhatsappRequest => ({
   to: "081234567890",
   type: "template",
   template: {
-    name: "afp_sulsel_referee_assignmen_new",
-    language: "en_US",
+    name: "afp_sulsel_penugasan_wasit",
+    language: "id",
     parameters: [
       "Referee A",
       "Main Referee",
@@ -304,24 +347,25 @@ describe("send-whatsapp behavioral contract", () => {
 
   it("sends a server-controlled recipient_type individual", () => {
     const payload = buildGraphPayload(buildValidRequest());
+    const parameters = payload.template.components?.[0]?.parameters;
     expect(payload).toMatchObject({
       messaging_product: "whatsapp",
       recipient_type: "individual",
       type: "template",
     });
     expect(payload.recipient_type).toBe("individual");
-    expect(payload.template).toMatchObject({ name: "afp_sulsel_referee_assignmen_new", language: { code: "en" } });
+    expect(payload.template).toMatchObject({ name: "afp_sulsel_penugasan_wasit", language: { code: "id" } });
     expect(JSON.stringify(payload)).not.toContain("en_US");
-    expect(payload.template.components[0].parameters).toEqual([
+    expect(parameters).toEqual([
       { type: "text", parameter_name: "referee_name", text: "Referee A" },
       { type: "text", parameter_name: "assignment_role", text: "Main Referee" },
       { type: "text", parameter_name: "competition_name", text: "Liga Nasional" },
-      { type: "text", parameter_name: "match_date", text: "2026-09-22" },
       { type: "text", parameter_name: "kickoff_time", text: "19:00" },
+      { type: "text", parameter_name: "match_date", text: "2026-09-22" },
       { type: "text", parameter_name: "venue", text: "Stadion Sepakbola" },
       { type: "text", parameter_name: "assignment_status", text: "Confirmed" },
     ]);
-    expect(payload.template.components[0].parameters).toHaveLength(7);
+    expect(parameters).toHaveLength(7);
   });
 
   it("returns the provider WAMID on successful Meta response", async () => {

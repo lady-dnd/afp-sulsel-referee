@@ -1,6 +1,11 @@
-import { Deno, createClient } from "@/server/edge-runtime";
+import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
+import {
+  getActiveWhatsAppProvider,
+  sendWhatsAppTemplate,
+  type WhatsAppProvider,
+} from "./_shared/whatsapp-template-delivery";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,60 +30,29 @@ function formatRoleLabel(role: string | null | undefined): string {
   return role || "Wasit";
 }
 
-async function sendMetaCompletionTemplate(
+async function sendEventCompletionTemplate(
+  provider: WhatsAppProvider,
   to: string,
   refereeName: string,
   eventName: string,
   roleLabel: string,
-): Promise<{ ok: true; messageId: string } | { ok: false; errorCode: string }> {
-  const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN")?.trim();
-  const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")?.trim();
-  const rawVersion = Deno.env.get("WHATSAPP_API_VERSION")?.trim() || "v23.0";
-
-  if (!accessToken || !phoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(rawVersion)) {
-    return { ok: false, errorCode: "WHATSAPP_NOT_CONFIGURED" };
-  }
-
-  const graphUrl = `https://graph.facebook.com/${encodeURIComponent(rawVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
-  const payload = {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to,
-    type: "template",
-    template: {
-      name: META_COMPLETION_TEMPLATE_NAME,
-      language: { code: META_COMPLETION_TEMPLATE_LANGUAGE },
-      components: [
-        {
-          type: "body",
-          parameters: [
-            { type: "text", text: refereeName },
-            { type: "text", text: eventName },
-            { type: "text", text: roleLabel },
-          ],
-        },
-      ],
+): ReturnType<typeof sendWhatsAppTemplate> {
+  return sendWhatsAppTemplate(provider, {
+    phone: to,
+    metaTemplateName: META_COMPLETION_TEMPLATE_NAME,
+    metaTemplateLanguage: META_COMPLETION_TEMPLATE_LANGUAGE,
+    metaParameters: [
+      { text: refereeName },
+      { text: eventName },
+      { text: roleLabel },
+    ],
+    kirisanTemplateId: process.env.KIRISAN_EVENT_COMPLETION_TEMPLATE_ID?.trim() ?? "",
+    kirisanVariables: {
+      referee_name: refereeName,
+      event_name: eventName,
+      role_label: roleLabel,
     },
-  };
-
-  try {
-    const res = await fetch(graphUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-    const body = (await res.json().catch(() => null)) as { messages?: Array<{ id?: string }> } | null;
-    const messageId = body?.messages?.[0]?.id?.trim();
-    if (!res.ok || !messageId) {
-      return { ok: false, errorCode: "WHATSAPP_DELIVERY_FAILED" };
-    }
-    return { ok: true, messageId };
-  } catch {
-    return { ok: false, errorCode: "WHATSAPP_NETWORK_ERROR" };
-  }
+  });
 }
 
 export async function dispatchEventCompletionNotifications(
@@ -156,6 +130,12 @@ export async function dispatchEventCompletionNotifications(
   const honoredSet = new Set((existingHonors ?? []).map((h) => h.referee_id));
   const notifiedSet = new Set((existingNotifs ?? []).map((n) => n.user_id));
   const contactMap = new Map((contacts ?? []).map((c) => [c.referee_id, c.whatsapp_number]));
+  let activeWhatsAppProvider: WhatsAppProvider | null = null;
+  try {
+    activeWhatsAppProvider = await getActiveWhatsAppProvider(supabase);
+  } catch {
+    console.error("event_completion_whatsapp_provider_unavailable", { event_id: eventId });
+  }
 
   const honorDraftsToInsert = rows
     .filter((r) => !honoredSet.has(r.referee_id))
@@ -217,14 +197,34 @@ export async function dispatchEventCompletionNotifications(
         p_channel: "whatsapp",
         p_claim_id: claimed.claim_id,
         p_status: "skipped",
-        p_provider: "meta",
+        p_provider: activeWhatsAppProvider,
         p_error_code: "WHATSAPP_CONTACT_MISSING",
       });
       whatsappSkipped += 1;
       continue;
     }
 
-    const sendResult = await sendMetaCompletionTemplate(normalizedPhone, refereeName, event.name, roleLabel);
+    if (!activeWhatsAppProvider) {
+      await supabase.rpc("finalize_event_completion_notification", {
+        p_event_id: eventId,
+        p_referee_id: row.referee_id,
+        p_channel: "whatsapp",
+        p_claim_id: claimed.claim_id,
+        p_status: "failed",
+        p_provider: null,
+        p_error_code: "WHATSAPP_PROVIDER_CONFIGURATION_FAILED",
+      });
+      whatsappFailed += 1;
+      continue;
+    }
+
+    const sendResult = await sendEventCompletionTemplate(
+      activeWhatsAppProvider,
+      normalizedPhone,
+      refereeName,
+      event.name,
+      roleLabel,
+    );
     if (sendResult.ok) {
       await supabase.rpc("finalize_event_completion_notification", {
         p_event_id: eventId,
@@ -232,8 +232,9 @@ export async function dispatchEventCompletionNotifications(
         p_channel: "whatsapp",
         p_claim_id: claimed.claim_id,
         p_status: "sent",
-        p_provider: "meta",
+        p_provider: sendResult.provider,
         p_provider_message_id: sendResult.messageId,
+        p_provider_request_id: sendResult.requestId,
       });
       whatsappSent += 1;
     } else {
@@ -243,7 +244,7 @@ export async function dispatchEventCompletionNotifications(
         p_channel: "whatsapp",
         p_claim_id: claimed.claim_id,
         p_status: sendResult.errorCode === "WHATSAPP_NOT_CONFIGURED" ? "skipped" : "failed",
-        p_provider: "meta",
+        p_provider: sendResult.provider,
         p_error_code: sendResult.errorCode,
       });
       if (sendResult.errorCode === "WHATSAPP_NOT_CONFIGURED") {
@@ -271,8 +272,8 @@ export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ success: false, error: "Server configuration missing" }, 500);
   }

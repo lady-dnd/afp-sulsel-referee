@@ -1,5 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
-import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import {
@@ -10,6 +8,20 @@ import {
   parseAssignmentNotificationRequest,
   type NotificationChannelOutcome,
 } from "@/lib/notificationOrchestrator.ts";
+import {
+  getActiveWhatsAppProvider,
+  sendWhatsAppTemplate,
+} from "./_shared/whatsapp-template-delivery";
+
+const ASSIGNMENT_TEMPLATE_PARAMETERS = [
+  "referee_name",
+  "assignment_role",
+  "competition_name",
+  "kickoff_time",
+  "match_date",
+  "venue",
+  "assignment_status",
+] as const;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -270,23 +282,21 @@ function buildWhatsAppTemplatePayload(
   assignment: any,
   contactNumber: string,
 ): { to: string; type: "template"; template: { name: string; language: string; parameters: string[] } } {
-  const kickoffTimeLabel = "Hubungi Koordinator Wasit";
-  const parameters = [
+  const parameters = buildKirisanTemplateParameters(
     assignment.referee?.full_name ?? "Referee",
     assignment.role ?? "CADANGAN",
     assignment.event?.name ?? "Kompetisi",
-    kickoffTimeLabel,
     assignment.event?.date ?? "",
     assignment.event?.location ?? "",
     assignment.status ?? "pending",
-  ];
+  );
 
   return {
     to: contactNumber,
     type: "template",
     template: {
-      name: "afp_sulsel_referee_assignmen_new",
-      language: "en_US",
+      name: "afp_sulsel_penugasan_wasit",
+      language: "id",
       parameters,
     },
   };
@@ -295,7 +305,6 @@ function buildWhatsAppTemplatePayload(
 async function invokeWhatsAppDelivery(
   supabase: any,
   assignment: any,
-  authorization: string | null,
 ): Promise<NotificationChannelOutcome> {
   const rawContact = assignment.referee_contact?.whatsapp_number ?? null;
   const normalized = normalizeWhatsAppNumber(rawContact);
@@ -304,48 +313,30 @@ async function invokeWhatsAppDelivery(
     return createChannelOutcome("skipped", "WHATSAPP_CONTACT_MISSING");
   }
 
-  if (!authorization) {
-    return createChannelOutcome("failed", "WHATSAPP_DELIVERY_FAILED");
-  }
-
   const payload = buildWhatsAppTemplatePayload(assignment, normalized);
 
   try {
-    const { data, error } = await supabase.functions.invoke("send-whatsapp", {
-      body: payload,
-      headers: {
-        Authorization: authorization,
-      },
+    const provider = await getActiveWhatsAppProvider(supabase);
+    const parameters = payload.template.parameters;
+    const result = await sendWhatsAppTemplate(provider, {
+      phone: payload.to,
+      metaTemplateName: payload.template.name,
+      metaTemplateLanguage: payload.template.language,
+      metaParameters: ASSIGNMENT_TEMPLATE_PARAMETERS.map((name, index) => ({
+        name,
+        text: parameters[index] ?? "",
+      })),
+      kirisanTemplateId: "6553",
+      kirisanVariables: Object.fromEntries(
+        ASSIGNMENT_TEMPLATE_PARAMETERS.map((name, index) => [name, parameters[index] ?? ""]),
+      ),
     });
 
-    if (error || !data) {
-      return createChannelOutcome("failed", "WHATSAPP_DELIVERY_FAILED");
-    }
-
-    const providerResult = data as {
-      success?: boolean;
-      status?: string;
-      provider?: string | null;
-      requestId?: number | null;
-      messageId?: string | null;
-    };
-
-    const normalizedMessageId = typeof providerResult.messageId === "string" && providerResult.messageId.trim().length > 0
-      ? providerResult.messageId.trim()
+    if (!result.ok) return createChannelOutcome("failed", result.errorCode, result.provider);
+    const numericRequestId = result.requestId && /^\d+$/.test(result.requestId)
+      ? Number(result.requestId)
       : null;
-
-    if (providerResult.success === false || providerResult.status === "failed" || !normalizedMessageId) {
-      return createChannelOutcome("failed", "WHATSAPP_DELIVERY_FAILED");
-    }
-
-    return createChannelOutcome(
-      "sent",
-      null,
-      providerResult.provider ?? null,
-      typeof providerResult.requestId === "number" ? providerResult.requestId : null,
-      null,
-      normalizedMessageId,
-    );
+    return createChannelOutcome("sent", null, result.provider, numericRequestId, null, result.messageId);
   } catch {
     return createChannelOutcome("failed", "WHATSAPP_DELIVERY_FAILED");
   }
@@ -416,8 +407,8 @@ const handler = async (req: Request): Promise<Response> => {
     const authorization = req.headers.get("Authorization");
 
     phase = "environment_check";
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !serviceRoleKey) {
       return jsonResponse({ success: false, error: "Internal server error", correlationId }, 500);
@@ -568,7 +559,7 @@ const handler = async (req: Request): Promise<Response> => {
 
         if (claimed) {
           phase = "invoke_whatsapp";
-          whatsappResult = await invokeWhatsAppDelivery(supabase, assignment, authorization);
+          whatsappResult = await invokeWhatsAppDelivery(supabase, assignment);
           phase = "finalize_whatsapp";
           const finalizedCount = await finalizeNotificationChannel(
             supabase,

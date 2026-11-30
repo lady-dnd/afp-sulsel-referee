@@ -17,6 +17,7 @@ import {
   UserCheck,
   UserCog,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { NavLink, useNavigate } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,6 +30,13 @@ interface DesktopSidebarProps {
   collapsed: boolean;
 }
 
+interface SidebarNavItem {
+  icon: LucideIcon;
+  label: string;
+  path: string;
+  badge?: number;
+}
+
 export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const navigate = useNavigate();
   const { profile, signOut, isAdmin, isAdminProvinsi, kabupatenKotaId, role } = useAuth();
@@ -39,7 +47,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   );
 
   const isPanitia = role === "panitia" && !isAdmin();
-  const mainItems = isPanitia
+  const mainItems: SidebarNavItem[] = isPanitia
     ? [
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
@@ -52,7 +60,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
       ];
 
-  const moreItems = [
+  const moreItems: SidebarNavItem[] = [
     ...(isAdminProvinsi()
       ? [
           { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
