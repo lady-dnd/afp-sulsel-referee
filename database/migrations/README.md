@@ -1,6 +1,10 @@
 # Migrasi lokal AFP Sulsel
 
-Folder ini menyimpan **draft SQL untuk database production eksternal** yang dikelola tim di VS Code. Tidak ada runner otomatis dan tidak ada koneksi production yang disimpan di repo. Penambahan file tidak menjalankan SQL.
+Folder ini menyimpan **draft SQL untuk database production eksternal** yang dikelola tim di VS Code. Tidak ada runner yang menerapkan SQL ke database dan tidak ada koneksi production yang disimpan di repo. GitHub Actions hanya memeriksa sintaks SQL; penambahan file tidak menjalankan SQL.
+
+## Validasi sintaks di CI
+
+Workflow `.github/workflows/validate-database-sql.yml` menjalankan `database/scripts/validate_sql_syntax.py` pada draft migrasi dan skrip audit. Pemeriksaan memakai parser PostgreSQL `pglast`; ini hanya memvalidasi sintaks pernyataan SQL tingkat luar. Workflow tidak mengeksekusi SQL, memvalidasi referensi terhadap skema AFP, atau memeriksa sintaks di dalam body PL/pgSQL. Preflight, verifikasi metadata, pengujian RLS dengan sesi tiap role, dan uji aplikasi tetap harus dilakukan di staging sesuai prosedur di bawah.
 
 ## Struktur dan sumber kebenaran
 
