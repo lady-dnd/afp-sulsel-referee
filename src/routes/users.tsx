@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,7 @@ import { z } from "zod";
 import { createUserSchema, passwordSchema } from "@/lib/validations";
 import { usePendingCount } from "@/hooks/useRegistrations";
 import { BulkUserImportDialog } from "@/components/users/BulkUserImportDialog";
+import { useAuth } from "@/contexts/AuthContext";
 
 const ROLE_LABELS: Record<AppRole, string> = {
   admin_provinsi: "Admin Provinsi",
@@ -103,6 +104,8 @@ const ROLE_COLORS: Record<AppRole, string> = {
 };
 
 function UserManagement() {
+  const { role, isAdminProvinsi, kabupatenKotaId } = useAuth();
+  const isRegionalAdmin = role === "admin_kab_kota" && !isAdminProvinsi();
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
   const { data: usersResponse, isLoading: usersLoading } = useUsers({ 
@@ -124,7 +127,7 @@ function UserManagement() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterRole, setFilterRole] = useState<AppRole | "">("");
-  const [filterKabupatenKotaId, setFilterKabupatenKotaId] = useState("");
+  const [filterKabupatenKotaId, setFilterKabupatenKotaId] = useState(kabupatenKotaId ?? "");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -139,7 +142,7 @@ function UserManagement() {
   const [formPassword, setFormPassword] = useState("");
   const [formFullName, setFormFullName] = useState("");
   const [formRole, setFormRole] = useState<AppRole | "">("");
-  const [formKabupatenKotaId, setFormKabupatenKotaId] = useState("");
+  const [formKabupatenKotaId, setFormKabupatenKotaId] = useState(kabupatenKotaId ?? "");
   const [formError, setFormError] = useState<string | null>(null);
 
   // Edit form states
@@ -151,18 +154,32 @@ function UserManagement() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
 
+  useEffect(() => {
+    if (isRegionalAdmin && kabupatenKotaId) {
+      setFilterKabupatenKotaId(kabupatenKotaId);
+      setFormKabupatenKotaId(kabupatenKotaId);
+    }
+  }, [isRegionalAdmin, kabupatenKotaId]);
+
+  const effectiveKabupatenKotaId = isRegionalAdmin
+    ? kabupatenKotaId ?? ""
+    : filterKabupatenKotaId;
+  const canManageUser = (user: User) =>
+    !isRegionalAdmin ||
+    (user.role !== "admin_provinsi" && user.kabupaten_kota_id === kabupatenKotaId);
+
   // Filter users using the helper function
   const filteredUsers = filterUsers(users, {
     role: filterRole || null,
-    kabupatenKotaId: filterKabupatenKotaId || null,
+    kabupatenKotaId: effectiveKabupatenKotaId || null,
     searchQuery: searchQuery || undefined,
   });
 
-  const hasActiveFilters = filterRole || filterKabupatenKotaId;
+  const hasActiveFilters = filterRole || effectiveKabupatenKotaId;
 
   const clearFilters = () => {
     setFilterRole("");
-    setFilterKabupatenKotaId("");
+    setFilterKabupatenKotaId(isRegionalAdmin ? kabupatenKotaId ?? "" : "");
   };
 
   const handleExportCSV = () => {
@@ -177,8 +194,8 @@ function UserManagement() {
     if (filterRole) {
       filename += `-${filterRole}`;
     }
-    if (filterKabupatenKotaId) {
-      const kabName = kabupatenKotaList?.find(k => k.id === filterKabupatenKotaId)?.name;
+    if (effectiveKabupatenKotaId) {
+      const kabName = kabupatenKotaList?.find(k => k.id === effectiveKabupatenKotaId)?.name;
       if (kabName) {
         filename += `-${kabName.replace(/\s+/g, "-").toLowerCase()}`;
       }
@@ -194,13 +211,19 @@ function UserManagement() {
     setFormPassword("");
     setFormFullName("");
     setFormRole("");
-    setFormKabupatenKotaId("");
+    setFormKabupatenKotaId(isRegionalAdmin ? kabupatenKotaId ?? "" : "");
     setFormError(null);
     setShowPassword(false);
   };
 
   const handleCreateUser = async () => {
     setFormError(null);
+    const assignedKabupatenKotaId = isRegionalAdmin ? kabupatenKotaId ?? "" : formKabupatenKotaId;
+
+    if (isRegionalAdmin && !["wasit", "panitia"].includes(formRole)) {
+      setFormError("Admin Kab/Kota hanya dapat membuat akun Wasit atau Panitia");
+      return;
+    }
 
     // Validate with Zod
     try {
@@ -209,7 +232,7 @@ function UserManagement() {
         password: formPassword,
         full_name: formFullName,
         role: formRole,
-        kabupaten_kota_id: formKabupatenKotaId || undefined,
+        kabupaten_kota_id: assignedKabupatenKotaId || undefined,
       });
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -219,7 +242,7 @@ function UserManagement() {
     }
 
     // Additional validation for kabupaten_kota
-    if (formRole !== "admin_provinsi" && !formKabupatenKotaId) {
+    if (formRole !== "admin_provinsi" && !assignedKabupatenKotaId) {
       setFormError("Kabupaten/Kota wajib dipilih untuk role ini");
       return;
     }
@@ -230,7 +253,7 @@ function UserManagement() {
         password: formPassword,
         full_name: formFullName,
         role: formRole as AppRole,
-        kabupaten_kota_id: formKabupatenKotaId || undefined,
+        kabupaten_kota_id: assignedKabupatenKotaId || undefined,
       });
 
       toast.success("User Berhasil Dibuat", {
@@ -245,6 +268,7 @@ function UserManagement() {
   };
 
   const handleEditUser = (user: typeof users extends (infer T)[] ? T : never) => {
+    if (!canManageUser(user)) return;
     setSelectedUser(user);
     setEditEmail(user.email || "");
     setEditRole(user.role || "");
@@ -253,7 +277,7 @@ function UserManagement() {
   };
 
   const handleSaveEdit = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || !canManageUser(selectedUser)) return;
 
     try {
       // Update email if changed
@@ -294,12 +318,13 @@ function UserManagement() {
   };
 
   const handleDeleteClick = (user: typeof users extends (infer T)[] ? T : never) => {
+    if (!canManageUser(user)) return;
     setSelectedUser(user);
     setIsDeleteDialogOpen(true);
   };
 
   const handleConfirmDelete = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || !canManageUser(selectedUser)) return;
 
     try {
       await deleteUser.mutateAsync(selectedUser.id);
@@ -316,6 +341,7 @@ function UserManagement() {
   };
 
   const handleResetPasswordClick = (user: typeof users extends (infer T)[] ? T : never) => {
+    if (!canManageUser(user)) return;
     setSelectedUser(user);
     setNewPassword("");
     setConfirmNewPassword("");
@@ -397,10 +423,12 @@ function UserManagement() {
                   <Download className="h-4 w-4 mr-1" />
                   Export CSV
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setIsBulkImportDialogOpen(true)}>
-                  <Upload className="h-4 w-4 mr-1" />
-                  Import Bulk
-                </Button>
+                {!isRegionalAdmin && (
+                  <Button size="sm" variant="outline" onClick={() => setIsBulkImportDialogOpen(true)}>
+                    <Upload className="h-4 w-4 mr-1" />
+                    Import Bulk
+                  </Button>
+                )}
                 <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
                   setIsAddDialogOpen(open);
                   if (!open) resetForm();
@@ -470,19 +498,19 @@ function UserManagement() {
                           <SelectValue placeholder="Pilih role" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="admin_provinsi">Admin Provinsi</SelectItem>
-                          <SelectItem value="admin_kab_kota">Admin Kab/Kota</SelectItem>
+                          {!isRegionalAdmin && <SelectItem value="admin_provinsi">Admin Provinsi</SelectItem>}
+                          {!isRegionalAdmin && <SelectItem value="admin_kab_kota">Admin Kab/Kota</SelectItem>}
                           <SelectItem value="panitia">Panitia</SelectItem>
                           <SelectItem value="wasit">Wasit</SelectItem>
-                          <SelectItem value="evaluator">Evaluator</SelectItem>
+                          {!isRegionalAdmin && <SelectItem value="evaluator">Evaluator</SelectItem>}
                         </SelectContent>
                       </Select>
                     </div>
                     {formRole && formRole !== "admin_provinsi" && (
                       <div className="space-y-2">
                         <Label>Kabupaten/Kota</Label>
-                        <Select value={formKabupatenKotaId} onValueChange={setFormKabupatenKotaId}>
-                          <SelectTrigger>
+                        <Select value={isRegionalAdmin ? kabupatenKotaId ?? "" : formKabupatenKotaId} onValueChange={setFormKabupatenKotaId}>
+                          <SelectTrigger disabled={isRegionalAdmin}>
                             <SelectValue placeholder="Pilih kabupaten/kota" />
                           </SelectTrigger>
                           <SelectContent>
@@ -537,19 +565,21 @@ function UserManagement() {
                   <SelectItem value="evaluator">Evaluator</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={filterKabupatenKotaId || "all"} onValueChange={(v) => setFilterKabupatenKotaId(v === "all" ? "" : v)}>
-                <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue placeholder="Semua Kabupaten/Kota" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Kabupaten/Kota</SelectItem>
-                  {kabupatenKotaList?.map((kab) => (
-                    <SelectItem key={kab.id} value={kab.id}>
-                      {kab.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {!isRegionalAdmin && (
+                <Select value={filterKabupatenKotaId || "all"} onValueChange={(v) => setFilterKabupatenKotaId(v === "all" ? "" : v)}>
+                  <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectValue placeholder="Semua Kabupaten/Kota" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Kabupaten/Kota</SelectItem>
+                    {kabupatenKotaList?.map((kab) => (
+                      <SelectItem key={kab.id} value={kab.id}>
+                        {kab.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {/* Active Filters Info */}
@@ -564,12 +594,14 @@ function UserManagement() {
                     </button>
                   </Badge>
                 )}
-                {filterKabupatenKotaId && (
+                {effectiveKabupatenKotaId && (
                   <Badge variant="secondary" className="gap-1">
-                    {kabupatenKotaList?.find(k => k.id === filterKabupatenKotaId)?.name}
-                    <button onClick={() => setFilterKabupatenKotaId("")} className="hover:text-foreground">
-                      <X className="h-3 w-3" />
-                    </button>
+                    {kabupatenKotaList?.find(k => k.id === effectiveKabupatenKotaId)?.name}
+                    {!isRegionalAdmin && (
+                      <button onClick={() => setFilterKabupatenKotaId("")} className="hover:text-foreground">
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </Badge>
                 )}
                 <Button variant="ghost" size="sm" onClick={clearFilters} className="h-6 px-2 text-xs">
@@ -631,23 +663,23 @@ function UserManagement() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            <Button
+                            {canManageUser(user) && <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => handleEditUser(user)}
                               title="Edit User"
                             >
                               <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
+                            </Button>}
+                            {canManageUser(user) && <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => handleResetPasswordClick(user)}
                               title="Reset Password"
                             >
                               <KeyRound className="h-4 w-4" />
-                            </Button>
-                            <Button
+                            </Button>}
+                            {canManageUser(user) && <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => handleDeleteClick(user)}
@@ -655,7 +687,7 @@ function UserManagement() {
                               className="text-destructive hover:text-destructive"
                             >
                               <Trash2 className="h-4 w-4" />
-                            </Button>
+                            </Button>}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -789,19 +821,19 @@ function UserManagement() {
                     <SelectValue placeholder="Pilih role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin_provinsi">Admin Provinsi</SelectItem>
-                    <SelectItem value="admin_kab_kota">Admin Kab/Kota</SelectItem>
+                    {!isRegionalAdmin && <SelectItem value="admin_provinsi">Admin Provinsi</SelectItem>}
+                    {!isRegionalAdmin && <SelectItem value="admin_kab_kota">Admin Kab/Kota</SelectItem>}
                     <SelectItem value="panitia">Panitia</SelectItem>
                     <SelectItem value="wasit">Wasit</SelectItem>
-                    <SelectItem value="evaluator">Evaluator</SelectItem>
+                    {!isRegionalAdmin && <SelectItem value="evaluator">Evaluator</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>
               {editRole && editRole !== "admin_provinsi" && (
                 <div className="space-y-2">
                   <Label>Kabupaten/Kota</Label>
-                  <Select value={editKabupatenKotaId} onValueChange={setEditKabupatenKotaId}>
-                    <SelectTrigger>
+                  <Select value={isRegionalAdmin ? kabupatenKotaId ?? "" : editKabupatenKotaId} onValueChange={setEditKabupatenKotaId}>
+                    <SelectTrigger disabled={isRegionalAdmin}>
                       <SelectValue placeholder="Pilih kabupaten/kota" />
                     </SelectTrigger>
                     <SelectContent>
@@ -931,7 +963,7 @@ export const Route = createFileRoute("/users")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole="admin_provinsi" requireProfileComplete>
+    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota"]} requireProfileComplete>
       <UserManagement />
     </ProtectedRoute>
   ),

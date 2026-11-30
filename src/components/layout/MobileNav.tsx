@@ -114,6 +114,14 @@ export const MobileNav = () => {
                   path: "/approvals",
                   badge: pendingEventCount,
                 },
+                {
+                  icon: UserCheck,
+                  label: "User Approval",
+                  path: "/user-approvals",
+                  badge: pendingUserCount,
+                },
+                { icon: Building2, label: "Organisasi", path: "/organization" },
+                { icon: UserCog, label: "Manajemen User", path: "/users" },
               ]
             : []),
         ]),

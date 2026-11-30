@@ -91,7 +91,12 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
         ]
       : role === "admin_kab_kota"
-        ? [{ icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount }]
+          ? [
+              { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
+              { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
+              { icon: Building2, label: "Organisasi", path: "/organization" },
+              { icon: UserCog, label: "Manajemen User", path: "/users" },
+            ]
         : []),
     ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
   ];

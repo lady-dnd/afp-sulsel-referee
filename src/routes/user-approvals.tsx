@@ -38,6 +38,9 @@ import {
 } from "@/hooks/useRegistrations";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
+import { useAuth } from "@/contexts/AuthContext";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { Badge } from "@/components/ui/badge";
 
 interface PendingUser {
   id: string;
@@ -52,6 +55,8 @@ interface PendingUser {
 
 function UserApprovals() {
   const { toast } = useToast();
+  const { isAdminProvinsi, kabupatenKotaId } = useAuth();
+  const isRegionalAdmin = !isAdminProvinsi();
   const [activeTab, setActiveTab] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterKabKota, setFilterKabKota] = useState("all");
@@ -76,24 +81,29 @@ function UserApprovals() {
 
   const { data: pendingUsers, isLoading: loadingPending } = usePendingRegistrations();
   const { data: historyUsers, isLoading: loadingHistory } = useRegistrationHistory();
+  const { data: kabupatenKotaList } = useKabupatenKotaList();
   const approveRegistration = useApproveRegistration();
   const rejectRegistration = useRejectRegistration();
 
   const kabKotaOptions = Array.from(
     new Set(pendingUsers?.map((u) => u.kabupaten_kota_name).filter(Boolean) || [])
   );
+  const activeRegionName = kabupatenKotaList?.find((region) => region.id === kabupatenKotaId)?.name
+    ?? pendingUsers?.find((user) => user.kabupaten_kota_id === kabupatenKotaId)?.kabupaten_kota_name
+    ?? historyUsers?.find((user) => user.kabupaten_kota_id === kabupatenKotaId)?.kabupaten_kota_name
+    ?? "Wilayah belum diatur";
 
   const filteredPendingUsers = pendingUsers?.filter((user) => {
     const matchesSearch = user.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.email?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesKabKota = filterKabKota === "all" || user.kabupaten_kota_name === filterKabKota;
+    const matchesKabKota = isRegionalAdmin || filterKabKota === "all" || user.kabupaten_kota_name === filterKabKota;
     return matchesSearch && matchesKabKota;
   }) || [];
 
   const filteredHistoryUsers = historyUsers?.filter((user) => {
     const matchesSearch = user.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.email?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesKabKota = filterKabKota === "all" || user.kabupaten_kota_name === filterKabKota;
+    const matchesKabKota = isRegionalAdmin || filterKabKota === "all" || user.kabupaten_kota_name === filterKabKota;
     return matchesSearch && matchesKabKota;
   }) || [];
 
@@ -222,7 +232,11 @@ function UserApprovals() {
                 className="pl-9"
               />
             </div>
-            {kabKotaOptions.length > 0 && (
+            {isRegionalAdmin ? (
+              <Badge variant="outline" className="w-fit border-primary/20 bg-primary/5 px-3 py-1 text-primary">
+                Wilayah: {activeRegionName}
+              </Badge>
+            ) : kabKotaOptions.length > 0 && (
               <Select value={filterKabKota} onValueChange={setFilterKabKota}>
                 <SelectTrigger>
                   <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />

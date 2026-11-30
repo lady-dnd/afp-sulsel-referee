@@ -35,10 +35,16 @@ const organizationData = {
 };
 
 function Organization() {
+  const { isAdminProvinsi, kabupatenKotaId } = useAuth();
+  const isRegionalAdmin = !isAdminProvinsi();
   const [searchQuery, setSearchQuery] = useState("");
-  const [openDepartments, setOpenDepartments] = useState<string[]>(["PROVINSI"]);
-  const [levelFilter, setLevelFilter] = useState<string>("all");
-  const [kabupatenFilter, setKabupatenFilter] = useState<string>("all");
+  const [openDepartments, setOpenDepartments] = useState<string[]>([
+    isRegionalAdmin ? kabupatenKotaId ?? "" : "PROVINSI",
+  ]);
+  const [levelFilter, setLevelFilter] = useState<string>(isRegionalAdmin ? "KAB_KOTA" : "all");
+  const [kabupatenFilter, setKabupatenFilter] = useState<string>(
+    isRegionalAdmin ? kabupatenKotaId ?? "all" : "all",
+  );
 
   // CRUD state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -46,7 +52,6 @@ function Organization() {
   const [selectedPengurus, setSelectedPengurus] = useState<Pengurus | null>(null);
 
   // Auth and access
-  const { isAdminProvinsi, kabupatenKotaId } = useAuth();
   const pengurusAccess = usePengurusAccess();
 
   // Fetch data from database
@@ -146,6 +151,12 @@ function Organization() {
     // Filter based on search, level, and kabupaten
     let filtered = pengurusList.filter((p) => p.is_active);
 
+    if (isRegionalAdmin) {
+      filtered = filtered.filter(
+        (pengurus) => pengurus.level === "KAB_KOTA" && pengurus.kabupaten_kota_id === kabupatenKotaId,
+      );
+    }
+
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(
@@ -206,7 +217,15 @@ function Organization() {
     });
 
     // If filter is "all" and no search, show empty kab/kota groups too
-    if (levelFilter === "all" && searchQuery === "" && kabupatenFilter === "all") {
+    if (isRegionalAdmin && kabupatenKotaId && !kabKotaGrouped[kabupatenKotaId]) {
+      const kabName = kabupatenKotaList?.find((kab) => kab.id === kabupatenKotaId)?.name || "Kab/Kota";
+      groups.push({
+        id: kabupatenKotaId,
+        name: `Pengurus ${kabName}`,
+        level: "KAB_KOTA",
+        members: [],
+      });
+    } else if (!isRegionalAdmin && levelFilter === "all" && searchQuery === "" && kabupatenFilter === "all") {
       kabupatenKotaList?.forEach((kab) => {
         if (!kabKotaGrouped[kab.id]) {
           groups.push({
@@ -220,11 +239,16 @@ function Organization() {
     }
 
     return groups;
-  }, [pengurusList, provinsiList, kabupatenKotaList, searchQuery, levelFilter, kabupatenFilter]);
+  }, [pengurusList, provinsiList, kabupatenKotaList, searchQuery, levelFilter, kabupatenFilter, isRegionalAdmin, kabupatenKotaId]);
 
-  const totalMembers = pengurusList?.filter((p) => p.is_active).length || 0;
-  const totalProvinsi = pengurusList?.filter((p) => p.is_active && p.level === "PROVINSI").length || 0;
-  const totalKabKota = pengurusList?.filter((p) => p.is_active && p.level === "KAB_KOTA").length || 0;
+  const visiblePengurus = (pengurusList || []).filter((pengurus) =>
+    pengurus.is_active && (!isRegionalAdmin || (
+      pengurus.level === "KAB_KOTA" && pengurus.kabupaten_kota_id === kabupatenKotaId
+    )),
+  );
+  const totalMembers = visiblePengurus.length;
+  const totalProvinsi = visiblePengurus.filter((p) => p.level === "PROVINSI").length;
+  const totalKabKota = visiblePengurus.filter((p) => p.level === "KAB_KOTA").length;
 
   // Check if group has Koordinator Wasit
   const hasKoordinatorWasit = (members: Pengurus[]) => {
@@ -310,7 +334,11 @@ function Organization() {
               className="pl-9"
             />
           </div>
-          <Select value={levelFilter} onValueChange={setLevelFilter}>
+          {isRegionalAdmin ? (
+            <Badge variant="outline" className="shrink-0 border-primary/20 bg-primary/5 px-3 py-2 text-primary">
+              Wilayah: {kabupatenKotaList?.find((kab) => kab.id === kabupatenKotaId)?.name || "Belum diatur"}
+            </Badge>
+          ) : <Select value={levelFilter} onValueChange={setLevelFilter}>
             <SelectTrigger className="w-[130px]">
               <SelectValue placeholder="Level" />
             </SelectTrigger>
@@ -319,10 +347,10 @@ function Organization() {
               <SelectItem value="PROVINSI">Provinsi</SelectItem>
               <SelectItem value="KAB_KOTA">Kab/Kota</SelectItem>
             </SelectContent>
-          </Select>
+          </Select>}
         </div>
 
-        {levelFilter === "KAB_KOTA" && (
+        {!isRegionalAdmin && levelFilter === "KAB_KOTA" && (
           <Select value={kabupatenFilter} onValueChange={setKabupatenFilter}>
             <SelectTrigger>
               <SelectValue placeholder="Pilih Kabupaten/Kota" />
