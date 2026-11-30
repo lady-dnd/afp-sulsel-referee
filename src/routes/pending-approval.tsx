@@ -1,27 +1,85 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { Clock, LogOut, Mail, Phone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Clock, LogOut, Mail, Phone, RefreshCw, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import { useNavigate } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { FFILogo } from "@/components/reviews/FFILogo";
 import { useAuth } from "@/contexts/AuthContext";
+import { useKabupatenKota } from "@/hooks/useUsers";
+import { getDefaultRouteByRole, getRequestedRoleLabel } from "@/lib/routeUtils";
 
 function PendingApproval() {
   const navigate = useNavigate();
-  const { user, signOut, registrationStatus, isLoading } = useAuth();
+  const {
+    user,
+    profile,
+    requestedRole,
+    registrationStatus,
+    role,
+    kabupatenKotaId,
+    isLoading,
+    isAdmin,
+    refreshProfile,
+    signOut,
+  } = useAuth();
+  const { data: kabupatenKotaList } = useKabupatenKota();
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    // If user is approved and has role, redirect to appropriate page
-    if (!isLoading && registrationStatus === "approved") {
+    if (isLoading) return;
+
+    if (!user) {
       navigate("/login", { replace: true });
+      return;
     }
-  }, [registrationStatus, isLoading, navigate]);
+
+    // If user is approved and has role, redirect to appropriate page
+    if (registrationStatus === "approved" && role) {
+      navigate(getDefaultRouteByRole(role, isAdmin()), { replace: true });
+    }
+  }, [user, registrationStatus, role, isLoading, isAdmin, navigate]);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshProfile();
+      toast.success("Status akun berhasil diperbarui");
+    } catch {
+      toast.error("Gagal memeriksa status terbaru");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const handleLogout = async () => {
     await signOut();
     navigate("/login", { replace: true });
   };
+
+  const metadataFullName =
+    typeof user?.user_metadata?.["full_name"] === "string"
+      ? user.user_metadata["full_name"]
+      : null;
+  const metadataRequestedRole =
+    typeof user?.user_metadata?.["requested_role"] === "string"
+      ? user.user_metadata["requested_role"]
+      : null;
+  const metadataKabKotaId =
+    typeof user?.user_metadata?.["kabupaten_kota_id"] === "string"
+      ? user.user_metadata["kabupaten_kota_id"]
+      : null;
+
+  const displayName = profile?.full_name || metadataFullName || "-";
+  const displayRole = getRequestedRoleLabel(
+    requestedRole ?? profile?.requested_role ?? metadataRequestedRole
+  );
+  const activeKabKotaId = kabupatenKotaId ?? profile?.kabupaten_kota_id ?? metadataKabKotaId;
+  const displayRegion =
+    kabupatenKotaList?.find((item) => item.id === activeKabKotaId)?.name ?? "-";
+  const isRejected = registrationStatus === "rejected";
 
   if (isLoading) {
     return (
@@ -45,51 +103,83 @@ function PendingApproval() {
         <Card className="max-w-md mx-auto animate-fade-in">
           <CardContent className="pt-8 pb-6 px-6 text-center">
             {/* Icon */}
-            <div className="mx-auto w-20 h-20 bg-warning/10 rounded-full flex items-center justify-center mb-6">
-              <Clock className="h-10 w-10 text-warning" />
+            <div
+              className={`mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-5 ${
+                isRejected ? "bg-destructive/10" : "bg-warning/10"
+              }`}
+            >
+              {isRejected ? (
+                <XCircle className="h-10 w-10 text-destructive" />
+              ) : (
+                <Clock className="h-10 w-10 text-warning" />
+              )}
             </div>
 
+            <Badge
+              variant="outline"
+              className={`mb-3 border-0 ${
+                isRejected
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-warning/10 text-warning"
+              }`}
+            >
+              {isRejected
+                ? "Pendaftaran Ditolak"
+                : "Menunggu Persetujuan Admin Provinsi"}
+            </Badge>
+
             {/* Title */}
-            <h1 className="text-xl font-bold mb-2">Menunggu Persetujuan</h1>
+            <h1 className="text-xl font-bold mb-2">
+              {isRejected ? "Pendaftaran Belum Disetujui" : "Akun Menunggu Pengesahan"}
+            </h1>
 
             {/* Description */}
-            <p className="text-muted-foreground mb-6">
-              Pendaftaran Anda sedang ditinjau oleh admin. Kami akan segera memproses pendaftaran Anda.
+            <p className="text-sm text-muted-foreground mb-6">
+              {isRejected
+                ? "Maaf, pengajuan akun Anda ditolak oleh admin. Silakan hubungi admin provinsi untuk informasi lebih lanjut."
+                : "Akun Anda sudah berhasil masuk, namun pendaftaran Anda sedang ditinjau oleh Admin Provinsi sebelum akses sistem dibuka."}
             </p>
 
             {/* Status Card */}
-            <div className="bg-muted/50 rounded-lg p-4 mb-6">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-muted-foreground">Status</span>
-                <span className="text-sm font-medium text-warning flex items-center gap-1">
-                  <Clock className="h-4 w-4" />
-                  Pending
-                </span>
+            <div className="bg-muted/50 rounded-lg p-4 mb-6 space-y-2.5 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Nama Lengkap</span>
+                <span className="text-sm font-medium text-right truncate">{displayName}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">Email</span>
-                <span className="text-sm font-medium">{user?.email}</span>
+                <span className="text-sm font-medium text-right truncate">{user?.email ?? "-"}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Peran Diajukan</span>
+                <span className="text-sm font-medium text-right">{displayRole}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">Kabupaten/Kota</span>
+                <span className="text-sm font-medium text-right truncate">{displayRegion}</span>
               </div>
             </div>
 
             {/* Info */}
-            <div className="text-left bg-primary/5 rounded-lg p-4 mb-6">
-              <p className="text-sm font-medium mb-2">Apa selanjutnya?</p>
-              <ul className="text-sm text-muted-foreground space-y-2">
-                <li className="flex items-start gap-2">
-                  <span className="text-primary font-bold">1.</span>
-                  Admin akan meninjau pendaftaran Anda
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-primary font-bold">2.</span>
-                  Anda akan mendapatkan notifikasi setelah disetujui
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-primary font-bold">3.</span>
-                  Login kembali untuk mengakses sistem
-                </li>
-              </ul>
-            </div>
+            {!isRejected && (
+              <div className="text-left bg-primary/5 rounded-lg p-4 mb-6">
+                <p className="text-sm font-medium mb-2">Apa selanjutnya?</p>
+                <ul className="text-sm text-muted-foreground space-y-2">
+                  <li className="flex items-start gap-2">
+                    <span className="text-primary font-bold">1.</span>
+                    Admin Provinsi akan meninjau data pendaftaran Anda
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-primary font-bold">2.</span>
+                    Setelah disahkan, Anda dapat menekan tombol Periksa Ulang Status di bawah
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-primary font-bold">3.</span>
+                    Anda akan otomatis diarahkan ke dashboard sesuai peran
+                  </li>
+                </ul>
+              </div>
+            )}
 
             {/* Contact Info */}
             <div className="text-left mb-6">
@@ -112,15 +202,25 @@ function PendingApproval() {
               </div>
             </div>
 
-            {/* Logout Button */}
-            <Button
-              variant="outline"
-              onClick={handleLogout}
-              className="w-full"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Keluar
-            </Button>
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Button
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="w-full sm:flex-1"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} />
+                {isRefreshing ? "Memeriksa..." : "Periksa Ulang Status"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleLogout}
+                className="w-full sm:w-auto"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Keluar
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

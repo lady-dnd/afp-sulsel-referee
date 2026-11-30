@@ -11,12 +11,20 @@ import { FFILogo } from "@/components/reviews/FFILogo";
 import { z } from "zod";
 import { loginSchema } from "@/lib/validations";
 import { logAuthEvent } from "@/lib/authAudit";
-import { getDefaultRouteByRole } from "@/lib/routeUtils";
+import { resolveAuthenticatedRedirect } from "@/lib/routeUtils";
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn, user, role, isProfileComplete, isLoading: authLoading, isAdmin } = useAuth();
+  const {
+    signIn,
+    user,
+    role,
+    isProfileComplete,
+    isLoading: authLoading,
+    isAdmin,
+    registrationStatus,
+  } = useAuth();
   
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,24 +34,17 @@ function Login() {
 
   // Redirect if already logged in
   useEffect(() => {
-    if (user && !authLoading && role) {
-      redirectBasedOnRole();
-    }
-  }, [user, role, isProfileComplete, authLoading]);
+    if (!user || authLoading) return;
 
-  const redirectBasedOnRole = () => {
-    // Check if there's a redirect path from protected route
     const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
-    
-    if (from) {
-      navigate(from, { replace: true });
-      return;
-    }
-
-    // Use centralized route logic
-    const defaultRoute = getDefaultRouteByRole(role, isAdmin());
-    navigate(defaultRoute, { replace: true });
-  };
+    const destination = resolveAuthenticatedRedirect({
+      role,
+      isAdmin: isAdmin(),
+      registrationStatus,
+      from: from ?? null,
+    });
+    navigate(destination, { replace: true });
+  }, [user, role, registrationStatus, isProfileComplete, authLoading, isAdmin, location.state, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +55,7 @@ function Login() {
       loginSchema.parse({ email, password });
     } catch (err) {
       if (err instanceof z.ZodError) {
-        setError(err.errors[0].message);
+        setError(err.errors[0]?.message ?? "Data login tidak valid");
         return;
       }
     }

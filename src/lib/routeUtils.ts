@@ -1,4 +1,4 @@
- import { AppRole } from "@/contexts/AuthContext";
+import type { AppRole, RegistrationStatus } from "@/contexts/AuthContext";
  
  /**
   * Get the default route for a given role
@@ -42,3 +42,49 @@
  ): string {
    return getDefaultRouteByRole(role, isAdmin);
  }
+
+export function isPendingApprovalAccount(
+  registrationStatus: RegistrationStatus,
+  role: AppRole | null
+): boolean {
+  if (registrationStatus === "pending") {
+    return true;
+  }
+  return !role && registrationStatus !== "approved";
+}
+
+export function resolveAuthenticatedRedirect(params: {
+  role: AppRole | null;
+  isAdmin: boolean;
+  registrationStatus: RegistrationStatus;
+  from?: string | null;
+}): string {
+  const { role, isAdmin, registrationStatus, from } = params;
+
+  if (isPendingApprovalAccount(registrationStatus, role) || !role) {
+    return "/pending-approval";
+  }
+
+  if (from && from !== "/login" && from !== "/pending-approval") {
+    return from;
+  }
+
+  return getDefaultRouteByRole(role, isAdmin);
+}
+
+export function getRequestedRoleLabel(requestedRole: string | null | undefined): string {
+  switch (requestedRole) {
+    case "wasit":
+      return "Wasit Futsal";
+    case "panitia":
+      return "Panitia Pelaksana";
+    case "evaluator":
+      return "Evaluator / Pengawas";
+    case "admin_kab_kota":
+      return "Admin Kabupaten/Kota";
+    case "admin_provinsi":
+      return "Admin Provinsi";
+    default:
+      return "-";
+  }
+}

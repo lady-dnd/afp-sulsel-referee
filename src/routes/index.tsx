@@ -3,13 +3,20 @@ import { CalendarDays, LayoutDashboard, LogIn, PlusCircle, Star } from "lucide-r
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { getDefaultRouteByRole } from "@/lib/routeUtils";
+import { isPendingApprovalAccount, resolveAuthenticatedRedirect } from "@/lib/routeUtils";
 import { PublicEventCalendar } from "@/components/home/PublicEventCalendar";
 import ffiLogo from "@/assets/ffi-logo.png";
 
 function PublicHomePage() {
-  const { user, role, isAdmin } = useAuth();
-  const dashboardPath = user && role ? getDefaultRouteByRole(role, isAdmin()) : "/login";
+  const { user, role, isAdmin, registrationStatus } = useAuth();
+  const isPendingAccount = Boolean(user && isPendingApprovalAccount(registrationStatus, role));
+  const dashboardPath = user
+    ? resolveAuthenticatedRedirect({
+        role,
+        isAdmin: isAdmin(),
+        registrationStatus,
+      })
+    : "/login";
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -50,7 +57,7 @@ function PublicHomePage() {
                 {user ? (
                   <>
                     <LayoutDashboard className="h-4 w-4 mr-1.5" />
-                    Dashboard
+                    {isPendingAccount ? "Status Akun" : "Dashboard"}
                   </>
                 ) : (
                   <>

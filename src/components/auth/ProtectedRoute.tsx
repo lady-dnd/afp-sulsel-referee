@@ -109,18 +109,7 @@ export function ProtectedRoute({
 
   // Check if user has no role assigned (admin hasn't assigned yet)
   if (!role) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center p-8">
-          <h2 className="text-xl font-semibold text-foreground mb-2">
-            Menunggu Persetujuan
-          </h2>
-          <p className="text-muted-foreground">
-            Akun Anda sedang menunggu persetujuan dari admin.
-          </p>
-        </div>
-      </div>
-    );
+    return <Navigate to="/pending-approval" replace />;
   }
 
   // Check if profile completion is required but not complete
