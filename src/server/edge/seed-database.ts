@@ -16,7 +16,6 @@ interface SeedUser {
   kabupaten_kota_id?: string;
   birth_date?: string;
   license_level?: string;
-  license_expiry?: string;
   afk_origin?: string;
   occupation?: string;
   is_active?: boolean;
@@ -155,7 +154,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: makassarId,
         birth_date: "1990-05-15",
         license_level: "level_1",
-        license_expiry: "2026-12-31",
         afk_origin: "AFK Makassar",
         occupation: "Guru Olahraga",
         is_active: true,
@@ -168,7 +166,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: gowaId,
         birth_date: "1988-08-20",
         license_level: "level_1",
-        license_expiry: "2026-06-30",
         afk_origin: "AFK Gowa",
         occupation: "Pelatih Futsal",
         is_active: true,
@@ -181,7 +178,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: boneId,
         birth_date: "1991-09-30",
         license_level: "level_1",
-        license_expiry: "2026-03-20",
         afk_origin: "AFK Bone",
         occupation: "PNS",
         is_active: true,
@@ -194,7 +190,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: jenepontoId,
         birth_date: "1987-04-22",
         license_level: "level_1",
-        license_expiry: "2026-08-20",
         afk_origin: "AFK Jeneponto",
         occupation: "Wiraswasta",
         is_active: true,
@@ -207,7 +202,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: parepareId,
         birth_date: "1989-11-08",
         license_level: "level_1",
-        license_expiry: "2026-07-15",
         afk_origin: "AFK Parepare",
         occupation: "Karyawan BUMN",
         is_active: true,
@@ -221,7 +215,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: marosId,
         birth_date: "1992-03-10",
         license_level: "level_2",
-        license_expiry: "2025-08-15",
         afk_origin: "AFK Maros",
         occupation: "Wiraswasta",
         is_active: true,
@@ -234,7 +227,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: makassarId,
         birth_date: "1995-11-25",
         license_level: "level_2",
-        license_expiry: "2025-10-20",
         afk_origin: "AFK Makassar",
         occupation: "Karyawan Swasta",
         is_active: false,
@@ -247,7 +239,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: makassarId,
         birth_date: "1994-12-05",
         license_level: "level_2",
-        license_expiry: "2025-11-10",
         afk_origin: "AFK Makassar",
         occupation: "Guru",
         is_active: true,
@@ -260,7 +251,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: bulukumbaId,
         birth_date: "1993-06-18",
         license_level: "level_2",
-        license_expiry: "2026-02-28",
         afk_origin: "AFK Bulukumba",
         occupation: "Freelancer",
         is_active: true,
@@ -273,7 +263,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: bantaengId,
         birth_date: "1986-02-14",
         license_level: "level_2",
-        license_expiry: "2024-12-31",
         afk_origin: "AFK Bantaeng",
         occupation: "Pensiunan",
         is_active: false,
@@ -286,7 +275,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: soppengId,
         birth_date: "1990-07-25",
         license_level: "level_2",
-        license_expiry: "2025-05-20",
         afk_origin: "AFK Soppeng",
         occupation: "Petani",
         is_active: true,
@@ -300,7 +288,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: takalarId,
         birth_date: "1993-07-08",
         license_level: "level_3",
-        license_expiry: "2025-04-30",
         afk_origin: "AFK Takalar",
         occupation: "Mahasiswa",
         is_active: true,
@@ -313,7 +300,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: gowaId,
         birth_date: "1997-01-12",
         license_level: "level_3",
-        license_expiry: "2025-09-15",
         afk_origin: "AFK Gowa",
         occupation: "Freelancer",
         is_active: true,
@@ -326,7 +312,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: sinjaiId,
         birth_date: "1996-10-03",
         license_level: "level_3",
-        license_expiry: "2025-03-15",
         afk_origin: "AFK Sinjai",
         occupation: "Mahasiswa",
         is_active: true,
@@ -339,7 +324,6 @@ export const handler = (async (req) => {
         kabupaten_kota_id: wajoId,
         birth_date: "1985-09-17",
         license_level: "level_3",
-        license_expiry: "2026-01-15",
         afk_origin: "AFK Wajo",
         occupation: "Pedagang",
         is_active: true,
@@ -383,7 +367,6 @@ export const handler = (async (req) => {
 
         if (user.birth_date) profileUpdate.birth_date = user.birth_date;
         if (user.license_level) profileUpdate.license_level = user.license_level;
-        if (user.license_expiry) profileUpdate.license_expiry = user.license_expiry;
         if (user.afk_origin) profileUpdate.afk_origin = user.afk_origin;
         if (user.occupation) profileUpdate.occupation = user.occupation;
 

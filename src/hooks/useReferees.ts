@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -10,7 +9,6 @@ export interface Referee {
   kabupaten_kota_id: string | null;
   kabupaten_kota_name: string | null;
   license_level: string | null;
-  license_expiry: string | null;
   profile_photo_url: string | null;
   is_active: boolean;
   is_profile_complete: boolean;
@@ -23,7 +21,6 @@ export interface RefereeFilters {
   isActive?: boolean;
   kabupatenKotaId?: string;
   search?: string;
-   expiringInDays?: number;
   page?: number;
   pageSize?: number;
 }
@@ -33,90 +30,60 @@ export function useReferees(filters?: RefereeFilters) {
   const pageSize = filters?.pageSize || 50;
   const offset = (page - 1) * pageSize;
 
-   // If expiring filter is set, we need to fetch all and filter client-side
-   // because get_referees doesn't support date filtering yet
-   const shouldFilterExpiring = filters?.expiringInDays !== undefined;
-
   return useQuery({
     queryKey: ["referees", filters],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_referees", {
-        _license_level: filters?.licenseLevel || null,
-        _is_active: filters?.isActive ?? null,
-        _kabupaten_kota_id: filters?.kabupatenKotaId || null,
-        _search: filters?.search || null,
-         _limit: shouldFilterExpiring ? null : pageSize,
-         _offset: shouldFilterExpiring ? 0 : offset,
+        _license_level: filters?.licenseLevel || undefined,
+        _is_active: filters?.isActive ?? undefined,
+        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _search: filters?.search || undefined,
+        _limit: pageSize,
+        _offset: offset,
       });
 
       if (error) throw error;
-       
-       let referees = data as Referee[];
-       
-       // Filter by expiring licenses if needed
-       if (shouldFilterExpiring && filters.expiringInDays) {
-         const daysThreshold = filters.expiringInDays;
-         const today = new Date();
-         const futureDate = new Date();
-         futureDate.setDate(today.getDate() + daysThreshold);
-         
-         referees = referees.filter(ref => {
-           if (!ref.license_expiry) return false;
-           const expiryDate = new Date(ref.license_expiry);
-           return expiryDate >= today && expiryDate <= futureDate;
-         });
-         
-         // Apply pagination manually for filtered results
-         referees = referees.slice(offset, offset + pageSize);
-       }
-       
-       return referees;
+
+      const refereeRows = data ?? [];
+      const regionIds = [...new Set(
+        refereeRows.flatMap((referee) => referee.kabupaten_kota_id ? [referee.kabupaten_kota_id] : []),
+      )];
+      const { data: regions, error: regionsError } = regionIds.length
+        ? await supabase.from("kabupaten_kota").select("id, name").in("id", regionIds)
+        : { data: [], error: null };
+      if (regionsError) throw regionsError;
+
+      const regionNames = new Map<string, string>(
+        (regions ?? []).map((region): [string, string] => [region.id, region.name]),
+      );
+      return refereeRows.map((referee): Referee => ({
+        ...referee,
+        birth_date: referee.birth_date ?? null,
+        kabupaten_kota_id: referee.kabupaten_kota_id ?? null,
+        kabupaten_kota_name: referee.kabupaten_kota_id
+          ? regionNames.get(referee.kabupaten_kota_id) ?? null
+          : null,
+        license_level: referee.license_level ?? null,
+        profile_photo_url: referee.profile_photo_url ?? null,
+        afk_origin: referee.afk_origin ?? null,
+      }));
     },
   });
 }
 
 export function useRefereesCount(filters?: Omit<RefereeFilters, 'page' | 'pageSize'>) {
-   const shouldFilterExpiring = filters?.expiringInDays !== undefined;
-   
   return useQuery({
     queryKey: ["referees-count", filters],
     queryFn: async () => {
-       if (shouldFilterExpiring) {
-         // Need to fetch all and count filtered results
-         const { data, error } = await supabase.rpc("get_referees", {
-           _license_level: filters?.licenseLevel || null,
-           _is_active: filters?.isActive ?? null,
-           _kabupaten_kota_id: filters?.kabupatenKotaId || null,
-           _search: filters?.search || null,
-           _limit: null,
-           _offset: 0,
-         });
-         
-         if (error) throw error;
-         
-         const daysThreshold = filters.expiringInDays!;
-         const today = new Date();
-         const futureDate = new Date();
-         futureDate.setDate(today.getDate() + daysThreshold);
-         
-         const filtered = (data as Referee[]).filter(ref => {
-           if (!ref.license_expiry) return false;
-           const expiryDate = new Date(ref.license_expiry);
-           return expiryDate >= today && expiryDate <= futureDate;
-         });
-         
-         return filtered.length;
-       } else {
-         const { data, error } = await supabase.rpc("count_referees", {
-           _license_level: filters?.licenseLevel || null,
-           _is_active: filters?.isActive ?? null,
-           _kabupaten_kota_id: filters?.kabupatenKotaId || null,
-           _search: filters?.search || null,
-         });
-   
-         if (error) throw error;
-         return data as number;
-       }
+      const { data, error } = await supabase.rpc("count_referees", {
+        _license_level: filters?.licenseLevel || undefined,
+        _is_active: filters?.isActive ?? undefined,
+        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _search: filters?.search || undefined,
+      });
+
+      if (error) throw error;
+      return data;
     },
   });
 }
@@ -131,7 +98,6 @@ export function exportRefereesToCSV(referees: Referee[], filename: string = 'ref
     'Status',
     'Tanggal Bergabung',
     'Tanggal Lahir',
-    'Tanggal Expired Lisensi',
   ];
 
   const rows = referees.map(ref => [
@@ -142,7 +108,6 @@ export function exportRefereesToCSV(referees: Referee[], filename: string = 'ref
     ref.is_active ? 'Aktif' : 'Non-Aktif',
     ref.created_at ? new Date(ref.created_at).toLocaleDateString('id-ID') : '-',
     ref.birth_date ? new Date(ref.birth_date).toLocaleDateString('id-ID') : '-',
-    ref.license_expiry ? new Date(ref.license_expiry).toLocaleDateString('id-ID') : '-',
   ]);
 
   const csvContent = [
@@ -204,22 +169,22 @@ export function useRefereeStats() {
     queryFn: async () => {
       // Get all referees
       const { data: referees, error } = await supabase.rpc("get_referees", {
-        _license_level: null,
-        _is_active: null,
-        _kabupaten_kota_id: null,
-        _search: null,
+        _license_level: undefined,
+        _is_active: undefined,
+        _kabupaten_kota_id: undefined,
+        _search: undefined,
       });
 
       if (error) throw error;
 
       const total = referees?.length || 0;
-      const active = referees?.filter((r: Referee) => r.is_active).length || 0;
+      const active = referees?.filter((r) => r.is_active).length || 0;
       const inactive = total - active;
 
       // Count by license
-      const level_1 = referees?.filter((r: Referee) => r.license_level === "Level_1").length || 0;
-      const level_2 = referees?.filter((r: Referee) => r.license_level === "Level_2").length || 0;
-      const level_3 = referees?.filter((r: Referee) => r.license_level === "Level_3").length || 0;
+      const level_1 = referees?.filter((r) => r.license_level === "Level_1").length || 0;
+      const level_2 = referees?.filter((r) => r.license_level === "Level_2").length || 0;
+      const level_3 = referees?.filter((r) => r.license_level === "Level_3").length || 0;
 
       return {
         total,
@@ -246,7 +211,6 @@ export function useUpdateReferee() {
       birth_date?: string;
       kabupaten_kota_id?: string;
       license_level?: string;
-      license_expiry?: string;
       afk_origin?: string;
       occupation?: string;
       is_active?: boolean;

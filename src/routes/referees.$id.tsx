@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
-import { ArrowLeft, Calendar, MapPin, Award, Edit, Loader2, Power, User, Eye, Download, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Award, Edit, Loader2, Power, User, Eye, Download } from "lucide-react";
 import { Link, useParams, useNavigate } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -14,7 +14,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useReferee, useUpdateReferee, useToggleRefereeStatus, LICENSE_LEVELS, getLicenseBadgeColor } from "@/hooks/useReferees";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,7 +21,7 @@ import { useSignedUrl, createSignedDownloadUrl } from "@/hooks/useSignedUrl";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { toast } from "sonner";
-import { formatLicenseLevel, isLicenseExpiringSoon, isLicenseExpired, getDaysUntilExpiry } from "@/lib/formatters";
+import { formatLicenseLevel } from "@/lib/formatters";
 import { RefereeLogbook } from "@/components/referee/RefereeLogbook";
 
 function RefereeDetail() {
@@ -201,34 +200,6 @@ function RefereeDetail() {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span>Lahir: {format(new Date(referee.birth_date), "d MMMM yyyy", { locale: id })}</span>
                 </div>
-              )}
-              {referee.license_expiry && (
-                <div className="flex items-center gap-3 text-sm">
-                  <Award className={`h-4 w-4 ${isLicenseExpired(referee.license_expiry) ? 'text-destructive' : isLicenseExpiringSoon(referee.license_expiry) ? 'text-warning' : 'text-muted-foreground'}`} />
-                  <span className={isLicenseExpired(referee.license_expiry) ? 'text-destructive' : isLicenseExpiringSoon(referee.license_expiry) ? 'text-warning' : ''}>
-                    Lisensi berlaku sampai: {format(new Date(referee.license_expiry), "d MMMM yyyy", { locale: id })}
-                    {isLicenseExpired(referee.license_expiry) && ' (Expired)'}
-                    {isLicenseExpiringSoon(referee.license_expiry) && ` (${getDaysUntilExpiry(referee.license_expiry)} hari lagi)`}
-                  </span>
-                </div>
-              )}
-              
-              {/* License Expiry Warning */}
-              {isLicenseExpiringSoon(referee.license_expiry) && !isLicenseExpired(referee.license_expiry) && (
-                <Alert className="bg-warning/10 border-warning/30">
-                  <AlertTriangle className="h-4 w-4 text-warning" />
-                  <AlertDescription className="text-warning text-sm">
-                    Lisensi akan berakhir dalam {getDaysUntilExpiry(referee.license_expiry)} hari. Segera perpanjang lisensi Anda.
-                  </AlertDescription>
-                </Alert>
-              )}
-              {isLicenseExpired(referee.license_expiry) && (
-                <Alert variant="destructive">
-                  <AlertTriangle className="h-4 w-4" />
-                  <AlertDescription className="text-sm">
-                    Lisensi sudah expired. Wasit tidak dapat ditugaskan ke event baru sampai lisensi diperpanjang.
-                  </AlertDescription>
-                </Alert>
               )}
               <div className="flex items-center gap-3 text-sm">
                 <User className="h-4 w-4 text-muted-foreground" />

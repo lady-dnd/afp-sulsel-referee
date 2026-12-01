@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -38,9 +39,11 @@ import {
   type RefereeLicenseRow,
 } from "@/hooks/useRefereeLogbook";
 import {
+  getFitnessDaysRemaining,
   getFitnessTestStatus,
-  getLicenseExpiryStatus,
-  type LicenseExpiryStatus,
+  getOverallRefereeLicenseStatus,
+  type FitnessTestStatus,
+  type RefereeLicenseStatus,
 } from "@/lib/refereeEligibility";
 import { formatLicenseLevel } from "@/lib/formatters";
 
@@ -54,7 +57,6 @@ interface LicenseFormState {
   licenseLevel: RefereeLicenseLevel;
   certificateNumber: string;
   issuedDate: string;
-  expiryDate: string;
   certificateFileUrl: string;
 }
 
@@ -79,34 +81,25 @@ const EMPTY_FITNESS_TESTS: Array<{
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const statusPresentation: Record<LicenseExpiryStatus, { label: string; className: string }> = {
-  active: { label: "Aktif", className: "border-green-700/30 bg-green-700/10 text-green-800" },
-  expiring: {
-    label: "Segera berakhir",
-    className: "border-amber-600/30 bg-amber-500/10 text-amber-800",
-  },
-  expired: {
-    label: "Kedaluwarsa",
-    className: "border-destructive/30 bg-destructive/10 text-destructive",
-  },
-  inactive: { label: "Nonaktif", className: "border-border bg-muted text-muted-foreground" },
-  unknown: {
-    label: "Belum diverifikasi",
-    className: "border-border bg-muted text-muted-foreground",
-  },
+const fitnessStatusPresentation: Record<
+  FitnessTestStatus,
+  { label: string; status: "success" | "warning" | "error" | "neutral" }
+> = {
+  passed: { label: "Fisik Prima (Lulus)", status: "success" },
+  stale: { label: "Tes Fisik Kedaluwarsa (> 1 Thn)", status: "warning" },
+  failed: { label: "Tes Fisik Tidak Lulus", status: "error" },
+  missing: { label: "Belum Ada Tes Fisik", status: "neutral" },
 };
 
-function licenseStatus(
-  license: Pick<RefereeLicenseRow, "expiry_date" | "is_active">,
-): LicenseExpiryStatus {
-  return getLicenseExpiryStatus(license, today());
+function licenseStatus(isActive: boolean): RefereeLicenseStatus {
+  return isActive ? "active" : "inactive";
 }
 
 async function downloadPassportPdf(
   refereeName: string,
   licenses: RefereeLicenseRow[],
   tests: Array<{ test_date: string; test_type: string; level_achieved: number; status: string }>,
-  legacyLicense?: { level: string; expiryDate: string | null; isActive: boolean } | null,
+  legacyLicense?: { level: string; isActive: boolean } | null,
 ) {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
@@ -136,25 +129,20 @@ async function downloadPassportPdf(
   cursorY -= 10;
   drawLine("RIWAYAT LISENSI", true, 12);
   if (licenses.length === 0 && legacyLicense) {
-    const legacyStatus = getLicenseExpiryStatus(
-      { expiry_date: legacyLicense.expiryDate, is_active: legacyLicense.isActive },
-      today(),
-    );
     drawLine(
-      `${formatLicenseLevel(legacyLicense.level) || legacyLicense.level} | Status: ${statusPresentation[legacyStatus].label}`,
+      `${formatLicenseLevel(legacyLicense.level) || legacyLicense.level} | Status: ${licenseStatus(legacyLicense.isActive) === "active" ? "Aktif (Seumur Hidup)" : "Nonaktif"}`,
     );
-    drawLine(
-      `Berlaku sampai: ${legacyLicense.expiryDate || "Tanggal tidak tersedia"} | Data profil lama`,
-    );
+    drawLine("Masa berlaku: Seumur hidup | Data profil lama");
   } else if (licenses.length === 0) {
     drawLine("Belum ada data lisensi terverifikasi.");
   }
   for (const license of licenses) {
+    const status = licenseStatus(license.is_active);
     drawLine(
-      `${license.license_level} | Status: ${statusPresentation[licenseStatus(license)].label}`,
+      `${license.license_level} | Status: ${status === "active" ? "Aktif (Seumur Hidup)" : "Nonaktif"}`,
     );
     drawLine(
-      `Nomor: ${license.certificate_number || "-"} | Terbit: ${license.issued_date || "-"} | Berakhir: ${license.expiry_date || "-"}`,
+      `Nomor: ${license.certificate_number || "-"} | Terbit: ${license.issued_date || "-"} | Masa berlaku: Seumur hidup`,
     );
   }
   cursorY -= 10;
@@ -187,7 +175,6 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
     licenseLevel: LICENSE_LEVELS[0],
     certificateNumber: "",
     issuedDate: "",
-    expiryDate: "",
     certificateFileUrl: "",
   });
   const [fitnessForm, setFitnessForm] = useState<FitnessFormState>({
@@ -206,12 +193,13 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
   const tests = logbook.data?.fitnessTests ?? EMPTY_FITNESS_TESTS;
   const legacyProfile = logbook.data?.legacyProfile;
   const legacyLicense =
-    licenses.length === 0 && (legacyProfile?.license_level || legacyProfile?.license_expiry)
+    licenses.length === 0 && legacyProfile?.license_level
       ? {
-          expiry_date: legacyProfile.license_expiry,
           is_active: legacyProfile.is_active === true,
         }
       : null;
+  const fitnessStatus = getFitnessTestStatus(tests, today());
+  const fitnessDaysRemaining = getFitnessDaysRemaining(tests, today());
   const chartTests = useMemo(
     () => tests.filter((test) => selectedTestType === "all" || test.test_type === selectedTestType),
     [tests, selectedTestType],
@@ -219,12 +207,8 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
   const currentName = refereeName || legacyProfile?.full_name || "Wasit";
 
   const submitLicense = async () => {
-    if (!licenseForm.issuedDate || !licenseForm.expiryDate) {
-      toast.error("Tanggal terbit dan kedaluwarsa lisensi wajib diisi.");
-      return;
-    }
-    if (licenseForm.expiryDate < licenseForm.issuedDate) {
-      toast.error("Tanggal kedaluwarsa tidak boleh sebelum tanggal terbit.");
+    if (!licenseForm.issuedDate) {
+      toast.error("Tanggal terbit lisensi wajib diisi.");
       return;
     }
     try {
@@ -236,7 +220,6 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
         ...licenseForm,
         certificateNumber: "",
         issuedDate: "",
-        expiryDate: "",
         certificateFileUrl: "",
       });
       toast.success("Lisensi berhasil diverifikasi dan dicatat.");
@@ -276,10 +259,9 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
 
   const downloadPassport = async () => {
     try {
-      const legacyPassport = legacyProfile?.license_level || legacyProfile?.license_expiry
+      const legacyPassport = legacyProfile?.license_level
         ? {
             level: legacyProfile.license_level ?? "",
-            expiryDate: legacyProfile.license_expiry,
             isActive: legacyProfile.is_active === true,
           }
         : null;
@@ -348,10 +330,10 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                     </p>
                     <p className="text-sm text-muted-foreground">Data lisensi lama dari profil</p>
                   </div>
-                  <LicenseStatusBadge status={getLicenseExpiryStatus(legacyLicense, today())} />
+                  <LicenseStatusBadge status={licenseStatus(legacyLicense.is_active)} />
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Berlaku sampai: {legacyLicense.expiry_date || "Tanggal tidak tersedia"}
+                  Masa berlaku: Seumur hidup
                 </p>
               </div>
             )}
@@ -369,11 +351,10 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold">{license.license_level}</h3>
-                        <LicenseStatusBadge status={licenseStatus(license)} />
+                        <LicenseStatusBadge status={licenseStatus(license.is_active)} />
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        No. sertifikat {license.certificate_number || "-"} · berlaku{" "}
-                        {license.issued_date || "-"} sampai {license.expiry_date || "tanpa tanggal"}
+                        No. sertifikat {license.certificate_number || "-"} · terbit {license.issued_date || "-"} · masa berlaku seumur hidup
                       </p>
                       {license.certificate_file_url && (
                         <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -385,11 +366,7 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                       <Button
                         size="sm"
                         variant={license.is_active ? "outline" : "default"}
-                        disabled={
-                          updateLicense.isPending ||
-                          (!license.is_active &&
-                            Boolean(license.expiry_date && license.expiry_date < today()))
-                        }
+                        disabled={updateLicense.isPending}
                         onClick={() =>
                           updateLicense.mutate({
                             id: license.id,
@@ -399,11 +376,7 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                         }
                       >
                         <ShieldCheck className="mr-2 h-4 w-4" />
-                        {license.is_active
-                          ? "Nonaktifkan"
-                          : license.expiry_date && license.expiry_date < today()
-                            ? "Catat perpanjangan"
-                            : "Aktifkan & verifikasi"}
+                        {license.is_active ? "Nonaktifkan" : "Aktifkan & verifikasi"}
                       </Button>
                     )}
                   </article>
@@ -416,8 +389,7 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base">Catat / verifikasi lisensi</CardTitle>
                   <CardDescription>
-                    Lisensi baru diverifikasi oleh admin saat ini; lisensi yang sudah lewat tanggal
-                    berlaku tetap nonaktif.
+                    Lisensi diverifikasi oleh admin dan berlaku permanen selama statusnya aktif.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2">
@@ -472,16 +444,6 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                       }
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label>Tanggal kedaluwarsa</Label>
-                    <Input
-                      type="date"
-                      value={licenseForm.expiryDate}
-                      onChange={(event) =>
-                        setLicenseForm({ ...licenseForm, expiryDate: event.target.value })
-                      }
-                    />
-                  </div>
                   <Button
                     className="sm:col-span-2 sm:justify-self-start"
                     onClick={() => void submitLicense()}
@@ -500,6 +462,23 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
           </TabsContent>
 
           <TabsContent value="kebugaran" className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-4">
+              <div>
+                <p className="text-sm font-medium">Kelayakan tes fisik tahunan</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {fitnessStatus === "passed" && fitnessDaysRemaining !== null
+                    ? `${fitnessDaysRemaining} hari tersisa dari masa berlaku 365 hari.`
+                    : fitnessStatus === "stale"
+                      ? "Masa berlaku tes telah lewat; tes ulang diperlukan."
+                      : fitnessStatus === "failed"
+                        ? "Tes terbaru tidak lulus; lakukan tes ulang."
+                        : "Belum ada hasil tes fisik tercatat."}
+                </p>
+              </div>
+              <StatusBadge status={fitnessStatusPresentation[fitnessStatus].status}>
+                {fitnessStatusPresentation[fitnessStatus].label}
+              </StatusBadge>
+            </div>
             {tests.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 Belum ada hasil tes fisik.
@@ -573,12 +552,6 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                     </tbody>
                   </table>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Status tahunan saat ini:{" "}
-                  {getFitnessTestStatus(tests, today()) === "passed"
-                    ? "Lulus dalam 12 bulan terakhir"
-                    : "Belum memenuhi syarat tes tahunan"}
-                </p>
               </>
             )}
 
@@ -696,26 +669,14 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
   );
 }
 
-function LicenseStatusBadge({ status }: { status: LicenseExpiryStatus }) {
-  const presentation: Record<LicenseExpiryStatus, { label: string; className: string }> = {
-    active: { label: "Aktif", className: "border-green-700/30 bg-green-700/10 text-green-800" },
-    expiring: { label: "H-60", className: "border-amber-600/30 bg-amber-500/10 text-amber-800" },
-    expired: {
-      label: "Kedaluwarsa",
-      className: "border-destructive/30 bg-destructive/10 text-destructive",
-    },
-    inactive: { label: "Nonaktif", className: "border-border bg-muted text-muted-foreground" },
-    unknown: {
-      label: "Belum diverifikasi",
-      className: "border-border bg-muted text-muted-foreground",
-    },
-  };
-  const value = presentation[status];
+function LicenseStatusBadge({ status }: { status: RefereeLicenseStatus }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${value.className}`}
-    >
-      {value.label}
-    </span>
+    <StatusBadge status={status === "active" ? "success" : status === "inactive" ? "neutral" : "warning"}>
+      {status === "active"
+        ? "Aktif (Seumur Hidup)"
+        : status === "inactive"
+          ? "Nonaktif"
+          : "Belum terverifikasi"}
+    </StatusBadge>
   );
 }

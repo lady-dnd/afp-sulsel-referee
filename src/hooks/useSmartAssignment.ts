@@ -1,10 +1,14 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { invokeServerTask } from "@/lib/server-tasks";
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { createNotification } from "./useNotifications";
+import {
+  getFitnessDaysRemaining,
+  getRefereeAssignmentWarnings,
+  type FitnessTestStatus,
+} from "@/lib/refereeEligibility";
 
 export interface SmartReferee {
   id: string;
@@ -18,7 +22,13 @@ export interface SmartReferee {
   proximityScore: number;       // 0-100 based on location match
   licenseLevelScore: number;    // 0-100 based on license match
   availabilityScore: number;    // 0-100 based on availability
+  fitnessScore: number;         // 0-100 based on annual fitness clearance
+  fitnessStatus: FitnessTestStatus;
+  fitnessDaysRemaining: number | null;
   totalScore: number;           // Combined weighted score
+  has_schedule_conflict: boolean;
+  has_fitness_conflict: boolean;
+  eligibilityWarnings: string[];
   has_conflict: boolean;
   recommendation: "high" | "medium" | "low";
 }
@@ -40,6 +50,20 @@ export interface BatchAssignmentResult {
   success: boolean;
   referee_id: string;
   error?: string;
+}
+
+interface DispatcherReadinessRow {
+  referee_id: string;
+  full_name: string;
+  kabupaten_kota_id: string | null;
+  kabupaten_kota_name: string | null;
+  license_level: string | null;
+  is_license_active: boolean;
+  latest_fitness_date: string | null;
+  latest_fitness_type: string | null;
+  latest_fitness_status: "passed" | "failed" | null;
+  fitness_clearance_status: FitnessTestStatus;
+  has_schedule_conflict: boolean;
 }
 
 // Get smart referee suggestions for an event
@@ -71,133 +95,89 @@ export function useSmartRefereeSuggestions(
       if (refError) throw refError;
 
       // Get existing assignments for this event
-      const { data: existingAssignments } = await supabase
+      const { data: existingAssignments, error: existingAssignmentsError } = await supabase
         .from("event_assignments")
         .select("referee_id")
         .eq("event_id", eventId)
         .neq("status", "cancelled");
+      if (existingAssignmentsError) throw existingAssignmentsError;
 
       const assignedRefereeIds = new Set(
         existingAssignments?.map((a) => a.referee_id) || []
       );
 
-      // Get all assignments for date overlap checking
-      const { data: allAssignments } = await supabase
-        .from("event_assignments")
-        .select("referee_id, event_id")
-        .neq("status", "cancelled");
-
-      // Get events for date checking
-      const allEventIds = [
-        ...new Set((allAssignments || []).map((a) => a.event_id)),
-      ];
-      const { data: allEvents } =
-        allEventIds.length > 0
-          ? await supabase
-              .from("events")
-              .select("id, start_date, end_date")
-              .in("id", allEventIds)
-          : { data: [] };
-
-      const eventDateMap = new Map(
-        (allEvents || []).map((e) => [e.id, e])
+      const { data: readinessData, error: readinessError } = await supabase.rpc(
+        "get_referee_dispatcher_readiness" as never,
+        {
+          p_event_id: eventId,
+          p_kabupaten_kota_id: eventKabupatenKotaId,
+        } as never,
       );
-
-      // Find referees with conflicts
-      const refereesWithConflicts = new Set(
-        (allAssignments || [])
-          .filter((a) => {
-            const assignEvent = eventDateMap.get(a.event_id);
-            if (!assignEvent?.start_date || !event.start_date) return false;
-            const aStart = assignEvent.start_date;
-            const aEnd = assignEvent.end_date || assignEvent.start_date;
-            const eStart = event.start_date;
-            const eEnd = event.end_date || event.start_date;
-            return aStart <= eEnd && aEnd >= eStart;
-          })
-          .map((a) => a.referee_id)
+      if (readinessError) throw readinessError;
+      const readinessRows = (readinessData ?? []) as unknown as DispatcherReadinessRow[];
+      const readinessByReferee = new Map(
+        readinessRows.map((readiness) => [readiness.referee_id, readiness] as const),
       );
-
-      // Get past event count per referee for experience score
-      const { data: pastAssignments } = await supabase
-        .from("event_assignments")
-        .select("referee_id, event_id, events!inner(status)")
-        .eq("status", "confirmed");
-
-      const experienceMap = new Map<string, number>();
-      (pastAssignments || []).forEach((a: any) => {
-        const count = experienceMap.get(a.referee_id) || 0;
-        experienceMap.set(a.referee_id, count + 1);
-      });
 
       // Score and rank referees
-      const smartReferees: SmartReferee[] = (referees || [])
-        .filter(
-          (r: { id: string }) => !assignedRefereeIds.has(r.id)
-        )
-        .map(
-          (r: {
-            id: string;
-            full_name: string;
-            license_level: string | null;
-            profile_photo_url: string | null;
-            kabupaten_kota_id: string | null;
-            kabupaten_kota_name: string | null;
-            is_active: boolean;
-          }) => {
-            // Proximity score: same kabupaten_kota = 100, different = 50
-            const proximityScore =
-              eventKabupatenKotaId && r.kabupaten_kota_id === eventKabupatenKotaId
-                ? 100
-                : 50;
+      const smartReferees: SmartReferee[] = (referees ?? [])
+        .filter((referee) => !assignedRefereeIds.has(referee.id))
+        .flatMap((referee) => {
+          const readiness = readinessByReferee.get(referee.id);
+          if (!readiness) return [];
 
-            // License level score based on event category
-            const licenseLevelScore = calculateLicenseLevelScore(
-              r.license_level,
-              eventCategory
-            );
+          const fitnessStatus = readiness.fitness_clearance_status;
+          const fitnessScore = calculateFitnessScore(fitnessStatus);
+          const hasFitnessConflict = fitnessStatus === "failed";
+          const hasScheduleConflict = readiness.has_schedule_conflict;
+          const licenseLevel = readiness.license_level ?? referee.license_level;
+          const licenseLevelScore = calculateLicenseLevelScore(licenseLevel, eventCategory);
+          const proximityScore =
+            eventKabupatenKotaId && referee.kabupaten_kota_id === eventKabupatenKotaId ? 100 : 50;
+          const availabilityScore = hasScheduleConflict ? 0 : 100;
+          const totalScore = calculateAssignmentTotalScore({
+            availabilityScore,
+            fitnessScore,
+            licenseLevelScore,
+            proximityScore,
+          });
+          const fitnessTests = readiness.latest_fitness_date && readiness.latest_fitness_status
+            ? [{ test_date: readiness.latest_fitness_date, status: readiness.latest_fitness_status }]
+            : [];
+          const eligibilityWarnings = getRefereeAssignmentWarnings({
+            licenses: licenseLevel ? [{ is_active: readiness.is_license_active }] : [],
+            fitnessTests,
+          }, new Date().toISOString().slice(0, 10));
 
-            // Availability score: no conflict = 100, has conflict = 0
-            const hasConflict = refereesWithConflicts.has(r.id);
-            const availabilityScore = hasConflict ? 0 : 100;
+          const recommendation = getAssignmentRecommendation({
+            totalScore,
+            hasScheduleConflict,
+            fitnessStatus,
+            licenseActive: readiness.is_license_active,
+          });
 
-            // Experience bonus (0-20 points based on past confirmed events)
-            const experience = experienceMap.get(r.id) || 0;
-            const experienceBonus = Math.min(experience * 5, 20);
-
-            // Weighted total score (availability is most important)
-            const totalScore = Math.round(
-              availabilityScore * 0.4 +
-                proximityScore * 0.25 +
-                licenseLevelScore * 0.25 +
-                experienceBonus * 0.1
-            );
-
-            // Recommendation level
-            let recommendation: "high" | "medium" | "low" = "low";
-            if (totalScore >= 80 && !hasConflict) {
-              recommendation = "high";
-            } else if (totalScore >= 60 && !hasConflict) {
-              recommendation = "medium";
-            }
-
-            return {
-              id: r.id,
-              full_name: r.full_name,
-              license_level: r.license_level,
-              profile_photo_url: r.profile_photo_url,
-              kabupaten_kota_id: r.kabupaten_kota_id,
-              kabupaten_kota_name: r.kabupaten_kota_name,
-              is_active: r.is_active,
-              proximityScore,
-              licenseLevelScore,
-              availabilityScore,
-              totalScore,
-              has_conflict: hasConflict,
-              recommendation,
-            };
-          }
-        )
+          return [{
+            id: referee.id,
+            full_name: readiness.full_name || referee.full_name,
+            license_level: licenseLevel,
+            profile_photo_url: referee.profile_photo_url,
+            kabupaten_kota_id: readiness.kabupaten_kota_id ?? referee.kabupaten_kota_id,
+            kabupaten_kota_name: readiness.kabupaten_kota_name,
+            is_active: referee.is_active,
+            proximityScore,
+            licenseLevelScore,
+            availabilityScore,
+            fitnessScore,
+            fitnessStatus,
+            fitnessDaysRemaining: getFitnessDaysRemaining(fitnessTests, new Date().toISOString().slice(0, 10)),
+            totalScore,
+            has_schedule_conflict: hasScheduleConflict,
+            has_fitness_conflict: hasFitnessConflict,
+            eligibilityWarnings,
+            has_conflict: hasScheduleConflict || hasFitnessConflict,
+            recommendation,
+          } satisfies SmartReferee];
+        })
         .sort((a, b) => b.totalScore - a.totalScore);
 
       return smartReferees;
@@ -207,35 +187,41 @@ export function useSmartRefereeSuggestions(
 }
 
 // Calculate license level score based on event category
-function calculateLicenseLevelScore(
+export function calculateLicenseLevelScore(
   licenseLevel: string | null,
-  eventCategory: string | null
+  eventCategory: string | null,
 ): number {
   const levelRank: Record<string, number> = {
-    "C3": 6,
-    "C2": 5,
-    "C1": 4,
-    "D": 3,
-    "PROVINSI": 2,
-    "KAB/KOTA": 1,
+    "fifa futsal": 4,
+    "fifa": 4,
+    "level 1 nasional": 3,
+    "level_1": 3,
+    "level 1": 3,
+    "level 2 provinsi": 2,
+    "level_2": 2,
+    "level 2": 2,
+    "level 3 kab/kota": 1,
+    "level_3": 1,
+    "level 3": 1,
   };
 
   const categoryRequirements: Record<string, number> = {
-    "Liga 1": 6,
-    "Liga 2": 5,
-    "Liga 3": 4,
-    "Pro Futsal League": 5,
-    "Piala Indonesia": 4,
-    "Turnamen Provinsi": 3,
-    "Turnamen Kabupaten": 2,
-    "Turnamen Lokal": 1,
+    "liga 1": 4,
+    "liga 2": 3,
+    "liga 3": 2,
+    "pro futsal league": 4,
+    "piala indonesia": 3,
+    "turnamen provinsi": 2,
+    "turnamen kabupaten": 1,
+    "turnamen lokal": 1,
   };
 
   if (!licenseLevel) return 30;
 
-  const refereeRank = levelRank[licenseLevel.toUpperCase()] || 1;
+  const normalizedLicenseLevel = licenseLevel.trim().toLowerCase();
+  const refereeRank = levelRank[normalizedLicenseLevel] ?? 1;
   const requiredRank = eventCategory
-    ? categoryRequirements[eventCategory] || 2
+    ? categoryRequirements[eventCategory.trim().toLowerCase()] ?? 2
     : 2;
 
   // Perfect match or overqualified
@@ -243,13 +229,53 @@ function calculateLicenseLevelScore(
     return 100;
   }
 
-  // Slightly underqualified (1 level below)
   if (refereeRank === requiredRank - 1) {
     return 70;
   }
 
-  // Underqualified
-  return Math.max(30, 100 - (requiredRank - refereeRank) * 20);
+  return Math.max(0, 100 - (requiredRank - refereeRank) * 30);
+}
+
+export function calculateFitnessScore(status: FitnessTestStatus): number {
+  const scores: Record<FitnessTestStatus, number> = {
+    passed: 100,
+    stale: 50,
+    missing: 40,
+    failed: 0,
+  };
+  return scores[status];
+}
+
+export function calculateAssignmentTotalScore(scores: {
+  availabilityScore: number;
+  fitnessScore: number;
+  licenseLevelScore: number;
+  proximityScore: number;
+}): number {
+  return Math.round(
+    scores.availabilityScore * 0.35 +
+      scores.fitnessScore * 0.25 +
+      scores.licenseLevelScore * 0.25 +
+      scores.proximityScore * 0.15,
+  );
+}
+
+export function getAssignmentRecommendation(input: {
+  totalScore: number;
+  hasScheduleConflict: boolean;
+  fitnessStatus: FitnessTestStatus;
+  licenseActive: boolean;
+}): SmartReferee["recommendation"] {
+  if (
+    input.hasScheduleConflict ||
+    input.fitnessStatus === "failed" ||
+    !input.licenseActive
+  ) {
+    return "low";
+  }
+  if (input.totalScore >= 80) return "high";
+  if (input.totalScore >= 60) return "medium";
+  return "low";
 }
 
 // Assignment templates storage (using localStorage for now)

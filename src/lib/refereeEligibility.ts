@@ -1,10 +1,8 @@
-export type LicenseExpiryStatus = "active" | "expiring" | "expired" | "inactive" | "unknown";
+export type RefereeLicenseStatus = "active" | "inactive" | "unverified";
 export type FitnessTestStatus = "passed" | "failed" | "stale" | "missing";
-export type LicenseExpiryReminderStage = 30 | 60;
 
 export interface LicenseEligibilityRecord {
-  expiry_date: string | null;
-  is_active: boolean;
+  is_active: boolean | null;
 }
 
 export interface FitnessEligibilityRecord {
@@ -17,6 +15,9 @@ export interface RefereeEligibilityRecord {
   fitnessTests: FitnessEligibilityRecord[];
   legacyLicense?: LicenseEligibilityRecord | null;
 }
+
+const FITNESS_VALIDITY_DAYS = 365;
+const DAY_MS = 86_400_000;
 
 function parseDate(value: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -33,58 +34,22 @@ function parseDate(value: string): number | null {
   return timestamp;
 }
 
-function subtractOneCalendarYear(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const targetYear = year - 1;
-  const daysInMonth = new Date(Date.UTC(targetYear, month, 0)).getUTCDate();
-  return `${targetYear}-${String(month).padStart(2, "0")}-${String(Math.min(day, daysInMonth)).padStart(2, "0")}`;
+function getLatestFitnessTest(
+  tests: FitnessEligibilityRecord[],
+): FitnessEligibilityRecord | undefined {
+  return [...tests]
+    .filter((test) => parseDate(test.test_date) !== null)
+    .sort((left, right) => right.test_date.localeCompare(left.test_date))[0];
 }
 
-export function getLicenseExpiryStatus(
-  license: LicenseEligibilityRecord | null | undefined,
-  today: string,
-): LicenseExpiryStatus {
-  if (!license) return "unknown";
-  if (!license.expiry_date) return license.is_active ? "unknown" : "inactive";
-  if (parseDate(today) === null) return "unknown";
-
-  const expiryTimestamp = parseDate(license.expiry_date);
-  const todayTimestamp = parseDate(today);
-  if (expiryTimestamp === null || todayTimestamp === null) return "unknown";
-  if (expiryTimestamp < todayTimestamp) return "expired";
-  if (!license.is_active) return "inactive";
-
-  const daysUntilExpiry = Math.floor((expiryTimestamp - todayTimestamp) / 86_400_000);
-  return daysUntilExpiry <= 60 ? "expiring" : "active";
-}
-
-export function getLicenseExpiryReminderStage(
-  daysUntilExpiry: number,
-): LicenseExpiryReminderStage | null {
-  if (!Number.isInteger(daysUntilExpiry) || daysUntilExpiry < 1 || daysUntilExpiry > 60) {
-    return null;
-  }
-  return daysUntilExpiry <= 30 ? 30 : 60;
-}
-
-export function getOverallLicenseExpiryStatus(
+export function getOverallRefereeLicenseStatus(
   licenses: LicenseEligibilityRecord[],
-  legacyLicense: LicenseEligibilityRecord | null | undefined,
-  today: string,
-): LicenseExpiryStatus {
+  legacyLicense?: LicenseEligibilityRecord | null,
+): RefereeLicenseStatus {
   const candidates = licenses.length > 0 ? licenses : legacyLicense ? [legacyLicense] : [];
-  const priority: Record<LicenseExpiryStatus, number> = {
-    active: 0,
-    expiring: 1,
-    expired: 2,
-    inactive: 3,
-    unknown: 4,
-  };
-  return (
-    candidates
-      .map((license) => getLicenseExpiryStatus(license, today))
-      .sort((left, right) => priority[left] - priority[right])[0] ?? "unknown"
-  );
+  if (candidates.some((license) => license.is_active === true)) return "active";
+  if (candidates.some((license) => license.is_active === false)) return "inactive";
+  return "unverified";
 }
 
 export function getFitnessTestStatus(
@@ -94,33 +59,49 @@ export function getFitnessTestStatus(
   const todayTimestamp = parseDate(today);
   if (todayTimestamp === null) return "missing";
 
-  const latestTest = [...tests]
-    .filter((test) => parseDate(test.test_date) !== null)
-    .sort((left, right) => right.test_date.localeCompare(left.test_date))[0];
+  const latestTest = getLatestFitnessTest(tests);
   if (!latestTest) return "missing";
-
   const latestTestTimestamp = parseDate(latestTest.test_date);
   if (latestTestTimestamp === null || latestTestTimestamp > todayTimestamp) return "missing";
-  if (latestTest.test_date < subtractOneCalendarYear(today)) return "stale";
-  return latestTest.status;
+  if (latestTest.status === "failed") return "failed";
+  return todayTimestamp - latestTestTimestamp <= FITNESS_VALIDITY_DAYS * DAY_MS
+    ? "passed"
+    : "stale";
+}
+
+export function getFitnessDaysRemaining(
+  tests: FitnessEligibilityRecord[],
+  today: string,
+): number | null {
+  const todayTimestamp = parseDate(today);
+  const latestTest = getLatestFitnessTest(tests);
+  if (todayTimestamp === null || !latestTest || latestTest.status !== "passed") return null;
+
+  const latestTestTimestamp = parseDate(latestTest.test_date);
+  if (latestTestTimestamp === null || latestTestTimestamp > todayTimestamp) return null;
+  return Math.max(
+    0,
+    FITNESS_VALIDITY_DAYS - Math.floor((todayTimestamp - latestTestTimestamp) / DAY_MS),
+  );
 }
 
 export function getRefereeAssignmentWarnings(
   record: RefereeEligibilityRecord,
   today: string,
 ): string[] {
-  const licenseStatus = getOverallLicenseExpiryStatus(record.licenses, record.legacyLicense, today);
+  const licenseStatus = getOverallRefereeLicenseStatus(record.licenses, record.legacyLicense);
   const fitnessStatus = getFitnessTestStatus(record.fitnessTests, today);
   const warnings: string[] = [];
 
-  if (licenseStatus === "expired") warnings.push("Lisensi telah kedaluwarsa");
-  if (licenseStatus === "expiring") warnings.push("Lisensi akan kedaluwarsa dalam 60 hari");
-  if (licenseStatus === "inactive") warnings.push("Lisensi tidak aktif");
-  if (licenseStatus === "unknown") warnings.push("Lisensi aktif belum tercatat");
-  if (fitnessStatus === "failed") warnings.push("Tes fisik terakhir tidak lulus");
-  if (fitnessStatus === "stale" || fitnessStatus === "missing") {
-    warnings.push("Belum lulus tes fisik dalam 12 bulan terakhir");
+  if (licenseStatus === "inactive") warnings.push("Lisensi wasit nonaktif");
+  if (licenseStatus === "unverified") warnings.push("Lisensi belum terverifikasi");
+  if (fitnessStatus === "failed") {
+    warnings.push("PERINGATAN KRITIS: Tes fisik terakhir tidak lulus");
   }
+  if (fitnessStatus === "stale") {
+    warnings.push("PERINGATAN: Masa berlaku tes fisik telah melebihi 1 tahun (wajib tes ulang)");
+  }
+  if (fitnessStatus === "missing") warnings.push("Belum memiliki catatan tes fisik tahunan");
 
   return warnings;
 }

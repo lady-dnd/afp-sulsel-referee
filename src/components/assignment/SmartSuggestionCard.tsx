@@ -5,9 +5,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { MapPin, Award, Calendar, Star, AlertTriangle, UserPlus, Sparkles } from "lucide-react";
+import { MapPin, Award, Calendar, Star, AlertTriangle, UserPlus, Sparkles, Activity } from "lucide-react";
 import { getLicenseBadgeColor } from "@/hooks/useReferees";
 import type { SmartReferee } from "@/hooks/useSmartAssignment";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 interface SmartSuggestionCardProps {
   referee: SmartReferee;
@@ -59,10 +60,18 @@ export function SmartSuggestionCard({
     }
   };
 
+  const fitnessPresentation = {
+    passed: { label: "Fisik Prima (Lulus)", status: "success" as const },
+    stale: { label: "Tes Fisik Kedaluwarsa (> 1 Thn)", status: "warning" as const },
+    failed: { label: "Tes Fisik Tidak Lulus", status: "error" as const },
+    missing: { label: "Belum Ada Tes Fisik", status: "neutral" as const },
+  }[referee.fitnessStatus];
+  const hasDispatchConflict = referee.has_schedule_conflict || referee.has_fitness_conflict;
+
   return (
     <Card
       className={`transition-all ${
-        referee.has_conflict
+        hasDispatchConflict
           ? "opacity-60 bg-muted/30"
           : selected
             ? "border-primary ring-2 ring-primary/20"
@@ -72,7 +81,7 @@ export function SmartSuggestionCard({
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           {/* Selection checkbox */}
-          {!referee.has_conflict && (
+          {!hasDispatchConflict && (
             <Checkbox
               checked={selected}
               onCheckedChange={onSelect}
@@ -109,6 +118,9 @@ export function SmartSuggestionCard({
                       {referee.kabupaten_kota_name}
                     </span>
                   )}
+                  <StatusBadge status={fitnessPresentation.status} className="text-[10px]">
+                    {fitnessPresentation.label}
+                  </StatusBadge>
                 </div>
               </div>
 
@@ -122,8 +134,19 @@ export function SmartSuggestionCard({
               </Badge>
             </div>
 
+            {referee.eligibilityWarnings.length > 0 && (
+              <div className="mt-2 space-y-1" role="status">
+                {referee.eligibilityWarnings.map((warning) => (
+                  <p key={warning} className="flex items-start gap-1.5 text-xs text-warning">
+                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                    <span>{warning}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+
             {/* Score breakdown */}
-            {showScores && !referee.has_conflict && (
+            {showScores && !referee.has_schedule_conflict && (
               <div className="mt-3 space-y-2">
                 <TooltipProvider>
                   <div className="flex items-center gap-2">
@@ -142,6 +165,15 @@ export function SmartSuggestionCard({
                     <span className="text-xs text-muted-foreground w-8">
                       {referee.proximityScore}%
                     </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex w-20 items-center gap-1.5 text-xs text-muted-foreground">
+                      <Activity className="h-3 w-3" />
+                      <span>Fisik</span>
+                    </div>
+                    <Progress value={referee.fitnessScore} className="h-1.5 flex-1" />
+                    <span className="w-8 text-xs text-muted-foreground">{referee.fitnessScore}%</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -193,15 +225,21 @@ export function SmartSuggestionCard({
             )}
 
             {/* Conflict warning */}
-            {referee.has_conflict && (
+            {referee.has_schedule_conflict && (
               <div className="mt-3 flex items-center gap-2 text-xs text-warning">
                 <AlertTriangle className="h-3 w-3" />
                 <span>Sudah bertugas di tanggal yang sama</span>
               </div>
             )}
+            {referee.has_fitness_conflict && (
+              <div className="mt-3 flex items-center gap-2 text-xs text-destructive">
+                <AlertTriangle className="h-3 w-3" />
+                <span>Konflik kelayakan fisik: tes terakhir tidak lulus</span>
+              </div>
+            )}
 
             {/* Action button */}
-            {!referee.has_conflict && (
+            {!hasDispatchConflict && (
               <div className="flex justify-end mt-3 pt-3 border-t">
                 <Button size="sm" onClick={onAssign} disabled={isAssigning || disabled}>
                   <UserPlus className="h-4 w-4 mr-1" />

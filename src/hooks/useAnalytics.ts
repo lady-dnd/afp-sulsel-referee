@@ -15,7 +15,6 @@ export interface RefereePerformance {
   total_reviews: number;
   total_verified_income: number;
   total_pending_income: number;
-  license_expiry: string | null;
   is_active: boolean;
 }
 
@@ -50,7 +49,6 @@ export function useRefereePerformance(filters?: DateRangeFilter & { kabupatenKot
           full_name,
           profile_photo_url,
           license_level,
-          license_expiry,
           is_active,
           kabupaten_kota_id,
           kabupaten_kota:kabupaten_kota_id (name)
@@ -159,7 +157,6 @@ export function useRefereePerformance(filters?: DateRangeFilter & { kabupatenKot
           total_reviews: totalReviews,
           total_verified_income: totalVerifiedIncome,
           total_pending_income: totalPendingIncome,
-          license_expiry: referee.license_expiry,
           is_active: referee.is_active || false,
         };
       });

@@ -51,7 +51,6 @@ function Referees() {
     kabKota: "",
     license: "",
     status: "",
-     expiringLicense: "",
   });
   const [tempFilters, setTempFilters] = useState(filters);
 
@@ -66,7 +65,6 @@ function Referees() {
     kabupatenKotaId: filters.kabKota || undefined,
     licenseLevel: filters.license || undefined,
     isActive: filters.status === "active" ? true : filters.status === "inactive" ? false : undefined,
-     expiringInDays: filters.expiringLicense ? 30 : undefined,
     page: currentPage,
     pageSize,
   };
@@ -77,7 +75,6 @@ function Referees() {
     kabupatenKotaId: filters.kabKota || undefined,
     licenseLevel: filters.license || undefined,
     isActive: filters.status === "active" ? true : filters.status === "inactive" ? false : undefined,
-     expiringInDays: filters.expiringLicense ? 30 : undefined,
   });
   const { data: stats } = useRefereeStats();
   const { data: kabupatenKotaList } = useKabupatenKotaList();
@@ -91,7 +88,7 @@ function Referees() {
   };
 
   const handleResetFilters = () => {
-     const resetFilters = { kabKota: "", license: "", status: "", expiringLicense: "" };
+    const resetFilters = { kabKota: "", license: "", status: "" };
     setTempFilters(resetFilters);
     setFilters(resetFilters);
   };
@@ -237,21 +234,6 @@ function Referees() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                   <Label>Lisensi Hampir Habis</Label>
-                   <Select
-                     value={tempFilters.expiringLicense}
-                     onValueChange={(value) => setTempFilters((prev) => ({ ...prev, expiringLicense: value === "all" ? "" : value }))}
-                   >
-                     <SelectTrigger>
-                       <SelectValue placeholder="Tidak" />
-                     </SelectTrigger>
-                     <SelectContent>
-                       <SelectItem value="all">Tidak</SelectItem>
-                        <SelectItem value="expiring">Ya (&lt; 30 hari)</SelectItem>
-                     </SelectContent>
-                   </Select>
-                 </div>
               </div>
               <SheetFooter className="flex-row gap-2">
                 <Button variant="outline" className="flex-1" onClick={handleResetFilters}>
@@ -308,19 +290,6 @@ function Referees() {
                 </Button>
               </Badge>
             )}
-            {filters.expiringLicense && (
-                <Badge variant="secondary" className="gap-1 pr-1">
-                  Lisensi Hampir Habis
-                 <Button
-                   variant="ghost"
-                   size="icon"
-                   className="h-4 w-4 ml-1 hover:bg-transparent"
-                   onClick={() => removeFilter("expiringLicense")}
-                 >
-                   <X className="h-3 w-3" />
-                 </Button>
-               </Badge>
-             )}
           </div>
         )}
 

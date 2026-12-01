@@ -23,7 +23,6 @@ export interface RefereeCard {
     full_name: string;
     profile_photo_url: string | null;
     license_level: string | null;
-    license_expiry: string | null;
     afk_origin: string | null;
     is_active: boolean | null;
     kabupaten_kota?: {
@@ -78,7 +77,6 @@ export function useMyRefereeCard() {
             full_name,
             profile_photo_url,
             license_level,
-            license_expiry,
             afk_origin,
             is_active,
             kabupaten_kota:kabupaten_kota(name)
@@ -140,7 +138,6 @@ export function useRefereeCards(filters?: {
           full_name: row.full_name,
           profile_photo_url: row.profile_photo_url,
           license_level: row.license_level,
-          license_expiry: row.license_expiry,
           afk_origin: row.afk_origin,
           is_active: row.is_active,
           kabupaten_kota: row.kabupaten_kota_name ? { name: row.kabupaten_kota_name } : null,
@@ -204,27 +201,11 @@ export function useRenewCard() {
 
   return useMutation({
     mutationFn: async (cardId: string) => {
-      // Get the card to find referee's license expiry
-      const { data: card } = await supabase
-        .from("referee_cards")
-        .select("referee_id")
-        .eq("id", cardId)
-        .single();
-
-      if (!card) throw new Error("Card not found");
-
-      // Get referee's updated license expiry
-      const { data: referee } = await supabase
-        .from("profiles")
-        .select("license_expiry")
-        .eq("id", card.referee_id)
-        .single();
-
       const { data, error } = await supabase
         .from("referee_cards")
         .update({ 
           status: "active",
-          expires_at: referee?.license_expiry || null,
+          expires_at: null,
           issued_at: new Date().toISOString(),
         })
         .eq("id", cardId)
@@ -268,13 +249,6 @@ export function useGenerateCard() {
 
       if (cardNumError) throw cardNumError;
 
-      // Get referee license expiry for card expiry
-      const { data: referee } = await supabase
-        .from("profiles")
-        .select("license_expiry")
-        .eq("id", refereeId)
-        .single();
-
       const verificationCode = generateVerificationCode();
 
       const { data, error } = await supabase
@@ -283,7 +257,7 @@ export function useGenerateCard() {
           referee_id: refereeId,
           card_number: cardNumber,
           verification_code: verificationCode,
-          expires_at: referee?.license_expiry || null,
+          expires_at: null,
           status: "active",
         })
         .select()
@@ -459,7 +433,7 @@ export function useBulkGenerateCards() {
       // Get all referees without cards
       const { data: referees, error: refError } = await supabase
         .from("profiles")
-        .select("id, license_expiry")
+        .select("id")
         .eq("is_active", true)
         .eq("is_profile_complete", true)
         .is("deleted_at", null);
@@ -492,7 +466,7 @@ export function useBulkGenerateCards() {
             referee_id: referee.id,
             card_number: cardNumber,
             verification_code: generateVerificationCode(),
-            expires_at: referee.license_expiry || null,
+            expires_at: null,
             status: "active",
           });
 

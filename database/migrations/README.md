@@ -21,6 +21,7 @@ database/
     0018_event_recommendation.sql   # Draft biodata pemohon dan surat rekomendasi resmi
     0019_protect_applicant_contact_privacy.sql # Draft pemisahan kontak pemohon event dengan RLS
     0020_referee_assessor_grading_enhancements.sql # Draft RPC leaderboard dan publication lock penilaian
+    0021_referee_license_fitness_readiness.sql # Draft lisensi permanen, fitness tahunan, readiness dispatcher
     README.md
   scripts/
     verify_whatsapp_settings.sql     # Audit read-only, tidak mencetak secret
@@ -33,6 +34,8 @@ database/
     preflight_0019_event_applicant_contact_privacy.sql # Preflight read-only sebelum draft 0019
     verify_0019_event_applicant_contact_privacy.sql # Verifikasi metadata sesudah draft 0019
     verify_0020_referee_assessor.sql # Verifikasi RPC dan publication lock sesudah draft 0020
+    preflight_0021_referee_license_fitness.sql # Preflight read-only sebelum draft 0021
+    verify_0021_referee_license_fitness.sql # Verifikasi metadata dan RPC sesudah draft 0021
   templates/
     migration.sql.template          # Salin sebelum menulis perubahan baru
   COPILOT_INSTRUCTIONS.md
@@ -59,6 +62,8 @@ Draft `0018_event_recommendation.sql` menambah data pemohon event, index token v
 Draft `0019_protect_applicant_contact_privacy.sql` membuat `event_applicant_contacts` dengan RLS SELECT/INSERT/UPDATE terbatas pada Admin Provinsi, Admin Kab/Kota sesuai wilayah event, dan pembuat event. Draft membackfill lalu mengosongkan nilai kontak lama pada `events`, mempertahankan kolom lama, dan memasang trigger yang memindahkan setiap write legacy berikutnya sebelum kembali ke klien. Kode aplikasi baru berhenti menulis kontak ke `events`. `event_id UNIQUE` sudah menyediakan indeks lookup dan mencegah duplikasi, sehingga tidak dibuat indeks duplikat. Jalankan `database/scripts/preflight_0019_event_applicant_contact_privacy.sql` sebelum review penerapan dan `database/scripts/verify_0019_event_applicant_contact_privacy.sql` sesudahnya. Uji RLS memakai sesi Admin Provinsi, Admin Kab/Kota dalam dan luar wilayah, pemilik, wasit/panitia lain, serta anon. Tabel perlu diizinkan pada konfigurasi Data API proyek bila tabel baru tidak terekspos otomatis; grants saja tidak menambahkan tabel ke allowlist API. Jangan drop kolom legacy sebelum semua klien lama berhenti membacanya/menulisnya dan ada persetujuan terpisah.
 
 Draft `0020_referee_assessor_grading_enhancements.sql` mengulang kontrak RPC `get_referee_leaderboard` dengan akses Admin Provinsi dan evaluator saja, sejalan dengan route/server task; role lain dan anon ditolak. Draft juga memasang publication lock yang mencegah non-admin mengubah skor, tingkat kesulitan, catatan, status, atau waktu terbit setelah publikasi. Trigger menetapkan `published_at` saat status berubah menjadi `published`; Admin Provinsi tetap dapat melakukan revisi. Setelah persetujuan dan penerapan staging, jalankan `database/scripts/verify_0020_referee_assessor.sql`, lalu uji evaluator/admin, revisi Admin Provinsi, serta penolakan edit dan downgrade oleh non-admin dengan sesi database terpisah. Draft ini tidak mengedit riwayat `drizzle/`/Supabase terkelola.
+
+Draft `0021_referee_license_fitness_readiness.sql` menetapkan lisensi aktif sebagai permanen dan mempertahankan `expiry_date` hanya sebagai metadata legacy nullable tanpa check expiry atau izin tulis Data API. Draft memperbarui RLS lisensi/tes fisik, menyediakan RPC readiness yang dibatasi Admin Provinsi/Admin Kab/Kota sesuai wilayah, menilai tes fisik terbaru untuk clearance 365 hari dan bentrok jadwal, serta mengganti RPC auto-issue ID card agar tidak mengisi `expires_at` dari tanggal lisensi. Jalankan `database/scripts/preflight_0021_referee_license_fitness.sql` sebelum review staging dan `database/scripts/verify_0021_referee_license_fitness.sql` sesudah penerapan. Uji matriks Wasit, Admin Provinsi, Admin Kab/Kota dalam dan luar wilayah, serta RPC dengan event yang disetujui; jangan mengirim reminder expiry lisensi karena lisensi berlaku permanen.
 
 Endpoint reminder harian `POST /api/public/license-expiry-check` dilindungi `LOVABLE_CRON_SECRET`; jadwalkan pemanggilan harian dari scheduler deployment/eksternal dengan header `Authorization: Bearer <secret>`. Simpan secret hanya di konfigurasi Lovable, bukan di repository. Template WhatsApp `afp_sulsel_referee_license_expiry` (bahasa `id`, empat parameter: nama, level, tanggal berakhir, sisa hari) harus disetujui pada provider dan mengarahkan wasit ke pendaftaran refreshing. Untuk Kirisan, isi secret `KIRISAN_LICENSE_EXPIRY_TEMPLATE_ID` dengan ID template yang disetujui. Uji endpoint di staging dengan pengiriman WhatsApp dinonaktifkan terlebih dahulu.
 

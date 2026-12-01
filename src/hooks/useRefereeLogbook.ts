@@ -6,10 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import {
   getFitnessTestStatus,
-  getLicenseExpiryStatus,
-  getOverallLicenseExpiryStatus,
+  getOverallRefereeLicenseStatus,
   type FitnessTestStatus,
-  type LicenseExpiryStatus,
+  type RefereeLicenseStatus,
 } from "@/lib/refereeEligibility";
 
 export const LICENSE_LEVELS = [
@@ -36,7 +35,6 @@ export type RefereeLicenseRow = {
   license_level: RefereeLicenseLevel;
   certificate_number: string | null;
   issued_date: string | null;
-  expiry_date: string | null;
   certificate_file_url: string | null;
   verified_by: string | null;
   is_active: boolean;
@@ -91,7 +89,6 @@ export interface LegacyLicenseProfile {
   id: string;
   full_name: string;
   license_level: string | null;
-  license_expiry: string | null;
   is_active: boolean | null;
   kabupaten_kota_id: string | null;
 }
@@ -103,7 +100,7 @@ export interface RefereeLogbookData {
 }
 
 export interface RefereeEligibilitySnapshot {
-  licenseStatus: LicenseExpiryStatus;
+  licenseStatus: RefereeLicenseStatus;
   fitnessStatus: FitnessTestStatus;
   warnings: string[];
   licenses: RefereeLicenseRow[];
@@ -117,7 +114,7 @@ export function useRefereeLogbook(refereeId: string) {
       const [licenseResult, fitnessResult, profileResult] = await Promise.all([
         logbookSupabase
           .from("referee_licenses")
-          .select("*")
+          .select("id, user_id, license_level, certificate_number, issued_date, certificate_file_url, verified_by, is_active, created_at")
           .eq("user_id", refereeId)
           .order("issued_date", { ascending: false, nullsFirst: false }),
         logbookSupabase
@@ -128,7 +125,7 @@ export function useRefereeLogbook(refereeId: string) {
           .order("created_at", { ascending: true }),
         supabase
           .from("profiles")
-          .select("id, full_name, license_level, license_expiry, is_active, kabupaten_kota_id")
+          .select("id, full_name, license_level, is_active, kabupaten_kota_id")
           .eq("id", refereeId)
           .maybeSingle(),
       ]);
@@ -151,7 +148,6 @@ export function useRefereeEligibility(
   referees: Array<{
     id: string;
     license_level?: string | null;
-    license_expiry?: string | null;
     is_active?: boolean | null;
   }>,
 ) {
@@ -166,7 +162,7 @@ export function useRefereeEligibility(
         logbookSupabase
           .from("referee_licenses")
           .select(
-            "id, user_id, license_level, certificate_number, issued_date, expiry_date, certificate_file_url, verified_by, is_active, created_at",
+            "id, user_id, license_level, certificate_number, issued_date, certificate_file_url, verified_by, is_active, created_at",
           )
           .in("user_id", refereeIds),
         logbookSupabase
@@ -179,7 +175,7 @@ export function useRefereeEligibility(
           .order("created_at", { ascending: false }),
         supabase
           .from("profiles")
-          .select("id, license_level, license_expiry, is_active")
+          .select("id, license_level, is_active")
           .in("id", refereeIds),
       ]);
 
@@ -209,18 +205,14 @@ export function useRefereeEligibility(
           const licenses = licensesByUser.get(refereeId) ?? [];
           const fitnessTests = testsByUser.get(refereeId) ?? [];
           const legacyProfile = profilesById.get(refereeId);
-          const legacyLicense =
-            legacyProfile?.license_level || legacyProfile?.license_expiry
-              ? {
-                  expiry_date: legacyProfile.license_expiry,
-                  is_active: legacyProfile.is_active === true,
-                }
-              : null;
+          const legacyLicense = legacyProfile?.license_level
+            ? { is_active: legacyProfile.is_active === true }
+            : null;
 
           return [
             refereeId,
             {
-              licenseStatus: getOverallLicenseExpiryStatus(licenses, legacyLicense, today),
+              licenseStatus: getOverallRefereeLicenseStatus(licenses, legacyLicense),
               fitnessStatus: getFitnessTestStatus(fitnessTests, today),
               warnings: getRefereeAssignmentWarnings(
                 { licenses, legacyLicense, fitnessTests },
@@ -242,7 +234,6 @@ export interface CreateRefereeLicenseInput {
   licenseLevel: RefereeLicenseLevel;
   certificateNumber: string;
   issuedDate: string;
-  expiryDate: string;
   certificateFileUrl: string;
 }
 
@@ -275,10 +266,9 @@ export function useCreateRefereeLicense() {
           license_level: input.licenseLevel,
           certificate_number: input.certificateNumber.trim() || null,
           issued_date: input.issuedDate || null,
-          expiry_date: input.expiryDate || null,
           certificate_file_url: input.certificateFileUrl.trim() || null,
           verified_by: user.id,
-          is_active: input.expiryDate >= new Date().toISOString().slice(0, 10),
+          is_active: true,
         })
         .select("*")
         .single();
