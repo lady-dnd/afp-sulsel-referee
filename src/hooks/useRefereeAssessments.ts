@@ -293,6 +293,31 @@ export function useRefereeAssessmentHistory(refereeId?: string) {
   });
 }
 
+export function useRefereeAssessmentStats(assessorId?: string) {
+  return useQuery({
+    queryKey: ["referee-assessment-stats", assessorId],
+    queryFn: async () => {
+      if (!assessorId) return { total: 0, average: null as number | null };
+
+      const { data, error } = await assessmentSupabase
+        .from("referee_assessments")
+        .select("id, final_score")
+        .eq("assessor_id", assessorId)
+        .eq("status", "published");
+      if (error) throw error;
+
+      const scores = (data ?? []).map((assessment) => assessment.final_score);
+      return {
+        total: scores.length,
+        average: scores.length
+          ? Number((scores.reduce((total, score) => total + score, 0) / scores.length).toFixed(1))
+          : null,
+      };
+    },
+    enabled: Boolean(assessorId),
+  });
+}
+
 export function useSaveRefereeAssessment() {
   const queryClient = useQueryClient();
   const { isAdminProvinsi } = useAuth();

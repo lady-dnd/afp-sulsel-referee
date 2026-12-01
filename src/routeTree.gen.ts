@@ -38,6 +38,8 @@ import { Route as EvaluationsNewRouteImport } from './routes/evaluations.new'
 import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsCalendarRouteImport } from './routes/events.calendar'
 import { Route as EventsSubmitRouteImport } from './routes/events.submit'
+import { Route as PlayersIndexRouteImport } from './routes/players.index'
+import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileCompleteRouteImport } from './routes/profile.complete'
 import { Route as RefereeAssessmentsNewRouteImport } from './routes/referee-assessments.new'
 import { Route as RefereeIndexRouteImport } from './routes/referee.index'
@@ -59,6 +61,9 @@ import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/p
 import { Route as EventsIdIndexRouteImport } from './routes/events.$id.index'
 import { Route as EventsIdAssignRefereesRouteImport } from './routes/events.$id.assign-referees'
 import { Route as EventsIdEditRouteImport } from './routes/events.$id.edit'
+import { Route as EventsIdRegisterTeamRouteImport } from './routes/events.$id.register-team'
+import { Route as EventsIdScreeningRouteImport } from './routes/events.$id.screening'
+import { Route as PlayersVerifyBarcodeRouteImport } from './routes/players/verify/$barcode'
 import { Route as RefereeDiscussionsIndexRouteImport } from './routes/referee.discussions.index'
 import { Route as RefereeDiscussionsIdRouteImport } from './routes/referee.discussions.$id'
 import { Route as RefereeDiscussionsNewRouteImport } from './routes/referee.discussions.new'
@@ -70,6 +75,7 @@ import { Route as ReviewIdIndexRouteImport } from './routes/review.$id.index'
 import { Route as ReviewIdDetailRouteImport } from './routes/review.$id.detail'
 import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/avatars.$'
 import { Route as EventsIdMatchesMatchIdRouteImport } from './routes/events.$id.matches.$matchId'
+import { Route as ApiPublicPlayersBarcodePhotoRouteImport } from './routes/api/public/players.$barcode.photo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -217,6 +223,16 @@ const EventsSubmitRoute = EventsSubmitRouteImport.update({
   path: '/events/submit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayersIndexRoute = PlayersIndexRouteImport.update({
+  id: '/players/',
+  path: '/players/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileIndexRoute = ProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileCompleteRoute = ProfileCompleteRouteImport.update({
   id: '/profile/complete',
   path: '/profile/complete',
@@ -325,6 +341,21 @@ const EventsIdEditRoute = EventsIdEditRouteImport.update({
   path: '/events/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsIdRegisterTeamRoute = EventsIdRegisterTeamRouteImport.update({
+  id: '/events/$id/register-team',
+  path: '/events/$id/register-team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsIdScreeningRoute = EventsIdScreeningRouteImport.update({
+  id: '/events/$id/screening',
+  path: '/events/$id/screening',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayersVerifyBarcodeRoute = PlayersVerifyBarcodeRouteImport.update({
+  id: '/players/verify/$barcode',
+  path: '/players/verify/$barcode',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RefereeDiscussionsIndexRoute = RefereeDiscussionsIndexRouteImport.update({
   id: '/referee/discussions/',
   path: '/referee/discussions/',
@@ -380,6 +411,12 @@ const EventsIdMatchesMatchIdRoute = EventsIdMatchesMatchIdRouteImport.update({
   path: '/events/$id/matches/$matchId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPlayersBarcodePhotoRoute =
+  ApiPublicPlayersBarcodePhotoRouteImport.update({
+    id: '/api/public/players/$barcode/photo',
+    path: '/api/public/players/$barcode/photo',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -422,6 +459,8 @@ export interface FileRoutesByFullPath {
   '/verify/$code': typeof VerifyCodeRoute
   '/evaluations/': typeof EvaluationsIndexRoute
   '/events/': typeof EventsIndexRoute
+  '/players/': typeof PlayersIndexRoute
+  '/profile/': typeof ProfileIndexRoute
   '/referee/': typeof RefereeIndexRoute
   '/referees/': typeof RefereesIndexRoute
   '/review/': typeof ReviewIndexRoute
@@ -431,6 +470,9 @@ export interface FileRoutesByFullPath {
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
+  '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
+  '/events/$id/screening': typeof EventsIdScreeningRoute
+  '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
@@ -443,6 +485,7 @@ export interface FileRoutesByFullPath {
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
+  '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -485,6 +528,8 @@ export interface FileRoutesByTo {
   '/verify/$code': typeof VerifyCodeRoute
   '/evaluations': typeof EvaluationsIndexRoute
   '/events': typeof EventsIndexRoute
+  '/players': typeof PlayersIndexRoute
+  '/profile': typeof ProfileIndexRoute
   '/referee': typeof RefereeIndexRoute
   '/referees': typeof RefereesIndexRoute
   '/review': typeof ReviewIndexRoute
@@ -494,6 +539,9 @@ export interface FileRoutesByTo {
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
+  '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
+  '/events/$id/screening': typeof EventsIdScreeningRoute
+  '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
@@ -506,6 +554,7 @@ export interface FileRoutesByTo {
   '/review/$id': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
+  '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -549,6 +598,8 @@ export interface FileRoutesById {
   '/verify/$code': typeof VerifyCodeRoute
   '/evaluations/': typeof EvaluationsIndexRoute
   '/events/': typeof EventsIndexRoute
+  '/players/': typeof PlayersIndexRoute
+  '/profile/': typeof ProfileIndexRoute
   '/referee/': typeof RefereeIndexRoute
   '/referees/': typeof RefereesIndexRoute
   '/review/': typeof ReviewIndexRoute
@@ -558,6 +609,9 @@ export interface FileRoutesById {
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
+  '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
+  '/events/$id/screening': typeof EventsIdScreeningRoute
+  '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
@@ -570,6 +624,7 @@ export interface FileRoutesById {
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
+  '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -614,6 +669,8 @@ export interface FileRouteTypes {
     | '/verify/$code'
     | '/evaluations/'
     | '/events/'
+    | '/players/'
+    | '/profile/'
     | '/referee/'
     | '/referees/'
     | '/review/'
@@ -623,6 +680,9 @@ export interface FileRouteTypes {
     | '/api/public/meta-whatsapp-webhook'
     | '/events/$id/assign-referees'
     | '/events/$id/edit'
+    | '/events/$id/register-team'
+    | '/events/$id/screening'
+    | '/players/verify/$barcode'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
     | '/referee/learning/$id'
@@ -635,6 +695,7 @@ export interface FileRouteTypes {
     | '/review/$id/'
     | '/api/public/avatars/$'
     | '/events/$id/matches/$matchId'
+    | '/api/public/players/$barcode/photo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -677,6 +738,8 @@ export interface FileRouteTypes {
     | '/verify/$code'
     | '/evaluations'
     | '/events'
+    | '/players'
+    | '/profile'
     | '/referee'
     | '/referees'
     | '/review'
@@ -686,6 +749,9 @@ export interface FileRouteTypes {
     | '/api/public/meta-whatsapp-webhook'
     | '/events/$id/assign-referees'
     | '/events/$id/edit'
+    | '/events/$id/register-team'
+    | '/events/$id/screening'
+    | '/players/verify/$barcode'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
     | '/referee/learning/$id'
@@ -698,6 +764,7 @@ export interface FileRouteTypes {
     | '/review/$id'
     | '/api/public/avatars/$'
     | '/events/$id/matches/$matchId'
+    | '/api/public/players/$barcode/photo'
   id:
     | '__root__'
     | '/'
@@ -740,6 +807,8 @@ export interface FileRouteTypes {
     | '/verify/$code'
     | '/evaluations/'
     | '/events/'
+    | '/players/'
+    | '/profile/'
     | '/referee/'
     | '/referees/'
     | '/review/'
@@ -749,6 +818,9 @@ export interface FileRouteTypes {
     | '/api/public/meta-whatsapp-webhook'
     | '/events/$id/assign-referees'
     | '/events/$id/edit'
+    | '/events/$id/register-team'
+    | '/events/$id/screening'
+    | '/players/verify/$barcode'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
     | '/referee/learning/$id'
@@ -761,6 +833,7 @@ export interface FileRouteTypes {
     | '/review/$id/'
     | '/api/public/avatars/$'
     | '/events/$id/matches/$matchId'
+    | '/api/public/players/$barcode/photo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -804,6 +877,8 @@ export interface RootRouteChildren {
   VerifyCodeRoute: typeof VerifyCodeRoute
   EvaluationsIndexRoute: typeof EvaluationsIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
+  PlayersIndexRoute: typeof PlayersIndexRoute
+  ProfileIndexRoute: typeof ProfileIndexRoute
   RefereeIndexRoute: typeof RefereeIndexRoute
   RefereesIndexRoute: typeof RefereesIndexRoute
   ReviewIndexRoute: typeof ReviewIndexRoute
@@ -813,6 +888,9 @@ export interface RootRouteChildren {
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
   EventsIdAssignRefereesRoute: typeof EventsIdAssignRefereesRoute
   EventsIdEditRoute: typeof EventsIdEditRoute
+  EventsIdRegisterTeamRoute: typeof EventsIdRegisterTeamRoute
+  EventsIdScreeningRoute: typeof EventsIdScreeningRoute
+  PlayersVerifyBarcodeRoute: typeof PlayersVerifyBarcodeRoute
   RefereeDiscussionsIdRoute: typeof RefereeDiscussionsIdRoute
   RefereeDiscussionsNewRoute: typeof RefereeDiscussionsNewRoute
   RefereeLearningIdRoute: typeof RefereeLearningIdRoute
@@ -825,6 +903,7 @@ export interface RootRouteChildren {
   ReviewIdIndexRoute: typeof ReviewIdIndexRoute
   ApiPublicAvatarsSplatRoute: typeof ApiPublicAvatarsSplatRoute
   EventsIdMatchesMatchIdRoute: typeof EventsIdMatchesMatchIdRoute
+  ApiPublicPlayersBarcodePhotoRoute: typeof ApiPublicPlayersBarcodePhotoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1032,6 +1111,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsSubmitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/players/': {
+      id: '/players/'
+      path: '/players'
+      fullPath: '/players/'
+      preLoaderRoute: typeof PlayersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/': {
+      id: '/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof ProfileIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/complete': {
       id: '/profile/complete'
       path: '/profile/complete'
@@ -1179,6 +1272,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$id/register-team': {
+      id: '/events/$id/register-team'
+      path: '/events/$id/register-team'
+      fullPath: '/events/$id/register-team'
+      preLoaderRoute: typeof EventsIdRegisterTeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$id/screening': {
+      id: '/events/$id/screening'
+      path: '/events/$id/screening'
+      fullPath: '/events/$id/screening'
+      preLoaderRoute: typeof EventsIdScreeningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/players/verify/$barcode': {
+      id: '/players/verify/$barcode'
+      path: '/players/verify/$barcode'
+      fullPath: '/players/verify/$barcode'
+      preLoaderRoute: typeof PlayersVerifyBarcodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/referee/discussions/': {
       id: '/referee/discussions/'
       path: '/referee/discussions'
@@ -1256,6 +1370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsIdMatchesMatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/players/$barcode/photo': {
+      id: '/api/public/players/$barcode/photo'
+      path: '/api/public/players/$barcode/photo'
+      fullPath: '/api/public/players/$barcode/photo'
+      preLoaderRoute: typeof ApiPublicPlayersBarcodePhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1300,6 +1421,8 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyCodeRoute: VerifyCodeRoute,
   EvaluationsIndexRoute: EvaluationsIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
+  PlayersIndexRoute: PlayersIndexRoute,
+  ProfileIndexRoute: ProfileIndexRoute,
   RefereeIndexRoute: RefereeIndexRoute,
   RefereesIndexRoute: RefereesIndexRoute,
   ReviewIndexRoute: ReviewIndexRoute,
@@ -1309,6 +1432,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMetaWhatsappWebhookRoute: ApiPublicMetaWhatsappWebhookRoute,
   EventsIdAssignRefereesRoute: EventsIdAssignRefereesRoute,
   EventsIdEditRoute: EventsIdEditRoute,
+  EventsIdRegisterTeamRoute: EventsIdRegisterTeamRoute,
+  EventsIdScreeningRoute: EventsIdScreeningRoute,
+  PlayersVerifyBarcodeRoute: PlayersVerifyBarcodeRoute,
   RefereeDiscussionsIdRoute: RefereeDiscussionsIdRoute,
   RefereeDiscussionsNewRoute: RefereeDiscussionsNewRoute,
   RefereeLearningIdRoute: RefereeLearningIdRoute,
@@ -1321,6 +1447,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIdIndexRoute: ReviewIdIndexRoute,
   ApiPublicAvatarsSplatRoute: ApiPublicAvatarsSplatRoute,
   EventsIdMatchesMatchIdRoute: EventsIdMatchesMatchIdRoute,
+  ApiPublicPlayersBarcodePhotoRoute: ApiPublicPlayersBarcodePhotoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

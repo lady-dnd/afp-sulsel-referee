@@ -54,6 +54,7 @@ export const MobileNav = () => {
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
         { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
+      { icon: Users, label: "Pemain", path: "/players" },
       ];
   const adminMainNavItems = [
         { icon: Home, label: "Beranda", path: "/dashboard" },
@@ -66,7 +67,7 @@ export const MobileNav = () => {
     { icon: CalendarDays, label: "Event", path: "/referee/events", badge: pendingAssignmentsCount },
     { icon: Wallet, label: "Honor", path: "/referee/honor" },
     { icon: MessageSquare, label: "Diskusi", path: "/referee/discussions" },
-    { icon: User, label: "Profil", path: "/referee/profile" },
+    { icon: User, label: "Profil", path: "/profile" },
   ];
   const evaluatorMainNavItems = [
     { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
@@ -74,13 +75,16 @@ export const MobileNav = () => {
     { icon: TrendingUp, label: "Peringkat", path: "/admin/referee-performance" },
     { icon: CalendarDays, label: "Event & Laga", path: "/events" },
   ];
-  const mainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isWasit
+  const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isWasit
     ? wasitMainNavItems
     : isEvaluator
       ? evaluatorMainNavItems
     : isPanitia
       ? panitiaMainNavItems
       : adminMainNavItems;
+  const mainNavItems = isWasit
+    ? roleMainNavItems
+    : [...roleMainNavItems, { icon: User, label: "Profil", path: "/profile" }];
 
   // Additional items for "More" menu
   const moreNavItems = isWasit
@@ -123,6 +127,7 @@ export const MobileNav = () => {
           { icon: Database, label: "Export Database", path: "/export" },
           { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
           { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
+          { icon: Users, label: "Pemain", path: "/players" },
         ]
       : [
           ...(role === "admin_kab_kota"
@@ -147,6 +152,7 @@ export const MobileNav = () => {
                 },
                 { icon: Building2, label: "Organisasi", path: "/organization" },
                 { icon: UserCog, label: "Manajemen User", path: "/users" },
+                { icon: Users, label: "Pemain", path: "/players" },
               ]
             : []),
         ]),
@@ -170,7 +176,7 @@ export const MobileNav = () => {
               key={item.path}
               to={item.path}
               className={cn(
-                "flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all min-w-[60px] min-h-[44px] relative",
+                "flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition-all min-w-[52px] min-h-[44px] relative",
                 isActive
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground active:bg-muted",
@@ -202,7 +208,7 @@ export const MobileNav = () => {
             <SheetTrigger asChild>
               <button
                 className={cn(
-                  "flex flex-col items-center gap-1 px-3 py-2 rounded-xl transition-all min-w-[60px] min-h-[44px] relative",
+                  "flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition-all min-w-[52px] min-h-[44px] relative",
                   "text-muted-foreground hover:text-foreground active:bg-muted",
                 )}
               >

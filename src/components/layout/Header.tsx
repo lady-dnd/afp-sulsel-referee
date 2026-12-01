@@ -18,9 +18,8 @@ interface HeaderProps {
 }
 
 export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
-  const { signOut, isAdminProvinsi, roles, activeRole, role, switchRole } = useAuth();
+  const { signOut, isAdminProvinsi, roles, activeRole, switchRole } = useAuth();
   const navigate = useNavigate();
-  const profileRole = activeRole ?? role;
 
   const handleLogout = async () => {
     await signOut();
@@ -96,9 +95,7 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem
-                onClick={() => navigate(profileRole === "wasit" ? "/referee/profile" : "/profile/complete")}
-              >
+              <DropdownMenuItem onClick={() => navigate("/profile")}>
                 Profil Saya
               </DropdownMenuItem>
               {isAdminProvinsi() && (

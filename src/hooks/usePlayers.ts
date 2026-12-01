@@ -1,0 +1,312 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  withPlayerTypes,
+  type PlayerAcademicHistoryRow,
+  type PlayerRow,
+  type PlayerVerificationDocumentRow,
+  type PublicPlayerPassport,
+} from "@/integrations/supabase/playerTypes";
+import type {
+  PlayerAcademicTier,
+  PlayerDocumentType,
+  PlayerVerificationStatus,
+} from "@/lib/playerIdentity";
+import { useAuth } from "@/contexts/AuthContext";
+
+const PLAYER_BUCKET = "player-verification";
+const playerSupabase = withPlayerTypes(supabase);
+
+export interface PlayerRegistrationInput {
+  nik: string;
+  nisn?: string;
+  full_name: string;
+  nickname?: string;
+  gender: "M" | "F";
+  birth_place: string;
+  date_of_birth: string;
+  blood_type?: string;
+  height_cm?: number;
+  weight_kg?: number;
+  dominant_foot?: "left" | "right" | "both";
+  primary_position?: "anchor" | "flank" | "pivot" | "goalkeeper";
+  kabupaten_kota_id: string;
+  academic: {
+    tier: PlayerAcademicTier;
+    institution_name: string;
+    npsn_or_code?: string;
+    student_id_number?: string;
+    year_start: number;
+    year_end?: number;
+    status: "aktif" | "tamat" | "pindah";
+  };
+  photo: File;
+  documents: Array<{
+    document_type: PlayerDocumentType;
+    document_number?: string;
+    file: File;
+  }>;
+}
+
+function safeExtension(file: File): string {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (!extension || !/^[a-z0-9]{2,5}$/.test(extension))
+    throw new Error("Ekstensi berkas tidak valid.");
+  return extension;
+}
+
+async function uploadPrivateFile(
+  playerId: string,
+  folder: "photo" | "documents",
+  file: File,
+): Promise<string> {
+  const objectPath = `${playerId}/${folder}/${crypto.randomUUID()}.${safeExtension(file)}`;
+  const { error } = await playerSupabase.storage.from(PLAYER_BUCKET).upload(objectPath, file, {
+    contentType: file.type,
+    upsert: false,
+  });
+  if (error) throw error;
+  return objectPath;
+}
+
+export function usePlayers(filters?: {
+  status?: PlayerVerificationStatus;
+  regionId?: string;
+  tier?: PlayerAcademicTier;
+}) {
+  return useQuery({
+    queryKey: ["players", filters],
+    queryFn: async (): Promise<PlayerRow[]> => {
+      let query = playerSupabase
+        .from("players")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (filters?.status) query = query.eq("verification_status", filters.status);
+      if (filters?.regionId) query = query.eq("kabupaten_kota_id", filters.regionId);
+      if (filters?.tier) {
+        const { data: historyRows, error: historyError } = await playerSupabase
+          .from("player_academic_history")
+          .select("player_id")
+          .eq("tier", filters.tier);
+        if (historyError) throw historyError;
+        const playerIds = [...new Set((historyRows ?? []).map((row) => row.player_id))];
+        if (!playerIds.length) return [];
+        query = query.in("id", playerIds);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function usePlayerDetails(playerId: string) {
+  return useQuery({
+    queryKey: ["player-details", playerId],
+    queryFn: async () => {
+      const [playerResult, academicResult, documentsResult] = await Promise.all([
+        playerSupabase.from("players").select("*").eq("id", playerId).maybeSingle(),
+        playerSupabase
+          .from("player_academic_history")
+          .select("*")
+          .eq("player_id", playerId)
+          .order("year_start", { ascending: false }),
+        playerSupabase
+          .from("player_verification_documents")
+          .select("*")
+          .eq("player_id", playerId)
+          .order("created_at", { ascending: false }),
+      ]);
+      if (playerResult.error) throw playerResult.error;
+      if (academicResult.error) throw academicResult.error;
+      if (documentsResult.error) throw documentsResult.error;
+      return {
+        player: playerResult.data as PlayerRow | null,
+        academicHistory: (academicResult.data ?? []) as PlayerAcademicHistoryRow[],
+        documents: (documentsResult.data ?? []) as PlayerVerificationDocumentRow[],
+      };
+    },
+    enabled: Boolean(playerId),
+  });
+}
+
+export function usePublicPlayerPassport(barcode: string) {
+  return useQuery({
+    queryKey: ["public-player-passport", barcode],
+    queryFn: async (): Promise<PublicPlayerPassport | null> => {
+      const { data, error } = await playerSupabase.rpc("verify_player_passport", {
+        p_barcode: barcode,
+      });
+      if (error) throw error;
+      return data?.[0] ?? null;
+    },
+    enabled: Boolean(barcode),
+    retry: false,
+  });
+}
+
+export function useRegisterPlayer() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: PlayerRegistrationInput): Promise<PlayerRow> => {
+      if (!user) throw new Error("Sesi pengguna tidak tersedia.");
+      if (!/^\d{16}$/.test(input.nik)) throw new Error("NIK harus terdiri dari 16 angka.");
+      if (input.nisn && !/^\d{10}$/.test(input.nisn))
+        throw new Error("NISN harus terdiri dari 10 angka.");
+      if (!input.photo.type.startsWith("image/") || input.photo.size > 5 * 1024 * 1024) {
+        throw new Error("Foto harus berupa gambar dengan ukuran maksimal 5 MB.");
+      }
+      if (
+        input.documents.some(
+          ({ file }) =>
+            file.size > 10 * 1024 * 1024 ||
+            !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type),
+        )
+      ) {
+        throw new Error("Dokumen harus PDF/JPG/PNG/WebP dan maksimal 10 MB per berkas.");
+      }
+
+      const { data: player, error: playerError } = await playerSupabase
+        .from("players")
+        .insert({
+          nik: input.nik,
+          nisn: input.nisn || null,
+          full_name: input.full_name.trim(),
+          nickname: input.nickname?.trim() || null,
+          gender: input.gender,
+          birth_place: input.birth_place.trim(),
+          date_of_birth: input.date_of_birth,
+          blood_type: input.blood_type || null,
+          height_cm: input.height_cm ?? null,
+          weight_kg: input.weight_kg ?? null,
+          dominant_foot: input.dominant_foot ?? null,
+          primary_position: input.primary_position ?? null,
+          kabupaten_kota_id: input.kabupaten_kota_id,
+          created_by: user.id,
+        })
+        .select("*")
+        .single();
+      if (playerError) throw playerError;
+      if (!player)
+        throw new Error("Pemain berhasil dibuat, tetapi data identitas tidak dikembalikan.");
+
+      const uploadedPaths: string[] = [];
+      try {
+        const photoPath = await uploadPrivateFile(player.id, "photo", input.photo);
+        uploadedPaths.push(photoPath);
+        const { error: photoUpdateError } = await playerSupabase
+          .from("players")
+          .update({ photo_url: photoPath })
+          .eq("id", player.id);
+        if (photoUpdateError) throw photoUpdateError;
+
+        const { error: academicError } = await playerSupabase
+          .from("player_academic_history")
+          .insert({
+            player_id: player.id,
+            tier: input.academic.tier,
+            institution_name: input.academic.institution_name.trim(),
+            npsn_or_code: input.academic.npsn_or_code?.trim() || null,
+            student_id_number: input.academic.student_id_number?.trim() || null,
+            year_start: input.academic.year_start,
+            year_end: input.academic.year_end ?? null,
+            is_current: input.academic.status === "aktif",
+            status: input.academic.status,
+          });
+        if (academicError) throw academicError;
+
+        for (const document of input.documents) {
+          const filePath = await uploadPrivateFile(player.id, "documents", document.file);
+          uploadedPaths.push(filePath);
+          const { error: documentError } = await playerSupabase
+            .from("player_verification_documents")
+            .insert({
+              player_id: player.id,
+              document_type: document.document_type,
+              document_number: document.document_number?.trim() || null,
+              file_url: filePath,
+              uploaded_by: user.id,
+            });
+          if (documentError) throw documentError;
+        }
+        return { ...player, photo_url: photoPath };
+      } catch (error) {
+        if (uploadedPaths.length) {
+          await playerSupabase.storage.from(PLAYER_BUCKET).remove(uploadedPaths);
+        }
+        await playerSupabase.from("players").delete().eq("id", player.id);
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["players"] });
+    },
+  });
+}
+
+export function useReviewPlayer() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      playerId: string;
+      status: Extract<PlayerVerificationStatus, "verified" | "rejected" | "suspended">;
+      rejectionReason?: string;
+    }) => {
+      if (!user) throw new Error("Sesi pengguna tidak tersedia.");
+      const { data, error } = await playerSupabase
+        .from("players")
+        .update({
+          verification_status: input.status,
+          is_verified: input.status === "verified",
+          rejection_reason:
+            input.status === "rejected" ? input.rejectionReason?.trim() || null : null,
+        })
+        .eq("id", input.playerId)
+        .select("id, verification_status, is_verified")
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["players"] });
+      void queryClient.invalidateQueries({ queryKey: ["player-details", input.playerId] });
+    },
+  });
+}
+
+export function useReviewPlayerDocument() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      playerId: string;
+      documentId: string;
+      isValid: boolean;
+      notes?: string;
+    }) => {
+      if (!user) throw new Error("Sesi pengguna tidak tersedia.");
+      const { error } = await playerSupabase
+        .from("player_verification_documents")
+        .update({ is_valid: input.isValid, notes: input.notes?.trim() || null })
+        .eq("id", input.documentId)
+        .eq("player_id", input.playerId);
+      if (error) throw error;
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["player-details", input.playerId] });
+      void queryClient.invalidateQueries({ queryKey: ["players"] });
+    },
+  });
+}
+
+export async function createPlayerDocumentSignedUrl(filePath: string): Promise<string> {
+  const { data, error } = await playerSupabase.storage
+    .from(PLAYER_BUCKET)
+    .createSignedUrl(filePath, 300);
+  if (error) throw error;
+  if (!data) throw new Error("URL dokumen privat tidak dapat dibuat.");
+  return data.signedUrl;
+}

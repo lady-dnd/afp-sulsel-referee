@@ -1,0 +1,634 @@
+import { useState } from "react";
+import { ArrowLeft, ArrowRight, Check, FileCheck2, Loader2, Upload, UserRound } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { useRegisterPlayer, type PlayerRegistrationInput } from "@/hooks/usePlayers";
+import type { PlayerAcademicTier, PlayerDocumentType } from "@/lib/playerIdentity";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+interface RegistrationFormValues {
+  nik: string;
+  nisn: string;
+  fullName: string;
+  nickname: string;
+  gender: "M" | "F" | "";
+  birthPlace: string;
+  dateOfBirth: string;
+  bloodType: string;
+  heightCm: string;
+  weightKg: string;
+  dominantFoot: "left" | "right" | "both" | "";
+  primaryPosition: "anchor" | "flank" | "pivot" | "goalkeeper" | "";
+  regionId: string;
+  tier: PlayerAcademicTier | "";
+  institutionName: string;
+  schoolCode: string;
+  studentIdNumber: string;
+  yearStart: string;
+  yearEnd: string;
+  academicStatus: "aktif" | "tamat" | "pindah";
+}
+
+const initialValues: RegistrationFormValues = {
+  nik: "",
+  nisn: "",
+  fullName: "",
+  nickname: "",
+  gender: "",
+  birthPlace: "",
+  dateOfBirth: "",
+  bloodType: "",
+  heightCm: "",
+  weightKg: "",
+  dominantFoot: "",
+  primaryPosition: "",
+  regionId: "",
+  tier: "",
+  institutionName: "",
+  schoolCode: "",
+  studentIdNumber: "",
+  yearStart: String(new Date().getFullYear()),
+  yearEnd: "",
+  academicStatus: "aktif",
+};
+
+const documentChoices: Array<{ type: PlayerDocumentType; label: string }> = [
+  { type: "akta_kelahiran", label: "Akta kelahiran" },
+  { type: "kartu_keluarga", label: "Kartu Keluarga" },
+  { type: "kia", label: "Kartu Identitas Anak" },
+  { type: "ijazah_sd", label: "Ijazah SD" },
+  { type: "ijazah_smp", label: "Ijazah SMP" },
+  { type: "rapor", label: "Rapor terakhir" },
+  { type: "ktm", label: "Kartu Tanda Mahasiswa" },
+];
+
+export function PlayerRegistrationForm({
+  onComplete,
+}: {
+  onComplete?: (playerId: string) => void;
+}) {
+  const { kabupatenKotaId } = useAuth();
+  const { data: regions = [], isLoading: regionsLoading } = useKabupatenKotaList();
+  const registerPlayer = useRegisterPlayer();
+  const [step, setStep] = useState(1);
+  const [values, setValues] = useState<RegistrationFormValues>({
+    ...initialValues,
+    regionId: kabupatenKotaId ?? "",
+  });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [documents, setDocuments] = useState<Partial<Record<PlayerDocumentType, File>>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const change = <K extends keyof RegistrationFormValues>(
+    key: K,
+    value: RegistrationFormValues[K],
+  ) => {
+    setValues((current) => ({ ...current, [key]: value }));
+    setFormError(null);
+  };
+
+  const validateStep = (): boolean => {
+    if (step === 1) {
+      if (!/^\d{16}$/.test(values.nik))
+        return (setFormError("NIK harus terdiri dari 16 angka."), false);
+      if (values.nisn && !/^\d{10}$/.test(values.nisn))
+        return (setFormError("NISN harus terdiri dari 10 angka."), false);
+      if (values.fullName.trim().length < 2)
+        return (setFormError("Nama lengkap wajib diisi."), false);
+      if (!values.birthPlace.trim() || !values.dateOfBirth || !values.gender || !values.regionId) {
+        return (
+          setFormError("Lengkapi tempat dan tanggal lahir, jenis kelamin, serta wilayah."),
+          false
+        );
+      }
+      if (values.dateOfBirth > new Date().toISOString().slice(0, 10))
+        return (setFormError("Tanggal lahir tidak boleh di masa depan."), false);
+      if (!photo) return (setFormError("Foto pemain wajib diunggah."), false);
+    }
+    if (step === 2) {
+      if (!values.tier || values.institutionName.trim().length < 2)
+        return (setFormError("Pilih jenjang dan isi nama institusi."), false);
+      const startYear = Number(values.yearStart);
+      const endYear = values.yearEnd ? Number(values.yearEnd) : null;
+      if (
+        !Number.isInteger(startYear) ||
+        startYear < 1950 ||
+        startYear > new Date().getFullYear()
+      ) {
+        return (setFormError("Tahun masuk tidak valid."), false);
+      }
+      if (
+        endYear !== null &&
+        (!Number.isInteger(endYear) ||
+          endYear < startYear ||
+          endYear > new Date().getFullYear() + 10)
+      ) {
+        return (setFormError("Tahun lulus tidak valid."), false);
+      }
+      if (values.academicStatus !== "aktif" && endYear === null)
+        return (setFormError("Tahun lulus wajib diisi untuk status tamat atau pindah."), false);
+    }
+    const requiredDocumentTypes: PlayerDocumentType[] = [
+      "akta_kelahiran",
+      "kartu_keluarga",
+      values.tier === "MAHASISWA" ? "ktm" : "rapor",
+    ];
+    if (step === 3 && requiredDocumentTypes.some((type) => !documents[type])) {
+      return (
+        setFormError(
+          values.tier === "MAHASISWA"
+            ? "Akta kelahiran, Kartu Keluarga, dan KTM wajib dilampirkan."
+            : "Akta kelahiran, Kartu Keluarga, dan rapor terakhir wajib dilampirkan.",
+        ),
+        false
+      );
+    }
+    setFormError(null);
+    return true;
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!validateStep()) return;
+    if (step < 3) {
+      setStep((current) => current + 1);
+      return;
+    }
+
+    const input: PlayerRegistrationInput = {
+      nik: values.nik,
+      nisn: values.nisn || undefined,
+      full_name: values.fullName,
+      nickname: values.nickname || undefined,
+      gender: values.gender as "M" | "F",
+      birth_place: values.birthPlace,
+      date_of_birth: values.dateOfBirth,
+      blood_type: values.bloodType || undefined,
+      height_cm: values.heightCm ? Number(values.heightCm) : undefined,
+      weight_kg: values.weightKg ? Number(values.weightKg) : undefined,
+      dominant_foot: values.dominantFoot || undefined,
+      primary_position: values.primaryPosition || undefined,
+      kabupaten_kota_id: values.regionId,
+      academic: {
+        tier: values.tier as PlayerAcademicTier,
+        institution_name: values.institutionName,
+        npsn_or_code: values.schoolCode || undefined,
+        student_id_number: values.studentIdNumber || values.nisn || undefined,
+        year_start: Number(values.yearStart),
+        year_end: values.yearEnd ? Number(values.yearEnd) : undefined,
+        status: values.academicStatus,
+      },
+      photo: photo as File,
+      documents: documentChoices.flatMap((choice) => {
+        const file = documents[choice.type];
+        return file ? [{ document_type: choice.type, file }] : [];
+      }),
+    };
+
+    try {
+      const player = await registerPlayer.mutateAsync(input);
+      toast.success(`Pemain terdaftar: ${player.player_id_number}`);
+      onComplete?.(player.id);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Pendaftaran gagal. Periksa data dan coba lagi.";
+      setFormError(message);
+      toast.error("Pendaftaran pemain gagal.");
+    }
+  };
+
+  const stepTitles = ["Biodata pemain", "Riwayat pendidikan", "Dokumen keabsahan"];
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle>Pendaftaran pemain</CardTitle>
+            <CardDescription className="mt-1">
+              Data identitas dan dokumen hanya dapat dilihat oleh pengunggah serta verifikator
+              wilayah yang berwenang.
+            </CardDescription>
+          </div>
+          <span className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-medium">
+            Langkah {step} / 3
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 pt-2" aria-label="Tahapan pendaftaran">
+          {stepTitles.map((title, index) => (
+            <div
+              key={title}
+              className={`border-t-2 pt-2 text-xs ${index + 1 <= step ? "border-primary font-medium text-foreground" : "border-border text-muted-foreground"}`}
+            >
+              {title}
+            </div>
+          ))}
+        </div>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-5" onSubmit={handleSubmit}>
+          {step === 1 && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="player-nik">NIK</Label>
+                <Input
+                  id="player-nik"
+                  value={values.nik}
+                  onChange={(event) =>
+                    change("nik", event.target.value.replace(/\D/g, "").slice(0, 16))
+                  }
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={16}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-nisn">NISN</Label>
+                <Input
+                  id="player-nisn"
+                  value={values.nisn}
+                  onChange={(event) =>
+                    change("nisn", event.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
+                  inputMode="numeric"
+                  maxLength={10}
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="player-full-name">Nama lengkap</Label>
+                <Input
+                  id="player-full-name"
+                  value={values.fullName}
+                  onChange={(event) => change("fullName", event.target.value)}
+                  maxLength={150}
+                  autoComplete="name"
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-nickname">Nama panggilan</Label>
+                <Input
+                  id="player-nickname"
+                  value={values.nickname}
+                  onChange={(event) => change("nickname", event.target.value)}
+                  maxLength={50}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-gender">Jenis kelamin</Label>
+                <Select
+                  value={values.gender}
+                  onValueChange={(value) => change("gender", value as "M" | "F")}
+                >
+                  <SelectTrigger id="player-gender">
+                    <SelectValue placeholder="Pilih" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="M">Laki-laki</SelectItem>
+                    <SelectItem value="F">Perempuan</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-birth-place">Tempat lahir</Label>
+                <Input
+                  id="player-birth-place"
+                  value={values.birthPlace}
+                  onChange={(event) => change("birthPlace", event.target.value)}
+                  maxLength={100}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-date-of-birth">Tanggal lahir</Label>
+                <Input
+                  id="player-date-of-birth"
+                  type="date"
+                  value={values.dateOfBirth}
+                  onChange={(event) => change("dateOfBirth", event.target.value)}
+                  max={new Date().toISOString().slice(0, 10)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-region">Wilayah Kabupaten/Kota</Label>
+                <Select
+                  value={values.regionId}
+                  onValueChange={(value) => change("regionId", value)}
+                  disabled={regionsLoading}
+                >
+                  <SelectTrigger id="player-region">
+                    <SelectValue placeholder="Pilih wilayah" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {regions.map((region) => (
+                      <SelectItem key={region.id} value={region.id}>
+                        {region.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-blood-type">Golongan darah</Label>
+                <Select
+                  value={values.bloodType}
+                  onValueChange={(value) => change("bloodType", value)}
+                >
+                  <SelectTrigger id="player-blood-type">
+                    <SelectValue placeholder="Pilih (opsional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-height">Tinggi (cm)</Label>
+                <Input
+                  id="player-height"
+                  type="number"
+                  min="50"
+                  max="250"
+                  value={values.heightCm}
+                  onChange={(event) => change("heightCm", event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-weight">Berat (kg)</Label>
+                <Input
+                  id="player-weight"
+                  type="number"
+                  min="10"
+                  max="200"
+                  value={values.weightKg}
+                  onChange={(event) => change("weightKg", event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-foot">Kaki dominan</Label>
+                <Select
+                  value={values.dominantFoot}
+                  onValueChange={(value) =>
+                    change("dominantFoot", value as RegistrationFormValues["dominantFoot"])
+                  }
+                >
+                  <SelectTrigger id="player-foot">
+                    <SelectValue placeholder="Pilih (opsional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="left">Kiri</SelectItem>
+                    <SelectItem value="right">Kanan</SelectItem>
+                    <SelectItem value="both">Keduanya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-position">Posisi utama</Label>
+                <Select
+                  value={values.primaryPosition}
+                  onValueChange={(value) =>
+                    change("primaryPosition", value as RegistrationFormValues["primaryPosition"])
+                  }
+                >
+                  <SelectTrigger id="player-position">
+                    <SelectValue placeholder="Pilih (opsional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="anchor">Anchor</SelectItem>
+                    <SelectItem value="flank">Flank</SelectItem>
+                    <SelectItem value="pivot">Pivot</SelectItem>
+                    <SelectItem value="goalkeeper">Penjaga gawang</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="player-photo">Foto pemain</Label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Input
+                    id="player-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+                    required
+                    className="max-w-lg"
+                  />
+                  <span className="text-xs text-muted-foreground">Maksimal 5 MB</span>
+                  {photo && (
+                    <span className="flex items-center gap-1 text-xs text-primary">
+                      <UserRound className="h-3.5 w-3.5" />
+                      {photo.name}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="academic-tier">Jenjang pendidikan</Label>
+                <Select
+                  value={values.tier}
+                  onValueChange={(value) => change("tier", value as PlayerAcademicTier)}
+                >
+                  <SelectTrigger id="academic-tier">
+                    <SelectValue placeholder="Pilih jenjang" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SD">SD</SelectItem>
+                    <SelectItem value="SMP">SMP</SelectItem>
+                    <SelectItem value="SMA">SMA</SelectItem>
+                    <SelectItem value="MAHASISWA">Mahasiswa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-institution">Nama sekolah / kampus</Label>
+                <Input
+                  id="academic-institution"
+                  value={values.institutionName}
+                  onChange={(event) => change("institutionName", event.target.value)}
+                  maxLength={200}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-code">NPSN / kode perguruan tinggi</Label>
+                <Input
+                  id="academic-code"
+                  value={values.schoolCode}
+                  onChange={(event) => change("schoolCode", event.target.value)}
+                  maxLength={30}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-student-id">NISN / NIM</Label>
+                <Input
+                  id="academic-student-id"
+                  value={values.studentIdNumber}
+                  onChange={(event) => change("studentIdNumber", event.target.value)}
+                  maxLength={30}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-year-start">Tahun masuk</Label>
+                <Input
+                  id="academic-year-start"
+                  type="number"
+                  min="1950"
+                  max={new Date().getFullYear()}
+                  value={values.yearStart}
+                  onChange={(event) => change("yearStart", event.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-year-end">Tahun lulus / pindah</Label>
+                <Input
+                  id="academic-year-end"
+                  type="number"
+                  min="1950"
+                  max={new Date().getFullYear() + 10}
+                  value={values.yearEnd}
+                  onChange={(event) => change("yearEnd", event.target.value)}
+                  disabled={values.academicStatus === "aktif"}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-status">Status pendidikan</Label>
+                <Select
+                  value={values.academicStatus}
+                  onValueChange={(value) =>
+                    change("academicStatus", value as RegistrationFormValues["academicStatus"])
+                  }
+                >
+                  <SelectTrigger id="academic-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="aktif">Aktif</SelectItem>
+                    <SelectItem value="tamat">Tamat</SelectItem>
+                    <SelectItem value="pindah">Pindah</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="self-end text-xs text-muted-foreground">
+                NISN/NIM bersifat privat dan tidak ditampilkan pada paspor publik.
+              </p>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Berkas disimpan di bucket privat. Dokumen akta dan Kartu Keluarga harus ditandai
+                valid oleh verifikator sebelum pemain disahkan.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {documentChoices.map((choice) => {
+                  const required =
+                    choice.type === "akta_kelahiran" ||
+                    choice.type === "kartu_keluarga" ||
+                    (values.tier === "MAHASISWA" ? choice.type === "ktm" : choice.type === "rapor");
+                  return (
+                    <div
+                      key={choice.type}
+                      className="space-y-2 rounded-md border border-border p-4"
+                    >
+                      <Label htmlFor={`player-document-${choice.type}`}>
+                        {choice.label}
+                        {required ? " *" : ""}
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        <Upload className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <Input
+                          id={`player-document-${choice.type}`}
+                          type="file"
+                          accept="application/pdf,image/jpeg,image/png,image/webp"
+                          onChange={(event) =>
+                            setDocuments((current) => ({
+                              ...current,
+                              [choice.type]: event.target.files?.[0],
+                            }))
+                          }
+                          required={required}
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        PDF, JPG, PNG atau WebP · maksimal 10 MB
+                      </p>
+                      {documents[choice.type] && (
+                        <p className="flex items-center gap-1 text-xs text-primary">
+                          <FileCheck2 className="h-3.5 w-3.5" />
+                          {documents[choice.type]?.name}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {formError && (
+            <p
+              className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+              role="alert"
+            >
+              {formError}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setFormError(null);
+                setStep((current) => Math.max(1, current - 1));
+              }}
+              disabled={step === 1 || registerPlayer.isPending}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Kembali
+            </Button>
+            <Button type="submit" disabled={registerPlayer.isPending}>
+              {registerPlayer.isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : step === 3 ? (
+                <Check className="mr-2 h-4 w-4" />
+              ) : null}
+              {registerPlayer.isPending ? (
+                "Menyimpan..."
+              ) : step === 3 ? (
+                "Kirim untuk verifikasi"
+              ) : (
+                <>
+                  Lanjut
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

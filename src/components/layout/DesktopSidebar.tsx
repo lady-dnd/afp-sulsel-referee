@@ -79,6 +79,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
         { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
+        { icon: Users, label: "Pemain", path: "/players" },
       ]
     : [
         { icon: Home, label: "Beranda", path: "/dashboard" },
@@ -101,6 +102,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           { icon: Database, label: "Export Database", path: "/export" },
           { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
           { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
+          { icon: Users, label: "Pemain", path: "/players" },
         ]
       : role === "admin_kab_kota"
           ? [
@@ -109,6 +111,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
               { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
               { icon: Building2, label: "Organisasi", path: "/organization" },
               { icon: UserCog, label: "Manajemen User", path: "/users" },
+              { icon: Users, label: "Pemain", path: "/players" },
             ]
         : []),
     ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
@@ -117,7 +120,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const regionName = isAdminProvinsi()
     ? "Sulawesi Selatan"
     : (regions.find((region) => region.id === kabupatenKotaId)?.name ?? "Wilayah belum diatur");
-  const profilePath = role === "wasit" ? "/referee/profile" : "/profile/complete";
+  const profilePath = "/profile";
 
   const handleSignOut = async () => {
     await signOut();

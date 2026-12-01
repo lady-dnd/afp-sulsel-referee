@@ -319,6 +319,29 @@ function EventDetail() {
             </Card>
           )}
 
+          {event.status === "DISETUJUI" && (
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-sm">Pendaftaran Tim Turnamen</p>
+                    <p className="text-xs text-muted-foreground">Susun roster organisasi dan jalankan screening otomatis</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="secondary" asChild>
+                      <Link to={`/events/${event.id}/register-team`}>Daftar Tim</Link>
+                    </Button>
+                    {canAssignReferees && (
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to={`/events/${event.id}/screening`}>Review Screening</Link>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Assign Referees CTA */}
           {canAssignReferees && (
             <Card>
