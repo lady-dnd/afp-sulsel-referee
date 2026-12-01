@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useState } from "react";
@@ -335,10 +336,15 @@ function RefereeHonor() {
               <Alert className="border-warning/30 bg-warning/10"><AlertCircle className="h-4 w-4 text-warning" /><AlertDescription className="text-sm text-warning">Honor akan diverifikasi oleh Admin sebelum diproses.</AlertDescription></Alert>
               {!bankAccountReady && (
                 <Alert className="border-warning/40 bg-warning/10" role="status">
-                  <AlertCircle className="h-4 w-4 text-warning" />
-                  <AlertDescription className="text-sm text-warning">
-                    Rekening belum lengkap atau nama pemilik tidak sesuai profil. Lengkapi rekening pada halaman Profil sebelum mengajukan honor.
-                  </AlertDescription>
+                  <AlertCircle className="h-4 w-4 text-warning shrink-0" />
+                  <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <AlertDescription className="text-sm text-warning">
+                      Rekening belum lengkap atau nama pemilik tidak sesuai profil wasit Anda.
+                    </AlertDescription>
+                    <Button variant="outline" size="sm" asChild className="shrink-0 border-warning/50 text-warning hover:bg-warning/20">
+                      <Link to="/referee/profile">Lengkapi Rekening</Link>
+                    </Button>
+                  </div>
                 </Alert>
               )}
               <div className="grid gap-5 lg:grid-cols-2">

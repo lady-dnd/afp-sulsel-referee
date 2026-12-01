@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -53,6 +52,28 @@ export interface HonorStatistics {
   pending_amount: number;
 }
 
+// Get count of pending honor submissions (status: submitted) waiting for admin verification
+export function usePendingHonorsCount() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["pending-honors-count", user?.id],
+    queryFn: async (): Promise<number> => {
+      if (!user) return 0;
+
+      const { count, error } = await supabase
+        .from("honors")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "submitted");
+
+      if (error) return 0;
+      return count ?? 0;
+    },
+    enabled: !!user,
+    refetchInterval: 30000,
+  });
+}
+
 // Get honors (auto-filters based on role)
 export function useHonors(filters?: { status?: HonorStatus; refereeId?: string }) {
   const { user, isAdmin } = useAuth();
@@ -93,7 +114,7 @@ export function useHonors(filters?: { status?: HonorStatus; refereeId?: string }
       const honors = (data || []).map(honor => ({
         ...honor,
         referee: (honor as any).referee || null,
-      })) as Honor[];
+      })) as unknown as Honor[];
 
       if (!isAdmin() || honors.length === 0) return honors;
 
@@ -266,7 +287,7 @@ export function useUpdateHonor() {
 
   return useMutation({
     mutationFn: async ({ id, amount, notes }: { id: string; amount?: number; notes?: string }) => {
-      const updates: Record<string, unknown> = {};
+      const updates: { amount?: number; notes?: string } = {};
       if (amount !== undefined) updates.amount = amount;
       if (notes !== undefined) updates.notes = notes;
 
@@ -334,7 +355,12 @@ export function useVerifyHonor() {
       if (!user) throw new Error("User not authenticated");
       if (!isValidHonorTransition("submitted", status)) throw new Error("Transisi honor tidak valid");
 
-      const updates: Record<string, unknown> = {
+      const updates: {
+        status: "verified" | "rejected";
+        verified_by: string;
+        verified_at: string;
+        notes?: string;
+      } = {
         status,
         verified_by: user.id,
         verified_at: new Date().toISOString(),

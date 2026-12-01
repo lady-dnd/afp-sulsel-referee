@@ -25,6 +25,7 @@ import { NavLink, useNavigate } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePendingEventsCount } from "@/hooks/useEvents";
 import { usePendingCount } from "@/hooks/useRegistrations";
+import { usePendingHonorsCount } from "@/hooks/useHonors";
 import { usePendingAssignments } from "@/hooks/useRefereeEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const { profile, signOut, isAdmin, isAdminProvinsi, kabupatenKotaId, role } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
   const { data: pendingUserCount } = usePendingCount();
+  const { data: pendingHonorCount } = usePendingHonorsCount();
   const { data: pendingEventCount } = usePendingEventsCount(
     isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
   );
@@ -82,6 +84,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
           { icon: ClipboardCheck, label: "Event Assignment", path: "/administration/event-assignments" },
           { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
+          { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
           { icon: Building2, label: "Organisasi", path: "/organization" },
           { icon: UserCog, label: "Manajemen User", path: "/users" },
           { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
@@ -94,6 +97,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           ? [
               { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
               { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
+              { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
               { icon: Building2, label: "Organisasi", path: "/organization" },
               { icon: UserCog, label: "Manajemen User", path: "/users" },
             ]

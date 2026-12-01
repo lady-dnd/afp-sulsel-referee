@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePendingCount } from "@/hooks/useRegistrations";
 import { usePendingEventsCount } from "@/hooks/useEvents";
+import { usePendingHonorsCount } from "@/hooks/useHonors";
 import { usePendingAssignments } from "@/hooks/useRefereeEvents";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -35,6 +36,7 @@ export const MobileNav = () => {
   const location = useLocation();
   const { isAdminProvinsi, isAdmin, kabupatenKotaId, role } = useAuth();
   const { data: pendingUserCount } = usePendingCount();
+  const { data: pendingHonorCount } = usePendingHonorsCount();
   const { data: pendingEventCount } = usePendingEventsCount(
     isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
   );
@@ -42,7 +44,7 @@ export const MobileNav = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Total pending for badge on "More" button
-  const totalPendingCount = (pendingUserCount || 0) + (pendingEventCount || 0);
+  const totalPendingCount = (pendingUserCount || 0) + (pendingEventCount || 0) + (isAdmin() ? pendingHonorCount || 0 : 0);
   const isPanitia = role === "panitia" && !isAdmin();
   const isWasit = role === "wasit";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
@@ -97,6 +99,12 @@ export const MobileNav = () => {
             path: "/user-approvals",
             badge: pendingUserCount,
           },
+          {
+            icon: Wallet,
+            label: "Kelola Honor",
+            path: "/admin/honor",
+            badge: pendingHonorCount,
+          },
           { icon: Building2, label: "Organisasi", path: "/organization" },
           { icon: UserCog, label: "Manajemen User", path: "/users" },
           { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
@@ -119,6 +127,12 @@ export const MobileNav = () => {
                   label: "User Approval",
                   path: "/user-approvals",
                   badge: pendingUserCount,
+                },
+                {
+                  icon: Wallet,
+                  label: "Kelola Honor",
+                  path: "/admin/honor",
+                  badge: pendingHonorCount,
                 },
                 { icon: Building2, label: "Organisasi", path: "/organization" },
                 { icon: UserCog, label: "Manajemen User", path: "/users" },
