@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 export const WHATSAPP_INTERNAL_ERROR = "Unable to process WhatsApp configuration";
 
 export function internalWhatsappErrorResponse(

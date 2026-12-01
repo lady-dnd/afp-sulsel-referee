@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { createClient, SupabaseClient, User } from "@/server/edge-runtime";
 
 export type CanonicalRole =

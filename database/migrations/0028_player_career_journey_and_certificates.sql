@@ -329,6 +329,35 @@ BEGIN
 END;
 $$;
 
+-- 1. Cabut direct SELECT dari publik / anonim
+REVOKE SELECT ON TABLE public.tournament_certificates FROM anon;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.tournament_certificates TO authenticated;
+
+-- 2. Bersihkan seluruh policy SELECT lama / draf
+DROP POLICY IF EXISTS "Public certificates readable through verification" ON public.tournament_certificates;
+DROP POLICY IF EXISTS "Organizers, admins, and recipients can view certificates" ON public.tournament_certificates;
+DROP POLICY IF EXISTS "Authorized organizers and managers can view certificates" ON public.tournament_certificates;
+DROP POLICY IF EXISTS "Authorized organizers can view certificates" ON public.tournament_certificates;
+
+-- 3. Pasang policy SELECT bersih (hanya berbasis event & role resmi)
+CREATE POLICY "Authorized organizers can view certificates"
+  ON public.tournament_certificates FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.events AS event_row
+      WHERE event_row.id = tournament_certificates.event_id
+        AND (
+          event_row.created_by = (SELECT auth.uid())
+          OR public.is_admin_provinsi((SELECT auth.uid()))
+          OR (
+            public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
+            AND public.is_same_region(event_row.kabupaten_kota_id, (SELECT auth.uid()))
+          )
+        )
+    )
+  );
+
+
 REVOKE ALL ON FUNCTION public.get_player_career_stats_rpc(text,uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.verify_tournament_certificate_rpc(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_player_career_stats_rpc(text,uuid) TO authenticated, anon;

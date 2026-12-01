@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 

@@ -1,5 +1,4 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
-import { Deno } from "@/server/edge-runtime";
+import { Deno, type SupabaseClient } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { Resend } from "resend";
 import { SMTPClient } from "@/server/edge-runtime";
@@ -16,6 +15,33 @@ interface AssignmentNotificationRequest {
   eventId?: string;
   type: "assignment" | "reminder";
   role?: string;
+}
+
+interface RegionNotificationData {
+  name?: string | null;
+}
+
+interface EventNotificationData {
+  id: string;
+  name: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  date?: string | null;
+  location?: string | null;
+  category?: string | null;
+  kabupaten_kota_id?: string | null;
+  kabupaten_kota?: RegionNotificationData | null;
+}
+
+interface RefereeNotificationData {
+  id: string;
+  full_name: string;
+}
+
+interface AssignmentNotificationData {
+  role?: string | null;
+  event: EventNotificationData | null;
+  referee: RefereeNotificationData | null;
 }
 
 interface EmailSettings {
@@ -73,13 +99,13 @@ async function sendWithSMTP(
   return { id: `smtp-${Date.now()}` };
 }
 
-async function getEmailSettings(supabase: any): Promise<EmailSettings | null> {
+async function getEmailSettings(supabase: SupabaseClient): Promise<EmailSettings | null> {
   const { data: settings } = await supabase
     .from("public_application_settings")
     .select("key, value")
     .in("key", ["email_provider", "sender_email_name", "sender_email_address"]);
 
-  const settingsMap = settings?.reduce((acc: Record<string, string>, s: { key: string; value: string }) => {
+  const settingsMap = (settings as Array<{ key: string; value: string }> | null)?.reduce((acc: Record<string, string>, s: { key: string; value: string }) => {
     acc[s.key] = s.value || "";
     return acc;
   }, {} as Record<string, string>) || {};
@@ -168,9 +194,9 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     // Get assignment data if assignmentId is provided
-    let assignment: any = null;
-    let event: any = null;
-    let referee: any = null;
+    let assignment: AssignmentNotificationData | null = null;
+    let event: EventNotificationData | null = null;
+    let referee: RefereeNotificationData | null = null;
 
     if (assignmentId) {
       const { data: assignmentData, error: assignmentError } = await supabase
@@ -190,7 +216,7 @@ const handler = async (req: Request): Promise<Response> => {
           { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      assignment = assignmentData;
+      assignment = assignmentData as unknown as AssignmentNotificationData;
       event = assignment.event;
       referee = assignment.referee;
     } else if (eventId && refereeId) {
@@ -207,8 +233,8 @@ const handler = async (req: Request): Promise<Response> => {
           { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      event = eventResult.data;
-      referee = refereeResult.data;
+      event = eventResult.data as unknown as EventNotificationData;
+      referee = refereeResult.data as unknown as RefereeNotificationData;
     }
 
     if (!event || !referee) {
@@ -411,10 +437,10 @@ const handler = async (req: Request): Promise<Response> => {
       JSON.stringify({ success: true, recipientEmail, emailId: emailResult?.id, emailSent: true }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error in send-assignment-notification:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
