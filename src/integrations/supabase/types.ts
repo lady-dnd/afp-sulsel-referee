@@ -24,6 +24,7 @@ export type Database = {
           id: string
           metadata: Json | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -60,6 +61,7 @@ export type Database = {
           whatsapp_sent_at: string | null
           whatsapp_status: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           created_at?: string
@@ -112,6 +114,7 @@ export type Database = {
           new_data: Json | null
           old_data: Json | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -146,6 +149,7 @@ export type Database = {
           success: boolean
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           attempt_type: string
           created_at?: string | null
@@ -176,6 +180,7 @@ export type Database = {
           success: boolean
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event: string
@@ -205,6 +210,7 @@ export type Database = {
           user_agent: string | null
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           id?: string
@@ -242,6 +248,7 @@ export type Database = {
           topic_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           content: string
@@ -295,6 +302,7 @@ export type Database = {
           updated_at: string | null
           views_count: number | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           category: string
@@ -338,6 +346,7 @@ export type Database = {
           updated_at: string | null
           weight: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -369,6 +378,7 @@ export type Database = {
           notes: string | null
           score: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           criteria_id: string
@@ -415,6 +425,7 @@ export type Database = {
           total_score: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           evaluator_id?: string | null
@@ -463,6 +474,49 @@ export type Database = {
           },
         ]
       }
+      event_applicant_contacts: {
+        Row: {
+          applicant_email: string | null
+          applicant_phone: string | null
+          created_at: string | null
+          event_id: string
+          id: string
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_email?: string | null
+          applicant_phone?: string | null
+          created_at?: string | null
+          event_id: string
+          id?: string
+          updated_at?: string | null
+        }
+        Update: {
+          applicant_email?: string | null
+          applicant_phone?: string | null
+          created_at?: string | null
+          event_id?: string
+          id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_applicant_contacts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "active_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_applicant_contacts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_approvals: {
         Row: {
           action: string | null
@@ -475,6 +529,7 @@ export type Database = {
           status: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           action?: string | null
           approved_by?: string | null
@@ -534,6 +589,7 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           cancellation_reason?: string | null
           cancelled_by?: string | null
@@ -600,6 +656,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           channel: string
           claim_id?: string | null
@@ -668,6 +725,7 @@ export type Database = {
           performed_by: string | null
           to_status: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string | null
@@ -688,8 +746,181 @@ export type Database = {
         }
         Relationships: []
       }
+      event_matches: {
+        Row: {
+          created_at: string
+          current_period: Database["public"]["Enums"]["match_period"]
+          ended_at: string | null
+          event_id: string
+          finalized_at: string | null
+          finalized_by: string | null
+          fouls_a_half_1: number
+          fouls_a_half_2: number
+          fouls_b_half_1: number
+          fouls_b_half_2: number
+          id: string
+          kickoff_time: string
+          match_commissioner_id: string | null
+          match_date: string
+          match_notes: string | null
+          match_number: number
+          notes: string | null
+          referee_1_id: string | null
+          referee_2_id: string | null
+          referee_3_id: string | null
+          scheduled_kickoff: string
+          score_a: number
+          score_b: number
+          score_team_a: number
+          score_team_b: number
+          stage_round: string | null
+          started_at: string | null
+          status: string
+          status_code: Database["public"]["Enums"]["match_status"]
+          team_a_name: string
+          team_b_name: string
+          timekeeper_id: string | null
+          updated_at: string
+          venue_court: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_period?: Database["public"]["Enums"]["match_period"]
+          ended_at?: string | null
+          event_id: string
+          finalized_at?: string | null
+          finalized_by?: string | null
+          fouls_a_half_1?: number
+          fouls_a_half_2?: number
+          fouls_b_half_1?: number
+          fouls_b_half_2?: number
+          id?: string
+          kickoff_time: string
+          match_commissioner_id?: string | null
+          match_date: string
+          match_notes?: string | null
+          match_number: number
+          notes?: string | null
+          referee_1_id?: string | null
+          referee_2_id?: string | null
+          referee_3_id?: string | null
+          scheduled_kickoff: string
+          score_a?: number
+          score_b?: number
+          score_team_a?: number
+          score_team_b?: number
+          stage_round?: string | null
+          started_at?: string | null
+          status?: string
+          status_code?: Database["public"]["Enums"]["match_status"]
+          team_a_name: string
+          team_b_name: string
+          timekeeper_id?: string | null
+          updated_at?: string
+          venue_court?: string | null
+        }
+        Update: {
+          created_at?: string
+          current_period?: Database["public"]["Enums"]["match_period"]
+          ended_at?: string | null
+          event_id?: string
+          finalized_at?: string | null
+          finalized_by?: string | null
+          fouls_a_half_1?: number
+          fouls_a_half_2?: number
+          fouls_b_half_1?: number
+          fouls_b_half_2?: number
+          id?: string
+          kickoff_time?: string
+          match_commissioner_id?: string | null
+          match_date?: string
+          match_notes?: string | null
+          match_number?: number
+          notes?: string | null
+          referee_1_id?: string | null
+          referee_2_id?: string | null
+          referee_3_id?: string | null
+          scheduled_kickoff?: string
+          score_a?: number
+          score_b?: number
+          score_team_a?: number
+          score_team_b?: number
+          stage_round?: string | null
+          started_at?: string | null
+          status?: string
+          status_code?: Database["public"]["Enums"]["match_status"]
+          team_a_name?: string
+          team_b_name?: string
+          timekeeper_id?: string | null
+          updated_at?: string
+          venue_court?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_matches_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "active_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_finalized_by_fkey"
+            columns: ["finalized_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_match_commissioner_id_fkey"
+            columns: ["match_commissioner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_referee_1_id_fkey"
+            columns: ["referee_1_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_referee_2_id_fkey"
+            columns: ["referee_2_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_referee_3_id_fkey"
+            columns: ["referee_3_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_matches_timekeeper_id_fkey"
+            columns: ["timekeeper_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
+          applicant_email: string | null
+          applicant_name: string | null
+          applicant_organization: string | null
+          applicant_phone: string | null
           category: string | null
           created_at: string | null
           created_by: string | null
@@ -701,11 +932,18 @@ export type Database = {
           kabupaten_kota_id: string | null
           location: string | null
           name: string
+          recommendation_number: string | null
+          recommendation_token: string | null
           start_date: string | null
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
+          applicant_email?: string | null
+          applicant_name?: string | null
+          applicant_organization?: string | null
+          applicant_phone?: string | null
           category?: string | null
           created_at?: string | null
           created_by?: string | null
@@ -717,11 +955,17 @@ export type Database = {
           kabupaten_kota_id?: string | null
           location?: string | null
           name: string
+          recommendation_number?: string | null
+          recommendation_token?: string | null
           start_date?: string | null
           status?: string | null
           updated_at?: string | null
         }
         Update: {
+          applicant_email?: string | null
+          applicant_name?: string | null
+          applicant_organization?: string | null
+          applicant_phone?: string | null
           category?: string | null
           created_at?: string | null
           created_by?: string | null
@@ -733,6 +977,8 @@ export type Database = {
           kabupaten_kota_id?: string | null
           location?: string | null
           name?: string
+          recommendation_number?: string | null
+          recommendation_token?: string | null
           start_date?: string | null
           status?: string | null
           updated_at?: string | null
@@ -754,30 +1000,114 @@ export type Database = {
           },
         ]
       }
+      honor_status_notification_outbox: {
+        Row: {
+          attempt_count: number
+          channel: string
+          claim_id: string | null
+          claimed_at: string | null
+          created_at: string
+          delivery_status: string
+          error_code: string | null
+          expires_at: string | null
+          honor_id: string
+          honor_status: string
+          id: string
+          provider_message_id: string | null
+          sent_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_count?: number
+          channel: string
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          delivery_status?: string
+          error_code?: string | null
+          expires_at?: string | null
+          honor_id: string
+          honor_status: string
+          id?: string
+          provider_message_id?: string | null
+          sent_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempt_count?: number
+          channel?: string
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          delivery_status?: string
+          error_code?: string | null
+          expires_at?: string | null
+          honor_id?: string
+          honor_status?: string
+          id?: string
+          provider_message_id?: string | null
+          sent_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "honor_status_notification_outbox_honor_id_fkey"
+            columns: ["honor_id"]
+            isOneToOne: false
+            referencedRelation: "active_honors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "honor_status_notification_outbox_honor_id_fkey"
+            columns: ["honor_id"]
+            isOneToOne: false
+            referencedRelation: "honors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       honors: {
         Row: {
           amount: number
           created_at: string | null
           deleted_at: string | null
+          disbursed_at: string | null
+          disbursed_by: string | null
+          disbursement_notes: string | null
           event_id: string | null
           id: string
           notes: string | null
+          payment_reference: string | null
           referee_id: string
           status: string | null
+          transfer_date: string | null
+          transfer_proof_url: string | null
+          transfer_reference: string | null
           updated_at: string | null
+          verification_notes: string | null
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string | null
           deleted_at?: string | null
+          disbursed_at?: string | null
+          disbursed_by?: string | null
+          disbursement_notes?: string | null
           event_id?: string | null
           id?: string
           notes?: string | null
+          payment_reference?: string | null
           referee_id: string
           status?: string | null
+          transfer_date?: string | null
+          transfer_proof_url?: string | null
+          transfer_reference?: string | null
           updated_at?: string | null
+          verification_notes?: string | null
           verified_at?: string | null
           verified_by?: string | null
         }
@@ -785,16 +1115,31 @@ export type Database = {
           amount?: number
           created_at?: string | null
           deleted_at?: string | null
+          disbursed_at?: string | null
+          disbursed_by?: string | null
+          disbursement_notes?: string | null
           event_id?: string | null
           id?: string
           notes?: string | null
+          payment_reference?: string | null
           referee_id?: string
           status?: string | null
+          transfer_date?: string | null
+          transfer_proof_url?: string | null
+          transfer_reference?: string | null
           updated_at?: string | null
+          verification_notes?: string | null
           verified_at?: string | null
           verified_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "honors_disbursed_by_fkey"
+            columns: ["disbursed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "honors_event_id_fkey"
             columns: ["event_id"]
@@ -837,13 +1182,14 @@ export type Database = {
           revoked_at: string | null
           revoked_by: string | null
           revoked_reason: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           source_entity_id: string
           source_entity_type: string
           status: string
           updated_at: string
           verification_token: string
         }
+        ComputedFields: never
         Insert: {
           content_hash: string
           created_at?: string
@@ -855,7 +1201,7 @@ export type Database = {
           revoked_at?: string | null
           revoked_by?: string | null
           revoked_reason?: string | null
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           source_entity_id: string
           source_entity_type: string
           status?: string
@@ -873,7 +1219,7 @@ export type Database = {
           revoked_at?: string | null
           revoked_by?: string | null
           revoked_reason?: string | null
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           source_entity_id?: string
           source_entity_type?: string
           status?: string
@@ -891,6 +1237,7 @@ export type Database = {
           provinsi_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           created_at?: string | null
@@ -938,6 +1285,7 @@ export type Database = {
           updated_at: string | null
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           content?: string | null
@@ -989,6 +1337,7 @@ export type Database = {
           material_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string | null
@@ -1015,6 +1364,73 @@ export type Database = {
           },
         ]
       }
+      match_incidents: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          incident_type: string
+          incident_type_code: Database["public"]["Enums"]["incident_type"]
+          match_id: string
+          minute: number
+          notes: string | null
+          period: Database["public"]["Enums"]["match_period"]
+          player_name: string | null
+          player_number: string | null
+          recorded_by: string | null
+          team: string
+          team_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          incident_type: string
+          incident_type_code: Database["public"]["Enums"]["incident_type"]
+          match_id: string
+          minute: number
+          notes?: string | null
+          period?: Database["public"]["Enums"]["match_period"]
+          player_name?: string | null
+          player_number?: string | null
+          recorded_by?: string | null
+          team: string
+          team_name: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          incident_type?: string
+          incident_type_code?: Database["public"]["Enums"]["incident_type"]
+          match_id?: string
+          minute?: number
+          notes?: string | null
+          period?: Database["public"]["Enums"]["match_period"]
+          player_name?: string | null
+          player_number?: string | null
+          recorded_by?: string | null
+          team?: string
+          team_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_incidents_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "event_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_incidents_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       message_delivery_ledger: {
         Row: {
           environment: string
@@ -1033,6 +1449,7 @@ export type Database = {
           provider_status: string
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           environment: string
           event_type: string
@@ -1082,6 +1499,7 @@ export type Database = {
           waba_id: string
           wamid: string
         }
+        ComputedFields: never
         Insert: {
           event_key: string
           id?: number
@@ -1118,6 +1536,7 @@ export type Database = {
           expires_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           channel: string
@@ -1161,6 +1580,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_enabled?: boolean | null
           created_at?: string | null
@@ -1205,6 +1625,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string | null
@@ -1245,6 +1666,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1295,6 +1717,7 @@ export type Database = {
           sender_number: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           api_base_url?: string | null
           api_key_ciphertext?: string | null
@@ -1322,6 +1745,9 @@ export type Database = {
           afk_origin: string | null
           approved_at: string | null
           approved_by: string | null
+          bank_account_holder: string | null
+          bank_account_number: string | null
+          bank_name: string | null
           birth_date: string | null
           created_at: string | null
           deleted_at: string | null
@@ -1342,10 +1768,14 @@ export type Database = {
           requested_role: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           afk_origin?: string | null
           approved_at?: string | null
           approved_by?: string | null
+          bank_account_holder?: string | null
+          bank_account_number?: string | null
+          bank_name?: string | null
           birth_date?: string | null
           created_at?: string | null
           deleted_at?: string | null
@@ -1370,6 +1800,9 @@ export type Database = {
           afk_origin?: string | null
           approved_at?: string | null
           approved_by?: string | null
+          bank_account_holder?: string | null
+          bank_account_number?: string | null
+          bank_name?: string | null
           birth_date?: string | null
           created_at?: string | null
           deleted_at?: string | null
@@ -1408,6 +1841,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           created_at?: string | null
@@ -1431,6 +1865,7 @@ export type Database = {
           updated_at: string
           value: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
@@ -1444,6 +1879,89 @@ export type Database = {
           value?: string | null
         }
         Relationships: []
+      }
+      referee_assessments: {
+        Row: {
+          areas_for_improvement: string | null
+          assessor_id: string
+          created_at: string
+          difficulty_level: string
+          final_score: number | null
+          id: string
+          incident_notes: string | null
+          laws_application_score: number
+          match_control_score: number
+          match_id: string
+          positioning_movement_score: number
+          positive_points: string | null
+          published_at: string | null
+          referee_id: string
+          status: string
+          teamwork_communication_score: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          areas_for_improvement?: string | null
+          assessor_id: string
+          created_at?: string
+          difficulty_level: string
+          final_score?: never
+          id?: string
+          incident_notes?: string | null
+          laws_application_score: number
+          match_control_score: number
+          match_id: string
+          positioning_movement_score: number
+          positive_points?: string | null
+          published_at?: string | null
+          referee_id: string
+          status?: string
+          teamwork_communication_score: number
+          updated_at?: string
+        }
+        Update: {
+          areas_for_improvement?: string | null
+          assessor_id?: string
+          created_at?: string
+          difficulty_level?: string
+          final_score?: never
+          id?: string
+          incident_notes?: string | null
+          laws_application_score?: number
+          match_control_score?: number
+          match_id?: string
+          positioning_movement_score?: number
+          positive_points?: string | null
+          published_at?: string | null
+          referee_id?: string
+          status?: string
+          teamwork_communication_score?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referee_assessments_assessor_id_fkey"
+            columns: ["assessor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_assessments_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "event_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_assessments_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       referee_cards: {
         Row: {
@@ -1459,6 +1977,7 @@ export type Database = {
           verification_code: string
           verification_count: number | null
         }
+        ComputedFields: never
         Insert: {
           card_number: string
           created_at?: string | null
@@ -1503,6 +2022,7 @@ export type Database = {
           updated_at: string
           whatsapp_number: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1527,6 +2047,116 @@ export type Database = {
           },
         ]
       }
+      referee_fitness_tests: {
+        Row: {
+          assessor_id: string
+          created_at: string
+          distance_meters: number | null
+          id: string
+          level_achieved: number
+          notes: string | null
+          status: string
+          test_date: string
+          test_type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assessor_id: string
+          created_at?: string
+          distance_meters?: number | null
+          id?: string
+          level_achieved: number
+          notes?: string | null
+          status: string
+          test_date: string
+          test_type: string
+          user_id: string
+        }
+        Update: {
+          assessor_id?: string
+          created_at?: string
+          distance_meters?: number | null
+          id?: string
+          level_achieved?: number
+          notes?: string | null
+          status?: string
+          test_date?: string
+          test_type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referee_fitness_tests_assessor_id_fkey"
+            columns: ["assessor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_fitness_tests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referee_licenses: {
+        Row: {
+          certificate_file_url: string | null
+          certificate_number: string | null
+          created_at: string
+          expiry_date: string | null
+          id: string
+          is_active: boolean
+          issued_date: string | null
+          license_level: string
+          user_id: string
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          certificate_file_url?: string | null
+          certificate_number?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          is_active?: boolean
+          issued_date?: string | null
+          license_level: string
+          user_id: string
+          verified_by?: string | null
+        }
+        Update: {
+          certificate_file_url?: string | null
+          certificate_number?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          is_active?: boolean
+          issued_date?: string | null
+          license_level?: string
+          user_id?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referee_licenses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_licenses_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referee_reviews: {
         Row: {
           comment: string | null
@@ -1536,6 +2166,7 @@ export type Database = {
           referee_id: string
           reviewer_name: string | null
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string | null
@@ -1572,6 +2203,7 @@ export type Database = {
           updated_by: string | null
           value: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -1599,6 +2231,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"] | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           email?: string | null
           id?: string
@@ -1632,6 +2265,7 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string | null
@@ -1695,6 +2329,7 @@ export type Database = {
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number | null
           created_at?: string | null
@@ -1762,6 +2397,7 @@ export type Database = {
           updated_by: string | null
           value: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -1792,6 +2428,7 @@ export type Database = {
           sender_number: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           api_base_url?: string | null
           created_at?: string | null
@@ -1812,12 +2449,45 @@ export type Database = {
         }
         Relationships: []
       }
+      referee_performance_index: {
+        Row: {
+          assessment_count: number | null
+          avg_final_score: number | null
+          avg_laws_application_score: number | null
+          avg_match_control_score: number | null
+          avg_positioning_movement_score: number | null
+          avg_teamwork_communication_score: number | null
+          full_name: string | null
+          license_level: string | null
+          referee_id: string | null
+          region_id: string | null
+          season_year: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "events_kabupaten_kota_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "kabupaten_kota"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_assessments_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referee_review_stats: {
         Row: {
           avg_rating: number | null
           referee_id: string | null
           total_reviews: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "referee_reviews_referee_id_fkey"
@@ -1834,7 +2504,10 @@ export type Database = {
         Args: { _role: string; _user_id: string }
         Returns: undefined
       }
-      auto_mark_expired_cards: { Args: never; Returns: Json }
+      auto_mark_expired_cards: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       can_access_region: {
         Args: { _kabupaten_kota_id: string; _user_id: string }
         Returns: boolean
@@ -1904,6 +2577,51 @@ export type Database = {
           _search?: string
         }
         Returns: number
+      }
+      finalize_digital_match_sheet: {
+        Args: { _actor_id: string; _match_id: string; _notes?: string }
+        Returns: {
+          created_at: string
+          current_period: Database["public"]["Enums"]["match_period"]
+          ended_at: string | null
+          event_id: string
+          finalized_at: string | null
+          finalized_by: string | null
+          fouls_a_half_1: number
+          fouls_a_half_2: number
+          fouls_b_half_1: number
+          fouls_b_half_2: number
+          id: string
+          kickoff_time: string
+          match_commissioner_id: string | null
+          match_date: string
+          match_notes: string | null
+          match_number: number
+          notes: string | null
+          referee_1_id: string | null
+          referee_2_id: string | null
+          referee_3_id: string | null
+          scheduled_kickoff: string
+          score_a: number
+          score_b: number
+          score_team_a: number
+          score_team_b: number
+          stage_round: string | null
+          started_at: string | null
+          status: string
+          status_code: Database["public"]["Enums"]["match_status"]
+          team_a_name: string
+          team_b_name: string
+          timekeeper_id: string | null
+          updated_at: string
+          venue_court: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "event_matches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       finalize_event_completion_notification: {
         Args: {
@@ -2010,7 +2728,7 @@ export type Database = {
         }[]
       }
       get_pending_registrations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           full_name: string
@@ -2043,6 +2761,22 @@ export type Database = {
           kabupaten_kota_name: string
           license_level: string
           profile_photo_url: string
+        }[]
+      }
+      get_referee_dispatcher_readiness: {
+        Args: { p_event_id: string; p_kabupaten_kota_id: string }
+        Returns: {
+          fitness_clearance_status: string
+          full_name: string
+          has_schedule_conflict: boolean
+          is_license_active: boolean
+          kabupaten_kota_id: string
+          kabupaten_kota_name: string
+          latest_fitness_date: string
+          latest_fitness_status: string
+          latest_fitness_type: string
+          license_level: string
+          referee_id: string
         }[]
       }
       get_referee_event_count: {
@@ -2080,6 +2814,20 @@ export type Database = {
           verified_count: number
         }[]
       }
+      get_referee_leaderboard: {
+        Args: { p_license_level?: string; p_region_id?: string }
+        Returns: {
+          assessment_count: number
+          avg_final_score: number
+          full_name: string
+          license_level: string
+          rank: number
+          referee_id: string
+          region_id: string
+          region_name: string
+          season_year: number
+        }[]
+      }
       get_referees: {
         Args: {
           _is_active?: boolean
@@ -2104,7 +2852,7 @@ export type Database = {
         }[]
       }
       get_registration_history: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           approved_at: string
           approved_by: string
@@ -2147,7 +2895,7 @@ export type Database = {
         Returns: boolean
       }
       issue_my_referee_card: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           card_number: string
           created_at: string | null
@@ -2188,7 +2936,7 @@ export type Database = {
           revoked_at: string | null
           revoked_by: string | null
           revoked_reason: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           source_entity_id: string
           source_entity_type: string
           status: string
@@ -2205,6 +2953,10 @@ export type Database = {
       mark_event_completed: {
         Args: { p_event_id: string; p_notes?: string }
         Returns: {
+          applicant_email: string | null
+          applicant_name: string | null
+          applicant_organization: string | null
+          applicant_phone: string | null
           category: string | null
           created_at: string | null
           created_by: string | null
@@ -2216,6 +2968,8 @@ export type Database = {
           kabupaten_kota_id: string | null
           location: string | null
           name: string
+          recommendation_number: string | null
+          recommendation_token: string | null
           start_date: string | null
           status: string | null
           updated_at: string | null
@@ -2228,7 +2982,7 @@ export type Database = {
         }
       }
       regenerate_my_referee_card: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           card_number: string
           created_at: string | null
@@ -2266,7 +3020,7 @@ export type Database = {
           revoked_at: string | null
           revoked_by: string | null
           revoked_reason: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           source_entity_id: string
           source_entity_type: string
           status: string
@@ -2363,6 +3117,26 @@ export type Database = {
         | "panitia"
         | "wasit"
         | "evaluator"
+      incident_type:
+        | "goal"
+        | "own_goal"
+        | "penalty_goal"
+        | "yellow_card"
+        | "red_card"
+        | "foul"
+        | "timeout"
+      match_period:
+        | "half_1"
+        | "half_2"
+        | "extra_time_1"
+        | "extra_time_2"
+        | "penalty_shootout"
+      match_status:
+        | "scheduled"
+        | "in_progress"
+        | "completed"
+        | "postponed"
+        | "cancelled"
       pengurus_level: "PROVINSI" | "KAB_KOTA"
     }
     CompositeTypes: {
@@ -2497,6 +3271,29 @@ export const Constants = {
         "panitia",
         "wasit",
         "evaluator",
+      ],
+      incident_type: [
+        "goal",
+        "own_goal",
+        "penalty_goal",
+        "yellow_card",
+        "red_card",
+        "foul",
+        "timeout",
+      ],
+      match_period: [
+        "half_1",
+        "half_2",
+        "extra_time_1",
+        "extra_time_2",
+        "penalty_shootout",
+      ],
+      match_status: [
+        "scheduled",
+        "in_progress",
+        "completed",
+        "postponed",
+        "cancelled",
       ],
       pengurus_level: ["PROVINSI", "KAB_KOTA"],
     },
