@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayers } from "@/hooks/usePlayers";
+import { useMyManagedEntities, useVerifiedClubs, useVerifiedSchools } from "@/hooks/useOrganizations";
 import { useCreateTournamentTeam, useRunTournamentScreening, useSaveTournamentRoster, useTournamentCategories, type TournamentCategory } from "@/hooks/useTournamentTeams";
 
 interface RosterSelection {
@@ -28,8 +29,13 @@ function RegisterTeam() {
   const createTeam = useCreateTournamentTeam();
   const saveRoster = useSaveTournamentRoster();
   const runScreening = useRunTournamentScreening();
+  const managedEntities = useMyManagedEntities();
+  const verifiedSchools = useVerifiedSchools(profile?.kabupaten_kota_id ?? undefined);
+  const verifiedClubs = useVerifiedClubs(profile?.kabupaten_kota_id ?? undefined);
 
   const [categoryId, setCategoryId] = useState("");
+  const [schoolId, setSchoolId] = useState("");
+  const [clubId, setClubId] = useState("");
   const [teamName, setTeamName] = useState("");
   const [managerName, setManagerName] = useState(profile?.full_name ?? "");
   const [managerPhone, setManagerPhone] = useState(profile?.phone ?? "");
@@ -40,6 +46,12 @@ function RegisterTeam() {
   const [screeningResult, setScreeningResult] = useState<unknown>(null);
 
   const category: TournamentCategory | undefined = categories.data?.find((item) => item.id === categoryId);
+  const isSchoolCategory = category?.category_type === "SEKOLAH_SD" || category?.category_type === "SEKOLAH_SMP" || category?.category_type === "SEKOLAH_SMA";
+  const isClubCategory = category?.category_type === "AKADEMI_USIA_DINI" || category?.category_type === "KLUB_UMUM";
+  const managedSchools = (managedEntities.data ?? []).filter((entity) => entity.entity_type === "school" && entity.is_verified);
+  const managedClubs = (managedEntities.data ?? []).filter((entity) => entity.entity_type === "club" && entity.is_verified);
+  const schoolOptions = (managedSchools.length ? managedSchools : verifiedSchools.data ?? []).map((entity) => "entity_id" in entity ? { id: entity.entity_id, name: entity.name } : { id: entity.id, name: entity.name });
+  const clubOptions = (managedClubs.length ? managedClubs : verifiedClubs.data ?? []).map((entity) => "entity_id" in entity ? { id: entity.entity_id, name: entity.name } : { id: entity.id, name: entity.name });
 
   const togglePlayer = (playerId: string, checked: boolean) => {
     setSelected((current) => {
@@ -62,6 +74,15 @@ function RegisterTeam() {
       return;
     }
 
+    if (isSchoolCategory && !schoolId) {
+      toast.error("Pilih sekolah resmi untuk kategori sekolah.");
+      return;
+    }
+    if (isClubCategory && !clubId) {
+      toast.error("Pilih klub resmi untuk kategori klub.");
+      return;
+    }
+
     const jerseys = rows.map(([, selection]) => selection.jerseyNumber);
     if (jerseys.some((number) => number < 1 || number > 99)) {
       toast.error("Nomor punggung harus antara 1 sampai 99.");
@@ -76,9 +97,9 @@ function RegisterTeam() {
       const team = teamId ? { id: teamId } : await createTeam.mutateAsync({
         event_id: eventId,
         category_id: category.id,
-        school_id: null,
-        club_id: null,
-        afk_regency_id: null,
+        school_id: isSchoolCategory ? schoolId : null,
+        club_id: isClubCategory ? clubId : null,
+        afk_regency_id: category.category_type === "KEJURDA_AFK" ? (profile?.kabupaten_kota_id ?? null) : null,
         team_name: teamName.trim(),
         manager_user_id: user.id,
         manager_name: managerName.trim(),
@@ -130,6 +151,12 @@ function RegisterTeam() {
               </Select>
             </div>
             {category && <p className="text-sm text-muted-foreground md:col-span-2">Kuota {category.min_players}-{category.max_players} pemain · maksimal {category.max_teams} tim · batas: {category.registration_deadline ? new Date(category.registration_deadline).toLocaleString("id-ID") : "Tidak ditetapkan"}</p>}
+            {isSchoolCategory && (
+              <div className="space-y-2 md:col-span-2"><Label>Pilih Sekolah Resmi</Label><Select value={schoolId} onValueChange={setSchoolId}><SelectTrigger><SelectValue placeholder="Pilih sekolah terverifikasi" /></SelectTrigger><SelectContent>{schoolOptions.map((school) => <SelectItem key={school.id} value={school.id}>{school.name}</SelectItem>)}</SelectContent></Select></div>
+            )}
+            {isClubCategory && (
+              <div className="space-y-2 md:col-span-2"><Label>Pilih Klub Resmi</Label><Select value={clubId} onValueChange={setClubId}><SelectTrigger><SelectValue placeholder="Pilih klub terverifikasi" /></SelectTrigger><SelectContent>{clubOptions.map((club) => <SelectItem key={club.id} value={club.id}>{club.name}</SelectItem>)}</SelectContent></Select></div>
+            )}
             <div className="space-y-2"><Label>Nama Tim</Label><Input value={teamName} onChange={(event) => setTeamName(event.target.value)} /></div>
             <div className="space-y-2"><Label>Nama Manajer</Label><Input value={managerName} onChange={(event) => setManagerName(event.target.value)} /></div>
             <div className="space-y-2"><Label>WhatsApp Manajer</Label><Input value={managerPhone} onChange={(event) => setManagerPhone(event.target.value)} /></div>
@@ -153,8 +180,18 @@ function RegisterTeam() {
                     <p className="font-medium">{player.full_name}</p>
                     <p className="text-sm text-muted-foreground">{player.date_of_birth} · {player.primary_position ?? "Posisi belum diisi"}</p>
                     <p className={`text-xs ${tooOld || tooYoung ? "text-destructive" : "text-success"}`}>
-                      {tooOld ? "Merah · Terlalu tua" : tooYoung ? "Merah · Terlalu muda" : "Hijau · Lolos batas usia"} · Berkas terverifikasi
+                      {tooOld ? "Terlalu tua" : tooYoung ? "Terlalu muda" : "Lolos batas usia"} · Berkas terverifikasi
                     </p>
+                    {(isSchoolCategory || isSchoolCategory) && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {schoolId ? "Afiliasi akan diuji terhadap sekolah terpilih" : "Pilih sekolah untuk melihat kesesuaian afiliasi"}
+                      </p>
+                    )}
+                    {isClubCategory && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {clubId ? "Afiliasi akan diuji terhadap klub terpilih" : "Pilih klub untuk melihat kesesuaian afiliasi"}
+                      </p>
+                    )}
                   </div>
                   {isSelected && (
                     <>
@@ -188,6 +225,15 @@ function RegisterTeam() {
 
 export const Route = createFileRoute("/events/$id/register-team")({
   ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Pendaftaran Tim - AFP Sulsel" },
+      { name: "description", content: "Pendaftaran dan skrining otomatis roster tim turnamen AFP Sulsel." },
+      { property: "og:title", content: "Pendaftaran Tim - AFP Sulsel" },
+      { property: "og:description", content: "Pilih asal tim, susun roster, dan jalankan skrining afiliasi." },
+      { property: "og:type", content: "website" },
+    ],
+  }),
   component: () => (
     <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "panitia"]} requireProfileComplete>
       <RegisterTeam />

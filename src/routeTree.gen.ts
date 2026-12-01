@@ -32,6 +32,7 @@ import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
 import { Route as AdminLearningRouteImport } from './routes/admin.learning'
 import { Route as AdminRefereePerformanceRouteImport } from './routes/admin.referee-performance'
 import { Route as AdministrationEventAssignmentsRouteImport } from './routes/administration.event-assignments'
+import { Route as ClubsIndexRouteImport } from './routes/clubs.index'
 import { Route as EvaluationsIndexRouteImport } from './routes/evaluations.index'
 import { Route as EvaluationsIdRouteImport } from './routes/evaluations.$id'
 import { Route as EvaluationsNewRouteImport } from './routes/evaluations.new'
@@ -53,6 +54,7 @@ import { Route as ReportsEventAnalyticsRouteImport } from './routes/reports.even
 import { Route as ReportsRefereePerformanceRouteImport } from './routes/reports.referee-performance'
 import { Route as ReviewIndexRouteImport } from './routes/review.index'
 import { Route as ReviewSuccessRouteImport } from './routes/review.success'
+import { Route as SchoolsIndexRouteImport } from './routes/schools.index'
 import { Route as VerifyCodeRouteImport } from './routes/verify.$code'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
 import { Route as ApiPublicKirisanWebhookRouteImport } from './routes/api/public/kirisan-webhook'
@@ -198,6 +200,11 @@ const AdministrationEventAssignmentsRoute =
     path: '/administration/event-assignments',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ClubsIndexRoute = ClubsIndexRouteImport.update({
+  id: '/clubs/',
+  path: '/clubs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EvaluationsIndexRoute = EvaluationsIndexRouteImport.update({
   id: '/evaluations/',
   path: '/evaluations/',
@@ -302,6 +309,11 @@ const ReviewIndexRoute = ReviewIndexRouteImport.update({
 const ReviewSuccessRoute = ReviewSuccessRouteImport.update({
   id: '/review/success',
   path: '/review/success',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchoolsIndexRoute = SchoolsIndexRouteImport.update({
+  id: '/schools/',
+  path: '/schools/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyCodeRoute = VerifyCodeRouteImport.update({
@@ -487,6 +499,7 @@ export interface FileRoutesByFullPath {
   '/reports/referee-performance': typeof ReportsRefereePerformanceRoute
   '/review/success': typeof ReviewSuccessRoute
   '/verify/$code': typeof VerifyCodeRoute
+  '/clubs/': typeof ClubsIndexRoute
   '/evaluations/': typeof EvaluationsIndexRoute
   '/events/': typeof EventsIndexRoute
   '/players/': typeof PlayersIndexRoute
@@ -494,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/referee/': typeof RefereeIndexRoute
   '/referees/': typeof RefereesIndexRoute
   '/review/': typeof ReviewIndexRoute
+  '/schools/': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
@@ -561,6 +575,7 @@ export interface FileRoutesByTo {
   '/reports/referee-performance': typeof ReportsRefereePerformanceRoute
   '/review/success': typeof ReviewSuccessRoute
   '/verify/$code': typeof VerifyCodeRoute
+  '/clubs': typeof ClubsIndexRoute
   '/evaluations': typeof EvaluationsIndexRoute
   '/events': typeof EventsIndexRoute
   '/players': typeof PlayersIndexRoute
@@ -568,6 +583,7 @@ export interface FileRoutesByTo {
   '/referee': typeof RefereeIndexRoute
   '/referees': typeof RefereesIndexRoute
   '/review': typeof ReviewIndexRoute
+  '/schools': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
@@ -636,6 +652,7 @@ export interface FileRoutesById {
   '/reports/referee-performance': typeof ReportsRefereePerformanceRoute
   '/review/success': typeof ReviewSuccessRoute
   '/verify/$code': typeof VerifyCodeRoute
+  '/clubs/': typeof ClubsIndexRoute
   '/evaluations/': typeof EvaluationsIndexRoute
   '/events/': typeof EventsIndexRoute
   '/players/': typeof PlayersIndexRoute
@@ -643,6 +660,7 @@ export interface FileRoutesById {
   '/referee/': typeof RefereeIndexRoute
   '/referees/': typeof RefereesIndexRoute
   '/review/': typeof ReviewIndexRoute
+  '/schools/': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
@@ -712,6 +730,7 @@ export interface FileRouteTypes {
     | '/reports/referee-performance'
     | '/review/success'
     | '/verify/$code'
+    | '/clubs/'
     | '/evaluations/'
     | '/events/'
     | '/players/'
@@ -719,6 +738,7 @@ export interface FileRouteTypes {
     | '/referee/'
     | '/referees/'
     | '/review/'
+    | '/schools/'
     | '/api/functions/$name'
     | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
@@ -786,6 +806,7 @@ export interface FileRouteTypes {
     | '/reports/referee-performance'
     | '/review/success'
     | '/verify/$code'
+    | '/clubs'
     | '/evaluations'
     | '/events'
     | '/players'
@@ -793,6 +814,7 @@ export interface FileRouteTypes {
     | '/referee'
     | '/referees'
     | '/review'
+    | '/schools'
     | '/api/functions/$name'
     | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
@@ -860,6 +882,7 @@ export interface FileRouteTypes {
     | '/reports/referee-performance'
     | '/review/success'
     | '/verify/$code'
+    | '/clubs/'
     | '/evaluations/'
     | '/events/'
     | '/players/'
@@ -867,6 +890,7 @@ export interface FileRouteTypes {
     | '/referee/'
     | '/referees/'
     | '/review/'
+    | '/schools/'
     | '/api/functions/$name'
     | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
@@ -935,6 +959,7 @@ export interface RootRouteChildren {
   ReportsRefereePerformanceRoute: typeof ReportsRefereePerformanceRoute
   ReviewSuccessRoute: typeof ReviewSuccessRoute
   VerifyCodeRoute: typeof VerifyCodeRoute
+  ClubsIndexRoute: typeof ClubsIndexRoute
   EvaluationsIndexRoute: typeof EvaluationsIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
@@ -942,6 +967,7 @@ export interface RootRouteChildren {
   RefereeIndexRoute: typeof RefereeIndexRoute
   RefereesIndexRoute: typeof RefereesIndexRoute
   ReviewIndexRoute: typeof ReviewIndexRoute
+  SchoolsIndexRoute: typeof SchoolsIndexRoute
   ApiFunctionsNameRoute: typeof ApiFunctionsNameRoute
   ApiPublicKirisanWebhookRoute: typeof ApiPublicKirisanWebhookRoute
   ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
@@ -1134,6 +1160,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdministrationEventAssignmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clubs/': {
+      id: '/clubs/'
+      path: '/clubs'
+      fullPath: '/clubs/'
+      preLoaderRoute: typeof ClubsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/evaluations/': {
       id: '/evaluations/'
       path: '/evaluations'
@@ -1279,6 +1312,13 @@ declare module '@tanstack/react-router' {
       path: '/review/success'
       fullPath: '/review/success'
       preLoaderRoute: typeof ReviewSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schools/': {
+      id: '/schools/'
+      path: '/schools'
+      fullPath: '/schools/'
+      preLoaderRoute: typeof SchoolsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify/$code': {
@@ -1519,6 +1559,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRefereePerformanceRoute: ReportsRefereePerformanceRoute,
   ReviewSuccessRoute: ReviewSuccessRoute,
   VerifyCodeRoute: VerifyCodeRoute,
+  ClubsIndexRoute: ClubsIndexRoute,
   EvaluationsIndexRoute: EvaluationsIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
   PlayersIndexRoute: PlayersIndexRoute,
@@ -1526,6 +1567,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeIndexRoute: RefereeIndexRoute,
   RefereesIndexRoute: RefereesIndexRoute,
   ReviewIndexRoute: ReviewIndexRoute,
+  SchoolsIndexRoute: SchoolsIndexRoute,
   ApiFunctionsNameRoute: ApiFunctionsNameRoute,
   ApiPublicKirisanWebhookRoute: ApiPublicKirisanWebhookRoute,
   ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,

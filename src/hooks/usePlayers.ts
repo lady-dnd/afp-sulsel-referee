@@ -16,6 +16,9 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const PLAYER_BUCKET = "player-verification";
 const playerSupabase = withPlayerTypes(supabase);
+const playerRpcClient = supabase as unknown as {
+  rpc(name: string, args: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+};
 
 export interface PlayerRegistrationInput {
   nik: string;
@@ -33,6 +36,7 @@ export interface PlayerRegistrationInput {
   kabupaten_kota_id: string;
   academic: {
     tier: PlayerAcademicTier;
+    school_id?: string;
     institution_name: string;
     npsn_or_code?: string;
     student_id_number?: string;
@@ -40,6 +44,7 @@ export interface PlayerRegistrationInput {
     year_end?: number;
     status: "aktif" | "tamat" | "pindah";
   };
+  club_id?: string;
   photo: File;
   documents: Array<{
     document_type: PlayerDocumentType;
@@ -209,6 +214,7 @@ export function useRegisterPlayer() {
             tier: input.academic.tier,
             institution_name: input.academic.institution_name.trim(),
             npsn_or_code: input.academic.npsn_or_code?.trim() || null,
+            school_id: input.academic.school_id ?? null,
             student_id_number: input.academic.student_id_number?.trim() || null,
             year_start: input.academic.year_start,
             year_end: input.academic.year_end ?? null,
@@ -216,6 +222,15 @@ export function useRegisterPlayer() {
             status: input.academic.status,
           });
         if (academicError) throw academicError;
+
+        if (input.club_id) {
+          const { error: affiliationError } = await playerRpcClient.rpc("affiliate_player_to_club_rpc", {
+            p_player_id: player.id,
+            p_club_id: input.club_id,
+            p_started_at: new Date().toISOString().slice(0, 10),
+          });
+          if (affiliationError) throw affiliationError;
+        }
 
         for (const document of input.documents) {
           const filePath = await uploadPrivateFile(player.id, "documents", document.file);

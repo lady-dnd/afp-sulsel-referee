@@ -96,6 +96,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
           { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
           { icon: Building2, label: "Organisasi", path: "/organization" },
+          { icon: Building2, label: "Klub & Sekolah", path: "/clubs" },
           { icon: UserCog, label: "Manajemen User", path: "/users" },
           { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
           { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
@@ -110,6 +111,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
               { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
               { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
               { icon: Building2, label: "Organisasi", path: "/organization" },
+              { icon: Building2, label: "Klub & Sekolah", path: "/clubs" },
               { icon: UserCog, label: "Manajemen User", path: "/users" },
               { icon: Users, label: "Pemain", path: "/players" },
             ]

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, FileCheck2, Loader2, Upload, UserRound } 
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { useMyManagedEntities, useVerifiedSchools } from "@/hooks/useOrganizations";
 import { useRegisterPlayer, type PlayerRegistrationInput } from "@/hooks/usePlayers";
 import type { PlayerAcademicTier, PlayerDocumentType } from "@/lib/playerIdentity";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,8 @@ interface RegistrationFormValues {
   yearStart: string;
   yearEnd: string;
   academicStatus: "aktif" | "tamat" | "pindah";
+  schoolId: string;
+  clubId: string;
 }
 
 const initialValues: RegistrationFormValues = {
@@ -61,6 +64,8 @@ const initialValues: RegistrationFormValues = {
   yearStart: String(new Date().getFullYear()),
   yearEnd: "",
   academicStatus: "aktif",
+  schoolId: "",
+  clubId: "",
 };
 
 const documentChoices: Array<{ type: PlayerDocumentType; label: string }> = [
@@ -80,6 +85,9 @@ export function PlayerRegistrationForm({
 }) {
   const { kabupatenKotaId } = useAuth();
   const { data: regions = [], isLoading: regionsLoading } = useKabupatenKotaList();
+  const { data: schools = [] } = useVerifiedSchools(kabupatenKotaId ?? undefined);
+  const { data: managedEntities = [] } = useMyManagedEntities();
+  const managedClubs = managedEntities.filter((entity) => entity.entity_type === "club" && entity.is_verified);
   const registerPlayer = useRegisterPlayer();
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<RegistrationFormValues>({
@@ -182,6 +190,7 @@ export function PlayerRegistrationForm({
       kabupaten_kota_id: values.regionId,
       academic: {
         tier: values.tier as PlayerAcademicTier,
+        school_id: values.schoolId || undefined,
         institution_name: values.institutionName,
         npsn_or_code: values.schoolCode || undefined,
         student_id_number: values.studentIdNumber || values.nisn || undefined,
@@ -189,6 +198,7 @@ export function PlayerRegistrationForm({
         year_end: values.yearEnd ? Number(values.yearEnd) : undefined,
         status: values.academicStatus,
       },
+      club_id: values.clubId || undefined,
       photo: photo as File,
       documents: documentChoices.flatMap((choice) => {
         const file = documents[choice.type];
@@ -461,7 +471,29 @@ export function PlayerRegistrationForm({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="academic-institution">Nama sekolah / kampus</Label>
+                <Label htmlFor="academic-school">Sekolah Terdaftar</Label>
+                <Select
+                  value={values.schoolId}
+                  onValueChange={(schoolId) => {
+                    const school = schools.find((item) => item.id === schoolId);
+                    setValues((current) => ({
+                      ...current,
+                      schoolId,
+                      institutionName: school?.name ?? current.institutionName,
+                      schoolCode: school?.npsn ?? current.schoolCode,
+                    }));
+                  }}
+                >
+                  <SelectTrigger id="academic-school"><SelectValue placeholder="Pilih sekolah terverifikasi" /></SelectTrigger>
+                  <SelectContent>
+                    {schools.map((school) => (
+                      <SelectItem key={school.id} value={school.id}>{school.name}{school.npsn ? ` (${school.npsn})` : ""}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-institution">Nama sekolah / kampus manual</Label>
                 <Input
                   id="academic-institution"
                   value={values.institutionName}
@@ -469,6 +501,17 @@ export function PlayerRegistrationForm({
                   maxLength={200}
                   required
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="academic-club">Afiliasi klub (opsional)</Label>
+                <Select value={values.clubId} onValueChange={(clubId) => change("clubId", clubId)}>
+                  <SelectTrigger id="academic-club"><SelectValue placeholder="Pilih klub yang dikelola" /></SelectTrigger>
+                  <SelectContent>
+                    {managedClubs.map((club) => (
+                      <SelectItem key={club.entity_id} value={club.entity_id}>{club.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="academic-code">NPSN / kode perguruan tinggi</Label>
