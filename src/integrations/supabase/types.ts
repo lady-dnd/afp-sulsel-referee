@@ -2739,6 +2739,21 @@ export type Database = {
           requested_role: string
         }[]
       }
+      get_public_events: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          category: string
+          date: string
+          end_date: string
+          id: string
+          kabupaten_kota_id: string
+          kabupaten_kota_name: string
+          location: string
+          name: string
+          start_date: string
+          status: string
+        }[]
+      }
       get_public_referee: {
         Args: { _referee_id: string }
         Returns: {

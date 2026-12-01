@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  PUBLIC_EVENT_STATUSES,
   type PublicEvent,
   type PublicRegion,
 } from "@/lib/publicCalendar";
@@ -10,25 +9,7 @@ export function usePublicEvents() {
   return useQuery({
     queryKey: ["public-events"],
     queryFn: async (): Promise<PublicEvent[]> => {
-      const { data, error } = await supabase
-        .from("events")
-        .select(
-          `
-          id,
-          name,
-          date,
-          start_date,
-          end_date,
-          location,
-          category,
-          status,
-          kabupaten_kota_id,
-          kabupaten_kota:kabupaten_kota_id (id, name)
-        `,
-        )
-        .is("deleted_at", null)
-        .in("status", [...PUBLIC_EVENT_STATUSES])
-        .order("start_date", { ascending: true });
+      const { data, error } = await supabase.rpc("get_public_events");
 
       if (error) throw error;
 
@@ -42,9 +23,10 @@ export function usePublicEvents() {
         category: row.category,
         status: (row.status ?? "DIAJUKAN") as PublicEvent["status"],
         kabupaten_kota_id: row.kabupaten_kota_id,
-        kabupaten_kota: Array.isArray(row.kabupaten_kota)
-          ? (row.kabupaten_kota[0] ?? null)
-          : (row.kabupaten_kota ?? null),
+        kabupaten_kota:
+          row.kabupaten_kota_id && row.kabupaten_kota_name
+            ? { id: row.kabupaten_kota_id, name: row.kabupaten_kota_name }
+            : null,
       }));
     },
     staleTime: 60_000,

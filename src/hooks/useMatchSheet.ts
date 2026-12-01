@@ -312,6 +312,7 @@ export function useCreateEventMatch() {
           stage_round: input.stageRound.trim() || null,
           match_date: input.matchDate,
           kickoff_time: input.kickoffTime,
+          scheduled_kickoff: `${input.matchDate}T${input.kickoffTime.length === 5 ? `${input.kickoffTime}:00` : input.kickoffTime}+08:00`,
           venue_court: input.venueCourt.trim() || null,
           team_a_name: input.teamAName.trim(),
           team_b_name: input.teamBName.trim(),
