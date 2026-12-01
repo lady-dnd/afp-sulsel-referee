@@ -157,18 +157,37 @@ function formatIssuedDate(value: string): string {
     : new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(date);
 }
 
+export function normalizeSvgMarkup(svg: string): string {
+  const trimmed = svg.trim();
+  if (/xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/i.test(trimmed)) {
+    return trimmed;
+  }
+  return trimmed.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("QR Code image could not be rendered."));
+    image.src = src;
+  });
+}
+
 async function svgToPngBytes(svg: string): Promise<Uint8Array> {
   if (typeof document === "undefined") throw new Error("QR Code rendering requires a browser.");
 
-  const svgBlob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+  const normalizedSvg = normalizeSvgMarkup(svg);
+  const svgBlob = new Blob([normalizedSvg], { type: "image/svg+xml;charset=utf-8" });
   const svgUrl = URL.createObjectURL(svgBlob);
   try {
-    const image = new Image();
-    image.src = svgUrl;
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("QR Code image could not be rendered."));
-    });
+    let image: HTMLImageElement;
+    try {
+      image = await loadImage(svgUrl);
+    } catch {
+      const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(normalizedSvg)}`;
+      image = await loadImage(dataUrl);
+    }
 
     const canvas = document.createElement("canvas");
     canvas.width = 512;
