@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -211,10 +210,10 @@ const handler = async (req: Request): Promise<Response> => {
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error in test-email-config:", error);
     return new Response(
-      JSON.stringify({ success: false, error: error.message }),
+      JSON.stringify({ success: false, error: error instanceof Error ? error.message : "Internal server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

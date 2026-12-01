@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -7,6 +6,26 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+interface EventReminderRow {
+  id: string;
+  name: string;
+  start_date: string;
+  location?: string | null;
+  kabupaten_kota_id?: string | null;
+  created_by?: string | null;
+}
+
+interface AssignmentWithRefereeRow {
+  id: string;
+  referee_id: string;
+  role: string;
+  profiles?: { id: string; full_name: string; phone_number?: string | null; email?: string | null } | null;
+}
+
+interface SendEventRemindersRequest {
+  daysBeforeEvent?: number;
+}
 
 interface ReminderResult {
   success: boolean;
@@ -40,7 +59,7 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    const body = await req.json();
+    const body = await req.json() as SendEventRemindersRequest;
     const daysBeforeEvent = body.daysBeforeEvent || 1; // Default: remind 1 day before
 
     console.log(`Checking for events starting in ${daysBeforeEvent} day(s)...`);
@@ -76,7 +95,7 @@ const handler = async (req: Request): Promise<Response> => {
       throw new Error("Failed to fetch events");
     }
 
-    const scopedEvents = (events || []).filter((event) => {
+    const scopedEvents = ((events ?? []) as EventReminderRow[]).filter((event) => {
       if (caller.roles.includes("admin_provinsi")) return true;
       if (caller.roles.includes("admin_kab_kota")) {
         return event.kabupaten_kota_id === caller.kabupatenKotaId;
@@ -115,7 +134,7 @@ const handler = async (req: Request): Promise<Response> => {
       console.log(`Event "${event.name}" has ${assignments?.length || 0} confirmed assignments`);
 
       // Send reminder to each referee
-      for (const assignment of assignments || []) {
+      for (const assignment of (assignments ?? []) as AssignmentWithRefereeRow[]) {
         try {
           // Create in-app notification
           await supabase.from("notifications").insert({
@@ -147,8 +166,8 @@ const handler = async (req: Request): Promise<Response> => {
           } else {
             result.refereesNotified++;
           }
-        } catch (err: any) {
-          result.errors.push(`Failed for referee ${assignment.referee_id}: ${err.message}`);
+        } catch (err: unknown) {
+          result.errors.push(`Failed for referee ${assignment.referee_id}: ${err instanceof Error ? err.message : "Unknown error"}`);
         }
       }
 
@@ -190,10 +209,10 @@ const handler = async (req: Request): Promise<Response> => {
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error in send-event-reminders:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

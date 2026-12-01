@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -10,7 +9,12 @@ const corsHeaders = {
 };
 
 interface ApplicationSettingUpdateRequest {
-  settings?: unknown;
+  settings?: Record<string, unknown>;
+}
+
+interface UpdatedApplicationSetting {
+  key: string;
+  value: string;
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -56,7 +60,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     const sanitizedSettings = validation.normalized;
-    const updated = [] as Array<{ key: string; value: string }>;
+    const updated: UpdatedApplicationSetting[] = [];
 
     for (const setting of sanitizedSettings) {
       const { error } = await supabase

@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -18,6 +17,19 @@ interface AutoCompletedEvent {
   notificationsSent: number;
 }
 
+interface PendingEventRow {
+  id: string;
+  name: string;
+  end_date: string;
+  status: string;
+  date?: string | null;
+  start_date?: string | null;
+}
+
+interface AutoCompleteTriggerRequest {
+  trigger?: string;
+}
+
 interface AutoCompleteResult {
   success: boolean;
   completed: number;
@@ -26,7 +38,7 @@ interface AutoCompleteResult {
   events: AutoCompletedEvent[];
 }
 
-export const handler = (async (req) => {
+export const handler = (async (req: Request): Promise<Response> => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -55,7 +67,7 @@ export const handler = (async (req) => {
     // Parse request body
     let trigger = "unknown";
     try {
-      const body = await req.json();
+      const body = await req.json() as AutoCompleteTriggerRequest;
       trigger = body.trigger || "unknown";
     } catch {
       // No body or invalid JSON, continue with default
@@ -105,7 +117,7 @@ export const handler = (async (req) => {
     let completed = 0;
     let failed = 0;
 
-    for (const event of eligibleEvents) {
+    for (const event of (eligibleEvents ?? []) as PendingEventRow[]) {
       try {
         console.log(`[auto-complete-events] Processing event: ${event.id} - ${event.name}`);
 

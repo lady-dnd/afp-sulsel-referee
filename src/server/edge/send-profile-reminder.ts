@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
  import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -14,8 +13,23 @@ import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
  interface ProfileReminderRequest {
    userIds: string[];
  }
+
+ interface IncompleteProfileRow {
+   id: string;
+   full_name: string | null;
+   email: string | null;
+   phone_number: string | null;
+   created_at: string;
+ }
+
+interface ProfileReminderResult {
+  userId: string;
+  success: boolean;
+  email?: string;
+  error?: string;
+}
  
-async function sendEmail(to: string, subject: string, html: string) {
+async function sendEmail(to: string, subject: string, html: string): Promise<{ success: boolean; error?: string }> {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -35,7 +49,8 @@ async function sendEmail(to: string, subject: string, html: string) {
     throw new Error(`Resend API error: ${error}`);
   }
 
-  return await response.json();
+  await response.text();
+  return { success: true };
 }
 
  const handler = async (req: Request): Promise<Response> => {
@@ -105,7 +120,7 @@ async function sendEmail(to: string, subject: string, html: string) {
      }
  
      // Get emails from auth.users - need to use admin API
-     const results = [];
+     const results: ProfileReminderResult[] = [];
      
      for (const profile of profiles || []) {
        try {
@@ -171,12 +186,12 @@ async function sendEmail(to: string, subject: string, html: string) {
            success: true,
            email: email,
          });
-       } catch (error: any) {
+       } catch (error: unknown) {
          console.error(`Error sending email to user ${profile.id}:`, error);
          results.push({
            userId: profile.id,
            success: false,
-           error: error.message,
+           error: error instanceof Error ? error.message : "Unknown error",
          });
        }
      }
@@ -204,16 +219,16 @@ async function sendEmail(to: string, subject: string, html: string) {
          },
        }
      );
-   } catch (error: any) {
+   } catch (error: unknown) {
      console.error("Error in send-profile-reminder function:", error);
      return new Response(
        JSON.stringify({ 
          success: false,
-         error: error.message 
+         error: error instanceof Error ? error.message : "Unknown server error"
        }),
        {
-         status: error.message.includes("Unauthorized") ? 401 : 
-                 error.message.includes("Forbidden") ? 403 : 500,
+         status: error instanceof Error && error.message.includes("Unauthorized") ? 401 : 
+                 error instanceof Error && error.message.includes("Forbidden") ? 403 : 500,
          headers: { 
            "Content-Type": "application/json", 
            ...corsHeaders 

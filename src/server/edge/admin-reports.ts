@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -8,7 +7,19 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-export const handler = (async (req) => {
+interface ReportPayload {
+  type: "referee_activity" | "event_summary" | "financial_summary";
+  startDate?: string;
+  endDate?: string;
+  regionId?: string;
+}
+
+interface ReportResponse {
+  data: unknown;
+  type: string;
+}
+
+export const handler = async (req: Request): Promise<Response> => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -49,8 +60,8 @@ export const handler = (async (req) => {
 
     console.log(`Fetching report: ${reportType}, filters:`, { kabupatenKotaId, startDate, endDate });
 
-    let data;
-    let error;
+    let data: unknown;
+    let error: { message: string } | null;
 
     switch (reportType) {
       case 'summary':
@@ -94,8 +105,9 @@ export const handler = (async (req) => {
 
     console.log(`Report ${reportType} fetched successfully, rows:`, Array.isArray(data) ? data.length : 1);
 
+    const reportResponse: ReportResponse = { data, type: reportType };
     return new Response(
-      JSON.stringify({ data, type: reportType }),
+      JSON.stringify(reportResponse),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
