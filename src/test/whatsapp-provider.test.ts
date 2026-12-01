@@ -26,18 +26,13 @@ describe("WhatsApp provider contract", () => {
     expect(resolveWhatsAppProvider("kirisan")).toBe("kirisan");
   });
 
-  it("uses the verified Meta template language and named parameter contract", () => {
+  it("uses the verified Meta template language and positional parameter contract", () => {
     const source = read("src/server/edge/send-whatsapp.ts");
-    const metaPayloadSource = source.slice(source.indexOf("function buildMetaNamedParameters"), source.indexOf("function validateKirisanBaseUrl"));
+    const metaPayloadSource = source.slice(source.indexOf("function buildMetaPositionalParameters"), source.indexOf("function validateKirisanBaseUrl"));
     expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";');
     expect(source).toContain('const META_TEMPLATE_LANGUAGE = "id";');
-    expect(source).toContain('parameter_name: "referee_name"');
-    expect(source).toContain('parameter_name: "assignment_role"');
-    expect(source).toContain('parameter_name: "competition_name"');
-    expect(source).toContain('parameter_name: "match_date"');
-    expect(source).toContain('parameter_name: "kickoff_time"');
-    expect(source).toContain('parameter_name: "venue"');
-    expect(source).toContain('parameter_name: "assignment_status"');
+    expect(metaPayloadSource).toContain("Array.from({ length: 7 }");
+    expect(metaPayloadSource).not.toContain("parameter_name");
     expect(metaPayloadSource).not.toContain('"en_US"');
   });
 

@@ -115,26 +115,11 @@ function validateMetaApiVersion(value: unknown): boolean {
   return /^v[0-9]+\.[0-9]+$/.test(candidate);
 }
 
-function buildMetaNamedParameters(parameters: string[]): Array<{ type: "text"; parameter_name: string; text: string }> {
-  const valueMap = {
-    referee_name: parameters[0] ?? "",
-    assignment_role: parameters[1] ?? "",
-    competition_name: parameters[2] ?? "",
-    kickoff_time: parameters[3] ?? "",
-    match_date: parameters[4] ?? "",
-    venue: parameters[5] ?? "",
-    assignment_status: parameters[6] ?? "",
-  };
-
-  return [
-    { type: "text", parameter_name: "referee_name", text: valueMap.referee_name },
-    { type: "text", parameter_name: "assignment_role", text: valueMap.assignment_role },
-    { type: "text", parameter_name: "competition_name", text: valueMap.competition_name },
-    { type: "text", parameter_name: "kickoff_time", text: valueMap.kickoff_time },
-    { type: "text", parameter_name: "match_date", text: valueMap.match_date },
-    { type: "text", parameter_name: "venue", text: valueMap.venue },
-    { type: "text", parameter_name: "assignment_status", text: valueMap.assignment_status },
-  ];
+function buildMetaPositionalParameters(parameters: string[]): Array<{ type: "text"; text: string }> {
+  return Array.from({ length: 7 }, (_, index) => ({
+    type: "text" as const,
+    text: parameters[index] ?? "",
+  }));
 }
 
 function buildGraphPayload(request: SendWhatsappRequest): Record<string, unknown> {
@@ -146,7 +131,7 @@ function buildGraphPayload(request: SendWhatsappRequest): Record<string, unknown
   if (request.template.parameters.length > 0) {
     template.components = [{
       type: "body",
-      parameters: buildMetaNamedParameters(request.template.parameters),
+      parameters: buildMetaPositionalParameters(request.template.parameters),
     }];
   }
 

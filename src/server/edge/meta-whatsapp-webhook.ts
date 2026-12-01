@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 
@@ -25,6 +24,7 @@ export type MetaWebhookTransportResult = {
 
 export interface MetaWebhookPersistenceAdapter {
   insertEvent: (row: Record<string, unknown>) => Promise<{ inserted: boolean; record: Record<string, unknown> | null }>;
+  syncStatus?: (event: MetaWebhookEventIdentity) => Promise<void>;
 }
 
 let metaWebhookPersistenceAdapter: MetaWebhookPersistenceAdapter | null = null;
@@ -64,6 +64,7 @@ function createSupabasePersistenceAdapter(): MetaWebhookPersistenceAdapter | nul
         record: data as Record<string, unknown> | null,
       };
     },
+    syncStatus: (event) => syncMetaWebhookStatus(supabase, event),
   };
 }
 
@@ -164,6 +165,72 @@ export function isValidLifecycleTransition(previous: string, next: string): bool
   }
 
   return false;
+}
+
+export async function syncMetaWebhookStatus(
+  supabase: any,
+  event: MetaWebhookEventIdentity,
+): Promise<void> {
+  try {
+    const { data: assignmentNotification, error: assignmentLookupError } = await supabase
+      .from("assignment_notifications")
+      .select("id, whatsapp_status")
+      .eq("whatsapp_message_id", event.wamid)
+      .maybeSingle();
+
+    if (assignmentLookupError) throw assignmentLookupError;
+    const previousAssignmentStatus = String(assignmentNotification?.whatsapp_status ?? "");
+    const validAssignmentTransition =
+      (previousAssignmentStatus === "pending" && (event.status === "sent" || event.status === "failed")) ||
+      isValidLifecycleTransition(previousAssignmentStatus, event.status);
+
+    if (assignmentNotification && validAssignmentTransition) {
+      const { error } = await supabase
+        .from("assignment_notifications")
+        .update({
+          whatsapp_status: event.status,
+          ...(event.status === "failed" ? { whatsapp_error_code: "DELIVERY_FAILED" } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", assignmentNotification.id);
+
+      if (error) throw error;
+    }
+  } catch (error) {
+    console.error("meta_webhook_assignment_notification_sync_failed", {
+      wamid: event.wamid,
+      status: event.status,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+
+  try {
+    const { data: completionNotification, error: completionLookupError } = await supabase
+      .from("event_completion_notifications")
+      .select("id")
+      .eq("provider_message_id", event.wamid)
+      .maybeSingle();
+
+    if (completionLookupError) throw completionLookupError;
+    if (!completionNotification) return;
+
+    const { error } = await supabase
+      .from("event_completion_notifications")
+      .update({
+        status: event.status === "failed" ? "failed" : "sent",
+        error_code: event.status === "failed" ? "DELIVERY_FAILED" : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", completionNotification.id);
+
+    if (error) throw error;
+  } catch (error) {
+    console.error("meta_webhook_event_completion_notification_sync_failed", {
+      wamid: event.wamid,
+      status: event.status,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
 }
 
 function sha256Hex(value: string): string {
@@ -596,6 +663,17 @@ export const handler = async (req: Request): Promise<Response> => {
           status: event.status,
         });
         return jsonResponse({ ok: false, error: "Webhook persistence failed" }, 503);
+      }
+
+      try {
+        await persistenceAdapter.syncStatus?.(event);
+      } catch (error) {
+        console.error("meta_webhook_operational_status_sync_failed", {
+          correlation_id: crypto.randomUUID(),
+          wamid: event.wamid,
+          status: event.status,
+          error: error instanceof Error ? error.message : "unknown",
+        });
       }
 
       if (persistenceResult.duplicate) {

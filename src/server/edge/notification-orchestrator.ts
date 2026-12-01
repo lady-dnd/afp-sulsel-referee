@@ -1,5 +1,6 @@
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
+import { handler as sendAssignmentNotificationHandler } from "./send-assignment-notification";
 import {
   buildKirisanTemplateParameters,
   createChannelOutcome,
@@ -253,14 +254,18 @@ async function callEmailNotification(supabase: any, assignmentId: string, author
   }
 
   try {
-    const { data, error } = await supabase.functions.invoke("send-assignment-notification", {
-      body: { assignmentId, type: "assignment" },
+    const emailReq = new Request("http://localhost/api/functions/send-assignment-notification", {
+      method: "POST",
       headers: {
-        Authorization: authorization,
+        "Content-Type": "application/json",
+        ...(authorization ? { Authorization: authorization } : {}),
       },
+      body: JSON.stringify({ assignmentId, type: "assignment" }),
     });
+    const emailRes = await sendAssignmentNotificationHandler(emailReq);
+    const data = (await emailRes.json().catch(() => null)) as any;
 
-    if (error || !data) {
+    if (!emailRes.ok || !data) {
       return createChannelOutcome("failed", "EMAIL_DELIVERY_FAILED");
     }
 
@@ -282,13 +287,24 @@ function buildWhatsAppTemplatePayload(
   assignment: any,
   contactNumber: string,
 ): { to: string; type: "template"; template: { name: string; language: string; parameters: string[] } } {
+  const rawEventDate = typeof assignment.event?.date === "string" ? assignment.event.date.trim() : "";
+  const schedule = rawEventDate.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/);
+  const matchDate = schedule?.[1] ?? rawEventDate;
+  const kickoffTime = schedule?.[2] ?? "Belum ditentukan";
+  const assignmentRole = assignment.role === "UTAMA"
+    ? "Wasit 1"
+    : assignment.role === "CADANGAN"
+      ? "Wasit Cadangan"
+      : assignment.role ?? "Wasit Cadangan";
+  const assignmentStatus = assignment.status === "confirmed" ? "Resmi Ditugaskan" : assignment.status ?? "pending";
   const parameters = buildKirisanTemplateParameters(
     assignment.referee?.full_name ?? "Referee",
-    assignment.role ?? "CADANGAN",
+    assignmentRole,
     assignment.event?.name ?? "Kompetisi",
-    assignment.event?.date ?? "",
+    kickoffTime,
+    matchDate,
     assignment.event?.location ?? "",
-    assignment.status ?? "pending",
+    assignmentStatus,
   );
 
   return {
@@ -322,8 +338,7 @@ async function invokeWhatsAppDelivery(
       phone: payload.to,
       metaTemplateName: payload.template.name,
       metaTemplateLanguage: payload.template.language,
-      metaParameters: ASSIGNMENT_TEMPLATE_PARAMETERS.map((name, index) => ({
-        name,
+      metaParameters: ASSIGNMENT_TEMPLATE_PARAMETERS.map((_, index) => ({
         text: parameters[index] ?? "",
       })),
       kirisanTemplateId: "6553",

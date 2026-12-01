@@ -18,7 +18,6 @@ interface SendWhatsappRequest {
 
 interface GraphParameter {
   type: "text";
-  parameter_name: string;
   text: string;
 }
 
@@ -119,21 +118,11 @@ function buildGraphPayload(request: SendWhatsappRequest): GraphPayload {
   };
 
   if (request.template.parameters.length > 0) {
-    const parameterMappings: Array<[string, number]> = [
-      ["referee_name", 0],
-      ["assignment_role", 1],
-      ["competition_name", 2],
-      ["kickoff_time", 3],
-      ["match_date", 4],
-      ["venue", 5],
-      ["assignment_status", 6],
-    ];
     template.components = [{
       type: "body",
-      parameters: parameterMappings.map(([parameterName, index]) => ({
+      parameters: Array.from({ length: 7 }, (_, index) => ({
         type: "text",
-        parameter_name: parameterName,
-        text: request.template.parameters[index],
+        text: request.template.parameters[index] ?? "",
       })),
     }];
   }
@@ -357,13 +346,13 @@ describe("send-whatsapp behavioral contract", () => {
     expect(payload.template).toMatchObject({ name: "afp_sulsel_penugasan_wasit", language: { code: "id" } });
     expect(JSON.stringify(payload)).not.toContain("en_US");
     expect(parameters).toEqual([
-      { type: "text", parameter_name: "referee_name", text: "Referee A" },
-      { type: "text", parameter_name: "assignment_role", text: "Main Referee" },
-      { type: "text", parameter_name: "competition_name", text: "Liga Nasional" },
-      { type: "text", parameter_name: "kickoff_time", text: "19:00" },
-      { type: "text", parameter_name: "match_date", text: "2026-09-22" },
-      { type: "text", parameter_name: "venue", text: "Stadion Sepakbola" },
-      { type: "text", parameter_name: "assignment_status", text: "Confirmed" },
+      { type: "text", text: "Referee A" },
+      { type: "text", text: "Main Referee" },
+      { type: "text", text: "Liga Nasional" },
+      { type: "text", text: "19:00" },
+      { type: "text", text: "2026-09-22" },
+      { type: "text", text: "Stadion Sepakbola" },
+      { type: "text", text: "Confirmed" },
     ]);
     expect(parameters).toHaveLength(7);
   });

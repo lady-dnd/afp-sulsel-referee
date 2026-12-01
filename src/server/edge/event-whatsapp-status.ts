@@ -1,6 +1,7 @@
 import { Deno, createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 import { dispatchEventCompletionNotifications } from "./send-event-completion-notification";
+import { handler as notificationOrchestratorHandler } from "./notification-orchestrator";
 import {
   normalizeDeliveryStatus,
   summarizeWhatsAppStatuses,
@@ -209,10 +210,15 @@ export const handler = async (req: Request): Promise<Response> => {
           );
 
         const authHeader = req.headers.get("Authorization") ?? "";
-        await supabase.functions.invoke("notification-orchestrator", {
-          body: { assignmentId },
-          headers: authHeader ? { Authorization: authHeader } : {},
+        const retryReq = new Request("http://localhost/api/functions/notification-orchestrator", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authHeader ? { Authorization: authHeader } : {}),
+          },
+          body: JSON.stringify({ assignmentId }),
         });
+        await notificationOrchestratorHandler(retryReq);
       } else if (notificationType === "completion") {
         const refereeId = typeof body.refereeId === "string" ? body.refereeId.trim() : "";
         if (!UUID_REGEX.test(refereeId)) {

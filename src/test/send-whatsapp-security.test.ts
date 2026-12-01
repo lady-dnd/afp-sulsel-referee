@@ -49,21 +49,13 @@ describe("send-whatsapp security contract", () => {
     expect(source).toContain('status: "submitted"');
   });
 
-  it("uses the verified Meta template language and named parameter contract", () => {
-    const metaPayloadSource = source.slice(source.indexOf("function buildMetaNamedParameters"), source.indexOf("function validateKirisanBaseUrl"));
+  it("uses the verified Meta template language and positional parameter contract", () => {
+    const metaPayloadSource = source.slice(source.indexOf("function buildMetaPositionalParameters"), source.indexOf("function validateKirisanBaseUrl"));
     expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";');
     expect(source).toContain('const META_TEMPLATE_LANGUAGE = "id";');
-    expect(source).toContain('parameter_name: "referee_name"');
-    expect(source).toContain('parameter_name: "assignment_role"');
-    expect(source).toContain('parameter_name: "competition_name"');
-    expect(source).toContain('parameter_name: "match_date"');
-    expect(source).toContain('parameter_name: "kickoff_time"');
-    expect(source).toContain('parameter_name: "venue"');
-    expect(source).toContain('parameter_name: "assignment_status"');
+    expect(metaPayloadSource).toContain("Array.from({ length: 7 }");
+    expect(metaPayloadSource).not.toContain("parameter_name");
     expect(metaPayloadSource).not.toContain('"en_US"');
-    expect(metaPayloadSource.indexOf('parameter_name: "kickoff_time"')).toBeLessThan(
-      metaPayloadSource.indexOf('parameter_name: "match_date"'),
-    );
   });
 
   it("uses the narrow frontend request contract without provider secrets", () => {
