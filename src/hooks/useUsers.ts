@@ -14,6 +14,7 @@ export interface User {
     name: string;
   } | null;
   role?: AppRole | null;
+  roles?: AppRole[];
   email?: string;
 }
 
@@ -110,7 +111,9 @@ export function useUsers(params?: UsersParams) {
 
       // Combine profiles with roles
       const usersWithRoles = (profiles || []).map((profile) => {
-        const userRole = roles?.find((r) => r.user_id === profile.id);
+        const userRoles = (roles || [])
+          .filter((userRole) => userRole.user_id === profile.id)
+          .map((userRole) => userRole.role as AppRole);
         return {
           id: profile.id,
           full_name: profile.full_name,
@@ -118,7 +121,8 @@ export function useUsers(params?: UsersParams) {
           is_profile_complete: profile.is_profile_complete,
           created_at: profile.created_at,
           kabupaten_kota: profile.kabupaten_kota,
-          role: userRole?.role as AppRole | null,
+          role: userRoles[0] || null,
+          roles: userRoles,
         };
       });
 
@@ -203,6 +207,63 @@ export function useUpdateUserRole() {
           .insert({ user_id: userId, role });
 
         if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+    },
+  });
+}
+
+export function getUserRoleSyncDelta(currentRoles: AppRole[], selectedRoles: AppRole[]) {
+  const desiredRoles = [...new Set(selectedRoles)];
+  return {
+    toAdd: desiredRoles.filter((role) => !currentRoles.includes(role)),
+    toRemove: currentRoles.filter((role) => !desiredRoles.includes(role)),
+  };
+}
+
+export function canManageUser(user: User, isRegionalAdmin: boolean, kabupatenKotaId: string | null) {
+  if (!isRegionalAdmin) return true;
+  const hasAdminProvinsi = user.roles?.includes("admin_provinsi") || user.role === "admin_provinsi";
+  return !hasAdminProvinsi && user.kabupaten_kota_id === kabupatenKotaId;
+}
+
+export function useUpdateUserRoles() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ userId, roles }: { userId: string; roles: AppRole[] }) => {
+      if (roles.length === 0) {
+        throw new Error("Pengguna harus memiliki minimal satu peran");
+      }
+
+      const { data: existingRows, error: fetchError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId);
+
+      if (fetchError) throw fetchError;
+
+      const currentRoles = (existingRows || []).map((row) => row.role as AppRole);
+      const { toAdd, toRemove } = getUserRoleSyncDelta(currentRoles, roles);
+
+      if (toAdd.length > 0) {
+        const { error: insertError } = await supabase
+          .from("user_roles")
+          .insert(toAdd.map((role) => ({ user_id: userId, role })));
+
+        if (insertError) throw insertError;
+      }
+
+      if (toRemove.length > 0) {
+        const { error: deleteError } = await supabase
+          .from("user_roles")
+          .delete()
+          .eq("user_id", userId)
+          .in("role", toRemove);
+
+        if (deleteError) throw deleteError;
       }
     },
     onSuccess: () => {
@@ -365,7 +426,11 @@ export function exportUsersToCSV(users: User[], filename: string = "users-export
   const rows = users.map((user, index) => [
     index + 1,
     user.full_name || "-",
-    user.role ? ROLE_LABELS[user.role] || user.role : "-",
+    user.roles && user.roles.length > 0
+      ? user.roles.map((role) => ROLE_LABELS[role] || role).join("; ")
+      : user.role
+        ? ROLE_LABELS[user.role] || user.role
+        : "-",
     user.kabupaten_kota?.name || "-",
     user.is_profile_complete ? "Lengkap" : "Belum Lengkap",
     user.created_at ? new Date(user.created_at).toLocaleDateString("id-ID") : "-",
@@ -397,8 +462,12 @@ export function exportUsersToCSV(users: User[], filename: string = "users-export
 export function filterUsers(users: User[], filters: UserExportFilters): User[] {
   return users.filter(user => {
     // Filter by role
-    if (filters.role && user.role !== filters.role) {
-      return false;
+    if (filters.role) {
+      if (user.roles && user.roles.length > 0) {
+        if (!user.roles.includes(filters.role)) return false;
+      } else if (user.role !== filters.role) {
+        return false;
+      }
     }
     
     // Filter by kabupaten/kota

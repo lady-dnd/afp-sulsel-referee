@@ -47,13 +47,14 @@ import {
   useUsers, 
   useKabupatenKota, 
   useCreateUser, 
-  useUpdateUserRole, 
+  useUpdateUserRoles,
   useUpdateUserKabupatenKota,
   useDeleteUser,
   useResetUserPassword,
   useUpdateUserEmail,
   exportUsersToCSV,
   filterUsers,
+  canManageUser as canManageUserInRegion,
   type User
 } from "@/hooks/useUsers";
 import type { AppRole } from "@/contexts/AuthContext";
@@ -86,6 +87,7 @@ import { createUserSchema, passwordSchema } from "@/lib/validations";
 import { usePendingCount } from "@/hooks/useRegistrations";
 import { BulkUserImportDialog } from "@/components/users/BulkUserImportDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const ROLE_LABELS: Record<AppRole, string> = {
   admin_provinsi: "Admin Provinsi",
@@ -96,11 +98,11 @@ const ROLE_LABELS: Record<AppRole, string> = {
 };
 
 const ROLE_COLORS: Record<AppRole, string> = {
-  admin_provinsi: "bg-purple-100 text-purple-700",
-  admin_kab_kota: "bg-blue-100 text-blue-700",
-  panitia: "bg-green-100 text-green-700",
-  wasit: "bg-orange-100 text-orange-700",
-  evaluator: "bg-pink-100 text-pink-700",
+  admin_provinsi: "bg-primary/10 text-primary",
+  admin_kab_kota: "bg-accent text-accent-foreground",
+  panitia: "bg-success/10 text-success",
+  wasit: "bg-warning/10 text-warning",
+  evaluator: "bg-muted text-muted-foreground",
 };
 
 function UserManagement() {
@@ -119,7 +121,7 @@ function UserManagement() {
   const { data: kabupatenKotaList } = useKabupatenKota();
   const { data: pendingCount } = usePendingCount();
   const createUser = useCreateUser();
-  const updateRole = useUpdateUserRole();
+  const updateUserRoles = useUpdateUserRoles();
   const updateKabupatenKota = useUpdateUserKabupatenKota();
   const deleteUser = useDeleteUser();
   const resetPassword = useResetUserPassword();
@@ -147,7 +149,7 @@ function UserManagement() {
 
   // Edit form states
   const [editEmail, setEditEmail] = useState("");
-  const [editRole, setEditRole] = useState<AppRole | "">("");
+  const [editRoles, setEditRoles] = useState<AppRole[]>([]);
   const [editKabupatenKotaId, setEditKabupatenKotaId] = useState("");
 
   // Reset password form
@@ -165,8 +167,7 @@ function UserManagement() {
     ? kabupatenKotaId ?? ""
     : filterKabupatenKotaId;
   const canManageUser = (user: User) =>
-    !isRegionalAdmin ||
-    (user.role !== "admin_provinsi" && user.kabupaten_kota_id === kabupatenKotaId);
+    canManageUserInRegion(user, isRegionalAdmin, kabupatenKotaId);
 
   // Filter users using the helper function
   const filteredUsers = filterUsers(users, {
@@ -271,13 +272,31 @@ function UserManagement() {
     if (!canManageUser(user)) return;
     setSelectedUser(user);
     setEditEmail(user.email || "");
-    setEditRole(user.role || "");
+    setEditRoles(
+      user.roles && user.roles.length > 0
+        ? [...user.roles]
+        : user.role
+          ? [user.role]
+          : [],
+    );
     setEditKabupatenKotaId(user.kabupaten_kota_id || "");
     setIsEditDialogOpen(true);
   };
 
+  const handleToggleRole = (targetRole: AppRole) => {
+    setEditRoles((previousRoles) =>
+      previousRoles.includes(targetRole)
+        ? previousRoles.filter((currentRole) => currentRole !== targetRole)
+        : [...previousRoles, targetRole],
+    );
+  };
+
   const handleSaveEdit = async () => {
     if (!selectedUser || !canManageUser(selectedUser)) return;
+    if (editRoles.length === 0) {
+      toast.error("Pengguna harus memiliki minimal satu peran");
+      return;
+    }
 
     try {
       // Update email if changed
@@ -288,11 +307,15 @@ function UserManagement() {
         });
       }
 
-      // Update role if changed
-      if (editRole && editRole !== selectedUser.role) {
-        await updateRole.mutateAsync({
+      const currentRoles = selectedUser.roles?.length
+        ? selectedUser.roles
+        : selectedUser.role
+          ? [selectedUser.role]
+          : [];
+      if (editRoles.length !== currentRoles.length || editRoles.some((role) => !currentRoles.includes(role))) {
+        await updateUserRoles.mutateAsync({
           userId: selectedUser.id,
-          role: editRole as AppRole,
+          roles: editRoles,
         });
       }
 
@@ -621,7 +644,50 @@ function UserManagement() {
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
             ) : filteredUsers && filteredUsers.length > 0 ? (
-              <div className="border rounded-lg overflow-hidden">
+              <>
+              <div className="space-y-3 md:hidden">
+                {filteredUsers.map((user) => (
+                  <Card key={user.id}>
+                    <CardContent className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{user.full_name}</p>
+                          <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                          <p className="text-sm text-muted-foreground">{user.kabupaten_kota?.name || "-"}</p>
+                        </div>
+                        {canManageUser(user) && (
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => handleResetPasswordClick(user)} title="Reset Password">
+                              <KeyRound className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => handleDeleteClick(user)} title="Hapus User" className="text-destructive hover:text-destructive">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {user.roles?.length ? user.roles.map((userRole) => (
+                          <Badge key={userRole} className={ROLE_COLORS[userRole]} variant="secondary">
+                            {ROLE_LABELS[userRole]}
+                          </Badge>
+                        )) : user.role ? (
+                          <Badge className={ROLE_COLORS[user.role]} variant="secondary">
+                            {ROLE_LABELS[user.role]}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-muted-foreground">Pending Setup</Badge>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              <div className="hidden overflow-hidden rounded-lg border md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -648,15 +714,21 @@ function UserManagement() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {user.role ? (
-                            <Badge className={ROLE_COLORS[user.role]} variant="secondary">
-                              {ROLE_LABELS[user.role]}
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-muted-foreground">
-                              Pending Setup
-                            </Badge>
-                          )}
+                          <div className="flex flex-wrap gap-1">
+                            {user.roles?.length ? user.roles.map((userRole) => (
+                              <Badge key={userRole} className={ROLE_COLORS[userRole]} variant="secondary">
+                                {ROLE_LABELS[userRole]}
+                              </Badge>
+                            )) : user.role ? (
+                              <Badge className={ROLE_COLORS[user.role]} variant="secondary">
+                                {ROLE_LABELS[user.role]}
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-muted-foreground">
+                                Pending Setup
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           {user.kabupaten_kota?.name || "-"}
@@ -695,6 +767,7 @@ function UserManagement() {
                   </TableBody>
                 </Table>
               </div>
+              </>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 {searchQuery ? "Tidak ada user yang ditemukan" : "Belum ada user"}
@@ -815,21 +888,31 @@ function UserManagement() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Role</Label>
-                <Select value={editRole} onValueChange={(v) => setEditRole(v as AppRole)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {!isRegionalAdmin && <SelectItem value="admin_provinsi">Admin Provinsi</SelectItem>}
-                    {!isRegionalAdmin && <SelectItem value="admin_kab_kota">Admin Kab/Kota</SelectItem>}
-                    <SelectItem value="panitia">Panitia</SelectItem>
-                    <SelectItem value="wasit">Wasit</SelectItem>
-                    {!isRegionalAdmin && <SelectItem value="evaluator">Evaluator</SelectItem>}
-                  </SelectContent>
-                </Select>
+                <Label>Peran</Label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {([
+                    ...(!isRegionalAdmin ? ["admin_provinsi", "admin_kab_kota"] : []),
+                    "wasit",
+                    "panitia",
+                    ...(!isRegionalAdmin ? ["evaluator"] : []),
+                  ] as AppRole[]).map((availableRole) => (
+                    <label
+                      key={availableRole}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border p-3"
+                    >
+                      <Checkbox
+                        checked={editRoles.includes(availableRole)}
+                        onCheckedChange={() => handleToggleRole(availableRole)}
+                        aria-label={ROLE_LABELS[availableRole]}
+                      />
+                      <Badge className={ROLE_COLORS[availableRole]} variant="secondary">
+                        {ROLE_LABELS[availableRole]}
+                      </Badge>
+                    </label>
+                  ))}
+                </div>
               </div>
-              {editRole && editRole !== "admin_provinsi" && (
+              {editRoles.some((selectedRole) => selectedRole !== "admin_provinsi") && (
                 <div className="space-y-2">
                   <Label>Kabupaten/Kota</Label>
                   <Select value={isRegionalAdmin ? kabupatenKotaId ?? "" : editKabupatenKotaId} onValueChange={setEditKabupatenKotaId}>
@@ -850,9 +933,9 @@ function UserManagement() {
             <DialogFooter>
               <Button
                 onClick={handleSaveEdit}
-                disabled={updateRole.isPending || updateKabupatenKota.isPending || updateEmail.isPending}
+                disabled={updateUserRoles.isPending || updateKabupatenKota.isPending || updateEmail.isPending}
               >
-                {(updateRole.isPending || updateKabupatenKota.isPending || updateEmail.isPending) && (
+                {(updateUserRoles.isPending || updateKabupatenKota.isPending || updateEmail.isPending) && (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 )}
                 Simpan
