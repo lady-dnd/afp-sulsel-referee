@@ -59,6 +59,9 @@ type MatchIncidentRow = {
   description: string | null;
   notes: string | null;
   recorded_by: string | null;
+  player_id: string | null;
+  team_id: string | null;
+  assist_player_id: string | null;
   created_at: string;
 };
 
@@ -182,6 +185,8 @@ export interface AddMatchIncidentInput {
   incidentType: MatchIncidentType;
   description: string;
   recordedBy: string;
+  playerId?: string;
+  teamId?: string;
 }
 
 async function loadMatchSheet(matchId: string): Promise<MatchSheet | null> {
@@ -401,6 +406,9 @@ export function useAddMatchIncident() {
           description: input.description.trim() || null,
           notes: input.description.trim() || null,
           recorded_by: input.recordedBy,
+          player_id: input.playerId ?? null,
+          team_id: input.teamId ?? null,
+          assist_player_id: null,
         })
         .select("*")
         .single();

@@ -20,6 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEvent } from "@/hooks/useEvents";
 import {
   useAddMatchIncident,
@@ -41,6 +42,16 @@ import {
 } from "@/lib/matchSheet";
 import { Link, useParams } from "@/lib/navigation";
 import { invokeServerTask } from "@/lib/server-tasks";
+import {
+  useMatchDiscipline,
+  useSaveMatchLineups,
+  useSettleCardFine,
+  type MatchLineupRow,
+} from "@/hooks/useMatchDiscipline";
+import {
+  filterEligibleRoster,
+  validateLineupCounts,
+} from "@/lib/matchLineupEligibility";
 
 const incidentActions: { type: MatchIncidentType; label: string; icon: typeof Trophy }[] = [
   { type: "goal", label: "Gol", icon: Trophy },
@@ -75,6 +86,9 @@ function DigitalMatchSheet() {
   const updateStatus = useUpdateMatchStatus();
   const updatePeriod = useUpdateMatchPeriod();
   const addIncident = useAddMatchIncident();
+  const discipline = useMatchDiscipline(eventId, matchId);
+  const saveLineups = useSaveMatchLineups(matchId);
+  const settleFine = useSettleCardFine();
   const [now, setNow] = useState(Date.now());
   const [activeIncident, setActiveIncident] = useState<MatchIncidentType | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<"team_a" | "team_b">("team_a");
@@ -84,6 +98,16 @@ function DigitalMatchSheet() {
   const [description, setDescription] = useState("");
   const [finalNotes, setFinalNotes] = useState("");
   const [isFinalizing, setIsFinalizing] = useState(false);
+  const [activeTab, setActiveTab] = useState("live");
+  const [selectedPlayerId, setSelectedPlayerId] = useState("");
+  const [selectedTeamId, setSelectedTeamId] = useState("");
+  const [draftLineups, setDraftLineups] = useState<MatchLineupRow[]>([]);
+  const [receiptNumber, setReceiptNumber] = useState("");
+  const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
+
+  useEffect(() => {
+    if (discipline.data?.lineups) setDraftLineups(discipline.data.lineups);
+  }, [discipline.data?.lineups]);
 
   useEffect(() => {
     if (match?.status !== "in_progress") return;
@@ -230,7 +254,14 @@ function DigitalMatchSheet() {
       return;
     }
     try {
-      await addIncident.mutateAsync({ eventId, matchId, ...input, incidentType: activeIncident });
+      await addIncident.mutateAsync({
+        eventId,
+        matchId,
+        ...input,
+        incidentType: activeIncident,
+        playerId: selectedPlayerId || undefined,
+        teamId: selectedTeamId || undefined,
+      });
       setActiveIncident(null);
       setPlayerNumber("");
       setPlayerName("");
@@ -387,6 +418,121 @@ function DigitalMatchSheet() {
           </p>
         )}
 
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="grid h-auto w-full grid-cols-3">
+            <TabsTrigger value="dsp">Susunan Pemain (DSP)</TabsTrigger>
+            <TabsTrigger value="live">Live Match Sheet</TabsTrigger>
+            <TabsTrigger value="fines">Denda & Disiplin</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dsp" className="mt-4 space-y-4">
+            <div className="grid gap-4 lg:grid-cols-2">
+              {[match.team_a_name, match.team_b_name].map((teamName) => {
+                const team = discipline.data?.teams.find((item) => item.team_name === teamName);
+                const roster = discipline.data?.rosters.filter((item) => item.team_id === team?.id) ?? [];
+                const eligibleRoster = team ? filterEligibleRoster(
+                  roster,
+                  discipline.data?.fines
+                    .filter((fine) => fine.team_id === team.id)
+                    .map((fine) => ({
+                      player_id: fine.player_id,
+                      payment_status: fine.payment_status,
+                      fine_amount: fine.fine_amount,
+                    })) ?? [],
+                  [],
+                ) : [];
+                const teamLineups = draftLineups.filter((item) => item.team_id === team?.id);
+
+                const togglePlayer = (rosterPlayer: (typeof eligibleRoster)[number]) => {
+                  if (!team || !rosterPlayer.is_eligible) return;
+                  const existing = draftLineups.find((item) => item.player_id === rosterPlayer.player_id);
+                  if (existing) {
+                    setDraftLineups((current) => current.filter((item) => item.player_id !== rosterPlayer.player_id));
+                    return;
+                  }
+                  const starters = draftLineups.filter((item) => item.team_id === team.id && item.lineup_role === "STARTER");
+                  const role = starters.length < 5 ? "STARTER" : "SUBSTITUTE";
+                  setDraftLineups((current) => [...current, {
+                    id: "",
+                    match_id: matchId,
+                    team_id: team.id,
+                    player_id: rosterPlayer.player_id,
+                    roster_id: rosterPlayer.id,
+                    jersey_number: rosterPlayer.jersey_number,
+                    lineup_role: role,
+                    position: rosterPlayer.position,
+                    is_captain: rosterPlayer.is_captain ?? false,
+                  }]);
+                };
+
+                return (
+                  <Card key={teamName}>
+                    <CardContent className="p-4">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <h2 className="font-semibold">{teamName}</h2>
+                        <span className="text-xs text-muted-foreground">
+                          {teamLineups.filter((item) => item.lineup_role === "STARTER").length}/5 starter · {teamLineups.filter((item) => item.lineup_role === "SUBSTITUTE").length}/9 cadangan
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {eligibleRoster.map((rosterPlayer) => {
+                          const selected = draftLineups.some((item) => item.player_id === rosterPlayer.player_id);
+                          return (
+                            <Button
+                              type="button"
+                              variant={selected ? "default" : "outline"}
+                              key={rosterPlayer.id}
+                              className="h-auto min-h-12 w-full justify-between whitespace-normal px-3"
+                              disabled={!rosterPlayer.is_eligible}
+                              onClick={() => togglePlayer(rosterPlayer)}
+                            >
+                              <span>#{rosterPlayer.jersey_number} {rosterPlayer.full_name ?? "Pemain"}</span>
+                              <span className="text-xs">
+                                {rosterPlayer.status_badge === "READY" ? "Siap Main" : rosterPlayer.status_message}
+                              </span>
+                            </Button>
+                          );
+                        })}
+                        {eligibleRoster.length === 0 && (
+                          <p className="text-sm text-muted-foreground">Roster resmi belum tersedia.</p>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+            <div className="flex justify-end">
+              <Button
+                onClick={() => {
+                  const homeTeam = discipline.data?.teams.find((item) => item.team_name === match.team_a_name);
+                  const awayTeam = discipline.data?.teams.find((item) => item.team_name === match.team_b_name);
+                  for (const teamId of [homeTeam?.id, awayTeam?.id]) {
+                    if (!teamId) continue;
+                    const teamRows = draftLineups.filter((item) => item.team_id === teamId);
+                    const result = validateLineupCounts(
+                      teamRows.filter((item) => item.lineup_role === "STARTER"),
+                      teamRows.filter((item) => item.lineup_role === "SUBSTITUTE"),
+                    );
+                    if (!result.is_valid) {
+                      toast.error(result.errors.join(" "));
+                      return;
+                    }
+                  }
+                  saveLineups.mutate(draftLineups, {
+                    onSuccess: () => toast.success("Susunan pemain DSP tersimpan"),
+                    onError: (saveError) => toast.error(saveError instanceof Error ? saveError.message : "DSP gagal disimpan"),
+                  });
+                }}
+                disabled={saveLineups.isPending}
+              >
+                {saveLineups.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Simpan DSP
+              </Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="live" className="mt-4">
         {canOperate && isInProgress && (
           <Card>
             <CardContent className="space-y-4 p-4 sm:p-5">
@@ -471,29 +617,40 @@ function DigitalMatchSheet() {
                           </Button>
                         </div>
                       </div>
-                      {recentPlayers.length > 0 && (
-                        <div className="space-y-2 sm:col-span-2">
-                          <Label>Pemain terbaru untuk {selectedTeam === "team_a" ? match.team_a_name : match.team_b_name}</Label>
-                          <div className="flex flex-wrap gap-2">
-                            {recentPlayers.map((player) => (
-                              <Button
-                                key={`${player.number}:${player.name}`}
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="min-h-10"
-                                onClick={() => {
-                                  setPlayerNumber(player.number);
-                                  setPlayerName(player.name);
-                                }}
-                              >
-                                {player.number ? `#${player.number}` : "Pemain"}
-                                {player.name ? ` ${player.name}` : ""}
-                              </Button>
-                            ))}
+                      {(() => {
+                        const teamName = selectedTeam === "team_a" ? match.team_a_name : match.team_b_name;
+                        const team = discipline.data?.teams.find((item) => item.team_name === teamName);
+                        const dspPlayers = discipline.data?.lineups.filter((lineup) => lineup.team_id === team?.id) ?? [];
+                        return dspPlayers.length > 0 ? (
+                          <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="dsp-player">Pemain resmi DSP untuk {teamName}</Label>
+                            <select
+                              id="dsp-player"
+                              className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+                              value={selectedPlayerId}
+                              onChange={(event) => {
+                                const playerId = event.target.value;
+                                const lineup = dspPlayers.find((item) => item.player_id === playerId);
+                                const rosterPlayer = discipline.data?.rosters.find((item) => item.player_id === playerId);
+                                setSelectedPlayerId(playerId);
+                                setSelectedTeamId(lineup?.team_id ?? team?.id ?? "");
+                                setPlayerNumber(lineup ? String(lineup.jersey_number) : "");
+                                setPlayerName(rosterPlayer?.full_name ?? "");
+                              }}
+                            >
+                              <option value="">Pilih pemain DSP</option>
+                              {dspPlayers.map((lineup) => {
+                                const rosterPlayer = discipline.data?.rosters.find((item) => item.player_id === lineup.player_id);
+                                return (
+                                  <option key={lineup.player_id} value={lineup.player_id}>
+                                    #{lineup.jersey_number} {rosterPlayer?.full_name ?? lineup.player_id}
+                                  </option>
+                                );
+                              })}
+                            </select>
                           </div>
-                        </div>
-                      )}
+                        ) : null;
+                      })()}
                       <div className="space-y-1.5">
                         <Label htmlFor="incident-minute">Menit</Label>
                         <Input
@@ -663,6 +820,85 @@ function DigitalMatchSheet() {
             )}
           </section>
         </div>
+          </TabsContent>
+
+          <TabsContent value="fines" className="mt-4">
+            <Card>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="border-b text-left text-muted-foreground">
+                      <tr>
+                        <th className="p-3">Pemain</th>
+                        <th className="p-3">Jenis</th>
+                        <th className="p-3">Nominal</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3">Pelunasan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(discipline.data?.fines ?? []).filter((fine) => fine.match_id === matchId).map((fine) => {
+                        const player = discipline.data?.rosters.find((item) => item.player_id === fine.player_id);
+                        return (
+                          <tr key={fine.id} className="border-b last:border-0">
+                            <td className="p-3">{player ? `#${player.jersey_number} ${player.full_name}` : fine.player_id}</td>
+                            <td className="p-3">{fine.card_type === "yellow_card" ? "Kartu Kuning" : "Kartu Merah"}</td>
+                            <td className="p-3">Rp {fine.fine_amount.toLocaleString("id-ID")}</td>
+                            <td className="p-3">{fine.payment_status}</td>
+                            <td className="p-3">
+                              {fine.payment_status === "UNPAID" && canOperate ? (
+                                <div className="flex min-w-72 items-end gap-2">
+                                  <div className="flex-1 space-y-1">
+                                    <Label htmlFor={`receipt-${fine.id}`}>Nomor kuitansi</Label>
+                                    <Input
+                                      id={`receipt-${fine.id}`}
+                                      value={receiptNumber}
+                                      onChange={(event) => setReceiptNumber(event.target.value)}
+                                    />
+                                  </div>
+                                  <Input
+                                    aria-label="Tanggal pembayaran"
+                                    type="date"
+                                    value={paidAt}
+                                    onChange={(event) => setPaidAt(event.target.value)}
+                                    className="w-36"
+                                  />
+                                  <Button
+                                    size="sm"
+                                    onClick={() => settleFine.mutate({
+                                      fineId: fine.id,
+                                      receiptNumber,
+                                      paidAt,
+                                      paidTo: user?.id ?? "",
+                                      notes: "Pelunasan denda kartu",
+                                    }, {
+                                      onSuccess: () => toast.success("Denda telah dilunasi"),
+                                      onError: (settleError) => toast.error(settleError instanceof Error ? settleError.message : "Pelunasan gagal"),
+                                    })}
+                                  >
+                                    Konfirmasi Lunas
+                                  </Button>
+                                </div>
+                              ) : fine.receipt_number ?? "-"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {(discipline.data?.fines ?? []).filter((fine) => fine.match_id === matchId).length === 0 && (
+                        <tr><td colSpan={5} className="p-5 text-center text-muted-foreground">Belum ada denda kartu pada laga ini.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex justify-end border-t p-3">
+                  <Button variant="outline" onClick={() => window.print()}>
+                    <Printer className="mr-2 h-4 w-4" />Cetak Kuitansi Denda
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
       <section className="official-match-print" aria-label="Lembar pertandingan untuk dicetak">
         <header className="match-print-header">

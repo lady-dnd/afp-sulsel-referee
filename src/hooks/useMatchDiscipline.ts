@@ -1,0 +1,210 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+interface QueryError {
+  message: string;
+}
+
+interface DisciplineQueryBuilder {
+  select(columns: string): DisciplineQueryBuilder;
+  eq(column: string, value: unknown): DisciplineQueryBuilder;
+  in(column: string, values: readonly unknown[]): DisciplineQueryBuilder;
+  order(column: string, options?: { ascending?: boolean }): DisciplineQueryBuilder;
+  maybeSingle(): Promise<{ data: unknown | null; error: QueryError | null }>;
+  then<TResult1 = { data: unknown[] | null; error: QueryError | null }>(
+    onfulfilled?: ((value: { data: unknown[] | null; error: QueryError | null }) => TResult1) | null,
+  ): Promise<TResult1>;
+}
+
+interface DisciplineMutationBuilder {
+  insert(values: unknown): DisciplineMutationBuilder;
+  update(values: unknown): DisciplineMutationBuilder;
+  delete(): DisciplineMutationBuilder;
+  eq(column: string, value: unknown): DisciplineMutationBuilder;
+  select(columns?: string): DisciplineMutationBuilder;
+  maybeSingle(): Promise<{ data: unknown | null; error: QueryError | null }>;
+  then<TResult1 = { data: unknown[] | null; error: QueryError | null }>(
+    onfulfilled?: ((value: { data: unknown[] | null; error: QueryError | null }) => TResult1) | null,
+  ): Promise<TResult1>;
+}
+
+interface DisciplineClient {
+  from(table: string): DisciplineQueryBuilder & DisciplineMutationBuilder;
+  rpc(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: QueryError | null }>;
+}
+
+export interface MatchDisciplineTeam {
+  id: string;
+  team_name: string;
+  status: string;
+}
+
+export interface MatchRosterPlayer {
+  id: string;
+  team_id: string;
+  player_id: string;
+  jersey_number: number;
+  position: "GK" | "ANKER" | "FLANK" | "PIVOT" | "ALL_ROUND";
+  is_captain: boolean;
+  screening_status: string;
+  full_name: string;
+}
+
+export interface MatchLineupRow {
+  id: string;
+  match_id: string;
+  team_id: string;
+  player_id: string;
+  roster_id: string | null;
+  jersey_number: number;
+  lineup_role: "STARTER" | "SUBSTITUTE";
+  position: "GK" | "ANKER" | "FLANK" | "PIVOT" | "ALL_ROUND";
+  is_captain: boolean;
+}
+
+export interface MatchCardFine {
+  id: string;
+  event_id: string;
+  match_id: string;
+  team_id: string;
+  player_id: string;
+  incident_id: string | null;
+  card_type: "yellow_card" | "red_card";
+  fine_amount: number;
+  payment_status: "UNPAID" | "PAID" | "WAIVED";
+  paid_at: string | null;
+  paid_to: string | null;
+  receipt_number: string | null;
+  notes: string | null;
+}
+
+const disciplineClient = supabase as unknown as DisciplineClient;
+
+export function useMatchDiscipline(eventId: string, matchId: string) {
+  return useQuery({
+    queryKey: ["match-discipline", eventId, matchId],
+    enabled: Boolean(eventId && matchId),
+    queryFn: async () => {
+      const teamResult = await disciplineClient
+        .from("event_teams")
+        .select("id,team_name,status")
+        .eq("event_id", eventId);
+      if (teamResult.error) throw teamResult.error;
+      const teams = (teamResult.data ?? []) as MatchDisciplineTeam[];
+
+      const lineupResult = await disciplineClient
+        .from("match_lineups")
+        .select("*")
+        .eq("match_id", matchId);
+      if (lineupResult.error) throw lineupResult.error;
+
+      const fineResult = await disciplineClient
+        .from("match_card_fines")
+        .select("*")
+        .eq("event_id", eventId);
+      if (fineResult.error) throw fineResult.error;
+
+      const approvedTeamIds = teams
+        .filter((team) => team.status === "OFFICIALLY_APPROVED")
+        .map((team) => team.id);
+      let rosters: MatchRosterPlayer[] = [];
+      if (approvedTeamIds.length > 0) {
+        const rosterResult = await disciplineClient
+          .from("event_team_rosters")
+          .select("id,team_id,player_id,jersey_number,position,is_captain,screening_status")
+          .in("team_id", approvedTeamIds);
+        if (rosterResult.error) throw rosterResult.error;
+
+        const rosterRows = (rosterResult.data ?? []) as Omit<MatchRosterPlayer, "full_name">[];
+        const playerIds = rosterRows.map((row) => row.player_id);
+        let playerNames = new Map<string, string>();
+        if (playerIds.length > 0) {
+          const playerResult = await disciplineClient
+            .from("players")
+            .select("id,full_name")
+            .in("id", playerIds);
+          if (playerResult.error) throw playerResult.error;
+          playerNames = new Map(
+            ((playerResult.data ?? []) as { id: string; full_name: string }[])
+              .map((player) => [player.id, player.full_name]),
+          );
+        }
+        rosters = rosterRows.map((row) => ({
+          ...row,
+          full_name: playerNames.get(row.player_id) ?? "Pemain",
+        }));
+      }
+
+      return {
+        teams,
+        rosters,
+        lineups: (lineupResult.data ?? []) as MatchLineupRow[],
+        fines: (fineResult.data ?? []).map((fine) => ({
+          ...(fine as MatchCardFine),
+          fine_amount: Number((fine as MatchCardFine).fine_amount),
+        })) as MatchCardFine[],
+      };
+    },
+  });
+}
+
+export function useSaveMatchLineups(matchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (rows: MatchLineupRow[]) => {
+      const deleteResult = await disciplineClient
+        .from("match_lineups")
+        .delete()
+        .eq("match_id", matchId);
+      if (deleteResult.error) throw deleteResult.error;
+
+      if (rows.length > 0) {
+        const insertResult = await disciplineClient
+          .from("match_lineups")
+          .insert(rows.map((row) => ({
+            match_id: row.match_id,
+            team_id: row.team_id,
+            player_id: row.player_id,
+            roster_id: row.roster_id,
+            jersey_number: row.jersey_number,
+            lineup_role: row.lineup_role,
+            position: row.position,
+            is_captain: row.is_captain,
+          })));
+        if (insertResult.error) throw insertResult.error;
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });
+    },
+  });
+}
+
+export function useSettleCardFine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      fineId: string;
+      receiptNumber: string;
+      paidAt: string;
+      paidTo: string;
+      notes: string;
+    }) => {
+      const result = await disciplineClient
+        .from("match_card_fines")
+        .update({
+          payment_status: "PAID",
+          receipt_number: input.receiptNumber.trim() || null,
+          paid_at: input.paidAt,
+          paid_to: input.paidTo,
+          notes: input.notes.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", input.fineId);
+      if (result.error) throw result.error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });
+    },
+  });
+}
