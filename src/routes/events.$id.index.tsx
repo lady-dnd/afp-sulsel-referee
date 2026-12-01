@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
-import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2, Download, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useParams, useNavigate } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -22,6 +22,8 @@ import { EventMatchesTab } from "@/components/events/EventMatchesTab";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { formatEventDateRangeFull } from "@/lib/dateUtils";
+import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
+import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 
 function EventDetail() {
   const { id: eventId } = useParams();
@@ -33,6 +35,7 @@ function EventDetail() {
   const [activeTab, setActiveTab] = useState(initialTab);
   
   const { data: event, isLoading } = useEvent(eventId || "");
+  const { data: recommendationVerification } = useVerifyOfficialDocument(event?.recommendation_token ?? "");
   const { data: approvals } = useEventApprovals(eventId || "");
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
   const { data: activeAssignmentsCount = 0 } = useActiveAssignmentsCount(eventId || "");
@@ -91,6 +94,33 @@ function EventDetail() {
   
   // Edit permission: Admin can always edit, creator can only edit if status is DIAJUKAN
   const canEdit = canEditEvent(role, user?.id, kabupatenKotaId, event);
+
+  const handleDownloadRecommendation = async () => {
+    const document = recommendationVerification?.document;
+    const token = event.recommendation_token;
+    if (!document || !token) return;
+
+    try {
+      const verificationUrl = new URL(`/verify/${encodeURIComponent(token)}`, window.location.origin).toString();
+      const payload = buildRecommendationPdfPayload(document, token, verificationUrl);
+      await downloadEventRecommendationPdf(payload, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`);
+    } catch (error) {
+      console.error("Recommendation PDF download failed:", error);
+      toast.error("Surat rekomendasi belum dapat diunduh.");
+    }
+  };
+
+  const handleCopyVerificationLink = async () => {
+    if (!event.recommendation_token) return;
+
+    try {
+      const verificationUrl = new URL(`/verify/${encodeURIComponent(event.recommendation_token)}`, window.location.origin).toString();
+      await navigator.clipboard.writeText(verificationUrl);
+      toast.success("Tautan verifikasi berhasil disalin.");
+    } catch {
+      toast.error("Tautan verifikasi gagal disalin.");
+    }
+  };
 
   const handleApprove = async () => {
     if (!user) return;
@@ -225,6 +255,39 @@ function EventDetail() {
             <p className="text-sm text-muted-foreground">
               Wilayah: {event.kabupaten_kota.name}
             </p>
+          )}
+
+          {(event.status === "DISETUJUI" || event.status === "SELESAI") && (
+            <Card className="border-primary/20 bg-primary/[0.03] shadow-none">
+              <CardContent className="space-y-3 p-4">
+                <div>
+                  <h2 className="font-semibold">Surat Rekomendasi Resmi</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nomor Dokumen: {event.recommendation_number || recommendationVerification?.document?.document_number || "Belum diterbitkan"}
+                  </p>
+                </div>
+                {event.recommendation_token ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => void handleDownloadRecommendation()} disabled={!recommendationVerification?.document}>
+                      <Download className="mr-2 h-4 w-4" />
+                      Unduh Surat Rekomendasi (PDF)
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link to={`/verify/${event.recommendation_token}`}>
+                        <ExternalLink className="mr-2 h-4 w-4" />
+                        Verifikasi QR Online
+                      </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void handleCopyVerificationLink()}>
+                      <Copy className="mr-2 h-4 w-4" />
+                      Salin Tautan Verifikasi
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Dokumen resmi akan tersedia setelah penerbitan selesai.</p>
+                )}
+              </CardContent>
+            </Card>
           )}
 
           {/* Action Buttons */}

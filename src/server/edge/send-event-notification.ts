@@ -1,9 +1,11 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import { Resend } from "resend";
 import { SMTPClient } from "@/server/edge-runtime";
+import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
+import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
+import { buildEventRecommendationApprovalWhatsApp } from "@/lib/eventRecommendation";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,13 +40,19 @@ async function sendWithResend(
   attachments?: { filename: string; content: string }[]
 ) {
   const resend = new Resend(apiKey);
-  const payload: any = { from, to: [to], subject, html };
-  if (attachments?.length) {
-    payload.attachments = attachments;
-  }
+  const payload = { from, to: [to], subject, html, ...(attachments?.length ? { attachments } : {}) };
   const { data, error } = await resend.emails.send(payload);
   if (error) throw new Error(error.message);
   return data;
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 async function sendWithSMTP(
@@ -123,18 +131,6 @@ const handler = async (req: Request): Promise<Response> => {
       ? !!emailSettings.resend_api_key
       : !!(emailSettings.smtp_host && emailSettings.smtp_user && emailSettings.smtp_password);
 
-    if (!isEmailConfigured) {
-      console.warn("Email not configured - skipping notification");
-      return new Response(
-        JSON.stringify({
-          success: true,
-          warning: "Email service not configured - notification skipped",
-          emailSent: false
-        }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     const senderEmail = `${emailSettings.sender_email_name} <${emailSettings.sender_email_address}>`;
     console.log("Email settings loaded:", {
       provider: emailSettings.email_provider,
@@ -144,6 +140,13 @@ const handler = async (req: Request): Promise<Response> => {
 
     const { eventId, type = "submission", approvalNotes }: EventNotificationRequest = await req.json();
     console.log("Processing event notification:", { eventId, type });
+
+    if (type === "approval" && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Fetch event data with related info
     const { data: event, error: eventError } = await supabase
@@ -164,6 +167,29 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
+    if (type === "approval" && (event.status !== "DISETUJUI" && event.status !== "SELESAI")) {
+      return new Response(JSON.stringify({ error: "Event is not approved" }), {
+        status: 409,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const eventWithRecommendation = event as typeof event & {
+      applicant_name?: string | null;
+      applicant_phone?: string | null;
+      applicant_email?: string | null;
+      applicant_organization?: string | null;
+      recommendation_token?: string | null;
+      recommendation_number?: string | null;
+    };
+
+    if (type === "approval" && (!eventWithRecommendation.recommendation_token || !eventWithRecommendation.recommendation_number)) {
+      return new Response(JSON.stringify({ error: "Recommendation document is not issued" }), {
+        status: 409,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (
       caller.roles.includes("admin_kab_kota") &&
       event.kabupaten_kota_id !== caller.kabupatenKotaId
@@ -180,7 +206,7 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    console.log("Event data:", event);
+    console.log("Event notification context loaded:", { event_id: eventId, type });
 
     // Format event date
     const eventDate = new Date(event.date).toLocaleDateString("id-ID", {
@@ -190,7 +216,7 @@ const handler = async (req: Request): Promise<Response> => {
       day: "numeric",
     });
 
-    let recipientEmail: string;
+    let recipientEmail: string | null;
     let emailSubject: string;
     let emailHtml: string;
     let attachments: { filename: string; content: string }[] = [];
@@ -291,122 +317,147 @@ const handler = async (req: Request): Promise<Response> => {
         </html>
       `;
     } else {
-      if (!event.created_by) {
-        console.error("Event has no creator");
-        return new Response(
-          JSON.stringify({ error: "Event has no creator" }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+      recipientEmail = eventWithRecommendation.applicant_email?.trim() || null;
+      if (!recipientEmail && event.created_by) {
+        const { data: userData } = await supabase.auth.admin.getUserById(event.created_by);
+        recipientEmail = userData?.user?.email ?? null;
       }
 
-      const { data: userData, error: userError } = await supabase.auth.admin.getUserById(event.created_by);
-      
-      if (userError || !userData?.user?.email) {
-        console.error("Failed to get creator email:", userError);
-        return new Response(
-          JSON.stringify({ error: "Creator email not found" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      recipientEmail = userData.user.email;
       emailSubject = `[Event Disetujui] ${event.name}`;
-
-      console.log("Sending approval notification to:", recipientEmail);
-
+      const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
+      const verificationUrl = eventWithRecommendation.recommendation_token
+        ? new URL(`/verify/${encodeURIComponent(eventWithRecommendation.recommendation_token)}`, new URL(req.url).origin).toString()
+        : "";
+      const safeVerificationUrl = escapeHtml(verificationUrl);
       emailHtml = `
         <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: #059669; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
-            .content { background: #f9fafb; padding: 20px; border: 1px solid #e5e7eb; }
-            .footer { background: #f3f4f6; padding: 15px; text-align: center; font-size: 12px; color: #6b7280; border-radius: 0 0 8px 8px; }
-            .info-row { display: flex; margin-bottom: 10px; padding: 10px; background: white; border-radius: 4px; }
-            .info-label { font-weight: bold; width: 150px; color: #374151; }
-            .info-value { flex: 1; }
-            .success-badge { display: inline-block; background: #d1fae5; color: #065f46; padding: 8px 16px; border-radius: 20px; font-weight: bold; margin-bottom: 15px; }
-            h1 { margin: 0; font-size: 24px; }
-            h2 { color: #1f2937; margin-top: 0; }
-            .notes-box { background: #fef3c7; border: 1px solid #fcd34d; padding: 12px; border-radius: 6px; margin-top: 15px; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <h1>✅ Event Telah Disetujui</h1>
-            </div>
-            <div class="content">
-              <p>Halo <strong>${event.creator?.full_name || "Panitia"}</strong>,</p>
-              <p>Selamat! Event yang Anda ajukan telah <strong>disetujui</strong> oleh Admin Provinsi.</p>
-              
-              <div class="success-badge">Status: DISETUJUI</div>
-              
-              <h2>Detail Event</h2>
-              <div class="info-row">
-                <span class="info-label">Nama Event:</span>
-                <span class="info-value">${event.name}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Tanggal:</span>
-                <span class="info-value">${eventDate}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Lokasi:</span>
-                <span class="info-value">${event.location || "-"}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Kabupaten/Kota:</span>
-                <span class="info-value">${event.kabupaten_kota?.name || "-"}</span>
-              </div>
-              ${event.category ? `
-              <div class="info-row">
-                <span class="info-label">Kategori:</span>
-                <span class="info-value">${event.category}</span>
-              </div>
-              ` : ""}
-              ${approvalNotes ? `
-              <div class="notes-box">
-                <strong>📝 Catatan dari Admin:</strong>
-                <p style="margin: 5px 0 0 0;">${approvalNotes}</p>
-              </div>
-              ` : ""}
-              
-              <p style="margin-top: 20px;">Silakan login ke aplikasi untuk melihat detail lengkap dan mengelola event Anda.</p>
-            </div>
-            <div class="footer">
-              <p>Email ini dikirim otomatis dari Sistem Manajemen Wasit AFP Sulsel</p>
-              <p>© ${new Date().getFullYear()} Asosiasi Futsal Provinsi - Sulawesi Selatan</p>
-            </div>
-          </div>
+        <html lang="id">
+        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6;">
+          <main style="max-width: 600px; margin: 0 auto; padding: 24px;">
+            <h1>Event Telah Disetujui</h1>
+            <p>Halo <strong>${escapeHtml(applicantName)}</strong>, pengajuan event <strong>${escapeHtml(event.name)}</strong> telah resmi disetujui oleh AFP Sulawesi Selatan.</p>
+            <p>Nomor Surat Rekomendasi Resmi: <strong>${escapeHtml(eventWithRecommendation.recommendation_number || "Belum tersedia")}</strong></p>
+            <p><a href="${safeVerificationUrl}">Unduh dan verifikasi Surat Rekomendasi PDF</a></p>
+            ${verificationUrl ? `<p>Tautan verifikasi: <a href="${safeVerificationUrl}">${safeVerificationUrl}</a></p>` : ""}
+            ${approvalNotes ? `<p>Catatan Admin: ${escapeHtml(approvalNotes)}</p>` : ""}
+            <p>Salam,<br>Asosiasi Futsal Provinsi Sulawesi Selatan</p>
+          </main>
         </body>
         </html>
       `;
     }
 
-    console.log("Sending email via", emailSettings.email_provider, "to:", recipientEmail);
-
-    let emailResult;
-    if (emailSettings.email_provider === "smtp") {
-      emailResult = await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml);
-    } else {
-      emailResult = await sendWithResend(
-        emailSettings.resend_api_key,
-        senderEmail,
-        recipientEmail,
-        emailSubject,
-        emailHtml,
-        attachments.length > 0 ? attachments : undefined
-      );
+    let emailId: string | null = null;
+    let emailStatus: "sent" | "failed" | "skipped" = "skipped";
+    if (isEmailConfigured && recipientEmail) {
+      try {
+        const emailResult = emailSettings.email_provider === "smtp"
+          ? await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml)
+          : await sendWithResend(
+              emailSettings.resend_api_key,
+              senderEmail,
+              recipientEmail,
+              emailSubject,
+              emailHtml,
+              attachments.length > 0 ? attachments : undefined,
+            );
+        emailId = typeof emailResult?.id === "string" ? emailResult.id : null;
+        emailStatus = "sent";
+      } catch (error) {
+        emailStatus = "failed";
+        console.error("Event notification email failed:", error instanceof Error ? error.message : "unknown");
+      }
     }
 
-    console.log("Email sent successfully:", emailResult);
+    if (type === "approval") {
+      const verificationToken = eventWithRecommendation.recommendation_token;
+      const documentNumber = eventWithRecommendation.recommendation_number;
+      const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
+      const verificationUrl = verificationToken
+        ? new URL(`/verify/${encodeURIComponent(verificationToken)}`, new URL(req.url).origin).toString()
+        : "";
+      let whatsappStatus: "sent" | "failed" | "skipped" = "skipped";
+      let whatsappProvider: string | null = null;
+      let whatsappErrorCode: string | null = null;
+
+      let applicantPhone = eventWithRecommendation.applicant_phone ?? null;
+      if (!applicantPhone && event.created_by) {
+        const { data: contact, error: contactError } = await supabase
+          .from("referee_contacts")
+          .select("whatsapp_number")
+          .eq("referee_id", event.created_by)
+          .maybeSingle();
+        if (contactError) console.error("Applicant WhatsApp fallback lookup failed:", contactError.message);
+        applicantPhone = contact?.whatsapp_number ?? null;
+      }
+
+      const normalizedPhone = normalizeWhatsAppNumber(applicantPhone);
+      if (normalizedPhone && verificationToken && documentNumber) {
+        try {
+          const provider = await getActiveWhatsAppProvider(supabase);
+          const template = buildEventRecommendationApprovalWhatsApp({
+            applicantName,
+            eventName: event.name,
+            documentNumber,
+            verificationUrl,
+            kirisanTemplateId: Deno.env.get("KIRISAN_EVENT_APPROVAL_TEMPLATE_ID") ?? "",
+          });
+          const result = await sendWhatsAppTemplate(provider, {
+            phone: normalizedPhone,
+            ...template,
+          });
+          whatsappStatus = result.ok ? "sent" : "failed";
+          whatsappProvider = result.provider;
+          whatsappErrorCode = result.ok ? null : result.errorCode;
+        } catch (error) {
+          whatsappStatus = "failed";
+          whatsappErrorCode = "WHATSAPP_DELIVERY_FAILED";
+          console.error("Event recommendation WhatsApp delivery failed:", error instanceof Error ? error.message : "unknown");
+        }
+      } else if (!normalizedPhone) {
+        whatsappStatus = "skipped";
+        whatsappErrorCode = "WHATSAPP_CONTACT_MISSING";
+      } else {
+        whatsappStatus = "failed";
+        whatsappErrorCode = "RECOMMENDATION_DOCUMENT_MISSING";
+      }
+
+      const { error: auditError } = await supabase.from("audit_logs").insert({
+        action: "EVENT_RECOMMENDATION_NOTIFICATION_DISPATCHED",
+        entity_type: "event",
+        entity_id: eventId,
+        actor_id: caller.user.id,
+        metadata: {
+          document_number: documentNumber,
+          email_status: emailStatus,
+          whatsapp_status: whatsappStatus,
+          whatsapp_provider: whatsappProvider,
+          whatsapp_error_code: whatsappErrorCode,
+        },
+      });
+      if (auditError) console.error("Event recommendation notification audit failed:", auditError.message);
+
+      return new Response(JSON.stringify({
+        success: true,
+        emailStatus,
+        emailSent: emailStatus === "sent",
+        emailId,
+        whatsappStatus,
+        whatsappProvider,
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (!isEmailConfigured) {
+      console.warn("Email not configured - skipping event submission notification");
+      return new Response(JSON.stringify({ success: true, warning: "Email service not configured - notification skipped", emailSent: false }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     return new Response(
-      JSON.stringify({ success: true, recipientEmail, emailId: emailResult?.id }),
+      JSON.stringify({ success: emailStatus === "sent", recipientEmail, emailId, emailSent: emailStatus === "sent" }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {

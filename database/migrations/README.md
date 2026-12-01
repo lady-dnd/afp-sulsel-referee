@@ -18,6 +18,7 @@ database/
     0014_referee_assessments.sql   # Draft evaluasi teknis wasit; tidak terdaftar di journal
     0015_referee_license_fitness_logbook.sql # Draft logbook lisensi/tes; tidak terdaftar di journal
     0016_digital_match_sheet.sql    # Draft extension match sheet; tidak terdaftar di journal
+    0018_event_recommendation.sql   # Draft biodata pemohon dan surat rekomendasi resmi
     README.md
   scripts/
     verify_whatsapp_settings.sql     # Audit read-only, tidak mencetak secret
@@ -25,6 +26,8 @@ database/
     preflight_0012_honor_disbursement.sql # Preflight read-only sebelum draft 0012
     verify_0012_honor_disbursement.sql # Verifikasi metadata sesudah draft 0012
     verify_0016_digital_match_sheet.sql # Audit metadata read-only extension match sheet
+    preflight_0018_event_recommendation.sql # Preflight read-only sebelum draft 0018
+    verify_0018_event_recommendation.sql # Verifikasi metadata sesudah draft 0018
   templates/
     migration.sql.template          # Salin sebelum menulis perubahan baru
   COPILOT_INSTRUCTIONS.md
@@ -45,6 +48,8 @@ Setelah draft 0014 disetujui dan diterapkan ke staging, jalankan `database/scrip
 Draft `0015_referee_license_fitness_logbook.sql` menambah logbook lisensi dan tes fisik dengan RLS self-read untuk wasit serta write/verify untuk Admin Provinsi dan Admin Kabupaten/Kota sesuai wilayah. Draft tidak membackfill atau menghapus `profiles.license_level`/`license_expiry`; aplikasi tetap memakai nilai lama sebagai fallback. Setelah disetujui dan diterapkan ke staging, jalankan `database/scripts/verify_referee_license_fitness.sql`, ekspos kedua tabel pada Data API, dan uji matriks role.
 
 Draft `0016_digital_match_sheet.sql` memperluas kontrak draft 0013 secara additive setelah nomor 0013-0015 yang sudah dipakai. Draft mempertahankan kolom lama yang dibaca 0014 dan aplikasi, menambahkan kickoff bertimestamp, babak, skor/foul canonical, identitas tim/pemain insiden, kru opsional, timeout per babak, kartu merah akumulasi, RLS authenticated ber-role, validasi assignment kru, serta finalisasi transaksional yang hanya dapat dipanggil `service_role`. Jalankan `database/scripts/verify_0016_digital_match_sheet.sql` sebagai audit read-only setelah persetujuan staging; jangan menjalankannya pada production tanpa alur persetujuan tim. Ekspos tabel match pada Data API secara eksplisit, uji matriks role, finalisasi bersamaan dengan input insiden, timeout/foul, dan pemetaan kolom kompatibilitas sebelum deploy kode.
+
+Draft `0018_event_recommendation.sql` menambah data pemohon event, index token verifikasi, nomor dokumen `AFP-SULSEL/REK-EVENT/YYYY/NNNNNN`, keluaran snapshot yang menyaring kontak pemohon pada RPC verifikasi publik, dan policy baca dokumen terbatas untuk pemohon/admin. Fungsi verifikasi tetap dapat dipanggil `anon` menggunakan token dokumen; jangan berikan akses SELECT tabel issued documents kepada `anon`. **Deployment blocker:** policy `Authenticated users can view events` saat ini memberi semua akun terautentikasi akses baca row event. Karena itu nilai `applicant_phone` dan `applicant_email` yang ditulis ke `events` dapat dibaca lintas akun; jangan terapkan draft atau deploy form sampai kontak dipindah ke penyimpanan privat atau akses kolom/event disempitkan dan seluruh query client disesuaikan. Jalankan `database/scripts/preflight_0018_event_recommendation.sql` untuk memeriksa objek, tipe kolom, policy, duplikasi dokumen, dan grants tanpa membaca data pemohon. Unique partial index pada source event mencegah penerbitan ganda; hentikan bila preflight menemukan duplikasi lama. Setelah persetujuan dan penerapan staging, jalankan `database/scripts/verify_0018_event_recommendation.sql`, ekspos objek yang diperlukan hanya bila Data API settings menuntutnya, lalu uji akses admin/panitia/anon dan alur publik dengan data sintetis. Template Meta `afp_sulsel_event_recommendation_approved` berbahasa `id` harus disetujui sebelum pengiriman; Kirisan memerlukan secret server `KIRISAN_EVENT_APPROVAL_TEMPLATE_ID`. Jangan kirim pesan nyata dari staging.
 
 Endpoint reminder harian `POST /api/public/license-expiry-check` dilindungi `LOVABLE_CRON_SECRET`; jadwalkan pemanggilan harian dari scheduler deployment/eksternal dengan header `Authorization: Bearer <secret>`. Simpan secret hanya di konfigurasi Lovable, bukan di repository. Template WhatsApp `afp_sulsel_referee_license_expiry` (bahasa `id`, empat parameter: nama, level, tanggal berakhir, sisa hari) harus disetujui pada provider dan mengarahkan wasit ke pendaftaran refreshing. Untuk Kirisan, isi secret `KIRISAN_LICENSE_EXPIRY_TEMPLATE_ID` dengan ID template yang disetujui. Uji endpoint di staging dengan pengiriman WhatsApp dinonaktifkan terlebih dahulu.
 

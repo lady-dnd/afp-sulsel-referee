@@ -20,6 +20,7 @@ import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { useCreateEvent, useKabupatenBookedDates } from "@/hooks/useEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { useProfile } from "@/hooks/useProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getInitialEventStatusForRole } from "@/lib/eventPermissions";
@@ -32,6 +33,7 @@ const today = startOfDay(new Date());
 const EventSubmission = () => {
   const navigate = useNavigate();
   const { user, role, kabupatenKotaId, isAdmin, isAdminProvinsi } = useAuth();
+  const { data: profile } = useProfile();
   const createEvent = useCreateEvent();
   const { data: kabupatenKotaList } = useKabupatenKotaList();
   
@@ -46,6 +48,10 @@ const EventSubmission = () => {
     description: "",
     category: "",
     kabupatenKotaId: kabupatenKotaId || "",
+    applicantName: "",
+    applicantPhone: "",
+    applicantEmail: "",
+    applicantOrganization: "",
   });
 
   const isAdminKabKota = role === "admin_kab_kota";
@@ -57,6 +63,16 @@ const EventSubmission = () => {
       setFormData((prev) => ({ ...prev, kabupatenKotaId }));
     }
   }, [kabupatenKotaId, isAdminKabKota]);
+
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      applicantName: prev.applicantName || profile?.full_name || "",
+      applicantEmail: prev.applicantEmail || user?.email || "",
+      applicantOrganization: prev.applicantOrganization || "",
+      applicantPhone: prev.applicantPhone || "",
+    }));
+  }, [profile?.full_name, user?.email]);
 
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
@@ -142,7 +158,15 @@ const EventSubmission = () => {
     formData.location.trim() !== "" &&
     !rangeConflict
   );
-  const isStep3Valid = true; // Optional fields
+  const normalizedApplicantPhone = formData.applicantPhone.replace(/[\s-]/g, "");
+  const isValidApplicantPhone = /^(?:08|628)\d{8,11}$/.test(normalizedApplicantPhone);
+  const isValidApplicantEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.applicantEmail.trim());
+  const isStep3Valid = Boolean(
+    formData.applicantName.trim() &&
+    isValidApplicantPhone &&
+    isValidApplicantEmail &&
+    formData.applicantOrganization.trim()
+  );
 
   const canProceed = () => {
     switch (currentStep) {
@@ -174,7 +198,7 @@ const EventSubmission = () => {
   };
 
   const handleSubmit = async () => {
-    if (!startDate || !endDate || !user) return;
+    if (!startDate || !endDate || !user || !isStep3Valid) return;
 
     try {
       setIsUploading(true);
@@ -212,6 +236,10 @@ const EventSubmission = () => {
         kabupaten_kota_id: formData.kabupatenKotaId || undefined,
         created_by: user.id,
         status: initialEventStatus,
+        applicant_name: formData.applicantName.trim(),
+        applicant_phone: normalizedApplicantPhone,
+        applicant_email: formData.applicantEmail.trim(),
+        applicant_organization: formData.applicantOrganization.trim(),
       });
 
       // Send email notification for event submission
@@ -274,7 +302,7 @@ const EventSubmission = () => {
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
-        if (parsed.formData) setFormData(parsed.formData);
+        if (parsed.formData) setFormData((current) => ({ ...current, ...parsed.formData }));
         if (parsed.startDate) setStartDate(new Date(parsed.startDate));
         if (parsed.endDate) setEndDate(new Date(parsed.endDate));
         if (parsed.currentStep) setCurrentStep(parsed.currentStep);
@@ -600,8 +628,63 @@ const EventSubmission = () => {
           </Card>
         )}
 
-        {/* Step 3: Description & Document */}
+        {/* Step 3: Applicant, Description & Document */}
         {currentStep === 3 && (
+          <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Biodata Pemohon / Penanggung Jawab</CardTitle>
+              <CardDescription>Data ini digunakan pada surat rekomendasi resmi.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="applicantName">Nama Lengkap Pemohon *</Label>
+                <Input
+                  id="applicantName"
+                  autoComplete="name"
+                  value={formData.applicantName}
+                  onChange={(event) => handleInputChange("applicantName", event.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="applicantPhone">Nomor WhatsApp Pemohon *</Label>
+                <Input
+                  id="applicantPhone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="08... atau 628..."
+                  value={formData.applicantPhone}
+                  onChange={(event) => handleInputChange("applicantPhone", event.target.value)}
+                  aria-invalid={Boolean(formData.applicantPhone && !isValidApplicantPhone)}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">Gunakan format 08... atau 628... tanpa kode negara +.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="applicantEmail">Email Pemohon *</Label>
+                <Input
+                  id="applicantEmail"
+                  type="email"
+                  autoComplete="email"
+                  value={formData.applicantEmail}
+                  onChange={(event) => handleInputChange("applicantEmail", event.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="applicantOrganization">Nama Organisasi / Lembaga / Klub *</Label>
+                <Input
+                  id="applicantOrganization"
+                  autoComplete="organization"
+                  value={formData.applicantOrganization}
+                  onChange={(event) => handleInputChange("applicantOrganization", event.target.value)}
+                  required
+                />
+              </div>
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-2">
@@ -637,6 +720,7 @@ const EventSubmission = () => {
               </p>
             </CardContent>
           </Card>
+          </div>
         )}
       </main>
 
@@ -682,6 +766,12 @@ const EventSubmission = () => {
             <div className="flex justify-between">
               <span className="text-sm text-muted-foreground">Lokasi</span>
               <span className="text-sm font-medium">{formData.location}</span>
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="mb-2 text-sm font-semibold">Pemohon / Penanggung Jawab</p>
+              <p className="text-sm">{formData.applicantName}</p>
+              <p className="text-sm text-muted-foreground">{formData.applicantOrganization}</p>
+              <p className="text-sm text-muted-foreground">{formData.applicantPhone} · {formData.applicantEmail}</p>
             </div>
             {formData.category && (
               <div className="flex justify-between">

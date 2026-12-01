@@ -9,7 +9,18 @@ export type OfficialDocumentVerificationStatus =
   | "integrity_failed";
 
 export function canonicalizeDocumentPayload(payload: Record<string, unknown>): string {
-  return JSON.stringify(payload, Object.keys(payload).sort(), 2);
+  const sortRecursively = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sortRecursively);
+    if (!value || typeof value !== "object") return value;
+
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([key, nestedValue]) => [key, sortRecursively(nestedValue)]),
+    );
+  };
+
+  return JSON.stringify(sortRecursively(payload), null, 2);
 }
 
 export async function computeDocumentHash(payload: Record<string, unknown>): Promise<string> {
@@ -45,6 +56,10 @@ export function summarizePublicVerificationStatus(status: string | null): {
 
 export function buildOfficialDocumentNumber(prefix: string, year: number, sequence: number): string {
   return `${prefix}-${year}-${String(sequence).padStart(6, "0")}`;
+}
+
+export function buildEventRecommendationNumber(year: number, sequence: number): string {
+  return `AFP-SULSEL/REK-EVENT/${year}/${String(sequence).padStart(6, "0")}`;
 }
 
 export function generateVerificationToken(): string {

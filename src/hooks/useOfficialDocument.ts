@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { computeDocumentHash } from "@/lib/officialDocument";
@@ -33,6 +32,7 @@ export function useVerifyOfficialDocument(token: string) {
           issued_at: string;
           status: string;
           content_hash: string;
+          snapshot: Record<string, unknown>;
         };
       } | null;
     },
@@ -54,9 +54,9 @@ export function useIssueOfficialDocument() {
         p_document_type: input.documentType,
         p_source_entity_type: input.sourceEntityType,
         p_source_entity_id: input.sourceEntityId,
-        p_snapshot: input.snapshot,
+        p_snapshot: input.snapshot as never,
         p_content_hash: contentHash,
-        p_issued_by: input.issuedBy ?? null,
+        p_issued_by: input.issuedBy ?? undefined,
       });
 
       if (error) throw error;

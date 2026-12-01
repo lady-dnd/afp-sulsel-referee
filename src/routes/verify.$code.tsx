@@ -11,6 +11,7 @@ import {
   Home,
   AlertTriangle,
   FileText,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { formatLicenseLevel } from "@/lib/formatters";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 import ffiLogo from "@/assets/ffi-logo.png";
 
 function PublicVerification() {
@@ -136,6 +138,69 @@ function PublicVerification() {
 
   if (officialResult?.valid && officialResult.document) {
     const document = officialResult.document;
+
+    if (document.document_type === "event_recommendation") {
+      const payload = buildRecommendationPdfPayload(
+        document,
+        code || "",
+        typeof window !== "undefined"
+          ? new URL(`/verify/${encodeURIComponent(code || "")}`, window.location.origin).toString()
+          : `/verify/${encodeURIComponent(code || "")}`,
+      );
+
+      return (
+        <div className="min-h-screen bg-background p-4 sm:p-8">
+          <main className="mx-auto max-w-3xl space-y-5 pt-4 sm:pt-8">
+            <div className="text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10 text-success">
+                <CheckCircle2 className="h-9 w-9" />
+              </div>
+              <span className="inline-flex rounded-full bg-success/10 px-4 py-2 text-sm font-bold text-success">
+                SURAT REKOMENDASI RESMI TERVERIFIKASI
+              </span>
+            </div>
+            <Card className="border-success/20">
+              <CardContent className="space-y-4 p-5 sm:p-7">
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Nomor Dokumen</p>
+                  <p className="font-mono text-sm font-semibold">{document.document_number}</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div><p className="text-xs text-muted-foreground">Nama Turnamen / Event</p><p className="font-medium">{payload.eventName}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Penyelenggara / Pemohon</p><p className="font-medium">{payload.applicantOrganization} ({payload.applicantName})</p></div>
+                  <div><p className="text-xs text-muted-foreground">Tanggal Pelaksanaan</p><p className="font-medium">{payload.eventDates}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Venue</p><p className="font-medium">{payload.eventLocation}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Wilayah AFK Kabupaten/Kota</p><p className="font-medium">{payload.kabupatenKotaName}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Tanggal Pengesahan</p><p className="font-medium">{format(new Date(document.issued_at), "dd MMMM yyyy", { locale: id })}</p></div>
+                </div>
+                <div className="border-t border-border pt-4">
+                  <p className="text-xs text-muted-foreground">Pejabat Pengesah</p>
+                  <p className="font-medium">{payload.approverName}</p>
+                </div>
+                <div className="border-t border-border pt-4">
+                  <p className="text-xs text-muted-foreground">Hash Integritas SHA-256</p>
+                  <p className="break-all font-mono text-xs">{document.content_hash}</p>
+                </div>
+                <Button
+                  className="w-full sm:w-auto"
+                  onClick={() => void downloadEventRecommendationPdf(
+                    payload,
+                    `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`,
+                  ).catch((error: unknown) => {
+                    console.error("Recommendation PDF download failed:", error);
+                  })}
+                >
+                  <Download className="mr-2 h-4 w-4" />
+                  Unduh Salinan Dokumen PDF
+                </Button>
+              </CardContent>
+            </Card>
+            <p className="text-center text-xs text-muted-foreground">Diterbitkan pada {format(new Date(document.issued_at), "dd MMMM yyyy, HH:mm", { locale: id })}</p>
+          </main>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-emerald-50 to-background p-4">
         <Card className="max-w-md w-full">
