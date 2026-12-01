@@ -11,7 +11,7 @@ BEGIN
   IF to_regclass('public.events') IS NULL
     OR to_regclass('public.players') IS NULL
     OR to_regclass('public.player_academic_history') IS NULL
-    OR to_regclass('public.regencies') IS NULL
+    OR to_regclass('public.kabupaten_kota') IS NULL
     OR to_regclass('public.profiles') IS NULL
     OR to_regclass('public.user_roles') IS NULL
     OR to_regtype('public.app_role') IS NULL
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS public.event_teams (
   category_id uuid NOT NULL REFERENCES public.event_categories(id) ON DELETE RESTRICT,
   school_id uuid REFERENCES public.schools(id) ON DELETE SET NULL,
   club_id uuid REFERENCES public.clubs(id) ON DELETE SET NULL,
-  afk_regency_id uuid REFERENCES public.regencies(id) ON DELETE SET NULL,
+  afk_regency_id uuid REFERENCES public.kabupaten_kota(id) ON DELETE SET NULL,
   team_name varchar(150) NOT NULL,
   manager_user_id uuid NOT NULL REFERENCES auth.users(id),
   manager_name varchar(150) NOT NULL,
