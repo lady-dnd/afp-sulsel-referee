@@ -269,18 +269,29 @@
     font-size: 15pt;
   }
   .match-print-details,
-  .match-print-incidents {
+  .match-print-incidents,
+  .match-print-period-scores {
     width: 100%;
     border-collapse: collapse;
   }
   .match-print-details th,
   .match-print-details td,
   .match-print-incidents th,
-  .match-print-incidents td {
+  .match-print-incidents td,
+  .match-print-period-scores th,
+  .match-print-period-scores td {
     border: 1px solid #6b7280;
     padding: 2mm;
     text-align: left;
     vertical-align: top;
+  }
+  .match-print-incidents thead {
+    display: table-header-group;
+  }
+  .match-print-incidents tr,
+  .match-print-period-scores tr,
+  .match-print-signatures > div {
+    break-inside: avoid;
   }
   .match-print-score {
     display: grid;

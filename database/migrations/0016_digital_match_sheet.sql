@@ -199,6 +199,7 @@ END;
 $$;
 
 ALTER TABLE public.match_incidents
+  DROP CONSTRAINT IF EXISTS match_incidents_team_code_check,
   ALTER COLUMN team SET NOT NULL,
   ALTER COLUMN incident_type_code SET NOT NULL,
   ADD CONSTRAINT match_incidents_team_code_check CHECK (team IN ('team_a', 'team_b'));
@@ -229,6 +230,14 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     NEW.status := 'scheduled';
     NEW.status_code := 'scheduled';
+  IF EXISTS (
+    SELECT 1
+    FROM public.match_incidents
+    WHERE (period IN ('half_1', 'half_2') AND minute > 20)
+      OR (period IN ('extra_time_1', 'extra_time_2') AND minute > 10)
+  ) THEN
+    RAISE EXCEPTION 'Preflight failed: existing incident minutes exceed their mapped period; review the period mapping before applying';
+  END IF;
     NEW.score_a := 0;
     NEW.score_b := 0;
     NEW.score_team_a := 0;
@@ -335,8 +344,7 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  IF (OLD.status IN ('completed', 'abandoned') OR OLD.status_code = 'completed')
-    AND NOT public.is_admin_provinsi((SELECT auth.uid())) THEN
+  IF OLD.status IN ('completed', 'abandoned') OR OLD.status_code = 'completed' THEN
     RAISE EXCEPTION 'MATCH_SHEET_FINALIZED';
   END IF;
 
@@ -396,8 +404,7 @@ BEGIN
   IF match_row.id IS NULL THEN
     RAISE EXCEPTION 'MATCH_NOT_FOUND';
   END IF;
-  IF (match_row.status IN ('completed', 'abandoned') OR match_row.status_code = 'completed')
-    AND NOT public.is_admin_provinsi((SELECT auth.uid())) THEN
+  IF match_row.status IN ('completed', 'abandoned') OR match_row.status_code = 'completed' THEN
     RAISE EXCEPTION 'MATCH_SHEET_FINALIZED';
   END IF;
   IF TG_OP = 'INSERT' AND match_row.status <> 'in_progress' AND NOT public.is_admin_provinsi((SELECT auth.uid())) THEN
@@ -414,8 +421,15 @@ BEGIN
   IF NEW.team NOT IN ('team_a', 'team_b') THEN
     RAISE EXCEPTION 'INCIDENT_TEAM_NOT_IN_MATCH';
   END IF;
+  IF NEW.minute < 0
+    OR (NEW.period IN ('half_1', 'half_2') AND NEW.minute > 20)
+    OR (NEW.period IN ('extra_time_1', 'extra_time_2') AND NEW.minute > 10)
+    OR (NEW.period = 'penalty_shootout' AND NEW.minute > 120) THEN
+    RAISE EXCEPTION 'INVALID_MATCH_MINUTE';
+  END IF;
   IF NEW.incident_type IN ('yellow_card', 'red_card')
-    AND NEW.player_number IS NULL AND NULLIF(btrim(NEW.player_name), '') IS NULL THEN
+    AND NULLIF(btrim(NEW.player_number), '') IS NULL
+    AND NULLIF(btrim(NEW.player_name), '') IS NULL THEN
     RAISE EXCEPTION 'PLAYER_ID_REQUIRED_FOR_CARD';
   END IF;
   NEW.team_name := CASE NEW.team
@@ -443,10 +457,11 @@ BEGIN
   NEW.notes := COALESCE(NEW.notes, NEW.description);
   NEW.description := NEW.notes;
 
-  IF TG_OP = 'INSERT' AND NEW.incident_type_code = 'timeout' THEN
+  IF NEW.incident_type_code = 'timeout' THEN
     IF EXISTS (
       SELECT 1 FROM public.match_incidents AS existing
       WHERE existing.match_id = NEW.match_id
+        AND existing.id <> NEW.id
         AND existing.team = NEW.team
         AND existing.period = NEW.period
         AND existing.incident_type_code = 'timeout'

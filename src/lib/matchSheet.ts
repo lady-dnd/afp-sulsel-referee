@@ -111,8 +111,18 @@ export interface MatchIncidentInput {
   minute: number;
   teamName: string;
   playerNumber: string;
+  playerName?: string;
+  team?: "team_a" | "team_b";
+  period?: MatchPeriod;
+  existingIncidents?: MatchIncident[];
   incidentType: string;
   description: string;
+}
+
+export function getMaximumIncidentMinute(period: MatchPeriod): number {
+  if (period === "extra_time_1" || period === "extra_time_2") return 10;
+  if (period === "penalty_shootout") return 120;
+  return 20;
 }
 
 export function getScoreAfterGoal(
@@ -135,8 +145,9 @@ export function getScoreAfterGoal(
 }
 
 export function validateMatchIncident(input: MatchIncidentInput): string | null {
-  if (!Number.isInteger(input.minute) || input.minute < 0 || input.minute > 120) {
-    return "Menit pertandingan harus antara 0 dan 120";
+  const maximumMinute = input.period ? getMaximumIncidentMinute(input.period) : 20;
+  if (!Number.isInteger(input.minute) || input.minute < 0 || input.minute > maximumMinute) {
+    return `Menit pertandingan harus antara 0 dan ${maximumMinute} untuk babak ini`;
   }
   if (!input.teamName.trim() || input.teamName.length > 120) {
     return "Nama tim wajib diisi dan maksimal 120 karakter";
@@ -144,8 +155,28 @@ export function validateMatchIncident(input: MatchIncidentInput): string | null 
   if (input.playerNumber.length > 12) {
     return "Nomor pemain maksimal 12 karakter";
   }
+  if (
+    (input.incidentType === "yellow_card" || input.incidentType === "red_card") &&
+    !input.playerNumber.trim() &&
+    !input.playerName?.trim()
+  ) {
+    return "Masukkan nomor punggung atau nama pemain untuk pencatatan kartu";
+  }
   if (!(MATCH_INCIDENT_TYPES as readonly string[]).includes(input.incidentType)) {
     return "Jenis kejadian tidak valid";
+  }
+  if (
+    input.incidentType === "timeout" &&
+    input.team &&
+    input.period &&
+    input.existingIncidents?.some(
+      (incident) =>
+        incident.team === input.team &&
+        incident.period === input.period &&
+        incident.incident_type === "timeout",
+    )
+  ) {
+    return "Setiap tim hanya mendapat satu timeout per babak";
   }
   if (input.description.length > 500) {
     return "Keterangan maksimal 500 karakter";

@@ -32,6 +32,7 @@ import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
 import {
   calculateMatchScore,
   countAccumulatedFouls,
+  getMaximumIncidentMinute,
   isMatchSheetLocked,
   type MatchIncidentType,
   type MatchPeriod,
@@ -144,7 +145,28 @@ function DigitalMatchSheet() {
     incident_type: incident.incident_type_code,
   }));
   const score = calculateMatchScore(domainIncidents);
+  const firstHalfScore = calculateMatchScore(
+    domainIncidents.filter((incident) => incident.period === "half_1"),
+  );
+  const secondHalfScore = calculateMatchScore(
+    domainIncidents.filter((incident) => incident.period === "half_2"),
+  );
   const fouls = countAccumulatedFouls(domainIncidents, match.current_period);
+  const recentPlayers = Array.from(
+    new Map(
+      match.incidents
+        .slice()
+        .reverse()
+        .filter(
+          (incident) =>
+            incident.team === selectedTeam && (incident.player_number || incident.player_name),
+        )
+        .map((incident) => [
+          `${incident.player_number ?? ""}:${incident.player_name ?? ""}`,
+          { number: incident.player_number ?? "", name: incident.player_name ?? "" },
+        ]),
+    ).values(),
+  ).slice(0, 6);
 
   const startMatch = async () => {
     try {
@@ -193,20 +215,14 @@ function DigitalMatchSheet() {
       description,
       recordedBy: user.id,
     };
-    const validationError = validateMatchIncident(input);
+    const validationError = validateMatchIncident({
+      ...input,
+      existingIncidents: domainIncidents,
+    });
     if (validationError) {
       toast.error(validationError);
       return;
     }
-    if (
-      (activeIncident === "yellow_card" || activeIncident === "red_card") &&
-      !playerNumber.trim() &&
-      !playerName.trim()
-    ) {
-      toast.error("Masukkan nomor punggung atau nama pemain untuk pencatatan kartu");
-      return;
-    }
-
     try {
       await addIncident.mutateAsync({ eventId, matchId, ...input, incidentType: activeIncident });
       setActiveIncident(null);
@@ -250,23 +266,21 @@ function DigitalMatchSheet() {
           </Button>
         </div>
 
-        <Card className="overflow-hidden border-0 bg-zinc-950 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-primary text-primary-foreground shadow-lg">
           <CardContent className="p-0">
             <div className="grid grid-cols-3 items-center gap-2 px-4 py-8 sm:px-8 sm:py-10">
               <div className="text-center">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-emerald-300">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary-foreground/75">
                   Tim A
                 </p>
                 <p className="text-lg font-semibold leading-tight sm:text-2xl">
                   {match.team_a_name}
                 </p>
-                <span
-                  className={`mt-3 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold ${fouls.warningA ? "bg-red-600 text-white" : "bg-zinc-800 text-zinc-200"}`}
-                >
+                <span className={`mt-3 inline-flex min-h-8 items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold ${fouls.warningA ? "bg-destructive text-destructive-foreground" : "bg-primary-foreground/15 text-primary-foreground"}`}>
                   Foul {fouls.foulsA} / babak
                 </span>
                 {fouls.foulsA >= 6 && (
-                  <p className="mt-1 text-xs text-red-300">Tendangan bebas kedua (10 m)</p>
+                  <p className="mt-1 text-xs text-destructive-foreground">Tendangan bebas kedua (10 m)</p>
                 )}
               </div>
               <div className="text-center">
@@ -275,33 +289,31 @@ function DigitalMatchSheet() {
                   aria-label={`${score.scoreA} banding ${score.scoreB}`}
                 >
                   <span>{score.scoreA}</span>
-                  <span className="text-zinc-600">:</span>
+                  <span className="text-primary-foreground/50">:</span>
                   <span>{score.scoreB}</span>
                 </div>
-                <div className="mt-4 inline-flex items-center gap-2 rounded-sm bg-zinc-800 px-3 py-1.5 font-mono text-sm text-zinc-200">
+                <div className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-sm bg-primary-foreground/15 px-3 py-1.5 font-mono text-sm text-primary-foreground">
                   <Clock3 className="h-4 w-4" />
                   {formattedTime}
                 </div>
               </div>
               <div className="text-center">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-rose-300">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary-foreground/75">
                   Tim B
                 </p>
                 <p className="text-lg font-semibold leading-tight sm:text-2xl">
                   {match.team_b_name}
                 </p>
-                <span
-                  className={`mt-3 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold ${fouls.warningB ? "bg-red-600 text-white" : "bg-zinc-800 text-zinc-200"}`}
-                >
+                <span className={`mt-3 inline-flex min-h-8 items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold ${fouls.warningB ? "bg-destructive text-destructive-foreground" : "bg-primary-foreground/15 text-primary-foreground"}`}>
                   Foul {fouls.foulsB} / babak
                 </span>
                 {fouls.foulsB >= 6 && (
-                  <p className="mt-1 text-xs text-red-300">Tendangan bebas kedua (10 m)</p>
+                  <p className="mt-1 text-xs text-destructive-foreground">Tendangan bebas kedua (10 m)</p>
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 px-4 py-3 sm:px-8">
-              <span className="text-sm capitalize text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-primary-foreground/20 px-4 py-3 sm:px-8">
+              <span className="text-sm capitalize text-primary-foreground/80">
                 {periodLabels[match.current_period]} ·{" "}
                 {match.status === "scheduled"
                   ? "Dijadwalkan"
@@ -314,7 +326,7 @@ function DigitalMatchSheet() {
               {canOperate && !isLocked && (
                 <select
                   aria-label="Babak pertandingan"
-                  className="h-9 rounded-sm border border-zinc-700 bg-zinc-900 px-2 text-sm text-white"
+                  className="h-11 rounded-sm border border-primary-foreground/30 bg-primary px-2 text-sm text-primary-foreground"
                   value={match.current_period}
                   disabled={updatePeriod.isPending}
                   onChange={(changeEvent) => {
@@ -370,6 +382,7 @@ function DigitalMatchSheet() {
                   <Button
                     type="button"
                     size="sm"
+                    className="min-h-11"
                     variant={selectedTeam === "team_a" ? "default" : "outline"}
                     onClick={() => setSelectedTeam("team_a")}
                   >
@@ -378,6 +391,7 @@ function DigitalMatchSheet() {
                   <Button
                     type="button"
                     size="sm"
+                    className="min-h-11"
                     variant={selectedTeam === "team_b" ? "default" : "outline"}
                     onClick={() => setSelectedTeam("team_b")}
                   >
@@ -394,13 +408,13 @@ function DigitalMatchSheet() {
                     className="h-auto min-h-12 justify-start px-3"
                     onClick={() => {
                       setActiveIncident((current) => (current === type ? null : type));
-                      if (match.started_at)
-                        setMinute(
-                          String(
-                            Math.floor((Date.now() - new Date(match.started_at).getTime()) / 60000),
-                          ),
-                        );
                     }}
+                    disabled={type === "timeout" && match.incidents.some(
+                      (incident) =>
+                        incident.team === selectedTeam &&
+                        incident.period === match.current_period &&
+                        incident.incident_type_code === "timeout",
+                    )}
                   >
                     <Icon className="mr-2 h-4 w-4 shrink-0" />
                     {label}
@@ -422,13 +436,57 @@ function DigitalMatchSheet() {
                       </DialogTitle>
                     </DialogHeader>
                     <form onSubmit={submitIncident} className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label>Pilih tim</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            type="button"
+                            variant={selectedTeam === "team_a" ? "default" : "outline"}
+                            className="min-h-11"
+                            onClick={() => setSelectedTeam("team_a")}
+                          >
+                            {match.team_a_name}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={selectedTeam === "team_b" ? "default" : "outline"}
+                            className="min-h-11"
+                            onClick={() => setSelectedTeam("team_b")}
+                          >
+                            {match.team_b_name}
+                          </Button>
+                        </div>
+                      </div>
+                      {recentPlayers.length > 0 && (
+                        <div className="space-y-2 sm:col-span-2">
+                          <Label>Pemain terbaru untuk {selectedTeam === "team_a" ? match.team_a_name : match.team_b_name}</Label>
+                          <div className="flex flex-wrap gap-2">
+                            {recentPlayers.map((player) => (
+                              <Button
+                                key={`${player.number}:${player.name}`}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="min-h-10"
+                                onClick={() => {
+                                  setPlayerNumber(player.number);
+                                  setPlayerName(player.name);
+                                }}
+                              >
+                                {player.number ? `#${player.number}` : "Pemain"}
+                                {player.name ? ` ${player.name}` : ""}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div className="space-y-1.5">
                         <Label htmlFor="incident-minute">Menit</Label>
                         <Input
                           id="incident-minute"
                           type="number"
                           min="0"
-                          max="120"
+                          max={getMaximumIncidentMinute(match.current_period)}
                           step="1"
                           value={minute}
                           onChange={(inputEvent) => setMinute(inputEvent.target.value)}
@@ -634,6 +692,31 @@ function DigitalMatchSheet() {
             <b>{score.scoreB}</b>
           </div>
         </div>
+        <h2>Skor per Babak</h2>
+        <table className="match-print-period-scores">
+          <thead>
+            <tr>
+              <th>Tim</th>
+              <th>Babak 1</th>
+              <th>Babak 2</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>{match.team_a_name}</th>
+              <td>{firstHalfScore.scoreA}</td>
+              <td>{secondHalfScore.scoreA}</td>
+              <td>{score.scoreA}</td>
+            </tr>
+            <tr>
+              <th>{match.team_b_name}</th>
+              <td>{firstHalfScore.scoreB}</td>
+              <td>{secondHalfScore.scoreB}</td>
+              <td>{score.scoreB}</td>
+            </tr>
+          </tbody>
+        </table>
         <h2>Catatan Kejadian</h2>
         <table className="match-print-incidents">
           <thead>

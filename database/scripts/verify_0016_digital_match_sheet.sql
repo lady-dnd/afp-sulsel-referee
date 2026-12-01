@@ -16,9 +16,17 @@ WHERE table_schema = 'public'
     'scheduled_kickoff', 'score_a', 'score_b', 'fouls_a_half_1', 'fouls_b_half_1',
     'fouls_a_half_2', 'fouls_b_half_2', 'status_code', 'current_period',
     'finalized_at', 'finalized_by', 'match_commissioner_id', 'stage_round',
+    'referee_1_id', 'referee_2_id', 'referee_3_id', 'timekeeper_id',
     'team', 'player_name', 'period', 'incident_type_code', 'recorded_by', 'notes'
   )
 ORDER BY table_name, ordinal_position;
+
+SELECT
+  prosecdef AS is_security_definer,
+  proconfig AS function_settings,
+  proacl AS function_acl
+FROM pg_proc
+WHERE oid = to_regprocedure('public.finalize_digital_match_sheet(uuid,uuid,text)');
 
 SELECT typname AS enum_name, enumlabel AS enum_value
 FROM pg_type
