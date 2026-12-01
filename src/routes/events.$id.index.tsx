@@ -336,6 +336,11 @@ function EventDetail() {
                         <Link to={`/events/${event.id}/screening`}>Review Screening</Link>
                       </Button>
                     )}
+                    {canAssignReferees && (
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to={`/events/${event.id}/tournament-draw`}>Studio Undian &amp; Jadwal</Link>
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>

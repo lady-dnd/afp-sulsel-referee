@@ -63,6 +63,7 @@ import { Route as EventsIdAssignRefereesRouteImport } from './routes/events.$id.
 import { Route as EventsIdEditRouteImport } from './routes/events.$id.edit'
 import { Route as EventsIdRegisterTeamRouteImport } from './routes/events.$id.register-team'
 import { Route as EventsIdScreeningRouteImport } from './routes/events.$id.screening'
+import { Route as EventsIdTournamentDrawRouteImport } from './routes/events.$id.tournament-draw'
 import { Route as PlayersVerifyBarcodeRouteImport } from './routes/players/verify/$barcode'
 import { Route as RefereeDiscussionsIndexRouteImport } from './routes/referee.discussions.index'
 import { Route as RefereeDiscussionsIdRouteImport } from './routes/referee.discussions.$id'
@@ -351,6 +352,11 @@ const EventsIdScreeningRoute = EventsIdScreeningRouteImport.update({
   path: '/events/$id/screening',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsIdTournamentDrawRoute = EventsIdTournamentDrawRouteImport.update({
+  id: '/events/$id/tournament-draw',
+  path: '/events/$id/tournament-draw',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlayersVerifyBarcodeRoute = PlayersVerifyBarcodeRouteImport.update({
   id: '/players/verify/$barcode',
   path: '/players/verify/$barcode',
@@ -472,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/events/$id/edit': typeof EventsIdEditRoute
   '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
   '/events/$id/screening': typeof EventsIdScreeningRoute
+  '/events/$id/tournament-draw': typeof EventsIdTournamentDrawRoute
   '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
@@ -541,6 +548,7 @@ export interface FileRoutesByTo {
   '/events/$id/edit': typeof EventsIdEditRoute
   '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
   '/events/$id/screening': typeof EventsIdScreeningRoute
+  '/events/$id/tournament-draw': typeof EventsIdTournamentDrawRoute
   '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
@@ -611,6 +619,7 @@ export interface FileRoutesById {
   '/events/$id/edit': typeof EventsIdEditRoute
   '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
   '/events/$id/screening': typeof EventsIdScreeningRoute
+  '/events/$id/tournament-draw': typeof EventsIdTournamentDrawRoute
   '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
@@ -682,6 +691,7 @@ export interface FileRouteTypes {
     | '/events/$id/edit'
     | '/events/$id/register-team'
     | '/events/$id/screening'
+    | '/events/$id/tournament-draw'
     | '/players/verify/$barcode'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
@@ -751,6 +761,7 @@ export interface FileRouteTypes {
     | '/events/$id/edit'
     | '/events/$id/register-team'
     | '/events/$id/screening'
+    | '/events/$id/tournament-draw'
     | '/players/verify/$barcode'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
@@ -820,6 +831,7 @@ export interface FileRouteTypes {
     | '/events/$id/edit'
     | '/events/$id/register-team'
     | '/events/$id/screening'
+    | '/events/$id/tournament-draw'
     | '/players/verify/$barcode'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
@@ -890,6 +902,7 @@ export interface RootRouteChildren {
   EventsIdEditRoute: typeof EventsIdEditRoute
   EventsIdRegisterTeamRoute: typeof EventsIdRegisterTeamRoute
   EventsIdScreeningRoute: typeof EventsIdScreeningRoute
+  EventsIdTournamentDrawRoute: typeof EventsIdTournamentDrawRoute
   PlayersVerifyBarcodeRoute: typeof PlayersVerifyBarcodeRoute
   RefereeDiscussionsIdRoute: typeof RefereeDiscussionsIdRoute
   RefereeDiscussionsNewRoute: typeof RefereeDiscussionsNewRoute
@@ -1286,6 +1299,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsIdScreeningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$id/tournament-draw': {
+      id: '/events/$id/tournament-draw'
+      path: '/events/$id/tournament-draw'
+      fullPath: '/events/$id/tournament-draw'
+      preLoaderRoute: typeof EventsIdTournamentDrawRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/players/verify/$barcode': {
       id: '/players/verify/$barcode'
       path: '/players/verify/$barcode'
@@ -1434,6 +1454,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsIdEditRoute: EventsIdEditRoute,
   EventsIdRegisterTeamRoute: EventsIdRegisterTeamRoute,
   EventsIdScreeningRoute: EventsIdScreeningRoute,
+  EventsIdTournamentDrawRoute: EventsIdTournamentDrawRoute,
   PlayersVerifyBarcodeRoute: PlayersVerifyBarcodeRoute,
   RefereeDiscussionsIdRoute: RefereeDiscussionsIdRoute,
   RefereeDiscussionsNewRoute: RefereeDiscussionsNewRoute,
