@@ -58,9 +58,12 @@ import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$na
 import { Route as ApiPublicKirisanWebhookRouteImport } from './routes/api/public/kirisan-webhook'
 import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
 import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/public/meta-whatsapp-webhook'
+import { Route as CertificatesVerifyCodeRouteImport } from './routes/certificates.verify.$code'
 import { Route as EventsIdIndexRouteImport } from './routes/events.$id.index'
 import { Route as EventsIdAssignRefereesRouteImport } from './routes/events.$id.assign-referees'
+import { Route as EventsIdCertificatesRouteImport } from './routes/events.$id.certificates'
 import { Route as EventsIdEditRouteImport } from './routes/events.$id.edit'
+import { Route as EventsIdMatchCenterRouteImport } from './routes/events.$id.match-center'
 import { Route as EventsIdRegisterTeamRouteImport } from './routes/events.$id.register-team'
 import { Route as EventsIdScreeningRouteImport } from './routes/events.$id.screening'
 import { Route as EventsIdStandingsRouteImport } from './routes/events.$id.standings'
@@ -328,6 +331,11 @@ const ApiPublicMetaWhatsappWebhookRoute =
     path: '/api/public/meta-whatsapp-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CertificatesVerifyCodeRoute = CertificatesVerifyCodeRouteImport.update({
+  id: '/certificates/verify/$code',
+  path: '/certificates/verify/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsIdIndexRoute = EventsIdIndexRouteImport.update({
   id: '/events/$id/',
   path: '/events/$id/',
@@ -338,9 +346,19 @@ const EventsIdAssignRefereesRoute = EventsIdAssignRefereesRouteImport.update({
   path: '/events/$id/assign-referees',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsIdCertificatesRoute = EventsIdCertificatesRouteImport.update({
+  id: '/events/$id/certificates',
+  path: '/events/$id/certificates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsIdEditRoute = EventsIdEditRouteImport.update({
   id: '/events/$id/edit',
   path: '/events/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsIdMatchCenterRoute = EventsIdMatchCenterRouteImport.update({
+  id: '/events/$id/match-center',
+  path: '/events/$id/match-center',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsIdRegisterTeamRoute = EventsIdRegisterTeamRouteImport.update({
@@ -480,8 +498,11 @@ export interface FileRoutesByFullPath {
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
+  '/certificates/verify/$code': typeof CertificatesVerifyCodeRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
+  '/events/$id/certificates': typeof EventsIdCertificatesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
+  '/events/$id/match-center': typeof EventsIdMatchCenterRoute
   '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
   '/events/$id/screening': typeof EventsIdScreeningRoute
   '/events/$id/standings': typeof EventsIdStandingsRoute
@@ -551,8 +572,11 @@ export interface FileRoutesByTo {
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
+  '/certificates/verify/$code': typeof CertificatesVerifyCodeRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
+  '/events/$id/certificates': typeof EventsIdCertificatesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
+  '/events/$id/match-center': typeof EventsIdMatchCenterRoute
   '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
   '/events/$id/screening': typeof EventsIdScreeningRoute
   '/events/$id/standings': typeof EventsIdStandingsRoute
@@ -623,8 +647,11 @@ export interface FileRoutesById {
   '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
+  '/certificates/verify/$code': typeof CertificatesVerifyCodeRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
+  '/events/$id/certificates': typeof EventsIdCertificatesRoute
   '/events/$id/edit': typeof EventsIdEditRoute
+  '/events/$id/match-center': typeof EventsIdMatchCenterRoute
   '/events/$id/register-team': typeof EventsIdRegisterTeamRoute
   '/events/$id/screening': typeof EventsIdScreeningRoute
   '/events/$id/standings': typeof EventsIdStandingsRoute
@@ -696,8 +723,11 @@ export interface FileRouteTypes {
     | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
+    | '/certificates/verify/$code'
     | '/events/$id/assign-referees'
+    | '/events/$id/certificates'
     | '/events/$id/edit'
+    | '/events/$id/match-center'
     | '/events/$id/register-team'
     | '/events/$id/screening'
     | '/events/$id/standings'
@@ -767,8 +797,11 @@ export interface FileRouteTypes {
     | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
+    | '/certificates/verify/$code'
     | '/events/$id/assign-referees'
+    | '/events/$id/certificates'
     | '/events/$id/edit'
+    | '/events/$id/match-center'
     | '/events/$id/register-team'
     | '/events/$id/screening'
     | '/events/$id/standings'
@@ -838,8 +871,11 @@ export interface FileRouteTypes {
     | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
+    | '/certificates/verify/$code'
     | '/events/$id/assign-referees'
+    | '/events/$id/certificates'
     | '/events/$id/edit'
+    | '/events/$id/match-center'
     | '/events/$id/register-team'
     | '/events/$id/screening'
     | '/events/$id/standings'
@@ -910,8 +946,11 @@ export interface RootRouteChildren {
   ApiPublicKirisanWebhookRoute: typeof ApiPublicKirisanWebhookRoute
   ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
+  CertificatesVerifyCodeRoute: typeof CertificatesVerifyCodeRoute
   EventsIdAssignRefereesRoute: typeof EventsIdAssignRefereesRoute
+  EventsIdCertificatesRoute: typeof EventsIdCertificatesRoute
   EventsIdEditRoute: typeof EventsIdEditRoute
+  EventsIdMatchCenterRoute: typeof EventsIdMatchCenterRoute
   EventsIdRegisterTeamRoute: typeof EventsIdRegisterTeamRoute
   EventsIdScreeningRoute: typeof EventsIdScreeningRoute
   EventsIdStandingsRoute: typeof EventsIdStandingsRoute
@@ -1277,6 +1316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/certificates/verify/$code': {
+      id: '/certificates/verify/$code'
+      path: '/certificates/verify/$code'
+      fullPath: '/certificates/verify/$code'
+      preLoaderRoute: typeof CertificatesVerifyCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/$id/': {
       id: '/events/$id/'
       path: '/events/$id'
@@ -1291,11 +1337,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsIdAssignRefereesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$id/certificates': {
+      id: '/events/$id/certificates'
+      path: '/events/$id/certificates'
+      fullPath: '/events/$id/certificates'
+      preLoaderRoute: typeof EventsIdCertificatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/$id/edit': {
       id: '/events/$id/edit'
       path: '/events/$id/edit'
       fullPath: '/events/$id/edit'
       preLoaderRoute: typeof EventsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$id/match-center': {
+      id: '/events/$id/match-center'
+      path: '/events/$id/match-center'
+      fullPath: '/events/$id/match-center'
+      preLoaderRoute: typeof EventsIdMatchCenterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/$id/register-team': {
@@ -1470,8 +1530,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicKirisanWebhookRoute: ApiPublicKirisanWebhookRoute,
   ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,
   ApiPublicMetaWhatsappWebhookRoute: ApiPublicMetaWhatsappWebhookRoute,
+  CertificatesVerifyCodeRoute: CertificatesVerifyCodeRoute,
   EventsIdAssignRefereesRoute: EventsIdAssignRefereesRoute,
+  EventsIdCertificatesRoute: EventsIdCertificatesRoute,
   EventsIdEditRoute: EventsIdEditRoute,
+  EventsIdMatchCenterRoute: EventsIdMatchCenterRoute,
   EventsIdRegisterTeamRoute: EventsIdRegisterTeamRoute,
   EventsIdScreeningRoute: EventsIdScreeningRoute,
   EventsIdStandingsRoute: EventsIdStandingsRoute,

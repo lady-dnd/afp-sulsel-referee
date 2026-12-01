@@ -290,12 +290,18 @@ function EventDetail() {
             </Card>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <Button size="sm" variant="secondary" asChild>
               <Link to={`/events/${event.id}/standings`}>
                 <Trophy className="mr-2 h-4 w-4" />
                 Lihat Klasemen &amp; Top Scorer
               </Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link to={`/events/${event.id}/match-center`}>Match Center</Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link to={`/events/${event.id}/certificates`}>Pusat E-Sertifikat</Link>
             </Button>
           </div>
 
