@@ -1,7 +1,7 @@
 import { invokeServerTask } from "@/lib/server-tasks";
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
 interface AutoCompletedEvent {
@@ -31,8 +31,14 @@ const SESSION_KEY = "lastAutoCompleteCheck";
  */
 export function useAutoCompleteEvents() {
   const hasRun = useRef(false);
+  const { isAuthenticated, isLoading, roles } = useAuth();
+  const canAutoComplete =
+    isAuthenticated &&
+    (roles.includes("admin_provinsi") || roles.includes("admin_kab_kota"));
 
   useEffect(() => {
+    if (isLoading || !canAutoComplete) return;
+
     // Prevent double-run in strict mode
     if (hasRun.current) return;
 
@@ -68,7 +74,7 @@ export function useAutoCompleteEvents() {
       .catch((err) => {
         console.warn("[useAutoCompleteEvents] Failed:", err);
       });
-  }, []);
+  }, [canAutoComplete, isLoading]);
 }
 
 /**

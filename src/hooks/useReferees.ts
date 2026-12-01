@@ -2,6 +2,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+const REFEREE_PROFILE_COLUMNS =
+  "id, full_name, birth_date, occupation, kabupaten_kota_id, afk_origin, license_level, license_expiry, profile_photo_url, license_photo_url, ktp_photo_url, is_active, is_profile_complete, registration_status, requested_role, rejected_reason, approved_at, approved_by, deleted_at, created_at, updated_at, email";
+
 export interface Referee {
   id: string;
   full_name: string;
@@ -134,7 +137,7 @@ export function useReferee(id: string) {
       const { data, error } = await supabase
         .from("profiles")
         .select(`
-          *,
+          ${REFEREE_PROFILE_COLUMNS},
           kabupaten_kota:kabupaten_kota_id (id, name)
         `)
         .eq("id", id)
@@ -219,7 +222,7 @@ export function useUpdateReferee() {
         .from("profiles")
         .update(updates)
         .eq("id", id)
-        .select()
+        .select(REFEREE_PROFILE_COLUMNS)
         .single();
 
       if (error) throw error;
@@ -246,7 +249,7 @@ export function useToggleRefereeStatus() {
         .from("profiles")
         .update({ is_active: isActive })
         .eq("id", id)
-        .select()
+        .select(REFEREE_PROFILE_COLUMNS)
         .single();
 
       if (error) throw error;

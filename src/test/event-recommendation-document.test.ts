@@ -6,6 +6,7 @@ import {
 import {
   buildRecommendationPdfPayload,
   buildRecommendationPdfTextLines,
+  normalizeSvgMarkup,
 } from "@/lib/pdf/eventRecommendationPdf";
 import {
   buildEventRecommendationApprovalWhatsApp,
@@ -102,5 +103,13 @@ describe("event recommendation documents and notifications", () => {
     });
     expect(EVENT_RECOMMENDATION_APPROVAL_MESSAGE).toContain("RESMI DISETUJUI");
     expect(EVENT_RECOMMENDATION_APPROVAL_MESSAGE).toContain("{{4}}");
+  });
+
+  it("adds the standard SVG XML namespace when missing so browser QR rendering succeeds", () => {
+    const rawSvg = '<svg height="256" width="256" viewBox="0 0 41 41"><path d="M0 0h1v1H0z"/></svg>';
+    const normalized = normalizeSvgMarkup(rawSvg);
+
+    expect(normalized).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(normalizeSvgMarkup(normalized)).toBe(normalized);
   });
 });
