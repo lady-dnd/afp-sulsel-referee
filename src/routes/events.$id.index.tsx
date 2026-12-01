@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
-import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2, Download, Copy, ExternalLink } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2, Download, Copy, ExternalLink, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useParams, useNavigate } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -289,6 +289,15 @@ function EventDetail() {
               </CardContent>
             </Card>
           )}
+
+          <div className="flex justify-end">
+            <Button size="sm" variant="secondary" asChild>
+              <Link to={`/events/${event.id}/standings`}>
+                <Trophy className="mr-2 h-4 w-4" />
+                Lihat Klasemen &amp; Top Scorer
+              </Link>
+            </Button>
+          </div>
 
           {/* Action Buttons */}
           {(canApprove || canComplete) && (

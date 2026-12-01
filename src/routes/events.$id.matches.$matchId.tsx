@@ -651,6 +651,28 @@ function DigitalMatchSheet() {
                           </div>
                         ) : null;
                       })()}
+                      {recentPlayers.length > 0 && (
+                        <div className="space-y-2 sm:col-span-2">
+                          <Label>Pemain terbaru untuk {selectedTeam === "team_a" ? match.team_a_name : match.team_b_name}</Label>
+                          <div className="flex flex-wrap gap-2">
+                            {recentPlayers.map((player) => (
+                              <Button
+                                key={`${player.number}:${player.name}`}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="min-h-10"
+                                onClick={() => {
+                                  setPlayerNumber(player.number);
+                                  setPlayerName(player.name);
+                                }}
+                              >
+                                #{player.number} {player.name}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div className="space-y-1.5">
                         <Label htmlFor="incident-minute">Menit</Label>
                         <Input

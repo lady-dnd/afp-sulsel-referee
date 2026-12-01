@@ -108,6 +108,14 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" asChild>
+          <Link to={`/events/${eventId}/standings`}>
+            <Trophy className="mr-2 h-4 w-4" />
+            Klasemen &amp; Top Scorer
+          </Link>
+        </Button>
+      </div>
       {canManage && (
         <div className="flex justify-end">
           <Button onClick={() => setShowCreateDialog(true)}>
