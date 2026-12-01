@@ -3,6 +3,7 @@ import {
   FIXTURE_EMAILS,
   NON_PRODUCTION_PROJECT_REF,
   NON_PRODUCTION_URL,
+  PRODUCTION_PROJECT_REF,
   isFixtureEmail,
   isOwnedFixtureName,
   validateFixtureProvisioningEnvironment,
@@ -22,11 +23,11 @@ describe("Phase 8.8A.1 fixture provisioning guard", () => {
   });
 
   it("FA-002 rejects the Production URL", () => {
-    expect(validateFixtureProvisioningEnvironment({ ...validInput, supabaseUrl: "https://xfscfjwapwnkiinkgbjg.supabase.co" }).ok).toBe(false);
+    expect(validateFixtureProvisioningEnvironment({ ...validInput, supabaseUrl: `https://${PRODUCTION_PROJECT_REF}.supabase.co` }).ok).toBe(false);
   });
 
   it("FA-003 rejects the Production project reference", () => {
-    expect(validateFixtureProvisioningEnvironment({ ...validInput, projectRef: "xfscfjwapwnkiinkgbjg" }).ok).toBe(false);
+    expect(validateFixtureProvisioningEnvironment({ ...validInput, projectRef: PRODUCTION_PROJECT_REF }).ok).toBe(false);
   });
 
   it("FA-004 and FA-005 reject an invalid or missing environment", () => {
@@ -41,7 +42,7 @@ describe("Phase 8.8A.1 fixture provisioning guard", () => {
 
   it("FA-008 keeps the guard independent of client creation", () => {
     const createClient = vi.fn();
-    const result = validateFixtureProvisioningEnvironment({ ...validInput, supabaseUrl: "https://xfscfjwapwnkiinkgbjg.supabase.co" });
+    const result = validateFixtureProvisioningEnvironment({ ...validInput, supabaseUrl: `https://${PRODUCTION_PROJECT_REF}.supabase.co` });
     if (!result.ok) expect(createClient).not.toHaveBeenCalled();
   });
 

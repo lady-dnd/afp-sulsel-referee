@@ -1,5 +1,5 @@
 export const NON_PRODUCTION_PROJECT_REF = "shorsqyycpptxcutrqrb";
-export const PRODUCTION_PROJECT_REF = "xfscfjwapwnkiinkgbjg";
+export const PRODUCTION_PROJECT_REF = "iirlgvzfxlhzswrjywxq";
 export const NON_PRODUCTION_URL = `https://${NON_PRODUCTION_PROJECT_REF}.supabase.co`;
 
 export const FIXTURE_EMAILS = {
