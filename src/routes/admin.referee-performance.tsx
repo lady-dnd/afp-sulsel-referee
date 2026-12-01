@@ -119,7 +119,7 @@ function RefereePerformanceLeaderboard() {
           <CardContent className="p-0">
             {leaderboard.isError ? (
               <p className="p-8 text-center text-sm text-destructive" role="alert">
-                Peringkat gagal dimuat. Pastikan hak akses Admin Provinsi aktif.
+                Peringkat gagal dimuat. Pastikan role evaluator atau Admin Provinsi aktif.
               </p>
             ) : leaderboard.isLoading ? (
               <p className="p-8 text-center text-sm text-muted-foreground">Memuat peringkat...</p>
@@ -175,7 +175,7 @@ function RefereePerformanceLeaderboard() {
 export const Route = createFileRoute("/admin/referee-performance")({
   ssr: false,
   component: () => (
-    <ProtectedRoute requireRole="admin_provinsi" requireProfileComplete>
+    <ProtectedRoute requireRole={["evaluator", "admin_provinsi"]} requireProfileComplete>
       <RefereePerformanceLeaderboard />
     </ProtectedRoute>
   ),

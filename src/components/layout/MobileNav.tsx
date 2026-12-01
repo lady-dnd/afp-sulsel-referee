@@ -47,6 +47,7 @@ export const MobileNav = () => {
   const totalPendingCount = (pendingUserCount || 0) + (pendingEventCount || 0) + (isAdmin() ? pendingHonorCount || 0 : 0);
   const isPanitia = role === "panitia" && !isAdmin();
   const isWasit = role === "wasit";
+  const isEvaluator = role === "evaluator";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
 
   const panitiaMainNavItems = [
@@ -67,8 +68,16 @@ export const MobileNav = () => {
     { icon: MessageSquare, label: "Diskusi", path: "/referee/discussions" },
     { icon: User, label: "Profil", path: "/referee/profile" },
   ];
+  const evaluatorMainNavItems = [
+    { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
+    { icon: PlusCircle, label: "Input", path: "/referee-assessments/new" },
+    { icon: TrendingUp, label: "Peringkat", path: "/admin/referee-performance" },
+    { icon: CalendarDays, label: "Event & Laga", path: "/events" },
+  ];
   const mainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isWasit
     ? wasitMainNavItems
+    : isEvaluator
+      ? evaluatorMainNavItems
     : isPanitia
       ? panitiaMainNavItems
       : adminMainNavItems;
@@ -79,6 +88,8 @@ export const MobileNav = () => {
         { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
         { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
       ]
+    : isEvaluator
+      ? []
     : [
     ...(isAdminProvinsi()
       ? [

@@ -28,6 +28,17 @@ export const ASSESSMENT_ASPECTS = [
 export type AssessmentAspectKey = (typeof ASSESSMENT_ASPECTS)[number]["key"];
 export type AssessmentScores = Record<AssessmentAspectKey, number>;
 
+export function canEditRefereeAssessment(
+  status: "draft" | "published",
+  isAdminProvinsi: boolean,
+): boolean {
+  return status !== "published" || isAdminProvinsi;
+}
+
+export function buildRefereeAssessmentNotificationMessage(finalScore: number): string {
+  return `Penilai telah menerbitkan evaluasi teknis performa Anda. Skor akhir: ${finalScore.toFixed(2)}/100.`;
+}
+
 export function calculateAssessmentFinalScore(scores: AssessmentScores): number {
   const invalidAspect = ASSESSMENT_ASPECTS.find(({ key }) => {
     const score = scores[key];

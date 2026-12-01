@@ -19,7 +19,7 @@ export async function handler(req: Request): Promise<Response> {
   const adminClient = createClient(supabaseUrl, serviceKey);
   const caller = await resolveCaller(req, adminClient);
   if (!caller) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasAnyRole(caller, ["admin_provinsi"])) {
+  if (!hasAnyRole(caller, ["admin_provinsi", "evaluator"])) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 

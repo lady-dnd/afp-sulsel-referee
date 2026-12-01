@@ -163,7 +163,7 @@ export const useUpdateNotificationPreferences = () => {
 // Check if a notification type is enabled for a user
 export const checkNotificationEnabled = async (
   userId: string,
-  type: NotificationType
+  type: NotificationType | "assessment"
 ): Promise<boolean> => {
   const { data, error } = await supabase
     .from("notification_preferences")
@@ -180,6 +180,7 @@ export const checkNotificationEnabled = async (
     return true; // Default to enabled if no preferences set
   }
 
-  const key = `${type}_enabled` as keyof NotificationPreferences;
+  const preferenceType = type === "assessment" ? "evaluation" : type;
+  const key = `${preferenceType}_enabled` as keyof NotificationPreferences;
   return data[key] !== false;
 };

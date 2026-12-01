@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   Clock3,
   Flag,
   Loader2,
@@ -132,6 +133,11 @@ function DigitalMatchSheet() {
     event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event),
   );
   const canFinalize = isLeadReferee || isEventAdmin;
+  const canAssessMatch =
+    match.status === "completed" &&
+    roles.some((assignedRole) =>
+      ["evaluator", "admin_provinsi", "admin_kab_kota"].includes(assignedRole),
+    );
   const isLocked = isMatchSheetLocked(match);
   const isInProgress = match.status === "in_progress";
   const timerEnd = isInProgress ? now : match.ended_at ? new Date(match.ended_at).getTime() : now;
@@ -264,6 +270,14 @@ function DigitalMatchSheet() {
             <Printer className="mr-2 h-4 w-4" />
             Cetak Lembar Pertandingan
           </Button>
+          {canAssessMatch && (
+            <Button asChild>
+              <Link to={`/referee-assessments/new?matchId=${encodeURIComponent(match.id)}`}>
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                Evaluasi Kinerja Wasit
+              </Link>
+            </Button>
+          )}
         </div>
 
         <Card className="overflow-hidden border-0 bg-primary text-primary-foreground shadow-lg">

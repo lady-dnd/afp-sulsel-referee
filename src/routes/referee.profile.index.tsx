@@ -99,6 +99,7 @@ interface ProfileData {
 
 function RefereeProfile() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const { user, signOut, role } = useAuth();
   const {
     data: profile,
@@ -778,7 +779,10 @@ function RefereeProfile() {
         <div className="mx-auto mt-6 max-w-5xl space-y-4 px-4 sm:px-6">
           <RefereeLogbook refereeId={user.id} refereeName={profileData.fullName} />
           <section aria-label="Kartu rapor kinerja">
-            <RefereePerformanceCard refereeId={user.id} />
+            <RefereePerformanceCard
+              refereeId={user.id}
+              defaultTab={search.tab === "performance" ? "matches" : "radar"}
+            />
           </section>
         </div>
       )}
@@ -832,6 +836,9 @@ function RefereeProfile() {
 
 export const Route = createFileRoute("/referee/profile/")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+    ...(typeof search.tab === "string" ? { tab: search.tab } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Profil Saya \u2014 AFP Sulsel" },

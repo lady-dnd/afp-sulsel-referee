@@ -4,7 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { invokeServerTask } from "@/lib/server-tasks";
-import type { AssessmentScores } from "@/lib/refereeAssessment";
+import {
+  canEditRefereeAssessment,
+  buildRefereeAssessmentNotificationMessage,
+  type AssessmentScores,
+} from "@/lib/refereeAssessment";
+import { createNotification } from "@/hooks/useNotifications";
 
 export type AssessmentDifficulty = "low" | "normal" | "high" | "critical";
 export type AssessmentStatus = "draft" | "published";
@@ -115,6 +120,13 @@ export interface AssessmentMatchOption extends AssessmentMatchRow {
   referees: Array<{ id: string; full_name: string; license_level: string | null }>;
 }
 
+export interface RefereeAssessmentHistoryRow extends RefereeAssessmentRow {
+  event_name: string;
+  match_label: string;
+  match_date: string;
+  referee_role: string;
+}
+
 export interface SaveAssessmentInput extends AssessmentScores {
   assessmentId?: string;
   matchId: string;
@@ -219,11 +231,88 @@ export function useExistingRefereeAssessment(matchId: string, refereeId: string)
   });
 }
 
+export function useRefereeAssessmentHistory(refereeId?: string) {
+  return useQuery({
+    queryKey: ["referee-assessment-history", refereeId],
+    queryFn: async (): Promise<RefereeAssessmentHistoryRow[]> => {
+      if (!refereeId) return [];
+
+      const { data: assessments, error: assessmentError } = await assessmentSupabase
+        .from("referee_assessments")
+        .select("*")
+        .eq("referee_id", refereeId)
+        .eq("status", "published")
+        .order("published_at", { ascending: false });
+      if (assessmentError) throw assessmentError;
+      if (!assessments?.length) return [];
+
+      const matchIds = [...new Set(assessments.map((assessment) => assessment.match_id))];
+      const { data: matches, error: matchError } = await assessmentSupabase
+        .from("event_matches")
+        .select(
+          "id, event_id, match_number, match_date, team_a_name, team_b_name, referee_1_id, referee_2_id, referee_3_id, timekeeper_id",
+        )
+        .in("id", matchIds);
+      if (matchError) throw matchError;
+
+      const eventIds = [...new Set((matches ?? []).map((match) => match.event_id))];
+      const { data: events, error: eventError } = eventIds.length
+        ? await supabase.from("events").select("id, name").in("id", eventIds)
+        : { data: [], error: null };
+      if (eventError) throw eventError;
+
+      const matchesById = new Map((matches ?? []).map((match) => [match.id, match]));
+      const eventNames = new Map<string, string>(
+        (events ?? []).map((event): [string, string] => [event.id, event.name]),
+      );
+
+      return assessments.flatMap((assessment) => {
+        const match = matchesById.get(assessment.match_id);
+        if (!match) return [];
+
+        const refereeRole = match.referee_1_id === refereeId
+          ? "Wasit 1"
+          : match.referee_2_id === refereeId
+            ? "Wasit 2"
+            : match.referee_3_id === refereeId
+              ? "Wasit 3"
+              : match.timekeeper_id === refereeId
+                ? "Timekeeper"
+                : "Petugas pertandingan";
+
+        return [{
+          ...assessment,
+          event_name: eventNames.get(match.event_id) ?? "Event",
+          match_label: `#${match.match_number} · ${match.team_a_name} vs ${match.team_b_name}`,
+          match_date: match.match_date,
+          referee_role: refereeRole,
+        }];
+      });
+    },
+    enabled: Boolean(refereeId),
+  });
+}
+
 export function useSaveRefereeAssessment() {
   const queryClient = useQueryClient();
+  const { isAdminProvinsi } = useAuth();
 
   return useMutation({
     mutationFn: async (input: SaveAssessmentInput) => {
+      let wasPublished = false;
+      if (input.assessmentId) {
+        const { data: existing, error: existingError } = await assessmentSupabase
+          .from("referee_assessments")
+          .select("status")
+          .eq("id", input.assessmentId)
+          .maybeSingle();
+        if (existingError) throw existingError;
+        wasPublished = existing?.status === "published";
+        if (existing && !canEditRefereeAssessment(existing.status, isAdminProvinsi())) {
+          throw new Error("Penilaian yang telah diterbitkan terkunci.");
+        }
+      }
+
       const values = {
         laws_application_score: input.laws_application_score,
         positioning_movement_score: input.positioning_movement_score,
@@ -254,12 +343,30 @@ export function useSaveRefereeAssessment() {
             .select("*")
             .single();
       if (result.error) throw result.error;
+
+      if (input.status === "published" && !wasPublished) {
+        try {
+          await createNotification({
+            userId: input.refereeId,
+            title: "Evaluasi Pertandingan Diterbitkan",
+            message: buildRefereeAssessmentNotificationMessage(result.data.final_score),
+            type: "assessment",
+            action: "assessment_published",
+            entityType: "referee_assessment",
+            entityId: result.data.id,
+          });
+        } catch (error) {
+          console.warn("Gagal mengirimkan notifikasi evaluasi:", error);
+        }
+      }
+
       return result.data;
     },
     onSuccess: (_assessment, input) => {
       void queryClient.invalidateQueries({
-        queryKey: ["referee-assessment", input.matchId, input.refereeId],
+        queryKey: ["referee-assessment"],
       });
+      void queryClient.invalidateQueries({ queryKey: ["referee-assessment-history", input.refereeId] });
       void queryClient.invalidateQueries({ queryKey: ["referee-performance-index"] });
       void queryClient.invalidateQueries({ queryKey: ["referee-leaderboard"] });
     },

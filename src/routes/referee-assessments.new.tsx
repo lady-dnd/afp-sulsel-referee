@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import { id } from "date-fns/locale";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -23,8 +25,10 @@ import {
   type AssessmentStatus,
 } from "@/hooks/useRefereeAssessments";
 import { useAuth } from "@/contexts/AuthContext";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   ASSESSMENT_ASPECTS,
+  canEditRefereeAssessment,
   calculateAssessmentFinalScore,
   getAssessmentFeedback,
   type AssessmentScores,
@@ -54,16 +58,23 @@ const emptyForm: AssessmentFormState = {
 };
 
 function RefereeAssessmentForm() {
-  const { user } = useAuth();
+  const { user, isAdminProvinsi } = useAuth();
+  const search = Route.useSearch();
   const matches = useAssessmentMatches();
   const saveAssessment = useSaveRefereeAssessment();
-  const [matchId, setMatchId] = useState("");
-  const [refereeId, setRefereeId] = useState("");
+  const [matchId, setMatchId] = useState(search.matchId ?? "");
+  const [refereeId, setRefereeId] = useState(search.refereeId ?? "");
   const [form, setForm] = useState<AssessmentFormState>(emptyForm);
   const selectedMatch = matches.data?.find((match) => match.id === matchId);
   const selectedReferee = selectedMatch?.referees.find((referee) => referee.id === refereeId);
   const existing = useExistingRefereeAssessment(matchId, refereeId);
   const finalScore = calculateAssessmentFinalScore(form);
+  const isPublished = existing.data?.status === "published" && !isAdminProvinsi();
+
+  useEffect(() => {
+    setMatchId(search.matchId ?? "");
+    setRefereeId(search.refereeId ?? "");
+  }, [search.matchId, search.refereeId]);
 
   useEffect(() => {
     if (existing.isLoading) return;
@@ -89,6 +100,7 @@ function RefereeAssessmentForm() {
 
   const save = async (status: AssessmentStatus) => {
     if (!user || !selectedMatch || !selectedReferee) return;
+    if (existing.data && !canEditRefereeAssessment(existing.data.status, isAdminProvinsi())) return;
     try {
       await saveAssessment.mutateAsync({
         ...form,
@@ -117,6 +129,12 @@ function RefereeAssessmentForm() {
           </p>
         </div>
 
+        {isPublished && existing.data?.published_at && (
+          <div className="rounded-md border border-warning/40 bg-warning/10 p-4 text-sm text-warning" role="status">
+            Evaluasi ini telah diterbitkan resmi pada {format(new Date(existing.data.published_at), "dd MMM yyyy", { locale: id })}. Nilai dan catatan terkunci.
+          </div>
+        )}
+
         <Card className="border-border/80 shadow-none">
           <CardHeader>
             <CardTitle className="text-lg">Pertandingan dan wasit</CardTitle>
@@ -134,7 +152,7 @@ function RefereeAssessmentForm() {
                   const nextMatch = matches.data?.find((match) => match.id === value);
                   setRefereeId(nextMatch?.referees[0]?.id ?? "");
                 }}
-                disabled={matches.isLoading || !matches.data?.length}
+                disabled={matches.isLoading || !matches.data?.length || isPublished}
               >
                 <SelectTrigger id="assessment-match">
                   <SelectValue placeholder="Pilih pertandingan" />
@@ -162,7 +180,7 @@ function RefereeAssessmentForm() {
               <Select
                 value={refereeId}
                 onValueChange={setRefereeId}
-                disabled={!selectedMatch?.referees.length}
+                disabled={!selectedMatch?.referees.length || isPublished}
               >
                 <SelectTrigger id="assessment-referee">
                   <SelectValue placeholder="Pilih wasit" />
@@ -202,6 +220,7 @@ function RefereeAssessmentForm() {
                     min={0}
                     max={100}
                     step={1}
+                    disabled={isPublished}
                     onValueChange={([value]) => updateScore(aspect.key, value ?? 0)}
                     aria-label={aspect.label}
                   />
@@ -213,6 +232,7 @@ function RefereeAssessmentForm() {
                     max={100}
                     step={1}
                     value={form[aspect.key]}
+                    disabled={isPublished}
                     onChange={(event) =>
                       updateScore(
                         aspect.key,
@@ -255,6 +275,7 @@ function RefereeAssessmentForm() {
               <Label htmlFor="assessment-difficulty">Tingkat kesulitan pertandingan</Label>
               <Select
                 value={form.difficultyLevel}
+                disabled={isPublished}
                 onValueChange={(value: AssessmentDifficulty) =>
                   setForm((current) => ({ ...current, difficultyLevel: value }))
                 }
@@ -276,6 +297,7 @@ function RefereeAssessmentForm() {
                 <Textarea
                   id="assessment-positive"
                   value={form.positivePoints}
+                  disabled={isPublished}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, positivePoints: event.target.value }))
                   }
@@ -288,6 +310,7 @@ function RefereeAssessmentForm() {
                 <Textarea
                   id="assessment-improvement"
                   value={form.areasForImprovement}
+                  disabled={isPublished}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, areasForImprovement: event.target.value }))
                   }
@@ -301,6 +324,7 @@ function RefereeAssessmentForm() {
               <Textarea
                 id="assessment-incidents"
                 value={form.incidentNotes}
+                disabled={isPublished}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, incidentNotes: event.target.value }))
                 }
@@ -322,21 +346,27 @@ function RefereeAssessmentForm() {
             {existing.data.status === "published" ? "terbit" : "draft"}.
           </p>
         )}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button
-            variant="outline"
-            onClick={() => void save("draft")}
-            disabled={!selectedReferee || existing.isLoading || saveAssessment.isPending}
-          >
-            Simpan draft
-          </Button>
-          <Button
-            onClick={() => void save("published")}
-            disabled={!selectedReferee || existing.isLoading || saveAssessment.isPending}
-          >
-            {saveAssessment.isPending ? "Menyimpan..." : "Terbitkan evaluasi"}
-          </Button>
-        </div>
+        {isPublished ? (
+          <div className="flex justify-end">
+            <StatusBadge status="success">Telah Diterbitkan</StatusBadge>
+          </div>
+        ) : (
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              onClick={() => void save("draft")}
+              disabled={!selectedReferee || existing.isLoading || saveAssessment.isPending}
+            >
+              Simpan draft
+            </Button>
+            <Button
+              onClick={() => void save("published")}
+              disabled={!selectedReferee || existing.isLoading || saveAssessment.isPending}
+            >
+              {saveAssessment.isPending ? "Menyimpan..." : "Terbitkan evaluasi"}
+            </Button>
+          </div>
+        )}
       </div>
     </AppLayout>
   );
@@ -344,6 +374,10 @@ function RefereeAssessmentForm() {
 
 export const Route = createFileRoute("/referee-assessments/new")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>) => ({
+    matchId: typeof search.matchId === "string" ? search.matchId : undefined,
+    refereeId: typeof search.refereeId === "string" ? search.refereeId : undefined,
+  }),
   component: () => (
     <ProtectedRoute
       requireRole={["evaluator", "admin_provinsi", "admin_kab_kota"]}

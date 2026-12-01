@@ -119,7 +119,10 @@ export const useMarkAllAsRead = () => {
 // Checks user preferences before creating notification
 export const createNotification = async (input: CreateNotificationInput) => {
   // Check if notification type is enabled for user
-  const isEnabled = await checkNotificationEnabled(input.userId, input.type as NotificationType);
+  const isEnabled = await checkNotificationEnabled(
+    input.userId,
+    input.type as NotificationType | "assessment",
+  );
 
   if (!isEnabled) {
     console.log(`Notification type "${input.type}" is disabled for user ${input.userId}`);
@@ -190,6 +193,8 @@ export const getEntityUrl = (type: string, entityId: string | null): string => {
       return "/referee/events";
     case "evaluation":
       return `/evaluations/${entityId}`;
+    case "assessment":
+      return "/referee/profile?tab=performance";
     case "registration":
       return "/dashboard";
     case "discussion":

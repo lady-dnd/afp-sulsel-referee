@@ -1,7 +1,11 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useRefereePerformanceIndex } from "@/hooks/useRefereeAssessments";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { useRefereeAssessmentHistory, useRefereePerformanceIndex } from "@/hooks/useRefereeAssessments";
 import { ASSESSMENT_ASPECTS } from "@/lib/refereeAssessment";
+import { format } from "date-fns";
+import { id } from "date-fns/locale";
 import {
   PolarAngleAxis,
   PolarGrid,
@@ -13,6 +17,7 @@ import {
 
 interface RefereePerformanceCardProps {
   refereeId: string;
+  defaultTab?: "radar" | "seasons" | "matches";
 }
 
 const metricKeys = [
@@ -22,8 +27,9 @@ const metricKeys = [
   "avg_teamwork_communication_score",
 ] as const;
 
-export function RefereePerformanceCard({ refereeId }: RefereePerformanceCardProps) {
+export function RefereePerformanceCard({ refereeId, defaultTab = "radar" }: RefereePerformanceCardProps) {
   const { data = [], isLoading, isError } = useRefereePerformanceIndex(refereeId);
+  const history = useRefereeAssessmentHistory(refereeId);
   const totalAssessments = data.reduce((total, row) => total + row.assessment_count, 0);
   const weightedAverage = (key: (typeof metricKeys)[number]) => {
     if (!totalAssessments) return 0;
@@ -66,11 +72,11 @@ export function RefereePerformanceCard({ refereeId }: RefereePerformanceCardProp
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {isError ? (
+        {isError || history.isError ? (
           <p className="py-8 text-center text-sm text-destructive" role="alert">
             Rapor kinerja belum dapat dimuat.
           </p>
-        ) : isLoading ? (
+        ) : isLoading || history.isLoading ? (
           <div className="h-[280px] animate-pulse rounded-md bg-muted" aria-label="Memuat rapor" />
         ) : totalAssessments === 0 ? (
           <div className="py-10 text-center">
@@ -80,12 +86,13 @@ export function RefereePerformanceCard({ refereeId }: RefereePerformanceCardProp
             </p>
           </div>
         ) : (
-          <Tabs defaultValue="rapor">
-            <TabsList className="grid h-10 w-full max-w-sm grid-cols-2">
-              <TabsTrigger value="rapor">Rapor</TabsTrigger>
-              <TabsTrigger value="riwayat">Riwayat nilai</TabsTrigger>
+          <Tabs defaultValue={defaultTab}>
+            <TabsList className="grid h-auto w-full grid-cols-1 sm:max-w-2xl sm:grid-cols-3">
+              <TabsTrigger value="radar">Radar Kinerja</TabsTrigger>
+              <TabsTrigger value="seasons">Performa per Musim</TabsTrigger>
+              <TabsTrigger value="matches">Riwayat Evaluasi Laga</TabsTrigger>
             </TabsList>
-            <TabsContent value="rapor" className="mt-3">
+            <TabsContent value="radar" className="mt-3">
               <div className="grid items-center gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(180px,0.7fr)]">
                 <div className="h-[280px] min-w-0" aria-label="Grafik radar kemampuan wasit">
                   <ResponsiveContainer width="100%" height="100%">
@@ -124,7 +131,7 @@ export function RefereePerformanceCard({ refereeId }: RefereePerformanceCardProp
                 </dl>
               </div>
             </TabsContent>
-            <TabsContent value="riwayat" className="mt-3">
+            <TabsContent value="seasons" className="mt-3">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[360px] text-left text-sm">
                   <thead className="border-b text-xs text-muted-foreground">
@@ -147,6 +154,59 @@ export function RefereePerformanceCard({ refereeId }: RefereePerformanceCardProp
                   </tbody>
                 </table>
               </div>
+            </TabsContent>
+            <TabsContent value="matches" className="mt-3">
+              {!history.data?.length ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Belum ada riwayat evaluasi laga yang diterbitkan.
+                </p>
+              ) : (
+                <Accordion type="multiple" className="divide-y">
+                  {history.data.map((assessment) => {
+                    const scoreStatus = assessment.final_score >= 90
+                      ? "success"
+                      : assessment.final_score >= 80
+                        ? "primary"
+                        : assessment.final_score >= 70
+                          ? "warning"
+                          : "error";
+
+                    return (
+                      <AccordionItem key={assessment.id} value={assessment.id} className="border-b border-border last:border-b-0">
+                        <AccordionTrigger className="gap-4 py-4 hover:no-underline">
+                          <span className="min-w-0 flex-1 text-left">
+                            <span className="block truncate font-medium">{assessment.match_label}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">
+                              {assessment.event_name} · {format(new Date(`${assessment.match_date}T00:00:00`), "dd MMM yyyy", { locale: id })} · {assessment.referee_role}
+                            </span>
+                          </span>
+                          <StatusBadge status={scoreStatus} className="shrink-0">
+                            {assessment.final_score.toFixed(2)} / 100
+                          </StatusBadge>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <dl className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+                            <div>
+                              <dt className="text-xs font-semibold uppercase text-muted-foreground">Poin Positif</dt>
+                              <dd className="mt-1 whitespace-pre-wrap text-sm">{assessment.positive_points || "Tidak ada catatan."}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs font-semibold uppercase text-muted-foreground">Area Perbaikan</dt>
+                              <dd className="mt-1 whitespace-pre-wrap text-sm">{assessment.areas_for_improvement || "Tidak ada catatan."}</dd>
+                            </div>
+                            <div className="sm:col-span-2">
+                              <dt className="text-xs font-semibold uppercase text-muted-foreground">Catatan Insiden · Tingkat Kesulitan</dt>
+                              <dd className="mt-1 whitespace-pre-wrap text-sm">
+                                {assessment.difficulty_level} · {assessment.incident_notes || "Tidak ada catatan insiden."}
+                              </dd>
+                            </div>
+                          </dl>
+                        </AccordionContent>
+                      </AccordionItem>
+                    );
+                  })}
+                </Accordion>
+              )}
             </TabsContent>
           </Tabs>
         )}

@@ -54,6 +54,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
 
   const isPanitia = role === "panitia" && !isAdmin();
   const isWasit = role === "wasit";
+  const isEvaluator = role === "evaluator";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
   const wasitNavItems: SidebarNavItem[] = [
     { icon: LayoutDashboard, label: "Dashboard Wasit", path: "/referee" },
@@ -63,8 +64,16 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     { icon: MessageSquare, label: "Forum Diskusi", path: "/referee/discussions" },
     { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
   ];
+  const evaluatorNavItems: SidebarNavItem[] = [
+    { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
+    { icon: PlusCircle, label: "Input Evaluasi Wasit", path: "/referee-assessments/new" },
+    { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
+    { icon: CalendarDays, label: "Jadwal Event & Laga", path: "/events" },
+  ];
   const mainItems: SidebarNavItem[] = isWasit
     ? wasitNavItems
+    : isEvaluator
+    ? evaluatorNavItems
     : isPanitia
     ? [
         { icon: Calendar, label: "Event", path: "/events" },
@@ -78,7 +87,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
       ];
 
-  const moreItems: SidebarNavItem[] = isWasit ? [] : [
+  const moreItems: SidebarNavItem[] = isWasit || isEvaluator ? [] : [
     ...(isAdminProvinsi()
       ? [
           { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
