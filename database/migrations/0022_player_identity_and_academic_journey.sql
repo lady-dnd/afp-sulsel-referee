@@ -250,7 +250,7 @@ DECLARE
   registration_year integer;
   registration_number integer;
 BEGIN
-  registration_year := pg_catalog.extract(year FROM pg_catalog.timezone('Asia/Makassar', pg_catalog.now()))::integer;
+  registration_year := pg_catalog.date_part('year', pg_catalog.timezone('Asia/Makassar', pg_catalog.now()))::integer;
   INSERT INTO player_private.player_registration_counters (registration_year, last_number)
   VALUES (registration_year, 1)
   ON CONFLICT (registration_year) DO UPDATE
@@ -659,13 +659,13 @@ AS $$
     player_row.nickname::text,
     ('/api/public/players/' || player_row.barcode_value || '/photo')::text,
     CASE
-      WHEN pg_catalog.extract(year FROM pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 10 THEN 'U-10 Grassroots'
-      WHEN pg_catalog.extract(year FROM pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 12 THEN 'U-12 Grassroots'
-      WHEN pg_catalog.extract(year FROM pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 15 THEN 'U-15'
-      WHEN pg_catalog.extract(year FROM pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 18 THEN 'U-18'
+      WHEN pg_catalog.date_part('year', pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 10 THEN 'U-10 Grassroots'
+      WHEN pg_catalog.date_part('year', pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 12 THEN 'U-12 Grassroots'
+      WHEN pg_catalog.date_part('year', pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 15 THEN 'U-15'
+      WHEN pg_catalog.date_part('year', pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer <= 18 THEN 'U-18'
       ELSE 'Umum'
     END::text,
-    pg_catalog.extract(year FROM pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer,
+    pg_catalog.date_part('year', pg_catalog.age(CURRENT_DATE, player_row.date_of_birth))::integer,
     current_study.tier,
     current_study.institution_name::text,
     region_row.name::text,
