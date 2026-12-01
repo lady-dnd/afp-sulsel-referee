@@ -240,6 +240,14 @@ function RefereeDashboard() {
                 </CardContent>
               </Card>
             </Link>
+            {primaryAssignment.status === "confirmed" && primaryAssignment.event?.id && (
+              <Link to={`/events/${primaryAssignment.event.id}?tab=matches`} className="mt-3 inline-flex">
+                <Button variant="outline" size="sm" className="min-h-11">
+                  <Trophy className="mr-2 h-4 w-4" />
+                  Jadwal & Lembar Pertandingan
+                </Button>
+              </Link>
+            )}
           </section>
         )}
 

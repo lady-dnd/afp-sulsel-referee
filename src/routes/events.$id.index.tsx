@@ -27,6 +27,10 @@ function EventDetail() {
   const { id: eventId } = useParams();
   const navigate = useNavigate();
   const { user, isAdminProvinsi, isAdmin, kabupatenKotaId, role } = useAuth();
+  const initialTab = typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("tab") || "history"
+    : "history";
+  const [activeTab, setActiveTab] = useState(initialTab);
   
   const { data: event, isLoading } = useEvent(eventId || "");
   const { data: approvals } = useEventApprovals(eventId || "");
@@ -285,7 +289,7 @@ function EventDetail() {
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="history" className="px-4 pb-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="px-4 pb-8">
           <TabsList className={`w-full grid ${canViewWhatsAppStatus ? "grid-cols-4" : "grid-cols-3"}`}>
             <TabsTrigger value="history">Riwayat</TabsTrigger>
             <TabsTrigger value="referees">

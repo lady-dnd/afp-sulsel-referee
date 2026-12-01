@@ -258,6 +258,19 @@ function RefereeEvents() {
             </div>
           )}
 
+          {assignment.status === "confirmed" && (
+            <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
+              <Button
+                size="sm"
+                className="min-h-11 flex-1 sm:flex-initial"
+                onClick={() => navigate(`/events/${event.id}?tab=matches`)}
+              >
+                <Trophy className="mr-2 h-4 w-4" />
+                Jadwal & Lembar Pertandingan
+              </Button>
+            </div>
+          )}
+
           {/* Submit Honor Button for completed events */}
           {needsHonorSubmission && (
             <div className="mt-5 border-t pt-4">
