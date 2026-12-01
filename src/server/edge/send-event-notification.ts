@@ -176,8 +176,6 @@ const handler = async (req: Request): Promise<Response> => {
 
     const eventWithRecommendation = event as typeof event & {
       applicant_name?: string | null;
-      applicant_phone?: string | null;
-      applicant_email?: string | null;
       applicant_organization?: string | null;
       recommendation_token?: string | null;
       recommendation_number?: string | null;
@@ -204,6 +202,24 @@ const handler = async (req: Request): Promise<Response> => {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    let applicantEmail: string | null = null;
+    let applicantPhone: string | null = null;
+    if (type === "approval") {
+      const { data: contact, error: contactError } = await supabase
+        .from("event_applicant_contacts" as never)
+        .select("applicant_phone, applicant_email")
+        .eq("event_id", eventId)
+        .maybeSingle();
+
+      if (contactError) throw contactError;
+      const applicantContact = contact as {
+        applicant_phone?: string | null;
+        applicant_email?: string | null;
+      } | null;
+      applicantEmail = applicantContact?.applicant_email ?? null;
+      applicantPhone = applicantContact?.applicant_phone ?? null;
     }
 
     console.log("Event notification context loaded:", { event_id: eventId, type });
@@ -317,7 +333,7 @@ const handler = async (req: Request): Promise<Response> => {
         </html>
       `;
     } else {
-      recipientEmail = eventWithRecommendation.applicant_email?.trim() || null;
+      recipientEmail = applicantEmail?.trim() || null;
       if (!recipientEmail && event.created_by) {
         const { data: userData } = await supabase.auth.admin.getUserById(event.created_by);
         recipientEmail = userData?.user?.email ?? null;
@@ -381,7 +397,6 @@ const handler = async (req: Request): Promise<Response> => {
       let whatsappProvider: string | null = null;
       let whatsappErrorCode: string | null = null;
 
-      let applicantPhone = eventWithRecommendation.applicant_phone ?? null;
       if (!applicantPhone && event.created_by) {
         const { data: contact, error: contactError } = await supabase
           .from("referee_contacts")

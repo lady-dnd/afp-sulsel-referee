@@ -23,8 +23,6 @@ export interface Event {
   created_by: string | null;
   kabupaten_kota_id: string | null;
   applicant_name?: string | null;
-  applicant_phone?: string | null;
-  applicant_email?: string | null;
   applicant_organization?: string | null;
   recommendation_token?: string | null;
   recommendation_number?: string | null;
@@ -234,14 +232,24 @@ export function useCreateEvent() {
           created_by: event.created_by,
           status: initialStatus,
           applicant_name: event.applicant_name,
-          applicant_phone: event.applicant_phone,
-          applicant_email: event.applicant_email,
           applicant_organization: event.applicant_organization,
         } as never)
         .select()
         .single();
 
       if (eventError) throw eventError;
+
+      if (event.applicant_phone || event.applicant_email) {
+        const { error: contactError } = await supabase
+          .from("event_applicant_contacts" as never)
+          .upsert({
+            event_id: eventData.id,
+            applicant_phone: event.applicant_phone || null,
+            applicant_email: event.applicant_email || null,
+          } as never, { onConflict: "event_id" } as never);
+
+        if (contactError) throw contactError;
+      }
 
       // Create initial approval record
       const { error: approvalError } = await supabase
@@ -409,11 +417,21 @@ export function useApproveEvent() {
       if (eventError || !eventData) throw eventError ?? new Error("Event tidak ditemukan");
       const event = eventData as unknown as Event & {
         applicant_name?: string | null;
-        applicant_phone?: string | null;
-        applicant_email?: string | null;
         applicant_organization?: string | null;
         kabupaten_kota?: { name?: string | null } | null;
       };
+
+      const { data: applicantContact, error: contactError } = await supabase
+        .from("event_applicant_contacts" as never)
+        .select("applicant_phone, applicant_email")
+        .eq("event_id", eventId)
+        .maybeSingle();
+
+      if (contactError) throw contactError;
+      const contact = applicantContact as {
+        applicant_phone?: string | null;
+        applicant_email?: string | null;
+      } | null;
 
       const { data: approverProfile } = await supabase
         .from("profiles")
@@ -431,8 +449,8 @@ export function useApproveEvent() {
         kabupaten_kota: event.kabupaten_kota?.name ?? null,
         applicant_name: event.applicant_name ?? null,
         applicant_organization: event.applicant_organization ?? null,
-        applicant_phone: event.applicant_phone ?? null,
-        applicant_email: event.applicant_email ?? null,
+        applicant_phone: contact?.applicant_phone ?? null,
+        applicant_email: contact?.applicant_email ?? null,
         approved_at: approvedAt,
         approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
       };
