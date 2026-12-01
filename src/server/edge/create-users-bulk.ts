@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -23,7 +22,7 @@ interface BulkCreateResult {
   userId?: string;
 }
 
-export const handler = (async (req) => {
+export const handler = (async (req: Request): Promise<Response> => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -79,7 +78,10 @@ export const handler = (async (req) => {
     }
 
     // Parse request body
-    const { users }: { users: BulkUserData[] } = await req.json();
+    const body = await req.json() as unknown;
+    const users = typeof body === "object" && body !== null && "users" in body
+      ? (body as { users?: BulkUserData[] }).users
+      : undefined;
 
     if (!users || !Array.isArray(users) || users.length === 0) {
       return new Response(

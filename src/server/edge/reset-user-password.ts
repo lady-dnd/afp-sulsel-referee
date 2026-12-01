@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -8,7 +7,12 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-export const handler = (async (req) => {
+interface ResetPasswordRequest {
+  user_id?: string;
+  new_password?: string;
+}
+
+export const handler = (async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -60,7 +64,7 @@ export const handler = (async (req) => {
       );
     }
 
-    const { user_id, new_password } = await req.json();
+    const { user_id, new_password } = await req.json() as ResetPasswordRequest;
 
     if (!user_id || !new_password) {
       return new Response(

@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 
 
@@ -103,7 +102,10 @@ async function createSupabasePersistenceAdapter(): Promise<KirisanPersistenceAda
         .insert(row)
         .select("id")
         .single();
-      return { data: data as { id: string } | null, error };
+      const ledgerRow = typeof data === "object" && data !== null && "id" in data
+        ? { id: String(data.id) }
+        : null;
+      return { data: ledgerRow, error };
     },
     insertAuditLog: async (row) => {
       const { error } = await supabase.from("audit_logs").insert(row);
@@ -322,7 +324,9 @@ const handler = async (req: Request): Promise<Response> => {
     provider_request_id: validation.providerRequestId,
     provider_send_id: validation.providerSendId,
     provider_message_id: validation.providerMessageId,
-    provider_status: (payload as Record<string, unknown>).status,
+    provider_status: typeof payload === "object" && payload !== null
+      ? (payload as Record<string, unknown>).status
+      : null,
     normalized_status: validation.normalizedStatus,
     processing_time_ms: validation.processingTimeMs,
     payload_hash: payloadHash,

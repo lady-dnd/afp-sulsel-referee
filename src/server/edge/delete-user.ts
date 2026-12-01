@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -8,7 +7,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-export const handler = (async (req) => {
+interface DeleteUserRequest {
+  user_id?: string;
+}
+
+export const handler = (async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -62,7 +65,7 @@ export const handler = (async (req) => {
       );
     }
 
-    const { user_id } = await req.json();
+    const { user_id } = await req.json() as DeleteUserRequest;
 
     if (!user_id) {
       return new Response(
