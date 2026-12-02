@@ -19,6 +19,8 @@ import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEv
 import { useEventWhatsAppStatus } from "@/hooks/useEventWhatsAppStatus";
 import { EventWhatsAppStatusTab } from "@/components/events/EventWhatsAppStatusTab";
 import { EventMatchesTab } from "@/components/events/EventMatchesTab";
+import { EventCategoriesTab } from "@/components/events/EventCategoriesTab";
+import { useEventCategories } from "@/hooks/useEventCategories";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { formatEventDateRangeFull } from "@/lib/dateUtils";
@@ -35,6 +37,7 @@ function EventDetail() {
   const [activeTab, setActiveTab] = useState(initialTab);
   
   const { data: event, isLoading } = useEvent(eventId || "");
+  const { data: eventCategories } = useEventCategories(eventId || "");
   const { data: recommendationVerification } = useVerifyOfficialDocument(event?.recommendation_token ?? "");
   const { data: approvals } = useEventApprovals(eventId || "");
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
@@ -80,6 +83,10 @@ function EventDetail() {
     );
   }
 
+  const canManageCategories = isAdminProvinsi()
+    || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)
+    || (role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id));
+  const activeCategoryCount = eventCategories?.filter((category) => category.is_active).length ?? 0;
   const statusDisplay = getEventStatusDisplay(event.status as EventStatus);
   const canApprove = canApproveEvent(role, kabupatenKotaId, event);
   const canComplete = isAdminProvinsi() && event.status === "DISETUJUI";
@@ -421,7 +428,7 @@ function EventDetail() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="px-4 pb-8">
-          <TabsList className={`w-full grid ${canViewWhatsAppStatus ? "grid-cols-4" : "grid-cols-3"}`}>
+          <TabsList className={`grid h-auto w-full grid-cols-2 ${canViewWhatsAppStatus ? "sm:grid-cols-4 lg:grid-cols-5" : "sm:grid-cols-4"}`}>
             <TabsTrigger value="history">Riwayat</TabsTrigger>
             <TabsTrigger value="referees">
               Wasit
@@ -432,6 +439,12 @@ function EventDetail() {
               )}
             </TabsTrigger>
             <TabsTrigger value="matches">Jadwal &amp; Lembar Pertandingan</TabsTrigger>
+            <TabsTrigger value="categories">
+              Kategori &amp; Kuota
+              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+                {activeCategoryCount}
+              </span>
+            </TabsTrigger>
             {canViewWhatsAppStatus && (
               <TabsTrigger value="whatsapp">
                 Notifikasi WA
@@ -599,6 +612,10 @@ function EventDetail() {
               eventDate={event.start_date}
               canManage={canAssignReferees}
             />
+          </TabsContent>
+
+          <TabsContent value="categories" className="mt-4">
+            <EventCategoriesTab event={event} canManage={canManageCategories} />
           </TabsContent>
 
           {canViewWhatsAppStatus && (

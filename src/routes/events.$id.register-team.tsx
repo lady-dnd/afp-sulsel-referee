@@ -195,8 +195,8 @@ function RegisterTeam() {
             {(players.data ?? []).map((player) => {
               const isSelected = Boolean(selected[player.id]);
               const selection = selected[player.id];
-              const tooOld = Boolean(category?.max_birth_date && player.date_of_birth < category.max_birth_date);
-              const tooYoung = Boolean(category?.min_birth_date && player.date_of_birth > category.min_birth_date);
+              const tooOld = Boolean(category?.min_birth_date && player.date_of_birth < category.min_birth_date);
+              const tooYoung = Boolean(category?.max_birth_date && player.date_of_birth > category.max_birth_date);
               return (
                 <div key={player.id} className="grid items-center gap-3 rounded-md border p-3 md:grid-cols-[auto_1fr_120px_150px]">
                   <Checkbox checked={isSelected} disabled={tooOld || tooYoung} onCheckedChange={(checked) => togglePlayer(player.id, checked === true)} aria-label={`Pilih ${player.full_name}`} />

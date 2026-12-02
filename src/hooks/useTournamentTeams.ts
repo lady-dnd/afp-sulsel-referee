@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useEventCategories } from "@/hooks/useEventCategories";
 
 export interface TournamentCategory {
   id: string;
@@ -67,20 +68,11 @@ interface TournamentClient {
 const tournamentClient = supabase as unknown as TournamentClient;
 
 export function useTournamentCategories(eventId: string) {
-  return useQuery({
-    queryKey: ["tournament-categories", eventId],
-    queryFn: async (): Promise<TournamentCategory[]> => {
-      const query = tournamentClient
-        .from("event_categories")
-        .select("*")
-        .eq("event_id", eventId)
-        .eq("is_active", true);
-      const data = await query;
-      if (data.error) throw new Error(data.error.message);
-      return (data.data ?? []) as TournamentCategory[];
-    },
-    enabled: Boolean(eventId),
-  });
+  const categories = useEventCategories(eventId);
+  return {
+    ...categories,
+    data: categories.data?.filter((category) => category.is_registration_open),
+  };
 }
 
 export function useTournamentTeams(eventId: string) {
@@ -128,6 +120,7 @@ export function useCreateTournamentTeam() {
     },
     onSuccess: (_team, input) => {
       void queryClient.invalidateQueries({ queryKey: ["tournament-teams", input.event_id] });
+      void queryClient.invalidateQueries({ queryKey: ["event-categories", input.event_id] });
     },
   });
 }
@@ -179,6 +172,7 @@ export function useSaveTournamentRoster() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tournament-teams"] });
+      void queryClient.invalidateQueries({ queryKey: ["event-categories"] });
     },
   });
 }
@@ -195,6 +189,7 @@ export function useUpdateTournamentTeamStatus() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tournament-teams"] });
+      void queryClient.invalidateQueries({ queryKey: ["event-categories"] });
     },
   });
 }

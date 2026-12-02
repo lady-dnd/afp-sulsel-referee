@@ -22,6 +22,7 @@ database/
     0019_protect_applicant_contact_privacy.sql # Draft pemisahan kontak pemohon event dengan RLS
     0020_referee_assessor_grading_enhancements.sql # Draft RPC leaderboard dan publication lock penilaian
     0021_referee_license_fitness_readiness.sql # Draft lisensi permanen, fitness tahunan, readiness dispatcher
+    0038_tournament_categories_and_event_config.sql # Draft config kategori, statistik kuota, RLS, dan screening usia
     README.md
   scripts/
     verify_whatsapp_settings.sql     # Audit read-only, tidak mencetak secret
@@ -36,6 +37,8 @@ database/
     verify_0020_referee_assessor.sql # Verifikasi RPC dan publication lock sesudah draft 0020
     preflight_0021_referee_license_fitness.sql # Preflight read-only sebelum draft 0021
     verify_0021_referee_license_fitness.sql # Verifikasi metadata dan RPC sesudah draft 0021
+    preflight_0038_tournament_categories_and_event_config.sql # Preflight read-only sebelum draft 0038
+    verify_0038_tournament_categories_and_event_config.sql # Verifikasi metadata, grants, RLS, dan trigger sesudah draft 0038
   templates/
     migration.sql.template          # Salin sebelum menulis perubahan baru
   COPILOT_INSTRUCTIONS.md
@@ -85,12 +88,14 @@ Draft `0036_organization_verification_status.sql` menambahkan status eksplisit `
 
 Draft `0037_event_organizer_account_link.sql` menambah relasi opsional `events.organizer_user_id`, lookup akun Panitia yang hanya dapat dipanggil Admin Provinsi, validasi agar Admin Provinsi memilih akun ber-role `panitia`, serta akses baca kontak/dokumen rekomendasi untuk akun organizer tanpa memberi hak mengubah event. Event lama tetap tidak tertaut. Jalankan `database/scripts/preflight_0037_event_organizer_account_link.sql`, terapkan lewat persetujuan Lovable/tim database, jalankan `database/scripts/verify_0037_event_organizer_account_link.sql`, lalu uji akun Admin Provinsi, organizer terpilih, panitia lain, Admin Kab/Kota, dan anon. Terapkan draft ini sebelum deploy kode pencarian organizer; PDF rekomendasi tetap menggunakan penerbitan dan QR verifikasi yang sudah ada.
 
+Draft `0038_tournament_categories_and_event_config.sql` bergantung pada identitas pemain dari 0022, tabel kategori/tim dan RPC screening dari 0024, serta `events.organizer_user_id` dari 0037. Draft ini menambah biaya, durasi, babak tambahan, jeda, denda kartu, dan deskripsi; menyediakan RPC publik yang hanya mengembalikan konfigurasi kategori serta agregat jumlah tim; memperluas RLS agar semua kategori dapat dibaca publik dan hanya Admin Provinsi, Admin Kab/Kota sesuai wilayah, pembuat event, atau organizer tertaut yang dapat mengelola. Trigger menolak penghapusan kategori yang masih direferensikan dan menegakkan kuota/masa pendaftaran secara serialized saat tim dibuat. Draft juga memperbaiki orientasi batas tanggal lahir pada screening agar tanggal minimum adalah tanggal tertua dan tanggal maksimum adalah tanggal termuda. Jalankan `database/scripts/preflight_0038_tournament_categories_and_event_config.sql`; terapkan 0022, 0024, dan 0037 terlebih dahulu melalui prosedur persetujuan Lovable/tim database, lalu 0038 hanya di staging setelah backup. Jalankan `database/scripts/verify_0038_tournament_categories_and_event_config.sql` dan uji RLS dengan anon, Admin Provinsi, Admin Kab/Kota lintas wilayah, pembuat event, organizer, dan Panitia lain; uji dua pendaftaran bersamaan pada kuota terakhir serta screening umur batas. File ini tetap draft offline dan belum diterapkan.
+
 ## Alur eksekusi aman
 
 1. Backup database serta berkas storage yang dibutuhkan; uji restore pada lingkungan terpisah. Dump skema/data saja bukan backup lengkap layanan auth, storage fisik, secrets, webhook, dan scheduler.
 2. Gunakan staging terpisah dengan data sintetis atau data restore yang telah dianonimkan. Nonaktifkan pengiriman WhatsApp/email dan scheduler production di staging.
 3. Jalankan audit di bawah dan simpan hasil non-rahasia. Pastikan PostgreSQL 15+, dependensi role/trigger, PK/default, dan kebijakan akses cocok. Audit terbatas ini bukan bukti seluruh database identik.
-4. Review SQL; jalankan draft pada staging. Periksa jumlah baris konfigurasi sebelum/sesudah secara manual dan uji akses Admin Provinsi, Admin Kabupaten, Panitia, Wasit, dan anon dengan sesi masing-masing. Hanya Admin Provinsi boleh mengakses konfigurasi; service role hanya untuk server terpercaya.
+4. Review SQL; jalankan draft pada staging. Periksa jumlah baris konfigurasi sebelum/sesudah secara manual dan uji akses Admin Provinsi, Admin Kabupaten, Panitia, Wasit, dan anon dengan sesi masing-masing. Akses konfigurasi harus mengikuti policy spesifik draft; pada 0038, Admin Provinsi, Admin Kab/Kota sesuai wilayah, pembuat event, dan organizer tertaut dapat mengelola kategori. Service role hanya untuk server terpercaya.
 5. Uji ulang draft pada staging: pengulangan tidak boleh mengubah baris konfigurasi. `IF NOT EXISTS` bukan pemeriksaan kesetaraan skema.
 6. Catat persetujuan, commit/hash file, target, waktu, hasil audit, dan eksekutor pada catatan deployment tim. Pastikan ada backup dan jendela perubahan dengan beban rendah.
 7. Terapkan perubahan **additive yang kompatibel dengan aplikasi lama terlebih dahulu**, verifikasi, baru deploy kode yang memakai struktur baru. Jangan deploy kode yang memerlukan kolom/tabel belum tersedia.
