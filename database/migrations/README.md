@@ -77,6 +77,8 @@ Draft `0012_add_referee_bank_and_honor_disbursement.sql` menambah rekening wasit
 
 Jalankan `database/scripts/preflight_0012_honor_disbursement.sql` sebelum migrasi. Setelah draft disetujui dan diterapkan ke staging, pastikan `honor_status_notification_outbox` diekspos ke Data API agar task server dapat memprosesnya; grant tetap hanya untuk `service_role`, dan RLS tetap aktif tanpa policy untuk client roles. Jalankan `database/scripts/verify_0012_honor_disbursement.sql` untuk memeriksa metadata kolom, akses rekening, policy, bucket privat, outbox, dan trigger tanpa membaca nilai rekening.
 
+Draft `0033_fix_organization_summary_rpc_varchar_returns.sql` memperbaiki `get_my_organization_summary_rpc()` yang gagal dengan PostgreSQL `42804`: kolom kontak `phone` dan `email` bertipe `varchar`, sementara kontrak RPC bertipe `text`. Keempat kolom dikonversi eksplisit ke `text`, tanpa mengubah struktur hasil atau hak eksekusi. Jalankan `database/scripts/preflight_0033_organization_summary_rpc.sql`, terapkan hanya melalui alur persetujuan Lovable/tim database, lalu jalankan `database/scripts/verify_0033_organization_summary_rpc.sql` dan uji dengan sesi official sekolah/manajer klub di staging. File ini draft offline, bukan bukti fungsi production sudah diperbaiki.
+
 ## Alur eksekusi aman
 
 1. Backup database serta berkas storage yang dibutuhkan; uji restore pada lingkungan terpisah. Dump skema/data saja bukan backup lengkap layanan auth, storage fisik, secrets, webhook, dan scheduler.

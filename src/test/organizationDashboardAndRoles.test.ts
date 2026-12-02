@@ -8,6 +8,10 @@ const migration = readFileSync(
   `${process.cwd()}/database/migrations/0030_manager_roles_and_dedicated_dashboard.sql`,
   "utf8",
 );
+const organizationSummaryRpcFix = readFileSync(
+  `${process.cwd()}/database/migrations/0033_fix_organization_summary_rpc_varchar_returns.sql`,
+  "utf8",
+);
 
 function filterAffiliatedPlayers<T extends { clubId: string | null; schoolId: string | null }>(
   players: readonly T[],
@@ -52,6 +56,13 @@ describe("organization dashboard and manager roles", () => {
     expect(migration).toContain("ADD VALUE IF NOT EXISTS 'manajer_klub'");
     expect(migration).toContain("ADD VALUE IF NOT EXISTS 'official_sekolah'");
     expect(migration).toContain("CREATE OR REPLACE FUNCTION public.get_my_organization_summary_rpc()");
+  });
+
+  it("casts organization contact varchar values to the RPC text return types", () => {
+    expect(organizationSummaryRpcFix).toContain("club.phone::text");
+    expect(organizationSummaryRpcFix).toContain("club.email::text");
+    expect(organizationSummaryRpcFix).toContain("school.phone::text");
+    expect(organizationSummaryRpcFix).toContain("school.email::text");
   });
 
   it("contains strict player RLS policies for organization managers", () => {
