@@ -62,6 +62,26 @@ export interface TournamentTeam {
   official_color_secondary: string;
   status: "DRAFT" | "SUBMITTED" | "NEEDS_REVISION" | "SCREENING_PASSED" | "OFFICIALLY_APPROVED" | "REJECTED";
   screening_notes: string | null;
+  payment_status: "UNPAID" | "PENDING_VERIFICATION" | "PAID" | "WAIVED";
+  payment_proof_url: string | null;
+  payment_notes: string | null;
+  payment_verified_at: string | null;
+  payment_verified_by: string | null;
+  roster_locked: boolean;
+  roster_locked_at: string | null;
+  roster_locked_by: string | null;
+  screening_verified_at: string | null;
+  screening_verified_by: string | null;
+}
+
+export interface EventScreeningStats {
+  total_teams: number;
+  pending_screening: number;
+  needs_revision: number;
+  approved_teams: number;
+  paid_teams: number;
+  unpaid_teams: number;
+  locked_teams: number;
 }
 
 interface QueryError {
@@ -180,6 +200,32 @@ export interface TournamentRosterRow {
   is_captain: boolean;
   screening_status: "ELIGIBLE" | "AGE_INVALID" | "AFFILIATION_INVALID" | "DUAL_REPRESENTATION" | "DOCUMENT_UNVERIFIED" | "SUSPENDED";
   screening_reason: string | null;
+  player: {
+    id: string;
+    full_name: string;
+    date_of_birth: string;
+    age_years: number;
+    photo_url: string | null;
+    barcode_value: string;
+    nisn: string | null;
+    primary_position: string | null;
+    verification_status: string;
+  } | null;
+  documents: Array<{
+    id: string;
+    document_type: string;
+    document_number: string | null;
+    file_url: string;
+    is_valid: boolean | null;
+    notes: string | null;
+  }>;
+  academic_history: Array<{
+    tier: string;
+    institution_name: string;
+    student_id_number: string | null;
+    is_current: boolean;
+    status: string;
+  }>;
 }
 
 export interface RosterInput {
@@ -196,15 +242,79 @@ export function useTournamentRosters(teamId: string) {
   return useQuery({
     queryKey: ["tournament-rosters", teamId],
     queryFn: async (): Promise<TournamentRosterRow[]> => {
-      const result = await tournamentClient
-        .from("event_team_rosters")
-        .select("*")
-        .eq("team_id", teamId);
-      const rows = await result;
-      if (rows.error) throw new Error(rows.error.message);
-      return (rows.data ?? []) as TournamentRosterRow[];
+      const result = await tournamentClient.rpc("get_team_screening_details_rpc", { p_team_id: teamId });
+      if (result.error) throw new Error(result.error.message);
+      const data = result.data as { roster?: TournamentRosterRow[] } | null;
+      return data?.roster ?? [];
     },
     enabled: Boolean(teamId),
+  });
+}
+
+function useScreeningMutation<TInput>(rpcName: string, mapArgs: (input: TInput) => Record<string, unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: TInput): Promise<unknown> => {
+      const result = await tournamentClient.rpc(rpcName, mapArgs(input));
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tournament-teams"] });
+      void queryClient.invalidateQueries({ queryKey: ["tournament-rosters"] });
+      void queryClient.invalidateQueries({ queryKey: ["event-screening-stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["event-categories"] });
+    },
+  });
+}
+
+export function useVerifyTeamPayment() {
+  return useScreeningMutation(
+    "verify_team_payment_rpc",
+    (input: { teamId: string; paymentStatus: TournamentTeam["payment_status"]; notes?: string | null }) => ({
+      p_team_id: input.teamId,
+      p_payment_status: input.paymentStatus,
+      p_notes: input.notes ?? null,
+    }),
+  );
+}
+
+export type ScreeningVerdictStatus = TournamentRosterRow["screening_status"];
+
+export interface PlayerScreeningVerdict {
+  roster_id: string;
+  screening_status: ScreeningVerdictStatus;
+  screening_reason: string | null;
+}
+
+export function useVerifyTeamScreening() {
+  return useScreeningMutation(
+    "verify_team_screening_rpc",
+    (input: { teamId: string; status: "OFFICIALLY_APPROVED" | "NEEDS_REVISION" | "REJECTED"; notes?: string | null; playerVerdicts?: PlayerScreeningVerdict[] }) => ({
+      p_team_id: input.teamId,
+      p_status: input.status,
+      p_notes: input.notes ?? null,
+      p_player_verdicts: input.playerVerdicts ?? [],
+    }),
+  );
+}
+
+export function useLockTeamRoster() {
+  return useScreeningMutation(
+    "lock_team_roster_rpc",
+    (input: { teamId: string; locked: boolean }) => ({ p_team_id: input.teamId, p_locked: input.locked }),
+  );
+}
+
+export function useEventScreeningStats(eventId: string) {
+  return useQuery({
+    queryKey: ["event-screening-stats", eventId],
+    queryFn: async (): Promise<EventScreeningStats> => {
+      const result = await tournamentClient.rpc("get_event_screening_stats_rpc", { p_event_id: eventId });
+      if (result.error) throw new Error(result.error.message);
+      return (result.data ?? {}) as EventScreeningStats;
+    },
+    enabled: Boolean(eventId),
   });
 }
 
