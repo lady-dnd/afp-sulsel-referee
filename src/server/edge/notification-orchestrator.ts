@@ -186,7 +186,7 @@ async function getAssignmentContext(supabase: any, assignmentId: string, caller:
       referee_id,
       role,
       status,
-      event:events!event_id (
+      event:events!event_assignments_event_id_fkey (
         id,
         name,
         date,
@@ -194,7 +194,7 @@ async function getAssignmentContext(supabase: any, assignmentId: string, caller:
         created_by,
         kabupaten_kota_id
       ),
-      referee:profiles!referee_id (
+      referee:profiles!event_assignments_referee_id_fkey (
         id,
         full_name,
         email,

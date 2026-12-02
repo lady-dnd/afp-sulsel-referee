@@ -74,8 +74,12 @@ describe("WhatsApp internal invocation and Meta status sync", () => {
 
     expect(orchestrator).not.toMatch(/supabase\.functions\.invoke/);
     expect(orchestrator).toContain("sendAssignmentNotificationHandler(emailReq)");
+    expect(orchestrator).toContain("events!event_assignments_event_id_fkey");
+    expect(orchestrator).toContain("profiles!event_assignments_referee_id_fkey");
     expect(statusHandler).not.toMatch(/supabase\.functions\.invoke/);
     expect(statusHandler).toContain("notificationOrchestratorHandler(retryReq)");
+    expect(statusHandler).toContain("profiles!event_assignments_referee_id_fkey");
+    expect(statusHandler).toContain("profiles!event_completion_notifications_referee_fk");
   });
 
   it("updates assignment delivery state for delivered and read webhooks", async () => {

@@ -76,7 +76,7 @@ export async function dispatchEventCompletionNotifications(
 
   const { data: assignments, error: assignError } = await supabase
     .from("event_assignments")
-    .select("id, referee_id, role, referee:profiles!referee_id(id, full_name)")
+    .select("id, referee_id, role, referee:profiles!event_assignments_referee_id_fkey(id, full_name)")
     .eq("event_id", eventId)
     .eq("status", "confirmed")
     .is("deleted_at", null);

@@ -1,3 +1,5 @@
+import { hash as fallbackSha256 } from "fast-sha256";
+
 const cryptoLib = globalThis.crypto;
 
 export type OfficialDocumentStatus = "issued" | "revoked";
@@ -24,14 +26,13 @@ export function canonicalizeDocumentPayload(payload: Record<string, unknown>): s
 }
 
 export async function computeDocumentHash(payload: Record<string, unknown>): Promise<string> {
-  if (!cryptoLib || !("subtle" in cryptoLib)) {
-    throw new Error("Web Crypto API is unavailable in this runtime.");
-  }
-
   const canonical = canonicalizeDocumentPayload(payload);
   const encoded = new TextEncoder().encode(canonical);
-  const digest = await cryptoLib.subtle.digest("SHA-256", encoded);
-  return Array.from(new Uint8Array(digest))
+  const cryptoApi = globalThis.crypto;
+  const digest = cryptoApi?.subtle
+    ? new Uint8Array(await cryptoApi.subtle.digest("SHA-256", encoded))
+    : fallbackSha256(encoded);
+  return Array.from(digest)
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 }

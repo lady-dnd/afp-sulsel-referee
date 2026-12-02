@@ -30,13 +30,13 @@ async function loadEventWhatsAppItems(
   const [{ data: assignments, error: assignErr }, { data: completionRows, error: compErr }] = await Promise.all([
     supabase
       .from("event_assignments")
-      .select("id, referee_id, role, status, referee:profiles!referee_id(id, full_name)")
+      .select("id, referee_id, role, status, referee:profiles!event_assignments_referee_id_fkey(id, full_name)")
       .eq("event_id", eventId)
       .is("deleted_at", null)
       .not("status", "in", "(cancelled,declined)"),
     supabase
       .from("event_completion_notifications")
-      .select("id, referee_id, status, provider, provider_message_id, error_code, sent_at, updated_at, referee:profiles!referee_id(id, full_name)")
+      .select("id, referee_id, status, provider, provider_message_id, error_code, sent_at, updated_at, referee:profiles!event_completion_notifications_referee_fk(id, full_name)")
       .eq("event_id", eventId)
       .eq("channel", "whatsapp"),
   ]);
@@ -248,7 +248,8 @@ export const handler = async (req: Request): Promise<Response> => {
     const items = await loadEventWhatsAppItems(supabase, eventId);
     const summary = summarizeWhatsAppStatuses(items);
     return jsonResponse({ success: true, eventId, summary, items }, 200);
-  } catch {
+  } catch (error) {
+    console.error("Event WhatsApp status handler failed:", error);
     return jsonResponse({ success: false, error: "Gagal memuat status notifikasi WhatsApp" }, 500);
   }
 };

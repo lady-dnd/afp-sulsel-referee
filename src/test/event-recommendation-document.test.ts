@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import {
   buildEventRecommendationNumber,
+  canonicalizeDocumentPayload,
   computeDocumentHash,
 } from "@/lib/officialDocument";
 import {
@@ -75,6 +77,22 @@ describe("event recommendation documents and notifications", () => {
     expect(reordered).toBe(first);
   });
 
+  it("uses a SHA-256 fallback when browser Web Crypto is unavailable", async () => {
+    const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    const payload = { fallback: true };
+    const expected = createHash("sha256")
+      .update(canonicalizeDocumentPayload(payload))
+      .digest("hex");
+
+    try {
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
+      expect(await computeDocumentHash(payload)).toBe(expected);
+    } finally {
+      if (cryptoDescriptor) Object.defineProperty(globalThis, "crypto", cryptoDescriptor);
+      else Reflect.deleteProperty(globalThis, "crypto");
+    }
+  });
+
   it("formats recommendation numbers with the AFP Sulsel registry prefix", () => {
     expect(buildEventRecommendationNumber(2026, 12)).toBe("AFP-SULSEL/REK-EVENT/2026/000012");
   });
@@ -144,6 +162,17 @@ describe("event recommendation documents and notifications", () => {
     expect(eventHooks).toContain("input.organizer_user_id");
     expect(eventNotificationTask).toContain("eventWithRecommendation.organizer_user_id || event.created_by");
     expect(eventDetailRoute).toContain("Akun penyelenggara:");
+  });
+
+  it("uses explicit event profile foreign keys and keeps issuance after approval", () => {
+    expect(eventHooks).toContain("organizer:profiles!events_organizer_user_id_fkey");
+    expect(eventHooks).toContain("creator:profiles!events_created_by_fkey");
+    expect(eventHooks).toContain('if (initialStatus === "DISETUJUI" && event.created_by)');
+    expect(eventHooks).toContain("issueEventRecommendation(eventId, userId, true)");
+    expect(eventHooks).toContain('if (!allowPending && event.status !== "DISETUJUI"');
+    expect(eventDetailRoute).toContain("useIssueEventRecommendation");
+    expect(eventDetailRoute).toContain("canIssueRecommendation");
+    expect(eventDetailRoute).toContain("Terbitkan / Pulihkan Dokumen");
   });
 
   it("keeps the approved recommendation PDF verifiable with its QR code", () => {

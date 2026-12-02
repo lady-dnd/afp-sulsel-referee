@@ -84,9 +84,9 @@ export function useEvents(filters?: { status?: EventStatus; kabupatenKotaId?: st
         .from("events")
         .select(`
           *,
-          creator:created_by (id, full_name),
-          organizer:organizer_user_id (id, full_name),
-          kabupaten_kota:kabupaten_kota_id (id, name)
+          creator:profiles!events_created_by_fkey (id, full_name),
+          organizer:profiles!events_organizer_user_id_fkey (id, full_name),
+          kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey (id, name)
         `)
         .order("start_date", { ascending: false });
 
@@ -155,9 +155,9 @@ export function useEvent(id: string) {
         .from("events")
         .select(`
           *,
-          creator:created_by (id, full_name),
-          organizer:organizer_user_id (id, full_name),
-          kabupaten_kota:kabupaten_kota_id (id, name)
+          creator:profiles!events_created_by_fkey (id, full_name),
+          organizer:profiles!events_organizer_user_id_fkey (id, full_name),
+          kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey (id, name)
         `)
         .eq("id", id)
         .is("deleted_at", null)
@@ -238,6 +238,145 @@ export function useKabupatenBookedDates(
   });
 }
 
+type EventRecommendationDocument = {
+  document_number: string;
+  verification_token: string;
+  status?: string;
+};
+
+async function issueEventRecommendation(
+  eventId: string,
+  userId: string,
+  allowPending = false,
+): Promise<EventRecommendationDocument> {
+  const { data: eventData, error: eventError } = await supabase
+    .from("events")
+    .select("*, kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey(name)")
+    .eq("id", eventId)
+    .single();
+
+  if (eventError || !eventData) throw eventError ?? new Error("Event tidak ditemukan");
+  const event = eventData as typeof eventData & {
+    applicant_name?: string | null;
+    applicant_organization?: string | null;
+    kabupaten_kota?: { name?: string | null } | null;
+  };
+  if (!allowPending && event.status !== "DISETUJUI" && event.status !== "SELESAI") {
+    throw new Error("Surat rekomendasi hanya dapat diterbitkan untuk event yang disetujui.");
+  }
+
+  const { data: applicantContact, error: contactError } = await supabase
+    .from("event_applicant_contacts" as never)
+    .select("applicant_phone, applicant_email")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  if (contactError) throw contactError;
+
+  const contact = applicantContact as {
+    applicant_phone?: string | null;
+    applicant_email?: string | null;
+  } | null;
+  const { data: approverProfile } = await supabase
+    .from("profiles")
+    .select("full_name")
+    .eq("id", userId)
+    .maybeSingle();
+  const snapshot = {
+    event_id: eventId,
+    name: event.name,
+    start_date: event.start_date,
+    end_date: event.end_date,
+    location: event.location,
+    category: event.category,
+    kabupaten_kota: event.kabupaten_kota?.name ?? null,
+    applicant_name: event.applicant_name ?? null,
+    applicant_organization: event.applicant_organization ?? null,
+    applicant_phone: contact?.applicant_phone ?? null,
+    applicant_email: contact?.applicant_email ?? null,
+    approved_at: new Date().toISOString(),
+    approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
+  };
+  const contentHash = await computeDocumentHash(snapshot);
+
+  const { data: existingDocument, error: existingDocumentError } = await supabase
+    .from("issued_documents")
+    .select("id, document_number, verification_token, status")
+    .eq("source_entity_type", "events")
+    .eq("source_entity_id", eventId)
+    .eq("document_type", "event_recommendation")
+    .maybeSingle();
+  if (existingDocumentError) throw existingDocumentError;
+
+  let issuedDocument = existingDocument as EventRecommendationDocument | null;
+  if (!issuedDocument) {
+    const { data, error } = await supabase.rpc("issue_official_document", {
+      p_document_type: "event_recommendation",
+      p_source_entity_type: "events",
+      p_source_entity_id: eventId,
+      p_snapshot: snapshot,
+      p_content_hash: contentHash,
+      p_issued_by: userId,
+    });
+    if (error?.code === "23505") {
+      const { data: concurrentDocument, error: concurrentDocumentError } = await supabase
+        .from("issued_documents")
+        .select("id, document_number, verification_token, status")
+        .eq("source_entity_type", "events")
+        .eq("source_entity_id", eventId)
+        .eq("document_type", "event_recommendation")
+        .maybeSingle();
+      if (concurrentDocumentError) throw concurrentDocumentError;
+      issuedDocument = concurrentDocument as EventRecommendationDocument | null;
+    } else {
+      if (error) throw error;
+      issuedDocument = data;
+    }
+  }
+  if (!issuedDocument) throw new Error("Dokumen rekomendasi gagal diterbitkan");
+  if (issuedDocument.status === "revoked") {
+    throw new Error("Dokumen rekomendasi sebelumnya telah dicabut dan perlu ditinjau Admin Provinsi.");
+  }
+
+  const { error: updateError } = await supabase
+    .from("events")
+    .update({
+      recommendation_token: issuedDocument.verification_token,
+      recommendation_number: issuedDocument.document_number,
+    } as never)
+    .eq("id", eventId);
+  if (updateError) throw updateError;
+
+  return issuedDocument;
+}
+
+export function useIssueEventRecommendation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ eventId, userId }: { eventId: string; userId: string }) =>
+      issueEventRecommendation(eventId, userId),
+    onSuccess: async (_, variables) => {
+      try {
+        const { error } = await invokeServerTask("send-event-notification", {
+          body: { eventId: variables.eventId, type: "approval" },
+        });
+        if (error) console.error("Recovered recommendation notification failed:", error);
+      } catch (error) {
+        console.error("Recovered recommendation notification failed:", error);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
+        queryClient.invalidateQueries({ queryKey: ["official-document-verify"] }),
+      ]);
+      toast.success("Surat rekomendasi berhasil diterbitkan.");
+    },
+    onError: (error) => {
+      toast.error("Gagal menerbitkan surat rekomendasi: " + error.message);
+    },
+  });
+}
+
 export function useCreateEvent() {
   const queryClient = useQueryClient();
 
@@ -308,47 +447,11 @@ export function useCreateEvent() {
       }
 
       if (initialStatus === "DISETUJUI" && event.created_by) {
-        const [{ data: approverProfile }, { data: region }] = await Promise.all([
-          supabase.from("profiles").select("full_name").eq("id", event.created_by).maybeSingle(),
-          event.kabupaten_kota_id
-            ? supabase.from("kabupaten_kota").select("name").eq("id", event.kabupaten_kota_id).maybeSingle()
-            : Promise.resolve({ data: null }),
-        ]);
-        const snapshot = {
-          event_id: eventData.id,
-          name: event.name,
-          start_date: event.start_date,
-          end_date: event.end_date,
-          location: event.location ?? null,
-          category: event.category ?? null,
-          kabupaten_kota: region?.name ?? null,
-          applicant_name: event.applicant_name ?? null,
-          applicant_organization: event.applicant_organization ?? null,
-          applicant_phone: event.applicant_phone ?? null,
-          applicant_email: event.applicant_email ?? null,
-          approved_at: new Date().toISOString(),
-          approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
-        };
-        const contentHash = await computeDocumentHash(snapshot);
-        const { data: issuedDocument, error: issueError } = await supabase.rpc("issue_official_document", {
-          p_document_type: "event_recommendation",
-          p_source_entity_type: "events",
-          p_source_entity_id: eventData.id,
-          p_snapshot: snapshot,
-          p_content_hash: contentHash,
-          p_issued_by: event.created_by,
-        });
-        if (issueError) throw issueError;
-        if (!issuedDocument) throw new Error("Dokumen rekomendasi gagal diterbitkan");
-
-        const { error: recommendationUpdateError } = await supabase
-          .from("events")
-          .update({
-            recommendation_token: issuedDocument.verification_token,
-            recommendation_number: issuedDocument.document_number,
-          } as never)
-          .eq("id", eventData.id);
-        if (recommendationUpdateError) throw recommendationUpdateError;
+        try {
+          await issueEventRecommendation(eventData.id, event.created_by);
+        } catch (issueError) {
+          console.error("Direct-approval recommendation issuance failed:", issueError);
+        }
 
         try {
           const { error: approvalNotificationError } = await invokeServerTask("send-event-notification", {
@@ -463,87 +566,11 @@ export function useApproveEvent() {
 
   return useMutation({
     mutationFn: async ({ eventId, notes, userId }: { eventId: string; notes?: string; userId: string }) => {
-      const { data: eventData, error: eventError } = await supabase
-        .from("events")
-        .select("*, kabupaten_kota:kabupaten_kota_id(name)")
-        .eq("id", eventId)
-        .single();
-
-      if (eventError || !eventData) throw eventError ?? new Error("Event tidak ditemukan");
-      const event = eventData as unknown as Event & {
-        applicant_name?: string | null;
-        applicant_organization?: string | null;
-        kabupaten_kota?: { name?: string | null } | null;
-      };
-
-      const { data: applicantContact, error: contactError } = await supabase
-        .from("event_applicant_contacts" as never)
-        .select("applicant_phone, applicant_email")
-        .eq("event_id", eventId)
-        .maybeSingle();
-
-      if (contactError) throw contactError;
-      const contact = applicantContact as {
-        applicant_phone?: string | null;
-        applicant_email?: string | null;
-      } | null;
-
-      const { data: approverProfile } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", userId)
-        .maybeSingle();
-      const approvedAt = new Date().toISOString();
-      const snapshot = {
-        event_id: eventId,
-        name: event.name,
-        start_date: event.start_date,
-        end_date: event.end_date,
-        location: event.location,
-        category: event.category,
-        kabupaten_kota: event.kabupaten_kota?.name ?? null,
-        applicant_name: event.applicant_name ?? null,
-        applicant_organization: event.applicant_organization ?? null,
-        applicant_phone: contact?.applicant_phone ?? null,
-        applicant_email: contact?.applicant_email ?? null,
-        approved_at: approvedAt,
-        approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
-      };
-      const contentHash = await computeDocumentHash(snapshot);
-
-      const { data: existingDocument, error: existingDocumentError } = await supabase
-        .from("issued_documents")
-        .select("id, document_number, verification_token")
-        .eq("source_entity_type", "events")
-        .eq("source_entity_id", eventId)
-        .eq("document_type", "event_recommendation")
-        .maybeSingle();
-
-      if (existingDocumentError) throw existingDocumentError;
-
-      let issuedDocument = existingDocument;
-      if (!issuedDocument) {
-        const { data, error } = await supabase.rpc("issue_official_document", {
-          p_document_type: "event_recommendation",
-          p_source_entity_type: "events",
-          p_source_entity_id: eventId,
-          p_snapshot: snapshot,
-          p_content_hash: contentHash,
-          p_issued_by: userId,
-        });
-        if (error) throw error;
-        issuedDocument = data;
-      }
-
-      if (!issuedDocument) throw new Error("Dokumen rekomendasi gagal diterbitkan");
+      await issueEventRecommendation(eventId, userId, true);
 
       const { error: updateError } = await supabase
         .from("events")
-        .update({
-          status: "DISETUJUI",
-          recommendation_token: issuedDocument.verification_token,
-          recommendation_number: issuedDocument.document_number,
-        } as never)
+        .update({ status: "DISETUJUI" })
         .eq("id", eventId);
 
       if (updateError) throw updateError;

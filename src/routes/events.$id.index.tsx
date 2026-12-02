@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
-import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2, Download, Copy, ExternalLink, Trophy } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2, Download, Copy, ExternalLink, Trophy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useParams, useNavigate } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useCompleteEvent, useDeleteEvent, useActiveAssignmentsCount, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
+import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useCompleteEvent, useDeleteEvent, useActiveAssignmentsCount, useIssueEventRecommendation, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
 import { useEventAssignments, getRoleBadgeVariant, getStatusBadgeVariant, RefereeRole, AssignmentStatus, useCancelConfirmedAssignment, EventAssignment } from "@/hooks/useEventAssignments";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent } from "@/lib/eventPermissions";
@@ -45,6 +45,7 @@ function EventDetail() {
   const rejectEvent = useRejectEvent();
   const completeEvent = useCompleteEvent();
   const deleteEvent = useDeleteEvent();
+  const issueRecommendation = useIssueEventRecommendation();
   const cancelAssignment = useCancelConfirmedAssignment();
 
   const [showApproveDialog, setShowApproveDialog] = useState(false);
@@ -82,6 +83,9 @@ function EventDetail() {
   const statusDisplay = getEventStatusDisplay(event.status as EventStatus);
   const canApprove = canApproveEvent(role, kabupatenKotaId, event);
   const canComplete = isAdminProvinsi() && event.status === "DISETUJUI";
+  const canIssueRecommendation = isAdminProvinsi()
+    && (event.status === "DISETUJUI" || event.status === "SELESAI")
+    && (!event.recommendation_token || !event.recommendation_number);
   const canAssignReferees = canAssignRefereesToEvent(role, kabupatenKotaId, event);
   
   // Delete permission:
@@ -140,6 +144,11 @@ function EventDetail() {
     await completeEvent.mutateAsync({ eventId: event.id, notes });
     setShowCompleteDialog(false);
     setNotes("");
+  };
+
+  const handleIssueRecommendation = async () => {
+    if (!user) return;
+    await issueRecommendation.mutateAsync({ eventId: event.id, userId: user.id });
   };
 
   const handleDelete = async () => {
@@ -290,6 +299,17 @@ function EventDetail() {
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">Dokumen resmi akan tersedia setelah penerbitan selesai.</p>
+                )}
+                {canIssueRecommendation && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleIssueRecommendation()}
+                    disabled={issueRecommendation.isPending}
+                  >
+                    {issueRecommendation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                    Terbitkan / Pulihkan Dokumen
+                  </Button>
                 )}
               </CardContent>
             </Card>
