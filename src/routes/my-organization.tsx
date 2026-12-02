@@ -17,11 +17,11 @@ import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
 function OrganizationDashboard() {
   const { role, kabupatenKotaId } = useAuth();
   const summary = useMyOrganizationSummary();
+  const entity = summary.data;
   const squad = useOrganizationSquad(entity?.entity_type, entity?.entity_id);
   const players = squad;
   const activeEvents = useEvents({ status: "DISETUJUI", kabupatenKotaId });
   const [registerOpen, setRegisterOpen] = useState(false);
-  const entity = summary.data;
   const isClub = role === "manajer_klub";
 
   return (
