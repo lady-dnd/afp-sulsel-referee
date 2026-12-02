@@ -45,3 +45,4 @@ use the editor.
 - Many ported files carry `// @ts-nocheck`; remove it file by file when touching them; why: inherited source code was not type-clean.
 - Keep external-production SQL drafts and runbooks under `database/`, outside managed migration history; why: offline handover files must never automatically alter the connected database.
 - Keep legacy RPC compatibility types narrowly scoped outside generated schema files, and never replace a missing public RPC with unrestricted table reads; why: schema regeneration must not break type safety or expose private event data.
+- Public event calendars must use the explicit safe projection in `get_public_events`; direct event reads stay scoped to related authenticated users, and assignment membership uses a caller-bound helper to avoid recursive RLS; why: recommendation tokens and applicant contacts must not become public calendar data.

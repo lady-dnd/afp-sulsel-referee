@@ -3676,6 +3676,7 @@ export type Database = {
         Args: { _admin_id: string; _user_id: string }
         Returns: boolean
       }
+      can_read_assigned_event: { Args: { _event_id: string }; Returns: boolean }
       check_duplicate_event: {
         Args: { p_kota_id: string; p_location: string; p_name: string }
         Returns: boolean
@@ -4062,6 +4063,21 @@ export type Database = {
       get_player_career_stats_rpc: {
         Args: { p_barcode?: string; p_player_id?: string }
         Returns: Json
+      }
+      get_public_events: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          category: string
+          date: string
+          end_date: string
+          id: string
+          kabupaten_kota_id: string
+          kabupaten_kota_name: string
+          location: string
+          name: string
+          start_date: string
+          status: string
+        }[]
       }
       get_public_referee: {
         Args: { _referee_id: string }
