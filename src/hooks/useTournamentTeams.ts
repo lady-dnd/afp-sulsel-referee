@@ -1,6 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEventCategories } from "@/hooks/useEventCategories";
+import {
+  toTournamentEntryRpcArgs,
+  type RegistrationRosterEntry,
+  type TournamentOfficialRole,
+} from "@/lib/tournamentRegistration";
+
+export interface TournamentOfficial {
+  role: TournamentOfficialRole;
+  fullName: string;
+  phone: string;
+  idCardNumber?: string;
+  licenseType?: string;
+  licenseNumber?: string;
+}
+
+export interface SubmitTournamentEntryInput {
+  eventId: string;
+  categoryId: string;
+  schoolId: string | null;
+  clubId: string | null;
+  afkRegencyId: string | null;
+  teamName: string;
+  managerName: string;
+  managerPhone: string;
+  officialColorPrimary: string;
+  officialColorSecondary: string;
+  roster: RegistrationRosterEntry[];
+  officials: TournamentOfficial[];
+}
 
 export interface TournamentCategory {
   id: string;
@@ -75,6 +104,23 @@ export function useTournamentCategories(eventId: string) {
   };
 }
 
+export function useSubmitTournamentEntry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: SubmitTournamentEntryInput): Promise<Record<string, unknown>> => {
+      const result = await tournamentClient.rpc("submit_tournament_entry_rpc", toTournamentEntryRpcArgs(input));
+      if (result.error) throw new Error(result.error.message);
+      if (!result.data || typeof result.data !== "object") throw new Error("Pendaftaran tidak berhasil diproses.");
+      return result.data as Record<string, unknown>;
+    },
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["tournament-teams", input.eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["event-categories", input.eventId] });
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-teams"] });
+    },
+  });
+}
+
 export function useTournamentTeams(eventId: string) {
   return useQuery({
     queryKey: ["tournament-teams", eventId],
@@ -143,6 +189,8 @@ export interface RosterInput {
   position: "GK" | "ANKER" | "FLANK" | "PIVOT" | "ALL_ROUND";
   is_captain: boolean;
 }
+
+export type TournamentRosterSelection = RegistrationRosterEntry;
 
 export function useTournamentRosters(teamId: string) {
   return useQuery({

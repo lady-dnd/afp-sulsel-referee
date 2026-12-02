@@ -1,0 +1,104 @@
+export type FutsalPosition = "GK" | "ANKER" | "FLANK" | "PIVOT" | "ALL_ROUND";
+export type TournamentOfficialRole = "HEAD_COACH" | "ASSISTANT_COACH" | "TEAM_MANAGER" | "MEDIC" | "KITMAN";
+
+export interface RegistrationRosterEntry {
+  playerId: string;
+  jerseyNumber: number;
+  position: FutsalPosition;
+  isCaptain: boolean;
+}
+
+export interface RegistrationOfficial {
+  role: TournamentOfficialRole;
+  fullName: string;
+  phone: string;
+  idCardNumber?: string;
+  licenseType?: string;
+  licenseNumber?: string;
+}
+
+export interface TournamentEntryPayload {
+  eventId: string;
+  categoryId: string;
+  schoolId: string | null;
+  clubId: string | null;
+  afkRegencyId: string | null;
+  teamName: string;
+  managerName: string;
+  managerPhone: string;
+  officialColorPrimary: string;
+  officialColorSecondary: string;
+  roster: RegistrationRosterEntry[];
+  officials: RegistrationOfficial[];
+}
+
+export interface RosterComposition {
+  total: number;
+  goalkeepers: number;
+  errors: string[];
+}
+
+export function validateFutsalRoster(
+  roster: readonly RegistrationRosterEntry[],
+  minPlayers: number,
+  maxPlayers: number,
+): RosterComposition {
+  const errors: string[] = [];
+  const minimum = Math.max(minPlayers, 10);
+  const maximum = Math.min(maxPlayers, 14);
+  const goalkeepers = roster.filter((player) => player.position === "GK").length;
+  const captains = roster.filter((player) => player.isCaptain).length;
+  const numbers = roster.map((player) => player.jerseyNumber);
+
+  if (roster.length < minimum || roster.length > maximum) errors.push(`Jumlah pemain harus ${minimum}-${maximum}.`);
+  if (goalkeepers < 2) errors.push("Minimal harus ada 2 penjaga gawang.");
+  if (numbers.some((number) => !Number.isInteger(number) || number < 1 || number > 99)) {
+    errors.push("Nomor punggung harus antara 1 sampai 99.");
+  }
+  if (new Set(numbers).size !== numbers.length) errors.push("Nomor punggung tidak boleh duplikat.");
+  if (captains !== 1) errors.push("Pilih tepat satu kapten.");
+  return { total: roster.length, goalkeepers, errors };
+}
+
+export function isPlayerWithinBirthCutoff(
+  birthDate: string,
+  minBirthDate: string | null,
+  maxBirthDate: string | null,
+): boolean {
+  return (!minBirthDate || birthDate >= minBirthDate) && (!maxBirthDate || birthDate <= maxBirthDate);
+}
+
+export function toTournamentEntryRpcArgs(input: TournamentEntryPayload): Record<string, unknown> {
+  return {
+    p_event_id: input.eventId,
+    p_category_id: input.categoryId,
+    p_school_id: input.schoolId,
+    p_club_id: input.clubId,
+    p_afk_regency_id: input.afkRegencyId,
+    p_team_name: input.teamName,
+    p_manager_name: input.managerName,
+    p_manager_phone: input.managerPhone,
+    p_official_color_primary: input.officialColorPrimary,
+    p_official_color_secondary: input.officialColorSecondary,
+    p_roster: input.roster.map((player) => ({
+      player_id: player.playerId,
+      jersey_number: player.jerseyNumber,
+      position: player.position,
+      is_captain: player.isCaptain,
+    })),
+    p_officials: input.officials.map((official) => ({
+      role: official.role,
+      full_name: official.fullName,
+      phone: official.phone,
+      id_card_number: official.idCardNumber ?? null,
+      license_type: official.licenseType ?? null,
+      license_number: official.licenseNumber ?? null,
+    })),
+  };
+}
+
+export function hasUniqueRequiredOfficials(officials: readonly RegistrationOfficial[]): boolean {
+  return ["HEAD_COACH", "TEAM_MANAGER"].every((role) =>
+    officials.filter((official) => official.role === role).length === 1,
+  );
+}
