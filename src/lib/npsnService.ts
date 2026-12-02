@@ -52,6 +52,39 @@ export function detectSchoolTier(bentukOrName: string): "SD" | "SMP" | "SMA" | n
   return null;
 }
 
+export function findUniqueSchoolByNpsn(
+  query: string,
+  schools: KemdikbudSchoolItem[],
+): KemdikbudSchoolItem | null {
+  const npsn = query.trim();
+  if (!/^\d{8}$/.test(npsn)) return null;
+
+  const matches = schools.filter((school) => school.npsn === npsn);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+export function isSchoolInSulsel(school: KemdikbudSchoolItem, availableRegions: Region[]): boolean {
+  const province = school.propinsi?.trim();
+  if (province) return /sulawesi\s*selatan|\bsulsel\b/i.test(province);
+  return Boolean(
+    school.kabupaten_kota && matchSulselRegion(school.kabupaten_kota, availableRegions),
+  );
+}
+
+export function getSchoolRegistrationFields(school: KemdikbudSchoolItem, regions: Region[]) {
+  return {
+    npsn: school.npsn,
+    name: school.nama,
+    tier: detectSchoolTier(school.bentuk) ?? detectSchoolTier(school.nama) ?? "",
+    regionId: school.kabupaten_kota
+      ? matchSulselRegion(school.kabupaten_kota, regions) ?? ""
+      : "",
+    address: [school.alamat_jalan, school.desa_kelurahan, school.kecamatan]
+      .filter(Boolean)
+      .join(", "),
+  };
+}
+
 function getSchoolItems(payload: unknown): unknown[] {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
@@ -104,10 +137,13 @@ export async function searchSchoolsSulsel(query: string, signal?: AbortSignal): 
     if (!response.ok) return [];
 
     const payload: unknown = await response.json();
-    return getSchoolItems(payload)
+    const schools = getSchoolItems(payload)
       .map(toSchoolItem)
       .filter((school): school is KemdikbudSchoolItem => school !== null)
       .filter((school) => !school.propinsi || /sulawesi\s*selatan|\bsulsel\b/i.test(school.propinsi));
+    return /^\d{8}$/.test(search)
+      ? schools.filter((school) => school.npsn === search)
+      : schools;
   } catch {
     return [];
   } finally {

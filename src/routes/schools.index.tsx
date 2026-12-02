@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { LoaderCircle, School, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -16,7 +16,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { usePendingEntityVerifications, useRegisterSchool, useVerifiedSchools, useVerifyEntity } from "@/hooks/useOrganizations";
-import { detectSchoolTier, matchSulselRegion, searchSchoolsSulsel, type KemdikbudSchoolItem } from "@/lib/npsnService";
+import {
+  findUniqueSchoolByNpsn,
+  getSchoolRegistrationFields,
+  isSchoolInSulsel,
+  searchSchoolsSulsel,
+  type KemdikbudSchoolItem,
+} from "@/lib/npsnService";
 
 function SchoolsPage() {
   const { isAdminProvinsi, role, kabupatenKotaId } = useAuth();
@@ -41,29 +47,6 @@ function SchoolsPage() {
   const [isSearchingSchools, setIsSearchingSchools] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const isAdmin = isAdminProvinsi() || role === "admin_kab_kota";
-
-  useEffect(() => {
-    const query = schoolSearch.trim();
-    if (query.length < 3 && !/^\d{8}$/.test(query)) {
-      setSchoolResults([]);
-      setIsSearchingSchools(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      setIsSearchingSchools(true);
-      void searchSchoolsSulsel(query, controller.signal).then((results) => {
-        setSchoolResults(results);
-        setIsSearchingSchools(false);
-      });
-    }, 350);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [schoolSearch]);
 
   const filtered = (schools.data ?? []).filter((school) => school.name.toLowerCase().includes(search.toLowerCase()) || (school.npsn ?? "").includes(search));
 
@@ -90,23 +73,53 @@ function SchoolsPage() {
   };
 
   const selectSchool = (school: KemdikbudSchoolItem) => {
-    const detectedTier = detectSchoolTier(school.bentuk) ?? detectSchoolTier(school.nama);
-    const matchedRegionId = school.kabupaten_kota
-      ? matchSulselRegion(school.kabupaten_kota, regions)
-      : null;
-    const formattedAddress = [school.alamat_jalan, school.desa_kelurahan, school.kecamatan]
-      .filter(Boolean)
-      .join(", ");
-
-    setNpsn(school.npsn);
-    setName(school.nama);
-    setAddress(formattedAddress);
-    if (detectedTier) setTier(detectedTier);
-    if (matchedRegionId) setRegionId(matchedRegionId);
+    const fields = getSchoolRegistrationFields(school, regions);
+    setNpsn(fields.npsn);
+    setName(fields.name);
+    setAddress(fields.address);
+    setTier(fields.tier);
+    setRegionId(fields.regionId);
     setSchoolSearch("");
     setSchoolResults([]);
+    setIsSearchingSchools(false);
     toast.info("Data sekolah dari Kemdikbud berhasil dimuat. Silakan periksa kelengkapan kontak.");
   };
+
+  const handleSchoolSearchResults = useEffectEvent((query: string, results: KemdikbudSchoolItem[]) => {
+    const exactSchool = findUniqueSchoolByNpsn(query, results);
+    if (exactSchool && isSchoolInSulsel(exactSchool, regions)) {
+      selectSchool(exactSchool);
+      return;
+    }
+    setSchoolResults(results);
+    setIsSearchingSchools(false);
+  });
+
+  useEffect(() => {
+    const query = schoolSearch.trim();
+    if (query.length < 3 && !/^\d{8}$/.test(query)) {
+      setSchoolResults([]);
+      setIsSearchingSchools(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      setIsSearchingSchools(true);
+      void searchSchoolsSulsel(query, controller.signal).then((results) => {
+        if (active) handleSchoolSearchResults(query, results);
+      });
+    }, 350);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  // Effect Events are intentionally omitted from the dependency list.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schoolSearch]);
 
   return (
     <AppLayout title="Sekolah & Akademi">

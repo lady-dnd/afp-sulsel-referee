@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import {
   Building2,
   CalendarDays,
@@ -40,7 +40,9 @@ import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { useRegisterClub, useRegisterSchool } from "@/hooks/useOrganizations";
 import {
   detectSchoolTier,
-  matchSulselRegion,
+  findUniqueSchoolByNpsn,
+  getSchoolRegistrationFields,
+  isSchoolInSulsel,
   searchSchoolsSulsel,
   type KemdikbudSchoolItem,
 } from "@/lib/npsnService";
@@ -90,6 +92,31 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
 
+  const selectSchool = (school: KemdikbudSchoolItem) => {
+    const fields = getSchoolRegistrationFields(school, regions);
+    setSchoolName(fields.name);
+    setNpsn(fields.npsn);
+    setSchoolTier(fields.tier);
+    setRegionId(fields.regionId);
+    setAddress(fields.address);
+    setSchoolSearch("");
+    setSchoolResults([]);
+    setIsSearchingSchools(false);
+    toast.info(
+      "Data sekolah Kemdikbud dimuat. Periksa kembali jenjang dan wilayah sebelum mendaftar.",
+    );
+  };
+
+  const handleSchoolSearchResults = useEffectEvent((query: string, results: KemdikbudSchoolItem[]) => {
+    const exactSchool = findUniqueSchoolByNpsn(query, results);
+    if (exactSchool && isSchoolInSulsel(exactSchool, regions)) {
+      selectSchool(exactSchool);
+      return;
+    }
+    setSchoolResults(results);
+    setIsSearchingSchools(false);
+  });
+
   useEffect(() => {
     const query = schoolSearch.trim();
     if (!isSchool || summary.data || (query.length < 3 && !/^\d{8}$/.test(query))) {
@@ -103,9 +130,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
     const timer = window.setTimeout(() => {
       setIsSearchingSchools(true);
       void searchSchoolsSulsel(query, controller.signal).then((results) => {
-        if (!active) return;
-        setSchoolResults(results);
-        setIsSearchingSchools(false);
+        if (active) handleSchoolSearchResults(query, results);
       });
     }, 350);
 
@@ -114,24 +139,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
       window.clearTimeout(timer);
       controller.abort();
     };
+  // Effect Events are intentionally omitted from the dependency list.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSchool, schoolSearch, summary.data]);
-
-  const selectSchool = (school: KemdikbudSchoolItem) => {
-    setSchoolName(school.nama);
-    setNpsn(school.npsn);
-    setSchoolTier(detectSchoolTier(school.bentuk) ?? detectSchoolTier(school.nama) ?? "");
-    setRegionId(
-      school.kabupaten_kota ? (matchSulselRegion(school.kabupaten_kota, regions) ?? "") : "",
-    );
-    setAddress(
-      [school.alamat_jalan, school.desa_kelurahan, school.kecamatan].filter(Boolean).join(", "),
-    );
-    setSchoolSearch("");
-    setSchoolResults([]);
-    toast.info(
-      "Data sekolah Kemdikbud dimuat. Periksa kembali jenjang dan wilayah sebelum mendaftar.",
-    );
-  };
 
   const registerEntity = async () => {
     if (summary.isLoading || summary.isError || summary.data) {

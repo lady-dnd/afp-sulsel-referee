@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { detectSchoolTier, matchSulselRegion } from "@/lib/npsnService";
+import {
+  detectSchoolTier,
+  findUniqueSchoolByNpsn,
+  getSchoolRegistrationFields,
+  isSchoolInSulsel,
+  matchSulselRegion,
+  type KemdikbudSchoolItem,
+} from "@/lib/npsnService";
 
 const root = process.cwd();
 const organizationDashboard = readFileSync(
@@ -16,6 +23,17 @@ const regions = [
   { id: "luwu-utara-id", name: "Kabupaten Luwu Utara" },
   { id: "pangkep-id", name: "Kabupaten Pangkajene dan Kepulauan" },
 ];
+const kemdikbudSchool: KemdikbudSchoolItem = {
+  npsn: "40312010",
+  nama: "SMAN 1 Makassar",
+  bentuk: "SMA",
+  status: "NEGERI",
+  alamat_jalan: "Jl. Gunung Bawakaraeng",
+  desa_kelurahan: "Barana",
+  kecamatan: "Makassar",
+  kabupaten_kota: "Kota Makassar",
+  propinsi: "Sulawesi Selatan",
+};
 
 describe("Sulawesi Selatan school search normalization", () => {
   it("matches regional names and aliases to available region IDs", () => {
@@ -33,15 +51,41 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(detectSchoolTier("Sekolah Kursus Futsal")).toBeNull();
   });
 
+  it("auto-selects only a unique exact NPSN and maps Kemdikbud fields", () => {
+    expect(findUniqueSchoolByNpsn("40312010", [kemdikbudSchool])).toEqual(kemdikbudSchool);
+    expect(findUniqueSchoolByNpsn("SMAN 1 Makassar", [kemdikbudSchool])).toBeNull();
+    expect(findUniqueSchoolByNpsn("40312010", [kemdikbudSchool, kemdikbudSchool])).toBeNull();
+    expect(getSchoolRegistrationFields(kemdikbudSchool, regions)).toEqual({
+      npsn: "40312010",
+      name: "SMAN 1 Makassar",
+      tier: "SMA",
+      regionId: "makassar-id",
+      address: "Jl. Gunung Bawakaraeng, Barana, Makassar",
+    });
+  });
+
+  it("requires trustworthy South Sulawesi location data before autofill", () => {
+    expect(isSchoolInSulsel(kemdikbudSchool, regions)).toBe(true);
+    expect(isSchoolInSulsel({ ...kemdikbudSchool, propinsi: "Sulawesi Tengah" }, regions)).toBe(false);
+    expect(isSchoolInSulsel({ ...kemdikbudSchool, propinsi: null }, regions)).toBe(true);
+    expect(
+      isSchoolInSulsel({ ...kemdikbudSchool, propinsi: null, kabupaten_kota: "Kota Palu" }, regions),
+    ).toBe(false);
+  });
+
   it("renders organization status states and protects empty-state actions", () => {
     expect(organizationDashboard).toContain("TERVERIFIKASI RESMI");
     expect(organizationDashboard).toContain("Daftarkan Profil Resmi Sekolah Anda");
+    expect(organizationDashboard).toContain("detectSchoolTier,");
+    expect(organizationDashboard).toContain("detectSchoolTier(entity.name)");
     expect(organizationDashboard).toContain("searchSchoolsSulsel");
+    expect(organizationDashboard).toContain("findUniqueSchoolByNpsn(query, results)");
     expect(organizationDashboard).toContain("Daftarkan Klub Resmi");
   });
 
   it("integrates school lookup and prevents duplicate school registration", () => {
     expect(schoolsRoute).toContain("@/lib/npsnService");
+    expect(schoolsRoute).toContain("findUniqueSchoolByNpsn(query, results)");
     expect(schoolsRoute).toContain("useMyOrganizationSummary");
     expect(schoolsRoute).toContain("organization.isLoading || organization.isError || Boolean(existingEntity)");
     expect(schoolsRoute).toContain("Buka Dashboard Sekolah Saya");

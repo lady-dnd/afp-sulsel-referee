@@ -12,6 +12,10 @@ const organizationSummaryRpcFix = readFileSync(
   `${process.cwd()}/database/migrations/0033_fix_organization_summary_rpc_varchar_returns.sql`,
   "utf8",
 );
+const organizationRegistrationRpcFix = readFileSync(
+  `${process.cwd()}/database/migrations/0034_fix_register_organization_rpc_ambiguous_ids.sql`,
+  "utf8",
+);
 
 function filterAffiliatedPlayers<T extends { clubId: string | null; schoolId: string | null }>(
   players: readonly T[],
@@ -63,6 +67,15 @@ describe("organization dashboard and manager roles", () => {
     expect(organizationSummaryRpcFix).toContain("club.email::text");
     expect(organizationSummaryRpcFix).toContain("school.phone::text");
     expect(organizationSummaryRpcFix).toContain("school.email::text");
+  });
+
+  it("uses unambiguous registration RPC variables and restricts execution to authenticated users", () => {
+    expect(organizationRegistrationRpcFix).toContain("v_school_id uuid;");
+    expect(organizationRegistrationRpcFix).toContain("v_club_id uuid;");
+    expect(organizationRegistrationRpcFix).toContain("ON CONFLICT (school_id, user_id)");
+    expect(organizationRegistrationRpcFix).toContain("ON CONFLICT (club_id, user_id)");
+    expect(organizationRegistrationRpcFix).toContain("FROM PUBLIC, anon");
+    expect(organizationRegistrationRpcFix).toContain("TO authenticated");
   });
 
   it("contains strict player RLS policies for organization managers", () => {

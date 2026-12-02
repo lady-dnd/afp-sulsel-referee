@@ -79,6 +79,8 @@ Jalankan `database/scripts/preflight_0012_honor_disbursement.sql` sebelum migras
 
 Draft `0033_fix_organization_summary_rpc_varchar_returns.sql` memperbaiki `get_my_organization_summary_rpc()` yang gagal dengan PostgreSQL `42804`: kolom kontak `phone` dan `email` bertipe `varchar`, sementara kontrak RPC bertipe `text`. Keempat kolom dikonversi eksplisit ke `text`, tanpa mengubah struktur hasil atau hak eksekusi. Jalankan `database/scripts/preflight_0033_organization_summary_rpc.sql`, terapkan hanya melalui alur persetujuan Lovable/tim database, lalu jalankan `database/scripts/verify_0033_organization_summary_rpc.sql` dan uji dengan sesi official sekolah/manajer klub di staging. File ini draft offline, bukan bukti fungsi production sudah diperbaiki.
 
+Draft `0034_fix_register_organization_rpc_ambiguous_ids.sql` memperbaiki PostgreSQL `42702` pada `register_school_rpc()` dengan mengganti variabel lokal `school_id`/`club_id` menjadi `v_school_id`/`v_club_id`; kedua RPC diperbarui karena keduanya memakai pola `ON CONFLICT` yang sama. Draft juga mencabut `EXECUTE` dari `PUBLIC` dan `anon`, lalu memberi akses hanya kepada `authenticated`. Jalankan `database/scripts/preflight_0034_register_organization_rpc.sql`, terapkan melalui persetujuan Lovable/tim database, lalu jalankan `database/scripts/verify_0034_register_organization_rpc.sql` dan uji registrasi sekolah serta klub dengan sesi authenticated di staging. File ini draft offline dan belum diterapkan.
+
 ## Alur eksekusi aman
 
 1. Backup database serta berkas storage yang dibutuhkan; uji restore pada lingkungan terpisah. Dump skema/data saja bukan backup lengkap layanan auth, storage fisik, secrets, webhook, dan scheduler.
