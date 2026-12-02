@@ -1,17 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import {
   type PublicEvent,
   type PublicRegion,
 } from "@/lib/publicCalendar";
 
+// Legacy public calendar RPC is not included in the newly generated schema.
+// Keep its explicit, read-only contract without widening access to events.
+type PublicCalendarDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Functions"> & {
+    Functions: Database["public"]["Functions"] & {
+      get_public_events: {
+        Args: Record<PropertyKey, never>;
+        Returns: Array<Omit<PublicEvent, "kabupaten_kota"> & { kabupaten_kota_name: string | null }>;
+      };
+    };
+  };
+};
+const publicCalendarClient = supabase as unknown as SupabaseClient<PublicCalendarDatabase>;
+
 export function usePublicEvents() {
   return useQuery({
     queryKey: ["public-events"],
     queryFn: async (): Promise<PublicEvent[]> => {
-      const { data, error } = await supabase.rpc("get_public_events");
+      const { data, error } = await publicCalendarClient.rpc("get_public_events");
 
       if (error) throw error;
+      if (data !== null && !Array.isArray(data)) throw new Error("Data kalender event tidak valid.");
 
       return (data ?? []).map((row) => ({
         id: row.id,

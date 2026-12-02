@@ -21,6 +21,7 @@ export function useOrganizationTeams(entityType: "club" | "school" | undefined, 
     queryKey: ["organization-teams", entityType, entityId],
     enabled: Boolean(entityType && entityId),
     queryFn: async (): Promise<OrganizationTeamRow[]> => {
+      if (!entityType || !entityId) return [];
       const { data, error } = await supabase.rpc("get_my_organization_teams_rpc", {
         p_entity_type: entityType,
         p_entity_id: entityId,

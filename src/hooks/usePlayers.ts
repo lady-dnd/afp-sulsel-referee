@@ -89,10 +89,10 @@ export function usePlayers(filters?: {
     queryKey: ["players", filters, effectiveRegion],
     queryFn: async (): Promise<PlayerRow[]> => {
       if (filters?.verificationQueue) {
-        const { data, error } = await playerSupabase.rpc("get_pending_player_verifications", {
+        const { data, error } = await supabase.rpc("get_pending_player_verifications", {
           p_status: filters.status ?? "pending",
-          p_kabupaten_kota_id: effectiveRegion ?? null,
-          p_tier: filters.tier ?? null,
+          ...(effectiveRegion ? { p_kabupaten_kota_id: effectiveRegion } : {}),
+          ...(filters.tier ? { p_tier: filters.tier } : {}),
         });
         if (error) throw error;
         return (data ?? []) as unknown as PlayerRow[];
@@ -137,7 +137,7 @@ export function usePlayerDetails(playerId: string) {
           .select("*")
           .eq("player_id", playerId)
           .order("created_at", { ascending: false }),
-        playerSupabase
+        supabase
           .from("player_club_affiliations")
           .select("id, club_id, is_active, started_at, clubs(id, name, logo_url, kabupaten_kota_id)")
           .eq("player_id", playerId)

@@ -160,8 +160,9 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !supabaseServiceKey) throw new Error("Server configuration unavailable");
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const caller = await resolveCaller(req, supabase);
@@ -267,7 +268,10 @@ const handler = async (req: Request): Promise<Response> => {
 
     const recipientEmail = userData.user.email;
     const eventStartDate = event.start_date || event.date;
-    const eventEndDate = event.end_date || event.start_date || event.date;
+    if (!eventStartDate || Number.isNaN(new Date(eventStartDate).getTime())) {
+      throw new Error("Tanggal event tidak tersedia atau tidak valid");
+    }
+    const eventEndDate = event.end_date || eventStartDate;
     const eventDateDisplay = formatDateRange(eventStartDate, eventEndDate);
     const roleLabel = (role || assignment?.role || "CADANGAN") === "UTAMA" ? "Wasit Utama" : "Wasit Cadangan";
     const senderEmail = `${emailSettings.sender_email_name} <${emailSettings.sender_email_address}>`;

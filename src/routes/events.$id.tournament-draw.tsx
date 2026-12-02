@@ -179,7 +179,7 @@ function TournamentDrawStudio() {
     <AppLayout title="Studio Undian & Jadwal">
       <div className="space-y-4 p-4 md:p-6">
         <div className="flex items-center gap-3">
-          <Link to="/events/$id" params={{ id: eventId }}>
+          <Link to={`/events/${eventId}`}>
             <Button variant="ghost" size="icon" aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
           <div><h1 className="text-2xl font-semibold">Tournament Draw & Schedule</h1><p className="text-sm text-muted-foreground">Undian, jadwal otomatis, dan plotting perangkat pertandingan.</p></div>
@@ -251,6 +251,14 @@ function TournamentDrawStudio() {
 
 export const Route = createFileRoute("/events/$id/tournament-draw")({
   ssr: false,
+  head: () => ({ meta: [
+    { title: "Undian & Jadwal Turnamen — AFP Sulsel" },
+    { name: "description", content: "Pengundian grup dan penjadwalan pertandingan turnamen AFP Sulsel." },
+    { property: "og:title", content: "Undian & Jadwal Turnamen — AFP Sulsel" },
+    { property: "og:description", content: "Pengundian grup dan penjadwalan pertandingan turnamen AFP Sulsel." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: () => (
     <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "panitia"]} requireProfileComplete>
       <TournamentDrawStudio />

@@ -95,6 +95,8 @@ const ROLE_LABELS: Record<AppRole, string> = {
   panitia: "Panitia",
   wasit: "Wasit",
   evaluator: "Evaluator",
+  manajer_klub: "Manajer Klub",
+  official_sekolah: "Official / Pembina Sekolah",
 };
 
 const ROLE_COLORS: Record<AppRole, string> = {
@@ -103,6 +105,8 @@ const ROLE_COLORS: Record<AppRole, string> = {
   panitia: "bg-success/10 text-success",
   wasit: "bg-warning/10 text-warning",
   evaluator: "bg-muted text-muted-foreground",
+  manajer_klub: "bg-primary/10 text-primary",
+  official_sekolah: "bg-accent text-accent-foreground",
 };
 
 function UserManagement() {
@@ -1043,6 +1047,8 @@ export const Route = createFileRoute("/users")({
       { name: "description", content: "Manajemen Pengguna \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
       { property: "og:title", content: "Manajemen Pengguna \u2014 AFP Sulsel" },
       { property: "og:description", content: "Manajemen Pengguna \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: () => (

@@ -45,8 +45,9 @@ export const handler = (async (req: Request): Promise<Response> => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !supabaseServiceKey) throw new Error("Server configuration unavailable");
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
@@ -151,14 +152,14 @@ export const handler = (async (req: Request): Promise<Response> => {
 
         const dispatchResult = await dispatchEventCompletionNotifications(supabase, event.id);
         const notificationsSent =
-          "inAppSent" in dispatchResult ? dispatchResult.inAppSent + dispatchResult.whatsappSent : 0;
+          "inAppSent" in dispatchResult ? (dispatchResult.inAppSent ?? 0) + (dispatchResult.whatsappSent ?? 0) : 0;
 
         console.log(`[auto-complete-events] Completed event ${event.id}, notifications sent: ${notificationsSent}`);
 
         results.push({
           id: event.id,
           name: event.name,
-          end_date: event.end_date || event.date,
+          end_date: event.end_date,
           status: "completed",
           notificationsSent,
         });
@@ -169,7 +170,7 @@ export const handler = (async (req: Request): Promise<Response> => {
         results.push({
           id: event.id,
           name: event.name,
-          end_date: event.end_date || event.date,
+          end_date: event.end_date,
           status: "error",
           message: eventError instanceof Error ? eventError.message : "Unknown error",
           notificationsSent: 0,

@@ -625,7 +625,7 @@ export function useApproveEvent() {
           type: "event",
           action: "approved",
           title: "Event Disetujui",
-          message: `Event "${event.name}" telah disetujui oleh admin.`,
+          message: `Event "${event?.name ?? "Event"}" telah disetujui oleh admin.`,
           entityType: "events",
           entityId: variables.eventId,
         }).catch((error: unknown) => {

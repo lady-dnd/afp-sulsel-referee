@@ -41,8 +41,9 @@ interface EventCategoriesTabProps {
   canManage: boolean;
 }
 
-type CategoryFormState = Omit<EventCategoryWriteInput, "registration_deadline"> & {
+type CategoryFormState = Omit<EventCategoryWriteInput, "registration_deadline" | "description"> & {
   registration_deadline: string;
+  description: string;
 };
 
 const CATEGORY_TYPE_LABELS: Record<TournamentCategoryType, string> = {

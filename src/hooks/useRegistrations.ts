@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { createNotification } from "@/hooks/useNotifications";
+import type { Database } from "@/integrations/supabase/types";
 
 export type RegistrationApprovalRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
 
@@ -20,10 +21,11 @@ export function normalizeRegistrationApprovalRole(
   throw new Error("Peran yang dipilih tidak valid");
 }
 
-type RpcCaller = (
-  name: string,
-  args?: Record<string, unknown>,
-) => Promise<{ data: any; error: { message?: string } | null }>;
+type RegistrationRpcName = "can_approve_registration" | "approve_registration" | "reject_registration";
+type RpcCaller = <Name extends RegistrationRpcName>(
+  name: Name,
+  args: Database["public"]["Functions"][Name]["Args"],
+) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
 
 export async function approveRegistrationWithRpc(
   rpc: RpcCaller,

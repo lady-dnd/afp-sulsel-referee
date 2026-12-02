@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEvent } from "@/hooks/useEvents";
 import { useTournamentTeams } from "@/hooks/useTournamentTeams";
 import { useTournamentStandings, useTournamentTopScorers } from "@/hooks/useTournamentStandings";
-import { useGenerateEventCertificates, useTournamentCertificates } from "@/hooks/useCertificates";
+import { useGenerateEventCertificates, useTournamentCertificates, type GenerateEventCertificatesInput } from "@/hooks/useCertificates";
 import { downloadTournamentCertificatePdf } from "@/lib/pdf/tournamentCertificatesPdf";
 
 function TournamentCertificatesPage() {
@@ -46,7 +46,7 @@ function TournamentCertificatesPage() {
   };
 
   const issueAwards = () => {
-    const recipients: Array<{ teamId?: string; playerId?: string; recipientName: string; recipientRole: string; teamName?: string; achievementLabel: string }> = [];
+    const recipients: GenerateEventCertificatesInput["recipients"] = [];
     const top = topScorers.data?.[0];
     if (top) {
       recipients.push({
@@ -124,6 +124,13 @@ function TournamentCertificatesPage() {
 
 export const Route = createFileRoute("/events/$id/certificates")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Pusat E-Sertifikat — AFP Sulsel" }] }),
+  head: () => ({ meta: [
+    { title: "Pusat E-Sertifikat — AFP Sulsel" },
+    { name: "description", content: "Sertifikat partisipasi dan piagam penghargaan turnamen AFP Sulsel." },
+    { property: "og:title", content: "Pusat E-Sertifikat — AFP Sulsel" },
+    { property: "og:description", content: "Sertifikat partisipasi dan piagam penghargaan turnamen AFP Sulsel." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: TournamentCertificatesPage,
 });

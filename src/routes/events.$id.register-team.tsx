@@ -48,7 +48,7 @@ function RegisterTeam() {
   const [clubId, setClubId] = useState("");
   const [teamName, setTeamName] = useState("");
   const [managerName, setManagerName] = useState(profile?.full_name ?? "");
-  const [managerPhone, setManagerPhone] = useState(profile?.phone ?? "");
+  const [managerPhone, setManagerPhone] = useState("");
   const [primaryColor, setPrimaryColor] = useState("Merah");
   const [secondaryColor, setSecondaryColor] = useState("Putih");
   const [selected, setSelected] = useState<Record<string, RosterSelection>>({});
@@ -151,7 +151,7 @@ function RegisterTeam() {
               {backDashboardLabel}
             </Button>
           </Link>
-          <Link to="/events/$id" params={{ id: eventId }}>
+          <Link to={`/events/${eventId}`}>
             <Button variant="ghost" size="icon" aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
           <div>
@@ -217,10 +217,10 @@ function RegisterTeam() {
                       </p>
                     )}
                   </div>
-                  {isSelected && (
+                  {isSelected && selection && (
                     <>
-                      <Input type="number" min={1} max={99} placeholder="Nomor" value={selection?.jerseyNumber || ""} onChange={(event) => setSelected((current) => ({ ...current, [player.id]: { ...selection!, jerseyNumber: Number(event.target.value) } }))} />
-                      <Select value={selection?.position} onValueChange={(position: RosterSelection["position"]) => setSelected((current) => ({ ...current, [player.id]: { ...selection!, position } }))}>
+                      <Input type="number" min={1} max={99} placeholder="Nomor" value={selection.jerseyNumber || ""} onChange={(event) => setSelected((current) => ({ ...current, [player.id]: { ...selection, jerseyNumber: Number(event.target.value) } }))} />
+                      <Select value={selection.position} onValueChange={(position: RosterSelection["position"]) => setSelected((current) => ({ ...current, [player.id]: { ...selection, position } }))}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="GK">GK</SelectItem><SelectItem value="ANKER">ANKER</SelectItem><SelectItem value="FLANK">FLANK</SelectItem><SelectItem value="PIVOT">PIVOT</SelectItem><SelectItem value="ALL_ROUND">ALL_ROUND</SelectItem>
@@ -234,7 +234,7 @@ function RegisterTeam() {
           </CardContent>
         </Card>
 
-        {screeningResult && <Card><CardContent className="pt-6"><BadgeCheck className="mb-2 h-6 w-6 text-success" /><pre className="max-h-64 overflow-auto text-xs">{JSON.stringify(screeningResult, null, 2)}</pre></CardContent></Card>}
+        {Boolean(screeningResult) && <Card><CardContent className="pt-6"><BadgeCheck className="mb-2 h-6 w-6 text-success" /><pre className="max-h-64 overflow-auto text-xs">{JSON.stringify(screeningResult, null, 2)}</pre></CardContent></Card>}
 
         <div className="flex justify-end">
           <Button onClick={() => void runValidation()} disabled={createTeam.isPending || saveRoster.isPending || runScreening.isPending}>
@@ -256,6 +256,7 @@ export const Route = createFileRoute("/events/$id/register-team")({
       { property: "og:title", content: "Pendaftaran Tim - AFP Sulsel" },
       { property: "og:description", content: "Pilih asal tim, susun roster, dan jalankan skrining afiliasi." },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: () => (
