@@ -11,13 +11,17 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { usePendingEntityVerifications, useRegisterClub, useVerifiedClubs, useVerifyEntity } from "@/hooks/useOrganizations";
 
 function ClubsPage() {
   const { isAdminProvinsi, role, kabupatenKotaId } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
+  const organization = useMyOrganizationSummary();
+  const existingEntity = organization.data;
   const [regionFilter, setRegionFilter] = useState("");
   const [search, setSearch] = useState("");
   const clubs = useVerifiedClubs(regionFilter || undefined);
@@ -36,6 +40,14 @@ function ClubsPage() {
   const filtered = (clubs.data ?? []).filter((club) => club.name.toLowerCase().includes(search.toLowerCase()) || (club.code ?? "").toLowerCase().includes(search.toLowerCase()));
 
   const submit = async () => {
+    if (organization.isLoading || organization.isError) {
+      toast.error("Status entitas belum dapat dipastikan. Muat ulang halaman sebelum mendaftar.");
+      return;
+    }
+    if (existingEntity) {
+      toast.error("Akun Anda sudah memiliki entitas terdaftar.");
+      return;
+    }
     if (!name.trim() || !/^[A-Z0-9][A-Z0-9-]{2,49}$/.test(code.trim().toUpperCase()) || !regionId) {
       toast.error("Lengkapi nama, wilayah, dan kode klub 3-50 karakter.");
       return;
@@ -67,14 +79,19 @@ function ClubsPage() {
               {!filtered.length && <p className="text-sm text-muted-foreground">Belum ada klub terverifikasi.</p>}
             </div>
           </TabsContent>
-          <TabsContent value="register"><Card><CardHeader><CardTitle>Pendaftaran Klub Baru</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
+          <TabsContent value="register"><Card><CardHeader><CardTitle>Pendaftaran Klub Baru</CardTitle></CardHeader><CardContent className="space-y-4">
+            {organization.isLoading && <p role="status" className="text-sm text-muted-foreground">Memeriksa status entitas...</p>}
+            {organization.isError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Status entitas tidak dapat dipastikan. Pendaftaran dikunci; muat ulang halaman untuk mencoba kembali.</p>}
+            {existingEntity && <div className="flex flex-col gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold">{existingEntity.entity_type === "club" ? `Klub Anda sudah terdaftar: ${existingEntity.name} - Kode: ${existingEntity.code ?? "belum tersedia"}.` : `Akun Anda sudah terhubung dengan entitas resmi: ${existingEntity.name}.`}</p><p className="text-sm text-muted-foreground">Pendaftaran entitas baru tidak tersedia untuk akun ini.</p></div><Link to="/my-organization"><Button variant="outline">Buka Dashboard Organisasi Saya</Button></Link></div>}
+            <fieldset disabled={organization.isLoading || organization.isError || Boolean(existingEntity)} className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2"><Label>Nama klub</Label><Input value={name} onChange={(event) => setName(event.target.value)} /></div>
             <div className="space-y-2"><Label>Kode klub unik</Label><Input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} /></div>
             <div className="space-y-2"><Label>Wilayah</Label><Select value={regionId} onValueChange={setRegionId}><SelectTrigger><SelectValue placeholder="Pilih wilayah" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="space-y-2"><Label>Alamat</Label><Input value={address} onChange={(event) => setAddress(event.target.value)} /></div>
             <div className="space-y-2"><Label>Telepon</Label><Input value={phone} onChange={(event) => setPhone(event.target.value)} /></div>
             <div className="space-y-2"><Label>Email</Label><Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></div>
-            <div className="md:col-span-2 flex justify-end"><Button onClick={() => void submit()} disabled={registerClub.isPending}>Daftarkan Klub</Button></div>
+            <div className="md:col-span-2 flex justify-end"><Button onClick={() => void submit()} disabled={organization.isLoading || organization.isError || Boolean(existingEntity) || registerClub.isPending}>Daftarkan Klub</Button></div>
+            </fieldset>
           </CardContent></Card></TabsContent>
           {isAdmin && <TabsContent value="verify" className="space-y-3">
             {(pending.data ?? []).map((club) => <Card key={club.id}><CardContent className="grid gap-3 pt-6 md:grid-cols-[1fr_1fr_auto_auto]"><div><p className="font-medium">{club.name}</p><p className="text-sm text-muted-foreground">{"code" in club ? club.code : ""}</p></div><Input value={notes[club.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Catatan verifikasi" /><Button onClick={() => void verifyEntity.mutateAsync({ entityType: "club", entityId: club.id, isVerified: true, notes: notes[club.id] }).then(() => toast.success("Klub disetujui."))}>Setujui</Button><Button variant="destructive" onClick={() => void verifyEntity.mutateAsync({ entityType: "club", entityId: club.id, isVerified: false, notes: notes[club.id] }).then(() => toast.info("Penolakan dicatat."))}>Tolak</Button></CardContent></Card>)}
