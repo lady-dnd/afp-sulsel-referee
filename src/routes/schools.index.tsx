@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
-import { LoaderCircle, School, Search } from "lucide-react";
+import { Eye, LoaderCircle, School, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -15,7 +15,9 @@ import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
-import { usePendingEntityVerifications, useRegisterSchool, useVerifiedSchools, useVerifyEntity } from "@/hooks/useOrganizations";
+import { useOrganizationVerifications, useRegisterSchool, useVerifiedSchools, useVerifyEntity, type OrganizationVerificationQueueStatus, type OrganizationVerificationStatus } from "@/hooks/useOrganizations";
+import { OrganizationVerificationDetailsDialog } from "@/components/organization/OrganizationVerificationDetailsDialog";
+import type { OrganizationVerificationItem } from "@/hooks/useOrganizations";
 import {
   findUniqueSchoolByNpsn,
   getSchoolRegistrationFields,
@@ -29,10 +31,13 @@ function SchoolsPage() {
   const { data: regions = [] } = useKabupatenKotaList();
   const organization = useMyOrganizationSummary();
   const existingEntity = organization.data;
-  const [regionFilter, setRegionFilter] = useState("");
+  const [regionFilter, setRegionFilter] = useState(
+    role === "admin_kab_kota" ? kabupatenKotaId ?? "" : "",
+  );
   const [search, setSearch] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState<OrganizationVerificationQueueStatus>("pending");
   const schools = useVerifiedSchools(regionFilter || undefined);
-  const pending = usePendingEntityVerifications("school", regionFilter || undefined);
+  const verifications = useOrganizationVerifications("school", verificationStatus, regionFilter || undefined);
   const registerSchool = useRegisterSchool();
   const verifyEntity = useVerifyEntity();
   const [name, setName] = useState("");
@@ -46,7 +51,17 @@ function SchoolsPage() {
   const [schoolResults, setSchoolResults] = useState<KemdikbudSchoolItem[]>([]);
   const [isSearchingSchools, setIsSearchingSchools] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selectedVerification, setSelectedVerification] = useState<OrganizationVerificationItem | null>(null);
   const isAdmin = isAdminProvinsi() || role === "admin_kab_kota";
+
+  const handleVerification = async (entityId: string, status: OrganizationVerificationStatus) => {
+    try {
+      await verifyEntity.mutateAsync({ entityType: "school", entityId, status, notes: notes[entityId] });
+      toast.success(status === "verified" ? "Sekolah disetujui." : status === "rejected" ? "Sekolah ditolak." : "Sekolah dikembalikan ke antrean.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Keputusan sekolah gagal disimpan.");
+    }
+  };
 
   const filtered = (schools.data ?? []).filter((school) => school.name.toLowerCase().includes(search.toLowerCase()) || (school.npsn ?? "").includes(search));
 
@@ -128,7 +143,7 @@ function SchoolsPage() {
         <Tabs defaultValue="directory">
           <TabsList className="grid h-auto w-full grid-cols-3"><TabsTrigger value="directory">Direktori</TabsTrigger><TabsTrigger value="register">Pendaftaran</TabsTrigger>{isAdmin && <TabsTrigger value="verify">Verifikasi</TabsTrigger>}</TabsList>
           <TabsContent value="directory" className="space-y-4">
-            <div className="grid gap-3 md:grid-cols-[1fr_240px]"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau NPSN" /></div><Select value={regionFilter} onValueChange={setRegionFilter}><SelectTrigger><SelectValue placeholder="Semua kabupaten/kota" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="grid gap-3 md:grid-cols-[1fr_240px]"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau NPSN" /></div><Select value={role === "admin_kab_kota" ? (kabupatenKotaId ?? "") : regionFilter} onValueChange={setRegionFilter} disabled={role === "admin_kab_kota"}><SelectTrigger><SelectValue placeholder="Semua kabupaten/kota" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{filtered.map((school) => <Card key={school.id}><CardHeader><CardTitle className="flex items-center gap-2 text-base"><School className="h-5 w-5 text-primary" />{school.name}</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between gap-2"><Badge variant="secondary">NPSN {school.npsn ?? "-"}</Badge><Badge>Terverifikasi</Badge></div>{school.address && <p className="mt-3 text-sm text-muted-foreground">{school.address}</p>}</CardContent></Card>)}</div>
           </TabsContent>
           <TabsContent value="register"><Card><CardHeader><CardTitle>Pendaftaran Sekolah Baru</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -149,8 +164,30 @@ function SchoolsPage() {
             <div className="md:col-span-2 flex justify-end"><Button onClick={() => void submit()} disabled={organization.isLoading || organization.isError || Boolean(existingEntity) || registerSchool.isPending}>Daftarkan Sekolah</Button></div>
             </fieldset>
           </CardContent></Card></TabsContent>
-          {isAdmin && <TabsContent value="verify" className="space-y-3">{(pending.data ?? []).map((school) => <Card key={school.id}><CardContent className="grid gap-3 pt-6 md:grid-cols-[1fr_1fr_auto_auto]"><div><p className="font-medium">{school.name}</p><p className="text-sm text-muted-foreground">{"npsn" in school ? school.npsn : ""}</p></div><Input value={notes[school.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [school.id]: event.target.value }))} placeholder="Catatan verifikasi" /><Button onClick={() => void verifyEntity.mutateAsync({ entityType: "school", entityId: school.id, isVerified: true, notes: notes[school.id] }).then(() => toast.success("Sekolah disetujui."))}>Setujui</Button><Button variant="destructive" onClick={() => void verifyEntity.mutateAsync({ entityType: "school", entityId: school.id, isVerified: false, notes: notes[school.id] }).then(() => toast.info("Penolakan dicatat."))}>Tolak</Button></CardContent></Card>)}{!pending.data?.length && <p className="text-sm text-muted-foreground">Tidak ada antrean verifikasi sekolah.</p>}</TabsContent>}
+          {isAdmin && <TabsContent value="verify" className="space-y-3">
+            <Tabs value={verificationStatus} onValueChange={(value) => setVerificationStatus(value as OrganizationVerificationQueueStatus)}>
+              <TabsList>
+                <TabsTrigger value="pending">Menunggu</TabsTrigger>
+                <TabsTrigger value="rejected">Ditolak</TabsTrigger>
+              </TabsList>
+              {(["pending", "rejected"] as const).map((status) => <TabsContent key={status} value={status} className="space-y-3">
+                {verifications.isLoading && <p role="status" className="text-sm text-muted-foreground">Memuat antrean verifikasi sekolah...</p>}
+                {verifications.isError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Antrean verifikasi sekolah gagal dimuat.</p>}
+                {(verifications.data ?? []).map((school) => <Card key={school.id}><CardContent className="grid gap-3 pt-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto]"><div><p className="font-medium">{school.name}</p><p className="text-sm text-muted-foreground">{school.npsn ?? "NPSN belum tersedia"}</p></div><Input value={notes[school.id] ?? school.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [school.id]: event.target.value }))} placeholder="Catatan verifikasi" /><Button variant="outline" onClick={() => setSelectedVerification(school)}><Eye className="mr-2 h-4 w-4" />Lihat detail</Button><Button disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, "verified")}>Setujui</Button><Button variant={status === "pending" ? "destructive" : "outline"} disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan ke antrean"}</Button></CardContent></Card>)}
+                {!verifications.isLoading && !verifications.isError && !verifications.data?.length && <p className="text-sm text-muted-foreground">{status === "pending" ? "Tidak ada sekolah menunggu verifikasi." : "Tidak ada sekolah yang ditolak."}</p>}
+              </TabsContent>)}
+            </Tabs>
+          </TabsContent>}
         </Tabs>
+        <OrganizationVerificationDetailsDialog
+          item={selectedVerification}
+          entityType="school"
+          regionName={regions.find((region) => region.id === selectedVerification?.kabupaten_kota_id)?.name}
+          open={Boolean(selectedVerification)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedVerification(null);
+          }}
+        />
       </div>
     </AppLayout>
   );

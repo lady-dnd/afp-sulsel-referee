@@ -21,6 +21,7 @@ export interface Event {
   status: EventStatus;
   description: string | null;
   created_by: string | null;
+  organizer_user_id?: string | null;
   kabupaten_kota_id: string | null;
   applicant_name?: string | null;
   applicant_organization?: string | null;
@@ -33,11 +34,32 @@ export interface Event {
     id: string;
     full_name: string;
   } | null;
+  organizer?: {
+    id: string;
+    full_name: string;
+  } | null;
   kabupaten_kota?: {
     id: string;
     name: string;
   } | null;
 }
+
+export interface EventOrganizerSearchResult {
+  id: string;
+  full_name: string;
+  email: string | null;
+  kabupaten_kota_id: string | null;
+  kabupaten_kota_name: string | null;
+}
+
+interface EventOrganizerSearchClient {
+  rpc(name: string, args?: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { message: string } | null;
+  }>;
+}
+
+const eventOrganizerSearchClient = supabase as unknown as EventOrganizerSearchClient;
 
 export interface EventApproval {
   id: string;
@@ -63,6 +85,7 @@ export function useEvents(filters?: { status?: EventStatus; kabupatenKotaId?: st
         .select(`
           *,
           creator:created_by (id, full_name),
+          organizer:organizer_user_id (id, full_name),
           kabupaten_kota:kabupaten_kota_id (id, name)
         `)
         .order("start_date", { ascending: false });
@@ -83,6 +106,22 @@ export function useEvents(filters?: { status?: EventStatus; kabupatenKotaId?: st
       if (error) throw error;
       return data as Event[];
     },
+  });
+}
+
+export function useSearchEventOrganizers(search: string, enabled: boolean) {
+  const searchTerm = search.trim();
+  return useQuery({
+    queryKey: ["event-organizers", searchTerm],
+    queryFn: async (): Promise<EventOrganizerSearchResult[]> => {
+      const { data, error } = await eventOrganizerSearchClient.rpc("search_event_organizers", {
+        p_search: searchTerm || null,
+      });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as EventOrganizerSearchResult[];
+    },
+    enabled,
+    staleTime: 30_000,
   });
 }
 
@@ -117,6 +156,7 @@ export function useEvent(id: string) {
         .select(`
           *,
           creator:created_by (id, full_name),
+          organizer:organizer_user_id (id, full_name),
           kabupaten_kota:kabupaten_kota_id (id, name)
         `)
         .eq("id", id)
@@ -211,6 +251,7 @@ export function useCreateEvent() {
       description?: string;
       kabupaten_kota_id?: string;
       created_by?: string;
+      organizer_user_id?: string | null;
       status?: "DIAJUKAN" | "DISETUJUI";
       applicant_name?: string | null;
       applicant_phone?: string | null;
@@ -230,6 +271,7 @@ export function useCreateEvent() {
           description: event.description,
           kabupaten_kota_id: event.kabupaten_kota_id,
           created_by: event.created_by,
+          organizer_user_id: event.organizer_user_id ?? null,
           status: initialStatus,
           applicant_name: event.applicant_name,
           applicant_organization: event.applicant_organization,
@@ -320,9 +362,22 @@ export function useCreateEvent() {
 
       return eventData;
     },
-    onSuccess: (eventData) => {
+    onSuccess: async (eventData, input) => {
       queryClient.invalidateQueries({ queryKey: ["events"] });
       queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] });
+      if (input.organizer_user_id && input.organizer_user_id !== input.created_by) {
+        await createNotification({
+          userId: input.organizer_user_id,
+          type: "event",
+          action: "organizer_assigned",
+          title: "Anda menjadi penyelenggara event",
+          message: `Anda ditautkan sebagai penyelenggara untuk event "${eventData.name}".`,
+          entityType: "events",
+          entityId: eventData.id,
+        }).catch((error: unknown) => {
+          console.error("Event organizer notification failed:", error);
+        });
+      }
       toast.success(eventData.status === "DISETUJUI" ? "Event berhasil dibuat dan disetujui" : "Event berhasil diajukan");
     },
     onError: (error) => {
@@ -530,23 +585,26 @@ export function useApproveEvent() {
       queryClient.invalidateQueries({ queryKey: ["event-approvals"] });
       
       // Get event details for notification
-      const { data: event } = await supabase
+      const { data: eventData } = await supabase
         .from("events")
-        .select("name, created_by")
+        .select("*")
         .eq("id", variables.eventId)
         .single();
-      
-      if (event?.created_by) {
-        await createNotification({
-          userId: event.created_by,
+
+      const event = eventData as (typeof eventData & { organizer_user_id?: string | null }) | null;
+      const recipientIds = [...new Set([event?.created_by, event?.organizer_user_id].filter((id): id is string => Boolean(id)))];
+      await Promise.all(recipientIds.map((userId) => createNotification({
+          userId,
           type: "event",
           action: "approved",
           title: "Event Disetujui",
           message: `Event "${event.name}" telah disetujui oleh admin.`,
           entityType: "events",
           entityId: variables.eventId,
-        });
-      }
+        }).catch((error: unknown) => {
+          console.error("Event approval notification failed:", error);
+        })),
+      );
       
       toast.success("Event berhasil disetujui");
     },

@@ -48,7 +48,41 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(detectSchoolTier("SMAN 1 MAKASSAR")).toBe("SMA");
     expect(detectSchoolTier("SMP NEGERI 2 GOWA")).toBe("SMP");
     expect(detectSchoolTier("SD INPRES PERINTIS")).toBe("SD");
+    expect(detectSchoolTier("SMKS INFORMATIKA YASMA")).toBe("SMA");
     expect(detectSchoolTier("Sekolah Kursus Futsal")).toBeNull();
+  });
+
+  it("accepts the upstream dataSekolah response contract", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      status: "success",
+      dataSekolah: [{
+        propinsi: "Prov. Sulawesi Selatan",
+        kabupaten_kota: "Kota Makassar",
+        npsn: "40312010",
+        sekolah: "SMAN 1 MAKASSAR",
+        bentuk: "SMA",
+        status: "N",
+        alamat_jalan: "JL. GUNUNG BAWAKARAENG NO. 53",
+        kecamatan: "Kec. Bontoala",
+      }],
+      total_data: 1,
+    }), { status: 200, headers: { "content-type": "application/json" } });
+
+    try {
+      const { searchSchoolsSulsel } = await import("@/lib/npsnService");
+      const results = await searchSchoolsSulsel("40312010");
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({
+        npsn: "40312010",
+        nama: "SMAN 1 MAKASSAR",
+        bentuk: "SMA",
+        propinsi: "Prov. Sulawesi Selatan",
+        kabupaten_kota: "Kota Makassar",
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("auto-selects only a unique exact NPSN and maps Kemdikbud fields", () => {

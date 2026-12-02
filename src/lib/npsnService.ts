@@ -90,10 +90,11 @@ function getSchoolItems(payload: unknown): unknown[] {
   if (!payload || typeof payload !== "object") return [];
 
   const record = payload as Record<string, unknown>;
-  const nested = record.data ?? record.result ?? record.sekolah;
+  const nested = record.dataSekolah ?? record.data ?? record.result ?? record.sekolah;
   if (Array.isArray(nested)) return nested;
   if (nested && typeof nested === "object") {
     const nestedRecord = nested as Record<string, unknown>;
+    if (Array.isArray(nestedRecord.dataSekolah)) return nestedRecord.dataSekolah;
     if (Array.isArray(nestedRecord.data)) return nestedRecord.data;
   }
   return [];
@@ -102,9 +103,9 @@ function getSchoolItems(payload: unknown): unknown[] {
 function toSchoolItem(value: unknown): KemdikbudSchoolItem | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
-  const npsn = String(record.npsn ?? "");
-  const nama = String(record.nama ?? record.sekolah ?? record.nama_sekolah ?? "");
-  if (!npsn || !nama) return null;
+  const npsn = String(record.npsn ?? "").trim();
+  const nama = String(record.nama ?? record.sekolah ?? record.nama_sekolah ?? "").trim();
+  if (!/^\d{8}$/.test(npsn) || !nama) return null;
 
   return {
     npsn,

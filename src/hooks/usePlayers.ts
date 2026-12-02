@@ -78,16 +78,32 @@ export function usePlayers(filters?: {
   status?: PlayerVerificationStatus;
   regionId?: string;
   tier?: PlayerAcademicTier;
+  verificationQueue?: boolean;
 }) {
+  const { role, kabupatenKotaId } = useAuth();
+  const effectiveRegion = role === "admin_kab_kota"
+    ? kabupatenKotaId ?? undefined
+    : filters?.regionId || undefined;
+
   return useQuery({
-    queryKey: ["players", filters],
+    queryKey: ["players", filters, effectiveRegion],
     queryFn: async (): Promise<PlayerRow[]> => {
+      if (filters?.verificationQueue) {
+        const { data, error } = await playerSupabase.rpc("get_pending_player_verifications", {
+          p_status: filters.status ?? "pending",
+          p_kabupaten_kota_id: effectiveRegion ?? null,
+          p_tier: filters.tier ?? null,
+        });
+        if (error) throw error;
+        return (data ?? []) as unknown as PlayerRow[];
+      }
+
       let query = playerSupabase
         .from("players")
         .select("*")
         .order("created_at", { ascending: false });
       if (filters?.status) query = query.eq("verification_status", filters.status);
-      if (filters?.regionId) query = query.eq("kabupaten_kota_id", filters.regionId);
+      if (effectiveRegion) query = query.eq("kabupaten_kota_id", effectiveRegion);
       if (filters?.tier) {
         const { data: historyRows, error: historyError } = await playerSupabase
           .from("player_academic_history")

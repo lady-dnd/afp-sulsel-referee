@@ -256,6 +256,11 @@ function EventDetail() {
               Wilayah: {event.kabupaten_kota.name}
             </p>
           )}
+          {event.organizer_user_id && (
+            <p className="text-sm text-muted-foreground">
+              Akun penyelenggara: {event.organizer?.full_name ?? event.applicant_name ?? "Panitia terhubung"}
+            </p>
+          )}
 
           {(event.status === "DISETUJUI" || event.status === "SELESAI") && (
             <Card className="border-primary/20 bg-primary/[0.03] shadow-none">

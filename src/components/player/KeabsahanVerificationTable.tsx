@@ -394,7 +394,9 @@ export function KeabsahanVerificationTable() {
   const { role, kabupatenKotaId } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
   const [status, setStatus] = useState<PlayerVerificationStatus>("pending");
-  const [regionId, setRegionId] = useState(kabupatenKotaId ?? "all");
+  const [regionId, setRegionId] = useState(
+    role === "admin_provinsi" ? "all" : kabupatenKotaId ?? "all",
+  );
   const [tier, setTier] = useState<PlayerAcademicTier | "all">("all");
   const [search, setSearch] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
@@ -407,6 +409,7 @@ export function KeabsahanVerificationTable() {
     status,
     regionId: regionId === "all" ? undefined : regionId,
     tier: tier === "all" ? undefined : tier,
+    verificationQueue: true,
   });
   const filteredPlayers = players.filter((player) => {
     const needle = search.trim().toLowerCase();

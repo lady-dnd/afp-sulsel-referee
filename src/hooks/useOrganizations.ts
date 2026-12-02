@@ -9,6 +9,7 @@ export interface SchoolRow {
   kabupaten_kota_id: string;
   owner_user_id: string | null;
   is_verified: boolean;
+  verification_status: OrganizationVerificationStatus;
   logo_url: string | null;
   address: string | null;
   phone: string | null;
@@ -25,6 +26,7 @@ export interface ClubRow {
   kabupaten_kota_id: string;
   owner_user_id: string | null;
   is_verified: boolean;
+  verification_status: OrganizationVerificationStatus;
   logo_url: string | null;
   legal_doc_url: string | null;
   address: string | null;
@@ -66,6 +68,23 @@ export interface ManagedEntityItem {
   kabupaten_kota_id: string;
   is_verified: boolean;
 }
+
+export interface OrganizationVerificationItem {
+  id: string;
+  name: string;
+  kabupaten_kota_id: string;
+  npsn: string | null;
+  code: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  verification_notes: string | null;
+  created_at: string;
+  verification_status: OrganizationVerificationStatus;
+}
+
+export type OrganizationVerificationStatus = "pending" | "verified" | "rejected";
+export type OrganizationVerificationQueueStatus = Exclude<OrganizationVerificationStatus, "verified">;
 
 interface OrganizationClient {
   from(table: string): unknown;
@@ -126,19 +145,26 @@ export function useMyManagedEntities() {
   });
 }
 
-export function usePendingEntityVerifications(entityType: "school" | "club", kabupatenKotaId?: string) {
+export function useOrganizationVerifications(
+  entityType: "school" | "club",
+  status: OrganizationVerificationQueueStatus,
+  kabupatenKotaId?: string,
+) {
   const { isAdminProvinsi, role, kabupatenKotaId: profileRegionId } = useAuth();
-  const effectiveRegion = kabupatenKotaId ?? (role === "admin_kab_kota" ? profileRegionId ?? undefined : undefined);
-  const table = entityType === "school" ? "schools" : "clubs";
+  const effectiveRegion = role === "admin_kab_kota"
+    ? profileRegionId ?? undefined
+    : kabupatenKotaId || undefined;
 
   return useQuery({
-    queryKey: ["pending-entity-verifications", entityType, effectiveRegion],
-    queryFn: async (): Promise<(SchoolRow | ClubRow)[]> => {
-      let query = organizationTable(table).select("*").eq("is_verified", false).order("created_at", { ascending: false });
-      if (effectiveRegion) query = query.eq("kabupaten_kota_id", effectiveRegion);
-      const result = await query;
-      if (result.error) throw new Error(result.error.message);
-      return (result.data ?? []) as (SchoolRow | ClubRow)[];
+    queryKey: ["organization-verifications", entityType, status, effectiveRegion],
+    queryFn: async (): Promise<OrganizationVerificationItem[]> => {
+      const { data, error } = await organizationClient.rpc("get_organization_verifications", {
+        p_entity_type: entityType,
+        p_status: status,
+        p_kabupaten_kota_id: effectiveRegion ?? null,
+      });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as OrganizationVerificationItem[];
     },
     enabled: isAdminProvinsi() || role === "admin_kab_kota",
   });
@@ -161,7 +187,7 @@ export function useRegisterSchool() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["verified-schools"] });
-      void queryClient.invalidateQueries({ queryKey: ["pending-entity-verifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-verifications"] });
       void queryClient.invalidateQueries({ queryKey: ["my-managed-entities"] });
       void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
@@ -185,7 +211,7 @@ export function useRegisterClub() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["verified-clubs"] });
-      void queryClient.invalidateQueries({ queryKey: ["pending-entity-verifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-verifications"] });
       void queryClient.invalidateQueries({ queryKey: ["my-managed-entities"] });
       void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
@@ -195,19 +221,21 @@ export function useRegisterClub() {
 export function useVerifyEntity() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { entityType: "school" | "club"; entityId: string; isVerified: boolean; notes?: string }) => {
-      const { data, error } = await organizationClient.rpc("verify_entity_rpc", {
+    mutationFn: async (input: { entityType: "school" | "club"; entityId: string; status: OrganizationVerificationStatus; notes?: string }) => {
+      const { data, error } = await organizationClient.rpc("set_entity_verification_status", {
         p_entity_type: input.entityType,
         p_entity_id: input.entityId,
-        p_is_verified: input.isVerified,
+        p_status: input.status,
         p_notes: input.notes ?? "",
       });
       if (error) throw new Error(error.message);
       return data as boolean;
     },
     onSuccess: (_data, input) => {
-      void queryClient.invalidateQueries({ queryKey: ["pending-entity-verifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-verifications"] });
       void queryClient.invalidateQueries({ queryKey: [input.entityType === "school" ? "verified-schools" : "verified-clubs"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-managed-entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
   });
 }

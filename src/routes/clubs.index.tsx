@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Building2, Search } from "lucide-react";
+import { Building2, Eye, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -15,17 +15,22 @@ import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
-import { usePendingEntityVerifications, useRegisterClub, useVerifiedClubs, useVerifyEntity } from "@/hooks/useOrganizations";
+import { useOrganizationVerifications, useRegisterClub, useVerifiedClubs, useVerifyEntity, type OrganizationVerificationQueueStatus, type OrganizationVerificationStatus } from "@/hooks/useOrganizations";
+import { OrganizationVerificationDetailsDialog } from "@/components/organization/OrganizationVerificationDetailsDialog";
+import type { OrganizationVerificationItem } from "@/hooks/useOrganizations";
 
 function ClubsPage() {
   const { isAdminProvinsi, role, kabupatenKotaId } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
   const organization = useMyOrganizationSummary();
   const existingEntity = organization.data;
-  const [regionFilter, setRegionFilter] = useState("");
+  const [regionFilter, setRegionFilter] = useState(
+    role === "admin_kab_kota" ? kabupatenKotaId ?? "" : "",
+  );
   const [search, setSearch] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState<OrganizationVerificationQueueStatus>("pending");
   const clubs = useVerifiedClubs(regionFilter || undefined);
-  const pending = usePendingEntityVerifications("club", regionFilter || undefined);
+  const verifications = useOrganizationVerifications("club", verificationStatus, regionFilter || undefined);
   const registerClub = useRegisterClub();
   const verifyEntity = useVerifyEntity();
   const [name, setName] = useState("");
@@ -35,7 +40,17 @@ function ClubsPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selectedVerification, setSelectedVerification] = useState<OrganizationVerificationItem | null>(null);
   const isAdmin = isAdminProvinsi() || role === "admin_kab_kota";
+
+  const handleVerification = async (entityId: string, status: OrganizationVerificationStatus) => {
+    try {
+      await verifyEntity.mutateAsync({ entityType: "club", entityId, status, notes: notes[entityId] });
+      toast.success(status === "verified" ? "Klub disetujui." : status === "rejected" ? "Klub ditolak." : "Klub dikembalikan ke antrean.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Keputusan klub gagal disimpan.");
+    }
+  };
 
   const filtered = (clubs.data ?? []).filter((club) => club.name.toLowerCase().includes(search.toLowerCase()) || (club.code ?? "").toLowerCase().includes(search.toLowerCase()));
 
@@ -72,7 +87,7 @@ function ClubsPage() {
           <TabsContent value="directory" className="space-y-4">
             <div className="grid gap-3 md:grid-cols-[1fr_240px]">
               <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau kode klub" /></div>
-              <Select value={regionFilter} onValueChange={setRegionFilter}><SelectTrigger><SelectValue placeholder="Semua kabupaten/kota" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select>
+              <Select value={role === "admin_kab_kota" ? (kabupatenKotaId ?? "") : regionFilter} onValueChange={setRegionFilter} disabled={role === "admin_kab_kota"}><SelectTrigger><SelectValue placeholder="Semua kabupaten/kota" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select>
             </div>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map((club) => <Card key={club.id}><CardHeader><CardTitle className="flex items-center gap-2 text-base"><Building2 className="h-5 w-5 text-primary" />{club.name}</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between gap-2"><Badge variant="secondary">{club.code ?? "Tanpa kode"}</Badge><Badge>Terverifikasi</Badge></div>{club.address && <p className="mt-3 text-sm text-muted-foreground">{club.address}</p>}</CardContent></Card>)}
@@ -94,10 +109,29 @@ function ClubsPage() {
             </fieldset>
           </CardContent></Card></TabsContent>
           {isAdmin && <TabsContent value="verify" className="space-y-3">
-            {(pending.data ?? []).map((club) => <Card key={club.id}><CardContent className="grid gap-3 pt-6 md:grid-cols-[1fr_1fr_auto_auto]"><div><p className="font-medium">{club.name}</p><p className="text-sm text-muted-foreground">{"code" in club ? club.code : ""}</p></div><Input value={notes[club.id] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Catatan verifikasi" /><Button onClick={() => void verifyEntity.mutateAsync({ entityType: "club", entityId: club.id, isVerified: true, notes: notes[club.id] }).then(() => toast.success("Klub disetujui."))}>Setujui</Button><Button variant="destructive" onClick={() => void verifyEntity.mutateAsync({ entityType: "club", entityId: club.id, isVerified: false, notes: notes[club.id] }).then(() => toast.info("Penolakan dicatat."))}>Tolak</Button></CardContent></Card>)}
-            {!pending.data?.length && <p className="text-sm text-muted-foreground">Tidak ada antrean verifikasi klub.</p>}
+            <Tabs value={verificationStatus} onValueChange={(value) => setVerificationStatus(value as OrganizationVerificationQueueStatus)}>
+              <TabsList>
+                <TabsTrigger value="pending">Menunggu</TabsTrigger>
+                <TabsTrigger value="rejected">Ditolak</TabsTrigger>
+              </TabsList>
+              {(["pending", "rejected"] as const).map((status) => <TabsContent key={status} value={status} className="space-y-3">
+                {verifications.isLoading && <p role="status" className="text-sm text-muted-foreground">Memuat antrean verifikasi klub...</p>}
+                {verifications.isError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Antrean verifikasi klub gagal dimuat.</p>}
+                {(verifications.data ?? []).map((club) => <Card key={club.id}><CardContent className="grid gap-3 pt-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto]"><div><p className="font-medium">{club.name}</p><p className="text-sm text-muted-foreground">{club.code ?? "Kode klub belum tersedia"}</p></div><Input value={notes[club.id] ?? club.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Catatan verifikasi" /><Button variant="outline" onClick={() => setSelectedVerification(club)}><Eye className="mr-2 h-4 w-4" />Lihat detail</Button><Button disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, "verified")}>Setujui</Button><Button variant={status === "pending" ? "destructive" : "outline"} disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan ke antrean"}</Button></CardContent></Card>)}
+                {!verifications.isLoading && !verifications.isError && !verifications.data?.length && <p className="text-sm text-muted-foreground">{status === "pending" ? "Tidak ada klub menunggu verifikasi." : "Tidak ada klub yang ditolak."}</p>}
+              </TabsContent>)}
+            </Tabs>
           </TabsContent>}
         </Tabs>
+        <OrganizationVerificationDetailsDialog
+          item={selectedVerification}
+          entityType="club"
+          regionName={regions.find((region) => region.id === selectedVerification?.kabupaten_kota_id)?.name}
+          open={Boolean(selectedVerification)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedVerification(null);
+          }}
+        />
       </div>
     </AppLayout>
   );

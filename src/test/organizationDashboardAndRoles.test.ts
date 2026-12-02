@@ -16,6 +16,22 @@ const organizationRegistrationRpcFix = readFileSync(
   `${process.cwd()}/database/migrations/0034_fix_register_organization_rpc_ambiguous_ids.sql`,
   "utf8",
 );
+const pendingVerificationRegionRpc = readFileSync(
+  `${process.cwd()}/database/migrations/0035_pending_verification_region_rpcs.sql`,
+  "utf8",
+);
+const organizationVerificationStatusMigration = readFileSync(
+  `${process.cwd()}/database/migrations/0036_organization_verification_status.sql`,
+  "utf8",
+);
+const desktopSidebar = readFileSync(`${process.cwd()}/src/components/layout/DesktopSidebar.tsx`, "utf8");
+const mobileNav = readFileSync(`${process.cwd()}/src/components/layout/MobileNav.tsx`, "utf8");
+const schoolRoute = readFileSync(`${process.cwd()}/src/routes/schools.index.tsx`, "utf8");
+const clubRoute = readFileSync(`${process.cwd()}/src/routes/clubs.index.tsx`, "utf8");
+const organizationVerificationDetailsDialog = readFileSync(
+  `${process.cwd()}/src/components/organization/OrganizationVerificationDetailsDialog.tsx`,
+  "utf8",
+);
 
 function filterAffiliatedPlayers<T extends { clubId: string | null; schoolId: string | null }>(
   players: readonly T[],
@@ -76,6 +92,58 @@ describe("organization dashboard and manager roles", () => {
     expect(organizationRegistrationRpcFix).toContain("ON CONFLICT (club_id, user_id)");
     expect(organizationRegistrationRpcFix).toContain("FROM PUBLIC, anon");
     expect(organizationRegistrationRpcFix).toContain("TO authenticated");
+  });
+
+  it("uses regional RPCs for pending organization and player queues", () => {
+    const organizationsHook = readFileSync(
+      `${process.cwd()}/src/hooks/useOrganizations.ts`,
+      "utf8",
+    );
+    const playersHook = readFileSync(`${process.cwd()}/src/hooks/usePlayers.ts`, "utf8");
+    const playerTable = readFileSync(
+      `${process.cwd()}/src/components/player/KeabsahanVerificationTable.tsx`,
+      "utf8",
+    );
+
+    expect(organizationsHook).toContain("get_organization_verifications");
+    expect(playersHook).toContain("get_pending_player_verifications");
+    expect(playerTable).toContain("verificationQueue: true");
+    expect(pendingVerificationRegionRpc).toContain("p_entity_type text");
+    expect(pendingVerificationRegionRpc).toContain("p_status text DEFAULT 'pending'");
+    expect(pendingVerificationRegionRpc).toContain("Admin Kab/Kota may only read its own region");
+    expect(playerTable).toContain('role === "admin_provinsi" ? "all" : kabupatenKotaId ?? "all"');
+  });
+
+  it("links administrators to school management on desktop and mobile", () => {
+    expect(desktopSidebar).toContain('label: "Sekolah", path: "/schools"');
+    expect(mobileNav).toContain('label: "Sekolah", path: "/schools"');
+    expect(schoolRoute).toContain('useOrganizationVerifications("school"');
+    expect(clubRoute).toContain('useOrganizationVerifications("club"');
+  });
+
+  it("supports rejected organization review and requeue", () => {
+    const organizationsHook = readFileSync(`${process.cwd()}/src/hooks/useOrganizations.ts`, "utf8");
+
+    expect(organizationsHook).toContain('rpc("get_organization_verifications"');
+    expect(organizationsHook).toContain('rpc("set_entity_verification_status"');
+    expect(schoolRoute).toContain('"Kembalikan ke antrean"');
+    expect(clubRoute).toContain('"Kembalikan ke antrean"');
+    expect(organizationVerificationStatusMigration).toContain("verification_status = p_status");
+    expect(organizationVerificationStatusMigration).toContain("school.verification_status = p_status");
+    expect(organizationVerificationStatusMigration).toContain("club.verification_status = p_status");
+    expect(organizationVerificationStatusMigration).toContain("REVOKE ALL ON FUNCTION public.set_entity_verification_status");
+  });
+
+  it("shows full school and club details from verification cards", () => {
+    expect(schoolRoute).toContain("OrganizationVerificationDetailsDialog");
+    expect(schoolRoute).toContain("Lihat detail");
+    expect(clubRoute).toContain("OrganizationVerificationDetailsDialog");
+    expect(clubRoute).toContain("Lihat detail");
+    expect(organizationVerificationDetailsDialog).toContain('label="Kabupaten/Kota"');
+    expect(organizationVerificationDetailsDialog).toContain('label="Alamat"');
+    expect(organizationVerificationDetailsDialog).toContain('label="Telepon"');
+    expect(organizationVerificationDetailsDialog).toContain('label="Email"');
+    expect(organizationVerificationDetailsDialog).toContain('label="Catatan verifikasi"');
   });
 
   it("contains strict player RLS policies for organization managers", () => {

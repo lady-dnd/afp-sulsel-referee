@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   buildEventRecommendationNumber,
   computeDocumentHash,
@@ -12,6 +13,21 @@ import {
   buildEventRecommendationApprovalWhatsApp,
   EVENT_RECOMMENDATION_APPROVAL_MESSAGE,
 } from "@/lib/eventRecommendation";
+
+const root = process.cwd();
+const organizerMigration = readFileSync(
+  `${root}/database/migrations/0037_event_organizer_account_link.sql`,
+  "utf8",
+);
+const organizerVerification = readFileSync(
+  `${root}/database/scripts/verify_0037_event_organizer_account_link.sql`,
+  "utf8",
+);
+const eventSubmissionRoute = readFileSync(`${root}/src/routes/events.submit.tsx`, "utf8");
+const eventHooks = readFileSync(`${root}/src/hooks/useEvents.ts`, "utf8");
+const recommendationPdfSource = readFileSync(`${root}/src/lib/pdf/eventRecommendationPdf.ts`, "utf8");
+const eventDetailRoute = readFileSync(`${root}/src/routes/events.$id.index.tsx`, "utf8");
+const eventNotificationTask = readFileSync(`${root}/src/server/edge/send-event-notification.ts`, "utf8");
 
 const snapshot = {
   event_id: "event-123",
@@ -111,5 +127,29 @@ describe("event recommendation documents and notifications", () => {
 
     expect(normalized).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(normalizeSvgMarkup(normalized)).toBe(normalized);
+  });
+
+  it("links Admin Provinsi-created events to an approved panitia account", () => {
+    expect(organizerMigration).toContain("CREATE OR REPLACE FUNCTION public.search_event_organizers");
+    expect(organizerMigration).toContain("Only Admin Provinsi may search event organizers");
+    expect(organizerMigration).toContain("profile.is_active IS DISTINCT FROM false");
+    expect(organizerMigration).toContain("profile.registration_status = 'approved'");
+    expect(organizerMigration).toContain("events_organizer_user_id_fkey");
+    expect(organizerMigration).toContain("organizer_user_id = (SELECT auth.uid())");
+    expect(organizerVerification).toContain("NOT has_function_privilege('anon', search_oid, 'EXECUTE')");
+    expect(eventSubmissionRoute).toContain("useSearchEventOrganizers");
+    expect(eventSubmissionRoute).toContain("Akun Panitia Pelaksana");
+    expect(eventSubmissionRoute).toContain("organizer_user_id: formData.organizerUserId || null");
+    expect(eventHooks).toContain('rpc("search_event_organizers"');
+    expect(eventHooks).toContain("input.organizer_user_id");
+    expect(eventNotificationTask).toContain("eventWithRecommendation.organizer_user_id || event.created_by");
+    expect(eventDetailRoute).toContain("Akun penyelenggara:");
+  });
+
+  it("keeps the approved recommendation PDF verifiable with its QR code", () => {
+    expect(recommendationPdfSource).toContain("QRCodeSVG");
+    expect(recommendationPdfSource).toContain("value: payload.verificationUrl");
+    expect(eventHooks).toContain('p_document_type: "event_recommendation"');
+    expect(organizerMigration).toContain("Event creators can view their event issued documents");
   });
 });

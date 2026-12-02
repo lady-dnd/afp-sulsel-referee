@@ -177,6 +177,7 @@ const handler = async (req: Request): Promise<Response> => {
     const eventWithRecommendation = event as typeof event & {
       applicant_name?: string | null;
       applicant_organization?: string | null;
+      organizer_user_id?: string | null;
       recommendation_token?: string | null;
       recommendation_number?: string | null;
     };
@@ -334,8 +335,9 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     } else {
       recipientEmail = applicantEmail?.trim() || null;
-      if (!recipientEmail && event.created_by) {
-        const { data: userData } = await supabase.auth.admin.getUserById(event.created_by);
+      const recipientUserId = eventWithRecommendation.organizer_user_id || event.created_by;
+      if (!recipientEmail && recipientUserId) {
+        const { data: userData } = await supabase.auth.admin.getUserById(recipientUserId);
         recipientEmail = userData?.user?.email ?? null;
       }
 

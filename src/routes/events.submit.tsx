@@ -1,7 +1,7 @@
 import { invokeServerTask } from "@/lib/server-tasks";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useDeferredValue } from "react";
 import { useNavigate } from "@/lib/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DocumentUpload } from "@/components/ui/document-upload";
-import { ArrowLeft, CalendarIcon, MapPin, Trophy, CheckCircle2, FileText } from "lucide-react";
+import { ArrowLeft, CalendarIcon, Check, ChevronsUpDown, MapPin, Trophy, CheckCircle2, FileText } from "lucide-react";
 import { format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { useCreateEvent, useKabupatenBookedDates } from "@/hooks/useEvents";
+import { useCreateEvent, useKabupatenBookedDates, useSearchEventOrganizers } from "@/hooks/useEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useProfile } from "@/hooks/useProfile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -52,9 +53,11 @@ const EventSubmission = () => {
     applicantPhone: "",
     applicantEmail: "",
     applicantOrganization: "",
+    organizerUserId: "",
   });
 
   const isAdminKabKota = role === "admin_kab_kota";
+  const isProvinceAdmin = isAdminProvinsi();
   const initialEventStatus = getInitialEventStatusForRole(role);
   const isDirectApproved = initialEventStatus === "DISETUJUI";
 
@@ -79,6 +82,10 @@ const EventSubmission = () => {
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [documentPreview, setDocumentPreview] = useState<string | null>(null);
   const [tempDocumentPath, setTempDocumentPath] = useState<string | null>(null);
+  const [organizerSearch, setOrganizerSearch] = useState("");
+  const [organizerPickerOpen, setOrganizerPickerOpen] = useState(false);
+  const deferredOrganizerSearch = useDeferredValue(organizerSearch);
+  const eventOrganizers = useSearchEventOrganizers(deferredOrganizerSearch, isProvinceAdmin);
 
   const totalSteps = 3;
   const canCreateHistoricalEvent = isAdminProvinsi();
@@ -162,6 +169,7 @@ const EventSubmission = () => {
   const isValidApplicantPhone = /^(?:08|628)\d{8,11}$/.test(normalizedApplicantPhone);
   const isValidApplicantEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.applicantEmail.trim());
   const isStep3Valid = Boolean(
+    (!isProvinceAdmin || formData.organizerUserId) &&
     formData.applicantName.trim() &&
     isValidApplicantPhone &&
     isValidApplicantEmail &&
@@ -235,6 +243,7 @@ const EventSubmission = () => {
         category: formData.category || undefined,
         kabupaten_kota_id: formData.kabupatenKotaId || undefined,
         created_by: user.id,
+        organizer_user_id: formData.organizerUserId || null,
         status: initialEventStatus,
         applicant_name: formData.applicantName.trim(),
         applicant_phone: normalizedApplicantPhone,
@@ -637,13 +646,84 @@ const EventSubmission = () => {
               <CardDescription>Data ini digunakan pada surat rekomendasi resmi.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
+              {isProvinceAdmin && (
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Akun Panitia Pelaksana *</Label>
+                  <Popover open={organizerPickerOpen} onOpenChange={setOrganizerPickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={organizerPickerOpen}
+                        className="w-full justify-between font-normal"
+                      >
+                        <span className="truncate">
+                          {formData.organizerUserId
+                            ? `${formData.applicantName}${formData.applicantEmail ? ` · ${formData.applicantEmail}` : ""}`
+                            : "Pilih akun panitia pelaksana"}
+                        </span>
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
+                      <Command shouldFilter={false}>
+                        <CommandInput
+                          value={organizerSearch}
+                          onValueChange={setOrganizerSearch}
+                          placeholder="Cari nama atau email panitia..."
+                        />
+                        <CommandList>
+                          {eventOrganizers.isLoading && <div className="py-6 text-center text-sm text-muted-foreground">Mencari akun panitia...</div>}
+                          {eventOrganizers.isError && <div role="alert" className="p-3 text-sm text-destructive">Daftar akun panitia gagal dimuat.</div>}
+                          {!eventOrganizers.isLoading && !eventOrganizers.isError && eventOrganizers.data?.length === 0 && (
+                            <CommandEmpty>Tidak ada akun panitia yang cocok.</CommandEmpty>
+                          )}
+                          {!!eventOrganizers.data?.length && (
+                            <CommandGroup heading="Akun Panitia Aktif">
+                              {eventOrganizers.data.map((organizer) => (
+                                <CommandItem
+                                  key={organizer.id}
+                                  value={organizer.id}
+                                  onSelect={() => {
+                                    setFormData((previous) => ({
+                                      ...previous,
+                                      organizerUserId: organizer.id,
+                                      applicantName: organizer.full_name,
+                                      applicantEmail: organizer.email ?? "",
+                                      applicantPhone: "",
+                                    }));
+                                    setOrganizerSearch(organizer.full_name);
+                                    setOrganizerPickerOpen(false);
+                                  }}
+                                >
+                                  <Check className={`h-4 w-4 ${formData.organizerUserId === organizer.id ? "opacity-100" : "opacity-0"}`} />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-medium">{organizer.full_name}</span>
+                                    <span className="block truncate text-xs text-muted-foreground">
+                                      {organizer.email || "Email belum diisi"}{organizer.kabupaten_kota_name ? ` · ${organizer.kabupaten_kota_name}` : ""}
+                                    </span>
+                                  </span>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          )}
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                  <p className="text-xs text-muted-foreground">Akun ini akan menerima notifikasi dan akses ke surat rekomendasi event.</p>
+                </div>
+              )}
               <div className="space-y-2">
-                <Label htmlFor="applicantName">Nama Lengkap Pemohon *</Label>
+                <Label htmlFor="applicantName">{isProvinceAdmin ? "Nama Panitia Pelaksana *" : "Nama Lengkap Pemohon *"}</Label>
                 <Input
                   id="applicantName"
                   autoComplete="name"
                   value={formData.applicantName}
                   onChange={(event) => handleInputChange("applicantName", event.target.value)}
+                  readOnly={isProvinceAdmin}
+                  placeholder={isProvinceAdmin ? "Pilih akun panitia di atas" : undefined}
                   required
                 />
               </div>
@@ -670,6 +750,7 @@ const EventSubmission = () => {
                   autoComplete="email"
                   value={formData.applicantEmail}
                   onChange={(event) => handleInputChange("applicantEmail", event.target.value)}
+                  readOnly={isProvinceAdmin && Boolean(formData.organizerUserId && eventOrganizers.data?.some((organizer) => organizer.id === formData.organizerUserId && organizer.email))}
                   required
                 />
               </div>
