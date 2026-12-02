@@ -250,7 +250,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 {otherEntity.entity_type === "school" ? "sekolah" : "klub"} {otherEntity.name}. Satu
                 akun tidak dapat mendaftarkan entitas tambahan.
               </p>
-              <Button variant="outline" onClick={() => navigate("/my-organization")}>
+              <Button variant="outline" onClick={() => navigate(isSchool ? "/school-dashboard" : "/club-dashboard")}>
                 Buka organisasi saya
               </Button>
             </CardContent>

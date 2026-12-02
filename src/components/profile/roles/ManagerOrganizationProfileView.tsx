@@ -9,6 +9,8 @@ import { useAuth } from "@/contexts/AuthContext";
 export function ManagerOrganizationProfileView() {
   const { role } = useAuth();
   const { data: entity, isLoading } = useMyOrganizationSummary();
+  const targetDashboard = role === "official_sekolah" ? "/school-dashboard" : "/club-dashboard";
+  const targetLabel = role === "official_sekolah" ? "Buka Dashboard Sekolah" : "Buka Dashboard Klub";
   const roleLabel = role === "manajer_klub" ? "Manajer Klub Futsal" : "Official / Pembina Tim Sekolah";
 
   return (
@@ -33,7 +35,7 @@ export function ManagerOrganizationProfileView() {
         ) : (
           <p className="text-sm text-muted-foreground">Belum ada entitas organisasi yang terdaftar.</p>
         )}
-        <Link to="/my-organization"><Button>Buka Dashboard Organisasi</Button></Link>
+        <Link to={targetDashboard}><Button>{targetLabel}</Button></Link>
       </CardContent>
     </Card>
   );

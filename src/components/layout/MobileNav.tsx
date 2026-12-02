@@ -54,11 +54,10 @@ export const MobileNav = () => {
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
 
   const panitiaMainNavItems = [
-        { icon: Calendar, label: "Event", path: "/events" },
-        { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
-        { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
-      { icon: Users, label: "Pemain", path: "/players" },
-      ];
+    { icon: Calendar, label: "Event", path: "/events" },
+    { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
+    { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
+  ];
   const adminMainNavItems = [
         { icon: Home, label: "Beranda", path: "/dashboard" },
         { icon: Calendar, label: "Event", path: "/events" },

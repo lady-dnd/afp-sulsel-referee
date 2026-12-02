@@ -16,6 +16,10 @@ function PlayersPage() {
   const { schoolId, clubId } = Route.useSearch();
   const canVerify = role === "admin_provinsi" || role === "admin_kab_kota";
   const organizationManager = role === "manajer_klub" || role === "official_sekolah";
+  const isSchool = role === "official_sekolah";
+  const isClub = role === "manajer_klub";
+  const backPath = isSchool ? "/school-dashboard" : isClub ? "/club-dashboard" : "/";
+  const backLabel = isSchool ? "Kembali ke Dashboard Sekolah" : isClub ? "Kembali ke Dashboard Klub" : "Kembali";
 
   return (
     <AppLayout title="Pemain Futsal">
@@ -33,14 +37,21 @@ function PlayersPage() {
         </header>
         {organizationManager ? (
           <div className="space-y-4">
-            <Link to="/my-organization">
-              <Button variant="ghost" size="sm"><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Organisasi Saya</Button>
+            <Link to={backPath}>
+              <Button variant="ghost" size="sm">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                {backLabel}
+              </Button>
             </Link>
             <PlayerRegistrationForm
               prefill={{ schoolId, clubId }}
               onComplete={() => {
-                toast.success("Pemain berhasil ditambahkan ke skuad binaan!");
-                void navigate({ to: "/my-organization" });
+                toast.success(
+                  isSchool
+                    ? "Siswa binaan berhasil ditambahkan ke skuad resmi sekolah!"
+                    : "Pemain binaan berhasil didaftarkan ke skuad klub!",
+                );
+                navigate(backPath);
               }}
             />
           </div>
@@ -85,7 +96,7 @@ export const Route = createFileRoute("/players/")({
   }),
   component: () => (
     <ProtectedRoute
-      requireRole={["admin_provinsi", "admin_kab_kota", "panitia", "manajer_klub", "official_sekolah"]}
+      requireRole={["admin_provinsi", "admin_kab_kota", "manajer_klub", "official_sekolah"]}
       requireProfileComplete
     >
       <PlayersPage />

@@ -92,7 +92,6 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: Calendar, label: "Event", path: "/events" },
         { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
         { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
-        { icon: Users, label: "Pemain", path: "/players" },
       ]
     : [
         { icon: Home, label: "Beranda", path: "/dashboard" },

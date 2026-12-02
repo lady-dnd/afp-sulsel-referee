@@ -76,9 +76,15 @@ describe("player identity and public verification contract", () => {
     expect(playerPhotoRoute).toContain('from("player-verification")');
   });
 
-  it("exposes the player module to admins, panitia, and organization managers", () => {
-    expect(playerRoute).toContain('requireRole={["admin_provinsi", "admin_kab_kota", "panitia", "manajer_klub", "official_sekolah"]}');
+  it("exposes the player module to admins and organization managers while isolating panitia to tournaments", () => {
+    expect(playerRoute).toContain('requireRole={["admin_provinsi", "admin_kab_kota", "manajer_klub", "official_sekolah"]}');
     expect(desktopSidebar).toContain('{ icon: Users, label: "Pemain", path: "/players" }');
     expect(mobileNav).toContain('{ icon: Users, label: "Pemain", path: "/players" }');
+    const desktopPanitiaItems = desktopSidebar.match(/: isPanitia\s*\?\s*\[([\s\S]*?)\]\s*\n\s*:/)?.[1];
+    const mobilePanitiaItems = mobileNav.match(/panitiaMainNavItems\s*=\s*\[([\s\S]*?)\]/)?.[1];
+    expect(desktopPanitiaItems).toBeDefined();
+    expect(desktopPanitiaItems).not.toContain('path: "/players"');
+    expect(mobilePanitiaItems).toBeDefined();
+    expect(mobilePanitiaItems).not.toContain('path: "/players"');
   });
 });

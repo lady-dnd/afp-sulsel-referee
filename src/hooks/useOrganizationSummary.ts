@@ -26,6 +26,8 @@ export function useMyOrganizationSummary() {
   return useQuery({
     queryKey: ["my-organization-summary", user?.id],
     enabled: Boolean(user?.id),
+    retry: (failureCount, error) =>
+      !(typeof error === "object" && error !== null && "code" in error) && failureCount < 3,
     queryFn: async (): Promise<OrganizationSummary | null> => {
       const { data, error } = await supabase.rpc("get_my_organization_summary_rpc");
       if (error) throw error;

@@ -24,6 +24,16 @@ interface RosterSelection {
 function RegisterTeam() {
   const { id: eventId } = Route.useParams();
   const { user, profile, role } = useAuth();
+  const backDashboardPath = role === "official_sekolah"
+    ? "/school-dashboard"
+    : role === "manajer_klub"
+      ? "/club-dashboard"
+      : "/events";
+  const backDashboardLabel = role === "official_sekolah"
+    ? "Dashboard Sekolah"
+    : role === "manajer_klub"
+      ? "Dashboard Klub"
+      : "Daftar Event";
   const categories = useTournamentCategories(eventId);
   const players = usePlayers({ status: "verified" });
   const createTeam = useCreateTournamentTeam();
@@ -135,9 +145,12 @@ function RegisterTeam() {
     <AppLayout title="Pendaftaran Tim">
       <div className="space-y-6 p-4 md:p-6">
         <div className="flex items-center gap-3">
-          {(role === "manajer_klub" || role === "official_sekolah") && (
-            <Link to="/my-organization"><Button variant="ghost" size="sm"><ArrowLeft className="mr-2 h-4 w-4" />Organisasi Saya</Button></Link>
-          )}
+          <Link to={backDashboardPath}>
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              {backDashboardLabel}
+            </Button>
+          </Link>
           <Link to="/events/$id" params={{ id: eventId }}>
             <Button variant="ghost" size="icon" aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>

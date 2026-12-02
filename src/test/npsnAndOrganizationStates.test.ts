@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { detectSchoolTier, matchSulselRegion } from "@/lib/npsnService";
 
 const root = process.cwd();
-const organizationRoute = readFileSync(`${root}/src/routes/my-organization.tsx`, "utf8");
+const organizationDashboard = readFileSync(
+  `${root}/src/components/organization/OrganizationManagerDashboard.tsx`,
+  "utf8",
+);
 const schoolsRoute = readFileSync(`${root}/src/routes/schools.index.tsx`, "utf8");
 const clubsRoute = readFileSync(`${root}/src/routes/clubs.index.tsx`, "utf8");
 
@@ -31,24 +34,22 @@ describe("Sulawesi Selatan school search normalization", () => {
   });
 
   it("renders organization status states and protects empty-state actions", () => {
-    expect(organizationRoute).toContain("TERVERIFIKASI RESMI");
-    expect(organizationRoute).toContain("Profil Resmi Entitas Belum Terdaftar");
-    expect(organizationRoute).toContain("Daftarkan Entitas");
-    expect(organizationRoute).toContain("Daftarkan entitas terlebih dahulu sebelum mengafiliasikan pemain binaan.");
-    expect(organizationRoute).toContain("Pendaftaran turnamen terkunci hingga profil entitas resmi didaftarkan.");
-    expect(organizationRoute).toContain("Entitas Sedang Diverifikasi");
+    expect(organizationDashboard).toContain("TERVERIFIKASI RESMI");
+    expect(organizationDashboard).toContain("Daftarkan Profil Resmi Sekolah Anda");
+    expect(organizationDashboard).toContain("searchSchoolsSulsel");
+    expect(organizationDashboard).toContain("Daftarkan Klub Resmi");
   });
 
   it("integrates school lookup and prevents duplicate school registration", () => {
     expect(schoolsRoute).toContain("@/lib/npsnService");
     expect(schoolsRoute).toContain("useMyOrganizationSummary");
     expect(schoolsRoute).toContain("organization.isLoading || organization.isError || Boolean(existingEntity)");
-    expect(schoolsRoute).toContain("Buka Dashboard Organisasi Saya");
+    expect(schoolsRoute).toContain("Buka Dashboard Sekolah Saya");
   });
 
   it("prevents duplicate club registration for existing entities", () => {
     expect(clubsRoute).toContain("useMyOrganizationSummary");
     expect(clubsRoute).toContain("organization.isLoading || organization.isError || Boolean(existingEntity)");
-    expect(clubsRoute).toContain("Buka Dashboard Organisasi Saya");
+    expect(clubsRoute).toContain("Buka Dashboard Klub Saya");
   });
 });
