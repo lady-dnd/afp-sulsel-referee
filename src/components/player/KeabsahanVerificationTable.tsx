@@ -200,6 +200,26 @@ function PlayerReviewDialog({
               </div>
             </section>
 
+            <section className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2" aria-label="Afiliasi klub aktif">
+              <div>
+                <p className="text-xs text-muted-foreground">Afiliasi Klub Aktif</p>
+                {details.activeClub?.clubs ? (
+                  <div className="mt-2 flex items-center gap-3">
+                    {details.activeClub.clubs.logo_url ? (
+                      <img src={details.activeClub.clubs.logo_url} alt={details.activeClub.clubs.name} className="h-10 w-10 rounded-md border border-border object-cover" />
+                    ) : null}
+                    <p className="font-semibold">{details.activeClub.clubs.name}</p>
+                  </div>
+                ) : (
+                  <p className="mt-2 font-medium">Tidak terdaftar di klub (Pemain Sekolah Mandiri)</p>
+                )}
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Riwayat Pendidikan Terbaru</p>
+                <p className="mt-2 font-medium">{details.academicHistory[0]?.institution_name ?? "Belum tersedia"}</p>
+              </div>
+            </section>
+
             <section className="space-y-3" aria-label="Perbandingan dokumen identitas">
               <h3 className="font-semibold">Bukti utama</h3>
               <div className="grid gap-4 md:grid-cols-2">

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, BadgeCheck, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -23,7 +23,7 @@ interface RosterSelection {
 
 function RegisterTeam() {
   const { id: eventId } = Route.useParams();
-  const { user, profile } = useAuth();
+  const { user, profile, role } = useAuth();
   const categories = useTournamentCategories(eventId);
   const players = usePlayers({ status: "verified" });
   const createTeam = useCreateTournamentTeam();
@@ -52,6 +52,14 @@ function RegisterTeam() {
   const managedClubs = (managedEntities.data ?? []).filter((entity) => entity.entity_type === "club" && entity.is_verified);
   const schoolOptions = (managedSchools.length ? managedSchools : verifiedSchools.data ?? []).map((entity) => "entity_id" in entity ? { id: entity.entity_id, name: entity.name } : { id: entity.id, name: entity.name });
   const clubOptions = (managedClubs.length ? managedClubs : verifiedClubs.data ?? []).map((entity) => "entity_id" in entity ? { id: entity.entity_id, name: entity.name } : { id: entity.id, name: entity.name });
+
+  useEffect(() => {
+    if (isSchoolCategory && schoolOptions.length === 1 && !schoolId) setSchoolId(schoolOptions[0].id);
+  }, [isSchoolCategory, schoolOptions, schoolId]);
+
+  useEffect(() => {
+    if (isClubCategory && clubOptions.length === 1 && !clubId) setClubId(clubOptions[0].id);
+  }, [isClubCategory, clubOptions, clubId]);
 
   const togglePlayer = (playerId: string, checked: boolean) => {
     setSelected((current) => {
@@ -127,6 +135,9 @@ function RegisterTeam() {
     <AppLayout title="Pendaftaran Tim">
       <div className="space-y-6 p-4 md:p-6">
         <div className="flex items-center gap-3">
+          {(role === "manajer_klub" || role === "official_sekolah") && (
+            <Link to="/my-organization"><Button variant="ghost" size="sm"><ArrowLeft className="mr-2 h-4 w-4" />Organisasi Saya</Button></Link>
+          )}
           <Link to="/events/$id" params={{ id: eventId }}>
             <Button variant="ghost" size="icon" aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
@@ -235,7 +246,7 @@ export const Route = createFileRoute("/events/$id/register-team")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "panitia"]} requireProfileComplete>
+    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "panitia", "manajer_klub", "official_sekolah"]} requireProfileComplete>
       <RegisterTeam />
     </ProtectedRoute>
   ),

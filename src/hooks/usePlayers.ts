@@ -109,7 +109,7 @@ export function usePlayerDetails(playerId: string) {
   return useQuery({
     queryKey: ["player-details", playerId],
     queryFn: async () => {
-      const [playerResult, academicResult, documentsResult] = await Promise.all([
+      const [playerResult, academicResult, documentsResult, clubAffiliationResult] = await Promise.all([
         playerSupabase.from("players").select("*").eq("id", playerId).maybeSingle(),
         playerSupabase
           .from("player_academic_history")
@@ -121,14 +121,28 @@ export function usePlayerDetails(playerId: string) {
           .select("*")
           .eq("player_id", playerId)
           .order("created_at", { ascending: false }),
+        playerSupabase
+          .from("player_club_affiliations")
+          .select("id, club_id, is_active, started_at, clubs(id, name, logo_url, kabupaten_kota_id)")
+          .eq("player_id", playerId)
+          .eq("is_active", true)
+          .maybeSingle(),
       ]);
       if (playerResult.error) throw playerResult.error;
       if (academicResult.error) throw academicResult.error;
       if (documentsResult.error) throw documentsResult.error;
+      if (clubAffiliationResult.error) throw clubAffiliationResult.error;
       return {
         player: playerResult.data as PlayerRow | null,
         academicHistory: (academicResult.data ?? []) as PlayerAcademicHistoryRow[],
         documents: (documentsResult.data ?? []) as PlayerVerificationDocumentRow[],
+        activeClub: clubAffiliationResult.data as {
+          id: string;
+          club_id: string;
+          is_active: boolean;
+          started_at: string | null;
+          clubs: { id: string; name: string; logo_url: string | null; kabupaten_kota_id: string } | null;
+        } | null,
       };
     },
     enabled: Boolean(playerId),
@@ -257,6 +271,8 @@ export function useRegisterPlayer() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["players"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
   });
 }
@@ -288,6 +304,8 @@ export function useReviewPlayer() {
     onSuccess: (_data, input) => {
       void queryClient.invalidateQueries({ queryKey: ["players"] });
       void queryClient.invalidateQueries({ queryKey: ["player-details", input.playerId] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
   });
 }

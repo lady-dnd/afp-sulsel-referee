@@ -89,7 +89,7 @@ export function PlayerRegistrationForm({
   const { data: regions = [], isLoading: regionsLoading } = useKabupatenKotaList();
   const { data: schools = [] } = useVerifiedSchools(kabupatenKotaId ?? undefined);
   const { data: managedEntities = [] } = useMyManagedEntities();
-  const managedClubs = managedEntities.filter((entity) => entity.entity_type === "club" && entity.is_verified);
+  const managedClubs = managedEntities.filter((entity) => entity.entity_type === "club");
   const registerPlayer = useRegisterPlayer();
   const [step, setStep] = useState(1);
   const [values, setValues] = useState<RegistrationFormValues>({
@@ -513,7 +513,7 @@ export function PlayerRegistrationForm({
                   <SelectTrigger id="academic-club"><SelectValue placeholder="Pilih klub yang dikelola" /></SelectTrigger>
                   <SelectContent>
                     {managedClubs.map((club) => (
-                      <SelectItem key={club.entity_id} value={club.entity_id}>{club.name}</SelectItem>
+                      <SelectItem key={club.entity_id} value={club.entity_id}>{club.name}{club.is_verified ? "" : " (Menunggu Verifikasi AFK)"}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

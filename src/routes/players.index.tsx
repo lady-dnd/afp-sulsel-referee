@@ -1,14 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { UsersRound } from "lucide-react";
+import { ArrowLeft, UsersRound } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { KeabsahanVerificationTable } from "@/components/player/KeabsahanVerificationTable";
 import { PlayerRegistrationForm } from "@/components/player/PlayerRegistrationForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate, Link } from "@/lib/navigation";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 function PlayersPage() {
   const { role } = useAuth();
+  const navigate = useNavigate();
   const { schoolId, clubId } = Route.useSearch();
   const canVerify = role === "admin_provinsi" || role === "admin_kab_kota";
   const organizationManager = role === "manajer_klub" || role === "official_sekolah";
@@ -28,7 +32,18 @@ function PlayersPage() {
           </div>
         </header>
         {organizationManager ? (
-          <PlayerRegistrationForm prefill={{ schoolId, clubId }} />
+          <div className="space-y-4">
+            <Link to="/my-organization">
+              <Button variant="ghost" size="sm"><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Organisasi Saya</Button>
+            </Link>
+            <PlayerRegistrationForm
+              prefill={{ schoolId, clubId }}
+              onComplete={() => {
+                toast.success("Pemain berhasil ditambahkan ke skuad binaan!");
+                void navigate({ to: "/my-organization" });
+              }}
+            />
+          </div>
         ) : canVerify ? (
           <Tabs defaultValue="review" className="space-y-4">
             <TabsList className="grid h-auto w-full max-w-md grid-cols-2">
