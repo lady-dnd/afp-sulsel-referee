@@ -9,7 +9,9 @@ import { useAuth } from "@/contexts/AuthContext";
 
 function PlayersPage() {
   const { role } = useAuth();
+  const { schoolId, clubId } = Route.useSearch();
   const canVerify = role === "admin_provinsi" || role === "admin_kab_kota";
+  const organizationManager = role === "manajer_klub" || role === "official_sekolah";
 
   return (
     <AppLayout title="Pemain Futsal">
@@ -25,7 +27,9 @@ function PlayersPage() {
             </p>
           </div>
         </header>
-        {canVerify ? (
+        {organizationManager ? (
+          <PlayerRegistrationForm prefill={{ schoolId, clubId }} />
+        ) : canVerify ? (
           <Tabs defaultValue="review" className="space-y-4">
             <TabsList className="grid h-auto w-full max-w-md grid-cols-2">
               <TabsTrigger value="review">Verifikasi</TabsTrigger>
@@ -35,7 +39,7 @@ function PlayersPage() {
               <KeabsahanVerificationTable />
             </TabsContent>
             <TabsContent value="register">
-              <PlayerRegistrationForm />
+              <PlayerRegistrationForm prefill={{ schoolId, clubId }} />
             </TabsContent>
           </Tabs>
         ) : (
@@ -48,6 +52,10 @@ function PlayersPage() {
 
 export const Route = createFileRoute("/players/")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>) => ({
+    schoolId: typeof search.schoolId === "string" ? search.schoolId : undefined,
+    clubId: typeof search.clubId === "string" ? search.clubId : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Pemain Futsal - AFP Sulsel" },
@@ -57,11 +65,12 @@ export const Route = createFileRoute("/players/")({
       },
       { property: "og:title", content: "Pemain Futsal - AFP Sulsel" },
       { property: "og:description", content: "Pendaftaran dan verifikasi pemain grassroots." },
+      { property: "og:type", content: "website" },
     ],
   }),
   component: () => (
     <ProtectedRoute
-      requireRole={["admin_provinsi", "admin_kab_kota", "panitia"]}
+      requireRole={["admin_provinsi", "admin_kab_kota", "panitia", "manajer_klub", "official_sekolah"]}
       requireProfileComplete
     >
       <PlayersPage />

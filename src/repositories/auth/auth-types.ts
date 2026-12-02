@@ -7,6 +7,8 @@ export const APP_ROLES = [
   "panitia",
   "wasit",
   "evaluator",
+  "manajer_klub",
+  "official_sekolah",
 ] as const;
 
 export type AppRole = (typeof APP_ROLES)[number];

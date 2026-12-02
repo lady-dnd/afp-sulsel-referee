@@ -17,6 +17,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MyOrganizationRouteImport } from './routes/my-organization'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OrganizationRouteImport } from './routes/organization'
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
@@ -122,6 +123,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyOrganizationRoute = MyOrganizationRouteImport.update({
+  id: '/my-organization',
+  path: '/my-organization',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -469,6 +475,7 @@ export interface FileRoutesByFullPath {
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
   '/organization': typeof OrganizationRoute
   '/pending-approval': typeof PendingApprovalRoute
@@ -545,6 +552,7 @@ export interface FileRoutesByTo {
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
   '/organization': typeof OrganizationRoute
   '/pending-approval': typeof PendingApprovalRoute
@@ -622,6 +630,7 @@ export interface FileRoutesById {
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
   '/organization': typeof OrganizationRoute
   '/pending-approval': typeof PendingApprovalRoute
@@ -700,6 +709,7 @@ export interface FileRouteTypes {
     | '/export'
     | '/forgot-password'
     | '/login'
+    | '/my-organization'
     | '/notifications'
     | '/organization'
     | '/pending-approval'
@@ -776,6 +786,7 @@ export interface FileRouteTypes {
     | '/export'
     | '/forgot-password'
     | '/login'
+    | '/my-organization'
     | '/notifications'
     | '/organization'
     | '/pending-approval'
@@ -852,6 +863,7 @@ export interface FileRouteTypes {
     | '/export'
     | '/forgot-password'
     | '/login'
+    | '/my-organization'
     | '/notifications'
     | '/organization'
     | '/pending-approval'
@@ -929,6 +941,7 @@ export interface RootRouteChildren {
   ExportRoute: typeof ExportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  MyOrganizationRoute: typeof MyOrganizationRoute
   NotificationsRoute: typeof NotificationsRoute
   OrganizationRoute: typeof OrganizationRoute
   PendingApprovalRoute: typeof PendingApprovalRoute
@@ -1053,6 +1066,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-organization': {
+      id: '/my-organization'
+      path: '/my-organization'
+      fullPath: '/my-organization'
+      preLoaderRoute: typeof MyOrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -1529,6 +1549,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExportRoute: ExportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  MyOrganizationRoute: MyOrganizationRoute,
   NotificationsRoute: NotificationsRoute,
   OrganizationRoute: OrganizationRoute,
   PendingApprovalRoute: PendingApprovalRoute,

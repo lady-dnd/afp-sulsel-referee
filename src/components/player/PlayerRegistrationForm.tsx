@@ -80,8 +80,10 @@ const documentChoices: Array<{ type: PlayerDocumentType; label: string }> = [
 
 export function PlayerRegistrationForm({
   onComplete,
+  prefill,
 }: {
   onComplete?: (playerId: string) => void;
+  prefill?: { schoolId?: string; clubId?: string };
 }) {
   const { kabupatenKotaId } = useAuth();
   const { data: regions = [], isLoading: regionsLoading } = useKabupatenKotaList();
@@ -93,6 +95,8 @@ export function PlayerRegistrationForm({
   const [values, setValues] = useState<RegistrationFormValues>({
     ...initialValues,
     regionId: kabupatenKotaId ?? "",
+    schoolId: prefill?.schoolId ?? "",
+    clubId: prefill?.clubId ?? "",
   });
   const [photo, setPhoto] = useState<File | null>(null);
   const [documents, setDocuments] = useState<Partial<Record<PlayerDocumentType, File>>>({});
@@ -474,6 +478,7 @@ export function PlayerRegistrationForm({
                 <Label htmlFor="academic-school">Sekolah Terdaftar</Label>
                 <Select
                   value={values.schoolId}
+                  disabled={Boolean(prefill?.schoolId)}
                   onValueChange={(schoolId) => {
                     const school = schools.find((item) => item.id === schoolId);
                     setValues((current) => ({
@@ -504,7 +509,7 @@ export function PlayerRegistrationForm({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="academic-club">Afiliasi klub (opsional)</Label>
-                <Select value={values.clubId} onValueChange={(clubId) => change("clubId", clubId)}>
+                <Select value={values.clubId} onValueChange={(clubId) => change("clubId", clubId)} disabled={Boolean(prefill?.clubId)}>
                   <SelectTrigger id="academic-club"><SelectValue placeholder="Pilih klub yang dikelola" /></SelectTrigger>
                   <SelectContent>
                     {managedClubs.map((club) => (

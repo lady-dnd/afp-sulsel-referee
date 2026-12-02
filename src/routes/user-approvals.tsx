@@ -60,6 +60,7 @@ function UserApprovals() {
   const [activeTab, setActiveTab] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterKabKota, setFilterKabKota] = useState("all");
+  const [filterRole, setFilterRole] = useState("all");
   const [selectedUser, setSelectedUser] = useState<PendingUser | null>(null);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
@@ -97,14 +98,16 @@ function UserApprovals() {
     const matchesSearch = user.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.email?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesKabKota = isRegionalAdmin || filterKabKota === "all" || user.kabupaten_kota_name === filterKabKota;
-    return matchesSearch && matchesKabKota;
+    const matchesRole = filterRole === "all" || user.requested_role === filterRole;
+    return matchesSearch && matchesKabKota && matchesRole;
   }) || [];
 
   const filteredHistoryUsers = historyUsers?.filter((user) => {
     const matchesSearch = user.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.email?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesKabKota = isRegionalAdmin || filterKabKota === "all" || user.kabupaten_kota_name === filterKabKota;
-    return matchesSearch && matchesKabKota;
+    const matchesRole = filterRole === "all" || user.requested_role === filterRole;
+    return matchesSearch && matchesKabKota && matchesRole;
   }) || [];
 
   const handleApprove = async () => {
@@ -252,6 +255,16 @@ function UserApprovals() {
                 </SelectContent>
               </Select>
             )}
+            <Select value={filterRole} onValueChange={setFilterRole}>
+              <SelectTrigger><SelectValue placeholder="Filter peran" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Peran</SelectItem>
+                <SelectItem value="wasit">Wasit</SelectItem>
+                <SelectItem value="panitia">Panitia</SelectItem>
+                <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
+                <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Tabs */}
@@ -516,6 +529,10 @@ function UserApprovals() {
               <SelectContent>
                 <SelectItem value="wasit">Wasit</SelectItem>
                 <SelectItem value="panitia">Panitia</SelectItem>
+                <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
+                <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
+                <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
+                <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
               </SelectContent>
             </Select>
           </div>

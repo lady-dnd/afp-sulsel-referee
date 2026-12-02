@@ -1,15 +1,19 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { createNotification } from "@/hooks/useNotifications";
 
-export type RegistrationApprovalRole = "wasit" | "panitia";
+export type RegistrationApprovalRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
 
 export function normalizeRegistrationApprovalRole(
   role: string | null | undefined,
 ): RegistrationApprovalRole {
-  if (role === "wasit" || role === "panitia") {
+  if (
+    role === "wasit"
+    || role === "panitia"
+    || role === "manajer_klub"
+    || role === "official_sekolah"
+  ) {
     return role;
   }
 
@@ -180,7 +184,7 @@ export function useApproveRegistration() {
         type: "registration",
         action: "approved",
         title: "Pendaftaran Disetujui",
-        message: `Selamat! Pendaftaran Anda sebagai ${variables.role === "wasit" ? "Wasit" : "Panitia"} telah disetujui.`,
+        message: `Selamat! Pendaftaran Anda sebagai ${variables.role === "wasit" ? "Wasit" : variables.role === "panitia" ? "Panitia" : variables.role === "manajer_klub" ? "Manajer Klub Futsal" : "Official / Pembina Tim Sekolah"} telah disetujui.`,
         entityType: "profiles",
         entityId: variables.userId,
       });

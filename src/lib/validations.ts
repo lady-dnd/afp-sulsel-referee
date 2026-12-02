@@ -41,7 +41,7 @@ export const signupSchema = z.object({
     .min(1, "Nama lengkap tidak boleh kosong")
     .max(100, "Nama maksimal 100 karakter"),
   kabupaten_kota_id: z.string().min(1, "Kabupaten/Kota harus dipilih"),
-  requested_role: z.enum(["wasit", "panitia"], {
+  requested_role: z.enum(["wasit", "panitia", "manajer_klub", "official_sekolah"], {
     required_error: "Pilih peran yang diinginkan",
   }),
 });

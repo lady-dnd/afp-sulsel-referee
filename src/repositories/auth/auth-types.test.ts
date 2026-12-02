@@ -9,6 +9,8 @@ describe("Production role contract", () => {
       "panitia",
       "wasit",
       "evaluator",
+      "manajer_klub",
+      "official_sekolah",
     ]);
   });
 

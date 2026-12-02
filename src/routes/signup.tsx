@@ -19,7 +19,7 @@ import { useKabupatenKota } from "@/hooks/useUsers";
 import { z } from "zod";
 import { signupSchema } from "@/lib/validations";
 
-type RequestedRole = "wasit" | "panitia";
+type RequestedRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
 
 function Signup() {
   const navigate = useNavigate();
@@ -109,8 +109,10 @@ function Signup() {
   };
 
   const roleOptions = [
-    { value: "wasit", label: "Wasit" },
-    { value: "panitia", label: "Panitia" },
+    { value: "wasit", label: "Wasit Futsal" },
+    { value: "panitia", label: "Penyelenggara / Panitia Turnamen" },
+    { value: "manajer_klub", label: "Manajer Klub Futsal" },
+    { value: "official_sekolah", label: "Official / Pembina Tim Sekolah" },
   ];
 
   return (
@@ -271,6 +273,14 @@ function Signup() {
                   ))}
                 </SelectContent>
               </Select>
+              {(formData.requestedRole === "manajer_klub" || formData.requestedRole === "official_sekolah") && (
+                <Alert className="mt-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Akun Manajer/Official akan diverifikasi oleh Admin AFK setempat. Setelah aktif, Anda dapat mendaftarkan profil klub/sekolah serta mengelola paspor pemain binaan.
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
 
             {/* Submit Button */}

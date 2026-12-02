@@ -15,7 +15,7 @@ import { SupabaseUserRoleRepository } from "@/repositories/auth/user-role-reposi
 export type { AppRole } from "@/repositories/auth/auth-types";
 export type RegistrationStatus = "pending" | "approved" | "rejected" | null;
 
-const rolePrecedence: readonly AppRole[] = ["admin_provinsi", "admin_kab_kota", "evaluator", "panitia", "wasit"];
+const rolePrecedence: readonly AppRole[] = ["admin_provinsi", "admin_kab_kota", "evaluator", "panitia", "manajer_klub", "official_sekolah", "wasit"];
 const authRepository = new SupabaseAuthRepository(supabase);
 const profileRepository = new SupabaseUserProfileRepository(supabase);
 const roleRepository = new SupabaseUserRoleRepository(supabase);

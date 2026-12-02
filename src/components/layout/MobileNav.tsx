@@ -48,6 +48,8 @@ export const MobileNav = () => {
   const isPanitia = role === "panitia" && !isAdmin();
   const isWasit = role === "wasit";
   const isEvaluator = role === "evaluator";
+  const isClubManager = role === "manajer_klub";
+  const isSchoolOfficial = role === "official_sekolah";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
 
   const panitiaMainNavItems = [
@@ -75,7 +77,17 @@ export const MobileNav = () => {
     { icon: TrendingUp, label: "Peringkat", path: "/admin/referee-performance" },
     { icon: CalendarDays, label: "Event & Laga", path: "/events" },
   ];
-  const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isWasit
+  const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isClubManager
+    ? [
+        { icon: Building2, label: "Klub Saya", path: "/my-organization" },
+        { icon: Users, label: "Pemain", path: "/players" },
+      ]
+    : isSchoolOfficial
+    ? [
+        { icon: Building2, label: "Sekolah Saya", path: "/my-organization" },
+        { icon: Users, label: "Pemain", path: "/players" },
+      ]
+    : isWasit
     ? wasitMainNavItems
     : isEvaluator
       ? evaluatorMainNavItems

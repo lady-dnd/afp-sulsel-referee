@@ -1,0 +1,33 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+export interface OrganizationSummary {
+  entity_type: "club" | "school";
+  entity_id: string;
+  name: string;
+  kabupaten_kota_id: string;
+  region_name: string | null;
+  logo_url: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  npsn: string | null;
+  code: string | null;
+  legal_doc_url: string | null;
+  is_verified: boolean;
+  verification_notes: string | null;
+  total_players: number;
+  verified_players: number;
+}
+
+export function useMyOrganizationSummary() {
+  return useQuery({
+    queryKey: ["my-organization-summary"],
+    queryFn: async (): Promise<OrganizationSummary | null> => {
+      const { data, error } = await supabase.rpc("get_my_organization_summary_rpc");
+      if (error) throw error;
+      const rows = (data ?? []) as OrganizationSummary[];
+      return rows[0] ?? null;
+    },
+  });
+}

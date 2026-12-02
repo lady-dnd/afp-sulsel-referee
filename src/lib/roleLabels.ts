@@ -6,6 +6,8 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   wasit: "Wasit Futsal",
   panitia: "Penyelenggara / Panitia",
   evaluator: "Evaluator / Penilai",
+  manajer_klub: "Manajer Klub Futsal",
+  official_sekolah: "Official / Pembina Tim Sekolah",
 };
 
 export function getRoleLabel(role: AppRole | null | undefined): string {
@@ -19,6 +21,9 @@ export function getDefaultRouteForRole(role: AppRole | null): string {
       return "/referee";
     case "panitia":
       return "/events";
+    case "manajer_klub":
+    case "official_sekolah":
+      return "/my-organization";
     case "admin_provinsi":
     case "admin_kab_kota":
     case "evaluator":

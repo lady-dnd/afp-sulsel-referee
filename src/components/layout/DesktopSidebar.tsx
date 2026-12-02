@@ -53,6 +53,8 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const { data: pendingAssignments } = usePendingAssignments();
 
   const isPanitia = role === "panitia" && !isAdmin();
+  const isClubManager = role === "manajer_klub";
+  const isSchoolOfficial = role === "official_sekolah";
   const isWasit = role === "wasit";
   const isEvaluator = role === "evaluator";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
@@ -70,7 +72,17 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
     { icon: CalendarDays, label: "Jadwal Event & Laga", path: "/events" },
   ];
-  const mainItems: SidebarNavItem[] = isWasit
+  const mainItems: SidebarNavItem[] = isClubManager
+    ? [
+        { icon: Building2, label: "Klub Saya", path: "/my-organization" },
+        { icon: Users, label: "Pemain Futsal", path: "/players" },
+      ]
+    : isSchoolOfficial
+    ? [
+        { icon: Building2, label: "Sekolah Saya", path: "/my-organization" },
+        { icon: Users, label: "Pemain Futsal", path: "/players" },
+      ]
+    : isWasit
     ? wasitNavItems
     : isEvaluator
     ? evaluatorNavItems
