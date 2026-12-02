@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   MoreHorizontal,
   Building2,
+  GraduationCap,
   UserCog,
   UserCheck,
   Database,
@@ -79,13 +80,13 @@ export const MobileNav = () => {
   ];
   const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isClubManager
     ? [
-        { icon: Building2, label: "Klub Saya", path: "/my-organization" },
+        { icon: Building2, label: "Dashboard Klub", path: "/club-dashboard" },
         { icon: Users, label: "Pemain", path: "/players" },
       ]
     : isSchoolOfficial
     ? [
-        { icon: Building2, label: "Sekolah Saya", path: "/my-organization" },
-        { icon: Users, label: "Pemain", path: "/players" },
+        { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
+        { icon: Users, label: "Siswa Binaan", path: "/players" },
       ]
     : isWasit
     ? wasitMainNavItems

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as ApprovalsRouteImport } from './routes/approvals'
 import { Route as AuditLogsRouteImport } from './routes/audit-logs'
+import { Route as ClubDashboardRouteImport } from './routes/club-dashboard'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -22,6 +23,7 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OrganizationRouteImport } from './routes/organization'
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SchoolDashboardRouteImport } from './routes/school-dashboard'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
@@ -105,6 +107,11 @@ const AuditLogsRoute = AuditLogsRouteImport.update({
   path: '/audit-logs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClubDashboardRoute = ClubDashboardRouteImport.update({
+  id: '/club-dashboard',
+  path: '/club-dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -148,6 +155,11 @@ const PendingApprovalRoute = PendingApprovalRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchoolDashboardRoute = SchoolDashboardRouteImport.update({
+  id: '/school-dashboard',
+  path: '/school-dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -471,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/approvals': typeof ApprovalsRoute
   '/audit-logs': typeof AuditLogsRoute
+  '/club-dashboard': typeof ClubDashboardRoute
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -480,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/organization': typeof OrganizationRoute
   '/pending-approval': typeof PendingApprovalRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/user-approvals': typeof UserApprovalsRoute
@@ -548,6 +562,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/approvals': typeof ApprovalsRoute
   '/audit-logs': typeof AuditLogsRoute
+  '/club-dashboard': typeof ClubDashboardRoute
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -557,6 +572,7 @@ export interface FileRoutesByTo {
   '/organization': typeof OrganizationRoute
   '/pending-approval': typeof PendingApprovalRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/user-approvals': typeof UserApprovalsRoute
@@ -626,6 +642,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/approvals': typeof ApprovalsRoute
   '/audit-logs': typeof AuditLogsRoute
+  '/club-dashboard': typeof ClubDashboardRoute
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -635,6 +652,7 @@ export interface FileRoutesById {
   '/organization': typeof OrganizationRoute
   '/pending-approval': typeof PendingApprovalRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/user-approvals': typeof UserApprovalsRoute
@@ -705,6 +723,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/approvals'
     | '/audit-logs'
+    | '/club-dashboard'
     | '/dashboard'
     | '/export'
     | '/forgot-password'
@@ -714,6 +733,7 @@ export interface FileRouteTypes {
     | '/organization'
     | '/pending-approval'
     | '/reset-password'
+    | '/school-dashboard'
     | '/settings'
     | '/signup'
     | '/user-approvals'
@@ -782,6 +802,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/approvals'
     | '/audit-logs'
+    | '/club-dashboard'
     | '/dashboard'
     | '/export'
     | '/forgot-password'
@@ -791,6 +812,7 @@ export interface FileRouteTypes {
     | '/organization'
     | '/pending-approval'
     | '/reset-password'
+    | '/school-dashboard'
     | '/settings'
     | '/signup'
     | '/user-approvals'
@@ -859,6 +881,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/approvals'
     | '/audit-logs'
+    | '/club-dashboard'
     | '/dashboard'
     | '/export'
     | '/forgot-password'
@@ -868,6 +891,7 @@ export interface FileRouteTypes {
     | '/organization'
     | '/pending-approval'
     | '/reset-password'
+    | '/school-dashboard'
     | '/settings'
     | '/signup'
     | '/user-approvals'
@@ -937,6 +961,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   ApprovalsRoute: typeof ApprovalsRoute
   AuditLogsRoute: typeof AuditLogsRoute
+  ClubDashboardRoute: typeof ClubDashboardRoute
   DashboardRoute: typeof DashboardRoute
   ExportRoute: typeof ExportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -946,6 +971,7 @@ export interface RootRouteChildren {
   OrganizationRoute: typeof OrganizationRoute
   PendingApprovalRoute: typeof PendingApprovalRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SchoolDashboardRoute: typeof SchoolDashboardRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   UserApprovalsRoute: typeof UserApprovalsRoute
@@ -1040,6 +1066,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuditLogsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/club-dashboard': {
+      id: '/club-dashboard'
+      path: '/club-dashboard'
+      fullPath: '/club-dashboard'
+      preLoaderRoute: typeof ClubDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -1101,6 +1134,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-dashboard': {
+      id: '/school-dashboard'
+      path: '/school-dashboard'
+      fullPath: '/school-dashboard'
+      preLoaderRoute: typeof SchoolDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -1545,6 +1585,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   ApprovalsRoute: ApprovalsRoute,
   AuditLogsRoute: AuditLogsRoute,
+  ClubDashboardRoute: ClubDashboardRoute,
   DashboardRoute: DashboardRoute,
   ExportRoute: ExportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
@@ -1554,6 +1595,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrganizationRoute: OrganizationRoute,
   PendingApprovalRoute: PendingApprovalRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SchoolDashboardRoute: SchoolDashboardRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   UserApprovalsRoute: UserApprovalsRoute,

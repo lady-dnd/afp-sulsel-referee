@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, CalendarDays, FileText, ShieldCheck, UsersRound } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -38,6 +38,14 @@ function OrganizationDashboard() {
   const [profileEmail, setProfileEmail] = useState("");
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const isClub = role === "manajer_klub";
+
+  useEffect(() => {
+    if (role === "official_sekolah") {
+      navigate("/school-dashboard", { replace: true });
+    } else if (role === "manajer_klub") {
+      navigate("/club-dashboard", { replace: true });
+    }
+  }, [role, navigate]);
 
   const openProfileDialog = () => {
     if (!entity) return;

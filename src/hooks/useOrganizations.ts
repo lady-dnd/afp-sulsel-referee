@@ -163,6 +163,7 @@ export function useRegisterSchool() {
       void queryClient.invalidateQueries({ queryKey: ["verified-schools"] });
       void queryClient.invalidateQueries({ queryKey: ["pending-entity-verifications"] });
       void queryClient.invalidateQueries({ queryKey: ["my-managed-entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
   });
 }
@@ -186,6 +187,7 @@ export function useRegisterClub() {
       void queryClient.invalidateQueries({ queryKey: ["verified-clubs"] });
       void queryClient.invalidateQueries({ queryKey: ["pending-entity-verifications"] });
       void queryClient.invalidateQueries({ queryKey: ["my-managed-entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
     },
   });
 }

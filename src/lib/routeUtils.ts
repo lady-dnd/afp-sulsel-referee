@@ -22,8 +22,9 @@ import type { AppRole, RegistrationStatus } from "@/contexts/AuthContext";
      case "panitia":
        return "/events";
      case "manajer_klub":
+      return "/club-dashboard";
      case "official_sekolah":
-       return "/my-organization";
+      return "/school-dashboard";
      case "admin_provinsi":
      case "admin_kab_kota":
        return "/dashboard";

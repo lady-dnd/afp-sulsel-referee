@@ -114,8 +114,9 @@ function ProfileComplete() {
       case "panitia":
         return "/events";
       case "manajer_klub":
+        return "/club-dashboard";
       case "official_sekolah":
-        return "/my-organization";
+        return "/school-dashboard";
       default:
         return "/";
     }

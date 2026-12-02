@@ -7,6 +7,7 @@ import {
   Database,
   FileCheck,
   FileText,
+  GraduationCap,
   Home,
   IdCard,
   LayoutDashboard,
@@ -74,13 +75,13 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   ];
   const mainItems: SidebarNavItem[] = isClubManager
     ? [
-        { icon: Building2, label: "Klub Saya", path: "/my-organization" },
+        { icon: Building2, label: "Dashboard Klub", path: "/club-dashboard" },
         { icon: Users, label: "Pemain Futsal", path: "/players" },
       ]
     : isSchoolOfficial
     ? [
-        { icon: Building2, label: "Sekolah Saya", path: "/my-organization" },
-        { icon: Users, label: "Pemain Futsal", path: "/players" },
+        { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
+        { icon: Users, label: "Siswa Binaan", path: "/players" },
       ]
     : isWasit
     ? wasitNavItems

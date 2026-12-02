@@ -1,0 +1,805 @@
+import { useEffect, useState } from "react";
+import {
+  Building2,
+  CalendarDays,
+  GraduationCap,
+  LoaderCircle,
+  Search,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/contexts/AuthContext";
+import type { PlayerRow } from "@/integrations/supabase/playerTypes";
+import { useEvents } from "@/hooks/useEvents";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { useUpdateOrganizationProfile } from "@/hooks/useOrganizationProfile";
+import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
+import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
+import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
+import { useRegisterClub, useRegisterSchool } from "@/hooks/useOrganizations";
+import {
+  detectSchoolTier,
+  matchSulselRegion,
+  searchSchoolsSulsel,
+  type KemdikbudSchoolItem,
+} from "@/lib/npsnService";
+import { useNavigate } from "@/lib/navigation";
+import { toast } from "sonner";
+
+interface OrganizationManagerDashboardProps {
+  entityType: "club" | "school";
+}
+
+export function OrganizationManagerDashboard({ entityType }: OrganizationManagerDashboardProps) {
+  const navigate = useNavigate();
+  const { role, kabupatenKotaId } = useAuth();
+  const summary = useMyOrganizationSummary();
+  const { data: regions = [] } = useKabupatenKotaList();
+  const entity = summary.data?.entity_type === entityType ? summary.data : null;
+  const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
+  const squad = useOrganizationSquad(entityType, entity?.entity_id);
+  const teams = useOrganizationTeams(entityType, entity?.entity_id);
+  const events = useEvents({
+    status: "DISETUJUI",
+    kabupatenKotaId: entity?.kabupaten_kota_id ?? kabupatenKotaId,
+  });
+  const registerSchool = useRegisterSchool();
+  const registerClub = useRegisterClub();
+  const updateProfile = useUpdateOrganizationProfile();
+  const isSchool = entityType === "school";
+  const isAdmin = role === "admin_provinsi" || role === "admin_kab_kota";
+  const canRegister = role === (isSchool ? "official_sekolah" : "manajer_klub");
+
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [schoolResults, setSchoolResults] = useState<KemdikbudSchoolItem[]>([]);
+  const [isSearchingSchools, setIsSearchingSchools] = useState(false);
+  const [schoolName, setSchoolName] = useState("");
+  const [npsn, setNpsn] = useState("");
+  const [schoolTier, setSchoolTier] = useState("");
+  const [clubName, setClubName] = useState("");
+  const [clubCode, setClubCode] = useState("");
+  const [regionId, setRegionId] = useState(kabupatenKotaId ?? "");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileAddress, setProfileAddress] = useState("");
+  const [profilePhone, setProfilePhone] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [profileLogoUrl, setProfileLogoUrl] = useState("");
+  const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
+
+  useEffect(() => {
+    const query = schoolSearch.trim();
+    if (!isSchool || summary.data || (query.length < 3 && !/^\d{8}$/.test(query))) {
+      setSchoolResults([]);
+      setIsSearchingSchools(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setIsSearchingSchools(true);
+      void searchSchoolsSulsel(query, controller.signal).then((results) => {
+        if (!active) return;
+        setSchoolResults(results);
+        setIsSearchingSchools(false);
+      });
+    }, 350);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isSchool, schoolSearch, summary.data]);
+
+  const selectSchool = (school: KemdikbudSchoolItem) => {
+    setSchoolName(school.nama);
+    setNpsn(school.npsn);
+    setSchoolTier(detectSchoolTier(school.bentuk) ?? detectSchoolTier(school.nama) ?? "");
+    setRegionId(
+      school.kabupaten_kota ? (matchSulselRegion(school.kabupaten_kota, regions) ?? "") : "",
+    );
+    setAddress(
+      [school.alamat_jalan, school.desa_kelurahan, school.kecamatan].filter(Boolean).join(", "),
+    );
+    setSchoolSearch("");
+    setSchoolResults([]);
+    toast.info(
+      "Data sekolah Kemdikbud dimuat. Periksa kembali jenjang dan wilayah sebelum mendaftar.",
+    );
+  };
+
+  const registerEntity = async () => {
+    if (summary.isLoading || summary.isError || summary.data) {
+      toast.error(
+        "Status entitas belum dapat dipastikan atau akun sudah terhubung dengan entitas.",
+      );
+      return;
+    }
+    if (!regionId || !address.trim() || !phone.trim() || !email.trim()) {
+      toast.error("Lengkapi wilayah, alamat, telepon, dan email.");
+      return;
+    }
+
+    try {
+      if (isSchool) {
+        if (!schoolName.trim() || !/^\d{8}$/.test(npsn) || !schoolTier) {
+          toast.error("Lengkapi nama, NPSN 8 digit, dan jenjang sekolah.");
+          return;
+        }
+        await registerSchool.mutateAsync({
+          name: schoolName.trim(),
+          npsn,
+          kabupaten_kota_id: regionId,
+          address: address.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+        });
+      } else {
+        const normalizedCode = clubCode.trim().toUpperCase();
+        if (!clubName.trim() || !/^[A-Z0-9][A-Z0-9-]{2,49}$/.test(normalizedCode)) {
+          toast.error("Lengkapi nama dan kode klub 3-50 karakter.");
+          return;
+        }
+        await registerClub.mutateAsync({
+          name: clubName.trim(),
+          code: normalizedCode,
+          kabupaten_kota_id: regionId,
+          address: address.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+        });
+      }
+      toast.success(
+        `${isSchool ? "Sekolah" : "Klub"} berhasil didaftarkan dan menunggu verifikasi.`,
+      );
+      setSchoolName("");
+      setNpsn("");
+      setSchoolTier("");
+      setClubName("");
+      setClubCode("");
+      setAddress("");
+      setPhone("");
+      setEmail("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Pendaftaran entitas gagal.");
+    }
+  };
+
+  const openProfile = () => {
+    if (!entity) return;
+    setProfileAddress(entity.address ?? "");
+    setProfilePhone(entity.phone ?? "");
+    setProfileEmail(entity.email ?? "");
+    setProfileLogoUrl(entity.logo_url ?? "");
+    setProfileOpen(true);
+  };
+
+  const saveProfile = async () => {
+    if (!entity) return;
+    try {
+      await updateProfile.mutateAsync({
+        entityType,
+        entityId: entity.entity_id,
+        address: profileAddress,
+        phone: profilePhone,
+        email: profileEmail,
+        logoUrl: profileLogoUrl,
+      });
+      setProfileOpen(false);
+      toast.success("Profil entitas berhasil diperbarui.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Profil gagal diperbarui.");
+    }
+  };
+
+  const isRegistering = registerSchool.isPending || registerClub.isPending;
+  const title = isSchool ? "Dashboard Sekolah" : "Dashboard Klub";
+  const legalTitle = isSchool ? "Profil & Legalitas Sekolah" : "Legalitas & Berkas Klub";
+
+  return (
+    <AppLayout title={title}>
+      <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
+        {summary.isError && (
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+          >
+            Profil organisasi gagal dimuat. Pendaftaran dikunci sampai status dapat dipastikan.
+          </div>
+        )}
+        {summary.isLoading && (
+          <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle className="h-4 w-4 animate-spin" />
+            Memuat profil organisasi...
+          </div>
+        )}
+
+        {otherEntity && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Entitas akun sudah terdaftar</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm">
+                Akun ini sudah terhubung dengan{" "}
+                {otherEntity.entity_type === "school" ? "sekolah" : "klub"} {otherEntity.name}. Satu
+                akun tidak dapat mendaftarkan entitas tambahan.
+              </p>
+              <Button variant="outline" onClick={() => navigate("/my-organization")}>
+                Buka organisasi saya
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {!summary.isLoading && !summary.isError && !summary.data && canRegister && (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {isSchool
+                  ? "Daftarkan Profil Resmi Sekolah Anda"
+                  : "Daftarkan Profil Resmi Klub Futsal Anda"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isSchool && (
+                <div className="space-y-2">
+                  <Label htmlFor="dashboard-school-search">
+                    Cari sekolah dengan NPSN atau nama
+                  </Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="dashboard-school-search"
+                      className="pl-9 pr-10"
+                      value={schoolSearch}
+                      onChange={(event) => setSchoolSearch(event.target.value)}
+                      placeholder="Ketik 8 digit NPSN atau nama sekolah..."
+                      aria-controls="dashboard-school-results"
+                    />
+                    {isSearchingSchools && (
+                      <LoaderCircle className="absolute right-3 top-3 h-4 w-4 animate-spin text-muted-foreground" />
+                    )}
+                  </div>
+                  {(schoolResults.length > 0 ||
+                    (schoolSearch.trim().length >= 3 && !isSearchingSchools)) && (
+                    <div
+                      id="dashboard-school-results"
+                      role="listbox"
+                      className="max-h-56 overflow-y-auto rounded-md border border-border bg-background"
+                    >
+                      {schoolResults.length ? (
+                        schoolResults.map((school) => (
+                          <button
+                            key={school.npsn}
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            onClick={() => selectSchool(school)}
+                            className="flex w-full flex-col gap-1 border-b border-border p-3 text-left last:border-0 hover:bg-muted"
+                          >
+                            <span className="font-medium">{school.nama}</span>
+                            <span className="text-xs text-muted-foreground">
+                              NPSN {school.npsn} · {school.bentuk || "Jenjang tidak tersedia"} ·{" "}
+                              {school.kabupaten_kota ?? "Wilayah tidak tersedia"}
+                            </span>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="p-3 text-sm text-muted-foreground">
+                          Tidak ada hasil. Data tetap dapat diisi manual.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              <fieldset
+                disabled={
+                  summary.isLoading || summary.isError || Boolean(summary.data) || isRegistering
+                }
+                className="grid gap-4 md:grid-cols-2"
+              >
+                {isSchool ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="dashboard-school-npsn">NPSN resmi</Label>
+                      <Input
+                        id="dashboard-school-npsn"
+                        inputMode="numeric"
+                        maxLength={8}
+                        value={npsn}
+                        onChange={(event) => setNpsn(event.target.value.replace(/\D/g, ""))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="dashboard-school-name">Nama sekolah</Label>
+                      <Input
+                        id="dashboard-school-name"
+                        value={schoolName}
+                        onChange={(event) => setSchoolName(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Jenjang</Label>
+                      <Select value={schoolTier} onValueChange={setSchoolTier}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Pilih jenjang" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SD">SD</SelectItem>
+                          <SelectItem value="SMP">SMP</SelectItem>
+                          <SelectItem value="SMA">SMA</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="dashboard-club-name">Nama klub</Label>
+                      <Input
+                        id="dashboard-club-name"
+                        value={clubName}
+                        onChange={(event) => setClubName(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="dashboard-club-code">Kode singkatan unik</Label>
+                      <Input
+                        id="dashboard-club-code"
+                        value={clubCode}
+                        onChange={(event) => setClubCode(event.target.value.toUpperCase())}
+                        placeholder="MKS-FC"
+                      />
+                    </div>
+                  </>
+                )}
+                <div className="space-y-2">
+                  <Label>Wilayah AFK</Label>
+                  <Select value={regionId} onValueChange={setRegionId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih kabupaten/kota" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {regions.map((region) => (
+                        <SelectItem key={region.id} value={region.id}>
+                          {region.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="dashboard-entity-address">Alamat</Label>
+                  <Input
+                    id="dashboard-entity-address"
+                    value={address}
+                    onChange={(event) => setAddress(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="dashboard-entity-phone">Telepon</Label>
+                  <Input
+                    id="dashboard-entity-phone"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="dashboard-entity-email">Email</Label>
+                  <Input
+                    id="dashboard-entity-email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </div>
+                <div className="md:col-span-2 flex justify-end">
+                  <Button
+                    onClick={() => void registerEntity()}
+                    disabled={
+                      summary.isLoading || summary.isError || Boolean(summary.data) || isRegistering
+                    }
+                  >
+                    {isRegistering
+                      ? "Mendaftarkan..."
+                      : isSchool
+                        ? "Daftarkan Sekolah Sekarang"
+                        : "Daftarkan Klub Resmi"}
+                  </Button>
+                </div>
+              </fieldset>
+            </CardContent>
+          </Card>
+        )}
+
+        {!summary.isLoading && !summary.isError && !summary.data && !canRegister && (
+          <Card>
+            <CardHeader>
+              <CardTitle>{title}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Belum ada profil {isSchool ? "sekolah" : "klub"} yang terhubung ke akun ini.
+              </p>
+              <Button variant="outline" onClick={() => navigate(isSchool ? "/schools" : "/clubs")}>
+                Buka direktori {isSchool ? "sekolah" : "klub"}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {entity && (
+          <>
+            <Card>
+              <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-center">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                  {entity.logo_url ? (
+                    <img
+                      src={entity.logo_url}
+                      alt={entity.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : isSchool ? (
+                    <GraduationCap className="h-8 w-8 text-primary" />
+                  ) : (
+                    <Building2 className="h-8 w-8 text-primary" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-xl font-semibold">{entity.name}</h1>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {isSchool
+                      ? `NPSN Kemdikbud: ${entity.npsn ?? "belum tersedia"}`
+                      : `Kode Klub: ${entity.code ?? "belum tersedia"}`}{" "}
+                    · {entity.region_name ?? "Wilayah AFK belum diatur"}
+                  </p>
+                  {isSchool && (
+                    <p className="text-sm text-muted-foreground">
+                      Jenjang terdeteksi: {detectSchoolTier(entity.name) ?? "Belum tersedia"}
+                    </p>
+                  )}
+                  {entity.is_verified ? (
+                    <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-emerald-700 dark:text-emerald-300">
+                      <ShieldCheck className="h-5 w-5 shrink-0" />
+                      <div>
+                        <p className="text-xs font-bold tracking-wider uppercase">
+                          {isSchool ? "TERVERIFIKASI RESMI" : "KLUB ANGGOTA RESMI"}
+                        </p>
+                        <p className="text-[10px] font-medium">AFK / AFP SULAWESI SELATAN</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <Badge
+                      variant="secondary"
+                      className="mt-2 border border-amber-500/40 bg-amber-400/20 text-amber-900 dark:text-amber-200"
+                    >
+                      Menunggu Verifikasi AFK/AFP
+                    </Badge>
+                  )}
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {entity.is_verified
+                      ? "Legalitas aktif. Pendaftaran tim tersedia untuk kompetisi yang dibuka."
+                      : "Dokumen sedang ditinjau. Anda dapat menyiapkan data pemain; pendaftaran tim aktif setelah entitas terverifikasi."}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-center">
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-2xl font-semibold">{entity.total_players}</p>
+                    <p className="text-xs text-muted-foreground">Pemain Binaan</p>
+                  </div>
+                  <div className="rounded-md border border-border p-3">
+                    <p className="text-2xl font-semibold">{entity.verified_players}</p>
+                    <p className="text-xs text-muted-foreground">Pemain Sah</p>
+                  </div>
+                  <div className="col-span-2 rounded-md border border-border p-3">
+                    <p className="text-2xl font-semibold">{teams.data?.length ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">Tim Turnamen</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Tabs defaultValue="squad">
+              <TabsList className="grid h-auto w-full grid-cols-3">
+                <TabsTrigger value="squad">
+                  {isSchool ? "Siswa-Atlet Binaan" : "Skuad Pemain Klub"}
+                </TabsTrigger>
+                <TabsTrigger value="tournaments">
+                  {isSchool ? "Turnamen Pelajar" : "Turnamen & Liga Klub"}
+                </TabsTrigger>
+                <TabsTrigger value="legal">
+                  {isSchool ? "Profil Sekolah" : "Legalitas & Berkas"}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="squad" className="space-y-3">
+                <div className="flex justify-end">
+                  <Button
+                    onClick={() =>
+                      navigate(`/players?${isSchool ? "schoolId" : "clubId"}=${entity.entity_id}`)
+                    }
+                  >
+                    <UsersRound className="mr-2 h-4 w-4" />
+                    {isSchool ? "Tambah Siswa Binaan" : "Tambah Pemain Binaan"}
+                  </Button>
+                </div>
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="divide-y divide-border">
+                      {(squad.data ?? []).map((player) => (
+                        <button
+                          key={player.id}
+                          type="button"
+                          onClick={() => setSelectedPlayer(player)}
+                          className="grid w-full gap-3 p-4 text-left transition-colors hover:bg-muted sm:grid-cols-[48px_1fr_auto]"
+                        >
+                          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                            {player.photo_url ? (
+                              <img
+                                src={player.photo_url}
+                                alt=""
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <UsersRound className="h-5 w-5 text-muted-foreground" />
+                            )}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{player.full_name}</span>
+                            <span className="block text-sm text-muted-foreground">
+                              ID {player.player_id_number} ·{" "}
+                              {isSchool
+                                ? `NISN ${player.nisn ?? "-"}`
+                                : (player.primary_position ?? "Posisi belum diisi")}
+                            </span>
+                          </span>
+                          <Badge
+                            variant={
+                              player.is_verified
+                                ? "default"
+                                : player.verification_status === "rejected"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {player.is_verified
+                              ? "Terverifikasi"
+                              : player.verification_status === "rejected"
+                                ? "Ditolak"
+                                : "Menunggu verifikasi"}
+                          </Badge>
+                        </button>
+                      ))}
+                      {!squad.data?.length && (
+                        <p className="p-6 text-sm text-muted-foreground">
+                          Belum ada pemain binaan terdaftar.
+                        </p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              <TabsContent value="tournaments" className="space-y-4">
+                {!entity.is_verified && (
+                  <div
+                    role="status"
+                    className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+                  >
+                    Pendaftaran tim terkunci hingga profil {isSchool ? "sekolah" : "klub"}{" "}
+                    terverifikasi.
+                  </div>
+                )}
+                <section className="space-y-3">
+                  <h2 className="font-semibold">Riwayat Tim</h2>
+                  {(teams.data ?? []).map((team) => (
+                    <Card key={team.team_id}>
+                      <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="font-medium">{team.team_name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {team.event_name} · {team.category_name} · {team.roster_count} pemain
+                          </p>
+                        </div>
+                        <Badge variant={team.is_approved ? "default" : "secondary"}>
+                          {team.is_approved ? "Disetujui" : team.team_status}
+                        </Badge>
+                      </CardContent>
+                    </Card>
+                  ))}
+                  {!teams.data?.length && (
+                    <p className="text-sm text-muted-foreground">Belum ada tim terdaftar.</p>
+                  )}
+                </section>
+                <section className="space-y-3">
+                  <h2 className="font-semibold">Kompetisi Terbuka</h2>
+                  {(events.data ?? []).map((event) => (
+                    <Card key={event.id}>
+                      <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="font-medium">{event.name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {event.category ??
+                              (isSchool ? "Kompetisi pelajar" : "Kompetisi futsal")}{" "}
+                            · {event.location ?? "Lokasi belum ditentukan"}
+                          </p>
+                        </div>
+                        <Button
+                          disabled={!entity.is_verified}
+                          onClick={() => navigate(`/events/${event.id}/register-team`)}
+                        >
+                          <CalendarDays className="mr-2 h-4 w-4" />
+                          Daftarkan Tim
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
+                  {!events.data?.length && (
+                    <p className="text-sm text-muted-foreground">
+                      Belum ada kompetisi terbuka di wilayah ini.
+                    </p>
+                  )}
+                </section>
+              </TabsContent>
+              <TabsContent value="legal">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{legalTitle}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      {entity.address ?? "Alamat belum diisi"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Telepon: {entity.phone ?? "-"} · Email: {entity.email ?? "-"}
+                    </p>
+                    {!isSchool && entity.legal_doc_url && (
+                      <a
+                        className="text-sm text-primary underline"
+                        href={entity.legal_doc_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Buka berkas legalitas klub
+                      </a>
+                    )}
+                    {isSchool && (
+                      <p className="text-sm text-muted-foreground">
+                        Dokumen sekolah ditinjau oleh Admin AFK/AFP.
+                      </p>
+                    )}
+                    <Button variant="outline" onClick={openProfile}>
+                      Perbarui Profil
+                    </Button>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
+
+        <Dialog
+          open={Boolean(selectedPlayer)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedPlayer(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Rincian Pemain Binaan</DialogTitle>
+              <DialogDescription>Identitas dan status keabsahan pemain.</DialogDescription>
+            </DialogHeader>
+            {selectedPlayer && (
+              <div className="space-y-3">
+                <p className="font-medium">{selectedPlayer.full_name}</p>
+                <p className="text-sm text-muted-foreground">
+                  ID pemain: {selectedPlayer.player_id_number}
+                </p>
+                <p className="text-sm text-muted-foreground">NISN: {selectedPlayer.nisn ?? "-"}</p>
+                <p className="text-sm text-muted-foreground">
+                  Posisi: {selectedPlayer.primary_position ?? "Belum diisi"}
+                </p>
+                <Badge
+                  variant={
+                    selectedPlayer.is_verified
+                      ? "default"
+                      : selectedPlayer.verification_status === "rejected"
+                        ? "destructive"
+                        : "secondary"
+                  }
+                >
+                  {selectedPlayer.is_verified
+                    ? "Terverifikasi"
+                    : selectedPlayer.verification_status === "rejected"
+                      ? "Ditolak"
+                      : "Menunggu verifikasi"}
+                </Badge>
+                {selectedPlayer.rejection_reason && (
+                  <p className="text-sm text-destructive">
+                    Catatan: {selectedPlayer.rejection_reason}
+                  </p>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Perbarui Profil</DialogTitle>
+              <DialogDescription>
+                Perbarui kontak dan logo. Verifikasi tetap dikelola Admin AFK/AFP.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="manager-profile-address">Alamat</Label>
+                <Input
+                  id="manager-profile-address"
+                  value={profileAddress}
+                  onChange={(event) => setProfileAddress(event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="manager-profile-phone">Telepon</Label>
+                <Input
+                  id="manager-profile-phone"
+                  value={profilePhone}
+                  onChange={(event) => setProfilePhone(event.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="manager-profile-email">Email</Label>
+                <Input
+                  id="manager-profile-email"
+                  type="email"
+                  value={profileEmail}
+                  onChange={(event) => setProfileEmail(event.target.value)}
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="manager-profile-logo">URL logo</Label>
+                <Input
+                  id="manager-profile-logo"
+                  value={profileLogoUrl}
+                  onChange={(event) => setProfileLogoUrl(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={() => void saveProfile()} disabled={updateProfile.isPending}>
+                {updateProfile.isPending ? "Menyimpan..." : "Simpan Profil"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </AppLayout>
+  );
+}

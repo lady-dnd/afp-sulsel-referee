@@ -66,7 +66,7 @@ describe("auth pending approval redirect flow", () => {
         isAdmin: false,
         registrationStatus: "approved",
       })
-    ).toBe("/my-organization");
+    ).toBe("/school-dashboard");
 
     expect(
       resolveAuthenticatedRedirect({
@@ -74,7 +74,7 @@ describe("auth pending approval redirect flow", () => {
         isAdmin: false,
         registrationStatus: "approved",
       })
-    ).toBe("/my-organization");
+    ).toBe("/club-dashboard");
   });
 
   it("formats requested role labels in Indonesian", () => {

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 export interface OrganizationSummary {
   entity_type: "club" | "school";
@@ -21,8 +22,10 @@ export interface OrganizationSummary {
 }
 
 export function useMyOrganizationSummary() {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["my-organization-summary"],
+    queryKey: ["my-organization-summary", user?.id],
+    enabled: Boolean(user?.id),
     queryFn: async (): Promise<OrganizationSummary | null> => {
       const { data, error } = await supabase.rpc("get_my_organization_summary_rpc");
       if (error) throw error;

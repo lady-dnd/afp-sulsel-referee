@@ -34,8 +34,8 @@ describe("organization dashboard and manager roles", () => {
   });
 
   it("routes both organization roles to the dedicated dashboard", () => {
-    expect(getDefaultRouteForRole("manajer_klub")).toBe("/my-organization");
-    expect(getDefaultRouteForRole("official_sekolah")).toBe("/my-organization");
+    expect(getDefaultRouteForRole("manajer_klub")).toBe("/club-dashboard");
+    expect(getDefaultRouteForRole("official_sekolah")).toBe("/school-dashboard");
   });
 
   it("filters squad pool strictly by the managed entity", () => {
