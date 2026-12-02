@@ -21,6 +21,9 @@ import type { AppRole, RegistrationStatus } from "@/contexts/AuthContext";
        return "/evaluations";
      case "panitia":
        return "/events";
+     case "manajer_klub":
+     case "official_sekolah":
+       return "/my-organization";
      case "admin_provinsi":
      case "admin_kab_kota":
        return "/dashboard";
@@ -80,6 +83,10 @@ export function getRequestedRoleLabel(requestedRole: string | null | undefined):
       return "Panitia Pelaksana";
     case "evaluator":
       return "Evaluator / Pengawas";
+    case "manajer_klub":
+      return "Manajer Klub Futsal";
+    case "official_sekolah":
+      return "Official / Pembina Tim Sekolah";
     case "admin_kab_kota":
       return "Admin Kabupaten/Kota";
     case "admin_provinsi":

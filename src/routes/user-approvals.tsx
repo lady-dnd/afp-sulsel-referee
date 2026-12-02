@@ -176,6 +176,10 @@ function UserApprovals() {
         return "Wasit";
       case "panitia":
         return "Panitia";
+      case "manajer_klub":
+        return "Manajer Klub Futsal";
+      case "official_sekolah":
+        return "Official / Pembina Tim Sekolah";
       default:
         return role || "-";
     }

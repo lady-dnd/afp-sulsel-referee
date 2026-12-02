@@ -113,6 +113,9 @@ function ProfileComplete() {
         return "/evaluations";
       case "panitia":
         return "/events";
+      case "manajer_klub":
+      case "official_sekolah":
+        return "/my-organization";
       default:
         return "/";
     }
@@ -273,6 +276,10 @@ function ProfileComplete() {
         return "Panitia";
       case "evaluator":
         return "Evaluator";
+      case "manajer_klub":
+        return "Manajer Klub";
+      case "official_sekolah":
+        return "Official / Pembina Sekolah";
       default:
         return "User";
     }

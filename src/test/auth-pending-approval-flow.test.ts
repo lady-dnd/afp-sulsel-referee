@@ -59,12 +59,30 @@ describe("auth pending approval redirect flow", () => {
         from: "/pending-approval",
       })
     ).toBe("/events");
+
+    expect(
+      resolveAuthenticatedRedirect({
+        role: "official_sekolah",
+        isAdmin: false,
+        registrationStatus: "approved",
+      })
+    ).toBe("/my-organization");
+
+    expect(
+      resolveAuthenticatedRedirect({
+        role: "manajer_klub",
+        isAdmin: false,
+        registrationStatus: "approved",
+      })
+    ).toBe("/my-organization");
   });
 
   it("formats requested role labels in Indonesian", () => {
     expect(getRequestedRoleLabel("wasit")).toBe("Wasit Futsal");
     expect(getRequestedRoleLabel("panitia")).toBe("Panitia Pelaksana");
     expect(getRequestedRoleLabel("evaluator")).toBe("Evaluator / Pengawas");
+    expect(getRequestedRoleLabel("official_sekolah")).toBe("Official / Pembina Tim Sekolah");
+    expect(getRequestedRoleLabel("manajer_klub")).toBe("Manajer Klub Futsal");
     expect(getRequestedRoleLabel(null)).toBe("-");
   });
 });
