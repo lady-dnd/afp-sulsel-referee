@@ -1454,6 +1454,7 @@ export type Database = {
           date: string
           deleted_at: string | null
           description: string | null
+          document_path: string | null
           end_date: string | null
           id: string
           kabupaten_kota_id: string | null
@@ -1482,6 +1483,7 @@ export type Database = {
           date: string
           deleted_at?: string | null
           description?: string | null
+          document_path?: string | null
           end_date?: string | null
           id?: string
           kabupaten_kota_id?: string | null
@@ -1509,6 +1511,7 @@ export type Database = {
           date?: string
           deleted_at?: string | null
           description?: string | null
+          document_path?: string | null
           end_date?: string | null
           id?: string
           kabupaten_kota_id?: string | null
@@ -4463,6 +4466,7 @@ export type Database = {
           date: string
           deleted_at: string | null
           description: string | null
+          document_path: string | null
           end_date: string | null
           id: string
           kabupaten_kota_id: string | null
@@ -4623,6 +4627,26 @@ export type Database = {
           p_status: string
         }
         Returns: boolean
+      }
+      submit_event_with_details_rpc: {
+        Args: {
+          p_allowed_regency_ids?: string[]
+          p_applicant_email?: string
+          p_applicant_name?: string
+          p_applicant_organization?: string
+          p_applicant_phone?: string
+          p_category?: string
+          p_description?: string
+          p_document_path?: string
+          p_end_date: string
+          p_kabupaten_kota_id?: string
+          p_location?: string
+          p_name: string
+          p_organizer_user_id?: string
+          p_start_date: string
+          p_tournament_scope?: string
+        }
+        Returns: Json
       }
       submit_tournament_entry_rpc:
         | {
