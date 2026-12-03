@@ -4382,6 +4382,10 @@ export type Database = {
       is_club_manager: { Args: { _club_id: string }; Returns: boolean }
       is_club_owner_or_admin: { Args: { _club_id: string }; Returns: boolean }
       is_event_approved: { Args: { _event_id: string }; Returns: boolean }
+      is_event_publicly_visible: {
+        Args: { _event_id: string }
+        Returns: boolean
+      }
       is_referee_active: { Args: { _referee_id: string }; Returns: boolean }
       is_same_region: {
         Args: { _kabupaten_kota_id: string; _user_id: string }
