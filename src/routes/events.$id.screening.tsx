@@ -206,7 +206,7 @@ function TeamInspection({
     </CardHeader>
     <CardContent className="pt-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="h-auto flex-wrap justify-start">
+        <TabsList scrollable>
           <TabsTrigger value="payment"><CreditCard className="mr-2 h-4 w-4" />Pembayaran</TabsTrigger>
           <TabsTrigger value="roster"><Users className="mr-2 h-4 w-4" />Skuad Atlet</TabsTrigger>
           <TabsTrigger value="officials"><ShieldCheck className="mr-2 h-4 w-4" />Ofisial</TabsTrigger>
@@ -242,7 +242,30 @@ function TeamInspection({
         <TabsContent value="roster" className="space-y-4 pt-4">
           {rosters.isLoading && <p className="text-sm text-muted-foreground">Memuat roster...</p>}
           {rosters.error && <p className="text-sm text-destructive">Data roster tidak dapat dimuat.</p>}
-          <div className="overflow-x-auto">
+          <div className="space-y-3 md:hidden">
+            {(rosters.data ?? []).map((row) => {
+              const age = row.player ? row.player.age_years ?? calculateAge(row.player.date_of_birth) : null;
+              const ageEligible = row.player && isWithinCutoff(row.player.date_of_birth, category?.min_birth_date ?? null, category?.max_birth_date ?? null);
+              return <article key={row.id} className="space-y-3 rounded-lg border p-3">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+                  <PlayerPhoto row={row} />
+                  <div className="min-w-0"><p className="break-words font-semibold">{row.player?.full_name ?? row.player_id}</p><p className="text-xs text-muted-foreground">#{row.jersey_number} · {row.position}{row.is_captain ? " · Kapten" : ""}</p></div>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-xs">
+                  <div><dt className="text-muted-foreground">Usia / Tanggal lahir</dt><dd>{age === null ? "-" : `${age} tahun`} · {row.player?.date_of_birth ?? "-"}</dd></div>
+                  <div><dt className="text-muted-foreground">Batas usia</dt><dd className={ageEligible === false ? "text-destructive" : "text-foreground"}>{ageEligible === false ? "Di luar cut-off" : `Layak ${category?.name ?? "kategori"}`}</dd></div>
+                  <div className="col-span-2"><dt className="text-muted-foreground">NISN / Afiliasi</dt><dd className="break-words">{row.player?.nisn ?? row.academic_history.find((history) => history.is_current)?.student_id_number ?? "Belum tercatat"} · {row.academic_history.find((history) => history.is_current)?.institution_name ?? "-"}</dd></div>
+                </dl>
+                {row.screening_reason && <p className="text-xs text-muted-foreground">{row.screening_reason}</p>}
+                <div className="flex flex-wrap gap-3">{row.documents.map((document) => <SignedDocumentLink key={document.id} path={document.file_url} label={document.document_type.replaceAll("_", " ")} />)}{row.documents.length === 0 && <p className="text-xs text-muted-foreground">Tidak ada dokumen</p>}</div>
+                <Select value={verdicts[row.id]?.status ?? row.screening_status} onValueChange={(value: ScreeningVerdictStatus) => setVerdicts((current) => ({ ...current, [row.id]: { status: value, reason: current[row.id]?.reason ?? row.screening_reason ?? "" } }))}>
+                  <SelectTrigger aria-label={`Keabsahan ${row.player?.full_name ?? row.player_id}`} className="min-h-11 w-full"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(screeningLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+                </Select>
+                <Textarea aria-label={`Catatan ${row.player?.full_name ?? row.player_id}`} value={verdicts[row.id]?.reason ?? row.screening_reason ?? ""} onChange={(event) => setVerdicts((current) => ({ ...current, [row.id]: { status: current[row.id]?.status ?? row.screening_status, reason: event.target.value } }))} placeholder="Catatan pemain" />
+              </article>;
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead><tr className="border-b text-muted-foreground"><th className="p-2">Pemain</th><th className="p-2">Nomor / Posisi</th><th className="p-2">Usia / Cut-off</th><th className="p-2">Afiliasi</th><th className="p-2">Dokumen</th><th className="p-2">Verdict</th></tr></thead>
               <tbody>{(rosters.data ?? []).map((row) => {
@@ -354,10 +377,10 @@ function ScreeningPanel() {
   }, [selectedTeam, selectedTeamId]);
 
   return <AppLayout title="Meja Keabsahan Turnamen">
-    <div className="space-y-5 p-4 md:p-6">
-      <div className="flex items-center gap-3">
+    <div className="space-y-5 p-4 md:p-6 [&_button]:min-h-11 [&_button]:whitespace-normal [&_button]:h-auto [&_button]:py-2">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
         <Link to={`/events/${eventId}`}><Button variant="ghost" size="icon" aria-label="Kembali"><ArrowLeft className="h-5 w-5" /></Button></Link>
-        <div><h1 className="text-2xl font-semibold">Meja Keabsahan & Kasir Turnamen</h1><p className="text-sm text-muted-foreground">Pemeriksaan roster, pembayaran, dan pengesahan Technical Meeting.</p></div>
+        <div><h1 className="break-words text-xl font-semibold sm:text-2xl">Meja Keabsahan & Kasir Turnamen</h1><p className="text-sm text-muted-foreground">Pemeriksaan roster, pembayaran, dan pengesahan Technical Meeting.</p></div>
       </div>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-6">
@@ -380,7 +403,7 @@ function ScreeningPanel() {
           </button>)}
           {!teams.isLoading && filteredTeams.length === 0 && <p className="text-sm text-muted-foreground">Tidak ada tim yang sesuai filter.</p>}
         </section>
-        <section>
+        <section className="min-w-0">
           {selectedTeam
             ? <TeamInspection key={selectedTeam.id} team={selectedTeam} category={selectedCategory} />
             : <div className="border p-8 text-center text-sm text-muted-foreground">Pilih pendaftar untuk memulai pemeriksaan.</div>}

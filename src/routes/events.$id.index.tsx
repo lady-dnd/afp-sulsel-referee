@@ -511,7 +511,7 @@ function EventDetail() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="px-4 pb-8">
-          <TabsList className={`grid h-auto w-full grid-cols-2 ${canViewWhatsAppStatus ? "sm:grid-cols-4 lg:grid-cols-5" : "sm:grid-cols-4"}`}>
+          <TabsList scrollable>
             <TabsTrigger value="history">Riwayat</TabsTrigger>
             <TabsTrigger value="referees">
               Wasit

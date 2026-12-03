@@ -1,5 +1,9 @@
+<<<<<<< HEAD
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+=======
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+>>>>>>> 06907e0eeaedc250cd6cccbb5f13826a221f9950
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import type { Event, EventApplicantContact } from "@/hooks/useEvents";
@@ -15,7 +19,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-afterEach(cleanup);
+const approveClick = vi.fn();
+const rejectClick = vi.fn();
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const event: Event = {
   id: "event-1",
@@ -63,6 +69,8 @@ const categories: EventCategory[] = [{
   max_teams: 16,
   registration_deadline: null,
   is_active: true,
+  is_registration_open: true,
+  stats_available: true,
   registration_fee: 750000,
   match_duration_minutes: 20,
   extra_time_minutes: 5,
@@ -91,8 +99,8 @@ function renderDossier(bookedRanges: BookedDateRange[] = []) {
         { id: "gowa", name: "Kabupaten Gowa" },
         { id: "makassar", name: "Kota Makassar" },
       ]}
-      onApproveClick={() => undefined}
-      onRejectClick={() => undefined}
+      onApproveClick={approveClick}
+      onRejectClick={rejectClick}
       isApproving={false}
       isRejecting={false}
       canManageOrganizer={true}
@@ -102,6 +110,20 @@ function renderDossier(bookedRanges: BookedDateRange[] = []) {
 }
 
 describe("event approval dossier", () => {
+  it("opens the approve flow without invoking rejection", () => {
+    renderDossier();
+    fireEvent.click(screen.getByRole("button", { name: "Setujui Pengajuan" }));
+    expect(approveClick).toHaveBeenCalledTimes(1);
+    expect(rejectClick).not.toHaveBeenCalled();
+  });
+
+  it("opens the rejection flow without approving the event", () => {
+    renderDossier();
+    fireEvent.click(screen.getByRole("button", { name: "Tolak Pengajuan" }));
+    expect(rejectClick).toHaveBeenCalledTimes(1);
+    expect(approveClick).not.toHaveBeenCalled();
+  });
+
   it("renders applicant, organization, phone, and email details", () => {
     renderDossier();
     expect(screen.getByText("Ahmad Syukur")).toBeTruthy();

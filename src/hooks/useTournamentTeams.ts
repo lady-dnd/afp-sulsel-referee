@@ -56,6 +56,7 @@ export interface TournamentTeam {
   school_id: string | null;
   club_id: string | null;
   afk_regency_id: string | null;
+  origin_regency_id?: string | null;
   team_name: string;
   manager_user_id: string;
   manager_name: string;

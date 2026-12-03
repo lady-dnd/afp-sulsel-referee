@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
- import { Search, Calendar, MapPin, CheckCircle, XCircle, Clock, Users, FileText, ChevronRight, Loader2, CheckSquare, Square } from "lucide-react";
+ import { ArrowLeft, Search, Calendar, MapPin, CheckCircle, XCircle, Clock, Users, FileText, ChevronRight, Loader2, CheckSquare, Square } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,11 @@ import {
   useEvents,
   useApproveEvent,
   useRejectEvent,
-  useEventApplicantContact,
   useEventApprovals,
   useKabupatenBookedDates,
   type Event,
 } from "@/hooks/useEvents";
+import { useEventApplicantContact } from "@/hooks/useEventApplicantContact";
 import { useEventCategories } from "@/hooks/useEventCategories";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import { useKabupatenKota } from "@/hooks/useUsers";
@@ -241,9 +241,9 @@ function Approvals() {
 
   return (
     <AppLayout title="Persetujuan Event">
-      <div className="h-[calc(100vh-4rem)] flex flex-col lg:flex-row animate-fade-in">
+      <div className="mobile-review-height flex min-h-0 flex-col lg:flex-row animate-fade-in">
         {/* Left Panel - Event List */}
-        <div className="w-full lg:w-[420px] xl:w-[480px] flex-shrink-0 border-r border-border flex flex-col bg-muted/30">
+        <div className={`min-h-0 w-full lg:w-[420px] xl:w-[480px] shrink-0 border-r border-border flex-col bg-muted/30 ${selectedEvent ? "hidden lg:flex" : "flex"}`}>
           {/* Summary Cards */}
           <div className="p-4 border-b border-border bg-background">
             <div className="grid grid-cols-3 gap-3">
@@ -275,7 +275,7 @@ function Approvals() {
           <div className="p-4 space-y-3 border-b border-border bg-background">
              {/* Bulk Actions Bar - Only show when there are pending events */}
              {activeTab === "pending" && filteredPendingEvents.length > 0 && (
-               <div className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg border border-border">
+               <div className="flex flex-wrap items-center gap-2 p-3 bg-muted/50 rounded-lg border border-border">
                  <Checkbox
                    checked={selectedEventIds.size === filteredPendingEvents.length && filteredPendingEvents.length > 0}
                    onCheckedChange={handleToggleAll}
@@ -355,7 +355,7 @@ function Approvals() {
           </div>
 
           {/* Event List */}
-          <ScrollArea className="flex-1">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="p-4 space-y-2">
               {isLoading ? (
                 <div className="flex items-center justify-center py-12">
@@ -407,7 +407,7 @@ function Approvals() {
                                  </span>
                                  <span className="flex items-center gap-1 text-muted-foreground">
                                    <Calendar className="h-3 w-3" />
-                                   {format(new Date(event.start_date), "d MMM yyyy", { locale: localeId })}
+                                   {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}
                                  </span>
                                </div>
                                <div className="flex items-center justify-between mt-3">
@@ -452,7 +452,7 @@ function Approvals() {
                             </span>
                             <span className="flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
-                              {format(new Date(event.start_date), "d MMM yyyy", { locale: localeId })}
+                              {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}
                             </span>
                           </div>
                         </CardContent>
@@ -466,7 +466,8 @@ function Approvals() {
         </div>
 
         {/* Right Panel - Event Detail */}
-        <div className="flex-1 flex flex-col bg-background">
+        <div className={`min-h-0 min-w-0 flex-1 flex-col bg-background ${selectedEvent ? "flex" : "hidden lg:flex"}`}>
+          {selectedEvent && <div className="shrink-0 border-b p-2 lg:hidden"><Button variant="ghost" className="min-h-11" onClick={() => setSelectedEvent(null)}><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Daftar</Button></div>}
           {selectedEvent ? (
             <EventApprovalDossier
               event={selectedEvent}
@@ -596,6 +597,8 @@ export const Route = createFileRoute("/approvals")({
       { name: "description", content: "Persetujuan Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
       { property: "og:title", content: "Persetujuan Event \u2014 AFP Sulsel" },
       { property: "og:description", content: "Persetujuan Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (

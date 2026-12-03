@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   Home,
   Calendar,
@@ -98,12 +99,12 @@ export const MobileNav = () => {
     : isPanitia
       ? panitiaMainNavItems
       : adminMainNavItems;
-  const mainNavItems = isWasit
+  const fullMainNavItems = isWasit
     ? roleMainNavItems
     : [...roleMainNavItems, { icon: User, label: "Profil", path: "/profile" }];
 
   // Additional items for "More" menu
-  const moreNavItems = isWasit
+  const roleMoreNavItems = isWasit
     ? [
         { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
         { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
@@ -179,6 +180,9 @@ export const MobileNav = () => {
     ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
       ];
 
+  const hasOverflow = fullMainNavItems.length + (roleMoreNavItems.length ? 1 : 0) > 5;
+  const mainNavItems = hasOverflow ? fullMainNavItems.slice(0, 4) : fullMainNavItems;
+  const moreNavItems = [...(hasOverflow ? fullMainNavItems.slice(4) : []), ...roleMoreNavItems];
   const hasMoreItems = moreNavItems.length > 0;
 
   const handleMoreItemClick = (path: string) => {
@@ -187,16 +191,16 @@ export const MobileNav = () => {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border shadow-[0_-4px_12px_rgba(0,0,0,0.05)] md:hidden pb-safe">
-      <div className="flex items-center justify-around py-1">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border shadow-(--mobile-nav-shadow) md:hidden pb-safe h-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">
+      <div className="flex h-full items-center justify-around">
         {mainNavItems.map((item) => {
-          const isActive = location.pathname === item.path;
+          const isActive = location.pathname === item.path || (item.path !== "/profile" && location.pathname.startsWith(`${item.path}/`));
           return (
             <NavLink
               key={item.path}
               to={item.path}
               className={cn(
-                "flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition-all min-w-[52px] min-h-[44px] relative",
+                "flex h-auto flex-col items-center gap-1 px-1 py-2 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative",
                 isActive
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground active:bg-muted",
@@ -216,7 +220,7 @@ export const MobileNav = () => {
                   </span>
                 )}
               </div>
-              <span className={cn("text-[10px] font-medium", isActive && "font-semibold")}>
+              <span className={cn("text-xs font-medium", isActive && "font-semibold")}>
                 {item.label}
               </span>
             </NavLink>
@@ -226,9 +230,9 @@ export const MobileNav = () => {
         {hasMoreItems && (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetTrigger asChild>
-              <button
+              <Button variant="ghost" aria-label="Menu lainnya"
                 className={cn(
-                  "flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition-all min-w-[52px] min-h-[44px] relative",
+                  "flex h-auto flex-col items-center gap-1 px-1 py-2 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative",
                   "text-muted-foreground hover:text-foreground active:bg-muted",
                 )}
               >
@@ -240,19 +244,19 @@ export const MobileNav = () => {
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-medium">Lainnya</span>
-              </button>
+                <span className="text-xs font-medium">Lainnya</span>
+              </Button>
             </SheetTrigger>
-            <SheetContent side="bottom" className="pb-safe rounded-t-3xl">
+            <SheetContent side="bottom" className="pb-safe max-h-[80dvh] overflow-y-auto rounded-t-lg">
               <SheetHeader className="pb-4">
                 <SheetTitle>Menu Lainnya</SheetTitle>
               </SheetHeader>
               <div className="grid grid-cols-3 gap-4 pb-4">
                 {moreNavItems.map((item) => (
-                  <button
+                  <Button variant="ghost"
                     key={item.path}
                     onClick={() => handleMoreItemClick(item.path)}
-                    className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-muted active:bg-muted transition-all min-h-[80px] relative"
+                    className="flex h-auto flex-col items-center gap-2 whitespace-normal p-3 rounded-lg hover:bg-muted active:bg-muted transition-all min-h-[80px] relative"
                   >
                     {"badge" in item && item.badge && item.badge > 0 && (
                       <span className="absolute top-1 right-1 h-5 min-w-[20px] px-1.5 bg-destructive text-destructive-foreground text-[10px] rounded-full flex items-center justify-center font-semibold">
@@ -265,7 +269,7 @@ export const MobileNav = () => {
                     <span className="text-xs font-medium text-center leading-tight">
                       {item.label}
                     </span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </SheetContent>
