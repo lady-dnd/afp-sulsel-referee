@@ -1264,6 +1264,7 @@ export type Database = {
           category_id: string
           club_id: string | null
           created_at: string
+          cross_region_permit_url: string | null
           event_id: string
           group_name: string | null
           id: string
@@ -1272,6 +1273,7 @@ export type Database = {
           manager_user_id: string
           official_color_primary: string | null
           official_color_secondary: string | null
+          origin_regency_id: string | null
           payment_notes: string | null
           payment_proof_url: string | null
           payment_status: string
@@ -1299,6 +1301,7 @@ export type Database = {
           category_id: string
           club_id?: string | null
           created_at?: string
+          cross_region_permit_url?: string | null
           event_id: string
           group_name?: string | null
           id?: string
@@ -1307,6 +1310,7 @@ export type Database = {
           manager_user_id: string
           official_color_primary?: string | null
           official_color_secondary?: string | null
+          origin_regency_id?: string | null
           payment_notes?: string | null
           payment_proof_url?: string | null
           payment_status?: string
@@ -1333,6 +1337,7 @@ export type Database = {
           category_id?: string
           club_id?: string | null
           created_at?: string
+          cross_region_permit_url?: string | null
           event_id?: string
           group_name?: string | null
           id?: string
@@ -1341,6 +1346,7 @@ export type Database = {
           manager_user_id?: string
           official_color_primary?: string | null
           official_color_secondary?: string | null
+          origin_regency_id?: string | null
           payment_notes?: string | null
           payment_proof_url?: string | null
           payment_status?: string
@@ -1399,6 +1405,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "event_teams_origin_regency_id_fkey"
+            columns: ["origin_regency_id"]
+            isOneToOne: false
+            referencedRelation: "kabupaten_kota"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "event_teams_payment_verified_by_fkey"
             columns: ["payment_verified_by"]
             isOneToOne: false
@@ -1430,6 +1443,7 @@ export type Database = {
       }
       events: {
         Row: {
+          allowed_regency_ids: string[] | null
           applicant_email: string | null
           applicant_name: string | null
           applicant_organization: string | null
@@ -1451,11 +1465,13 @@ export type Database = {
           red_card_fine: number
           start_date: string | null
           status: string | null
+          tournament_scope: Database["public"]["Enums"]["tournament_scope"]
           updated_at: string | null
           yellow_card_fine: number
         }
         ComputedFields: never
         Insert: {
+          allowed_regency_ids?: string[] | null
           applicant_email?: string | null
           applicant_name?: string | null
           applicant_organization?: string | null
@@ -1477,10 +1493,12 @@ export type Database = {
           red_card_fine?: number
           start_date?: string | null
           status?: string | null
+          tournament_scope?: Database["public"]["Enums"]["tournament_scope"]
           updated_at?: string | null
           yellow_card_fine?: number
         }
         Update: {
+          allowed_regency_ids?: string[] | null
           applicant_email?: string | null
           applicant_name?: string | null
           applicant_organization?: string | null
@@ -1502,6 +1520,7 @@ export type Database = {
           red_card_fine?: number
           start_date?: string | null
           status?: string | null
+          tournament_scope?: Database["public"]["Enums"]["tournament_scope"]
           updated_at?: string | null
           yellow_card_fine?: number
         }
@@ -4433,6 +4452,7 @@ export type Database = {
       mark_event_completed: {
         Args: { p_event_id: string; p_notes?: string }
         Returns: {
+          allowed_regency_ids: string[] | null
           applicant_email: string | null
           applicant_name: string | null
           applicant_organization: string | null
@@ -4454,6 +4474,7 @@ export type Database = {
           red_card_fine: number
           start_date: string | null
           status: string | null
+          tournament_scope: Database["public"]["Enums"]["tournament_scope"]
           updated_at: string | null
           yellow_card_fine: number
         }
@@ -4603,23 +4624,42 @@ export type Database = {
         }
         Returns: boolean
       }
-      submit_tournament_entry_rpc: {
-        Args: {
-          p_afk_regency_id?: string
-          p_category_id: string
-          p_club_id?: string
-          p_event_id: string
-          p_manager_name?: string
-          p_manager_phone?: string
-          p_official_color_primary?: string
-          p_official_color_secondary?: string
-          p_officials?: Json
-          p_roster?: Json
-          p_school_id?: string
-          p_team_name?: string
-        }
-        Returns: Json
-      }
+      submit_tournament_entry_rpc:
+        | {
+            Args: {
+              p_afk_regency_id?: string
+              p_category_id: string
+              p_club_id?: string
+              p_event_id: string
+              p_manager_name?: string
+              p_manager_phone?: string
+              p_official_color_primary?: string
+              p_official_color_secondary?: string
+              p_officials?: Json
+              p_roster?: Json
+              p_school_id?: string
+              p_team_name?: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_afk_regency_id?: string
+              p_category_id: string
+              p_club_id?: string
+              p_cross_region_permit_url?: string
+              p_event_id: string
+              p_manager_name?: string
+              p_manager_phone?: string
+              p_official_color_primary?: string
+              p_official_color_secondary?: string
+              p_officials?: Json
+              p_roster?: Json
+              p_school_id?: string
+              p_team_name?: string
+            }
+            Returns: Json
+          }
       transition_event_assignment_status: {
         Args: {
           p_assignment_id: string
@@ -4775,6 +4815,11 @@ export type Database = {
         | "BEST_PLAYER"
         | "BEST_GOALKEEPER"
         | "FAIR_PLAY"
+      tournament_scope:
+        | "LOKAL_KABUPATEN"
+        | "LINTAS_WILAYAH"
+        | "PROVINSI"
+        | "NASIONAL_OPEN"
       tournament_stage_type:
         | "GROUP_STAGE"
         | "ROUND_OF_32"
@@ -4996,6 +5041,12 @@ export const Constants = {
         "BEST_PLAYER",
         "BEST_GOALKEEPER",
         "FAIR_PLAY",
+      ],
+      tournament_scope: [
+        "LOKAL_KABUPATEN",
+        "LINTAS_WILAYAH",
+        "PROVINSI",
+        "NASIONAL_OPEN",
       ],
       tournament_stage_type: [
         "GROUP_STAGE",
