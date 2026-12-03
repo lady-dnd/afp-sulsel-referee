@@ -180,9 +180,15 @@ export function EventApprovalDossier({
             </CardContent>
           </Card>
 
-          {proposalUrl && (
-            <Card><CardContent className="pt-6"><Button variant="outline" asChild><a href={proposalUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Buka / Unduh Proposal</a></Button></CardContent></Card>
-          )}
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5 text-primary" />Proposal &amp; Regulasi Turnamen</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              {proposalUrl
+                ? <Badge className="border-success/30 bg-success/10 text-success">Terlampir</Badge>
+                : <Badge variant="secondary">Tidak dilampirkan</Badge>}
+              {proposalUrl && <Button variant="outline" asChild><a href={proposalUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Buka / Unduh Proposal</a></Button>}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-5 w-5 text-primary" />Legalitas &amp; E-Rekomendasi</CardTitle></CardHeader>
@@ -200,7 +206,6 @@ export function EventApprovalDossier({
         </div>
       </ScrollArea>
 
-<<<<<<< HEAD
       <Dialog open={organizerDialogOpen} onOpenChange={setOrganizerDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -246,10 +251,7 @@ export function EventApprovalDossier({
         </DialogContent>
       </Dialog>
 
-      <div className="border-t border-border bg-muted/30 p-4">
-=======
       <div className="shrink-0 border-t border-border bg-background p-3">
->>>>>>> 06907e0eeaedc250cd6cccbb5f13826a221f9950
         <div className="mx-auto flex max-w-5xl gap-3">
           <Button variant="destructive" className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onRejectClick} disabled={isRejecting}>{isRejecting ? "Menolak..." : "Tolak Pengajuan"}</Button>
           <Button className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onApproveClick} disabled={isApproving}>{isApproving ? "Memproses..." : "Setujui Pengajuan"}</Button>

@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { cleanup, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-=======
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
->>>>>>> 06907e0eeaedc250cd6cccbb5f13826a221f9950
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import type { Event, EventApplicantContact } from "@/hooks/useEvents";

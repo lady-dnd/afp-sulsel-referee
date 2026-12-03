@@ -404,7 +404,34 @@ export function useCreateEvent() {
       applicant_organization?: string | null;
       tournament_scope?: "LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI";
       allowed_regency_ids?: string[] | null;
+      document_path?: string | null;
     }) => {
+      const rpcResult = await supabase.rpc("submit_event_with_details_rpc", {
+        p_name: event.name,
+        p_start_date: event.start_date,
+        p_end_date: event.end_date,
+        p_location: event.location ?? null,
+        p_category: event.category ?? null,
+        p_description: event.description ?? null,
+        p_kabupaten_kota_id: event.kabupaten_kota_id ?? null,
+        p_tournament_scope: event.tournament_scope ?? "LOKAL_KABUPATEN",
+        p_allowed_regency_ids: event.allowed_regency_ids ?? null,
+        p_organizer_user_id: event.organizer_user_id ?? null,
+        p_document_path: event.document_path ?? null,
+        p_applicant_name: event.applicant_name ?? null,
+        p_applicant_organization: event.applicant_organization ?? null,
+        p_applicant_phone: event.applicant_phone ?? null,
+        p_applicant_email: event.applicant_email ?? null,
+      });
+
+      if (!rpcResult.error) {
+        return rpcResult.data as Event;
+      }
+
+      if (!/Could not find the function|PGRST202|submit_event_with_details_rpc/i.test(rpcResult.error.message)) {
+        throw rpcResult.error;
+      }
+
       const initialStatus = event.status ?? "DIAJUKAN";
       const { data: eventData, error: eventError } = await supabase
         .from("events")
@@ -421,6 +448,7 @@ export function useCreateEvent() {
           allowed_regency_ids: event.allowed_regency_ids ?? null,
           created_by: event.created_by,
           organizer_user_id: event.organizer_user_id ?? null,
+          document_path: event.document_path ?? null,
           status: initialStatus,
           applicant_name: event.applicant_name,
           applicant_organization: event.applicant_organization,

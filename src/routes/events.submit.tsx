@@ -45,6 +45,9 @@ const EventSubmission = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [tournamentScope, setTournamentScope] = useState<"LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI">("LOKAL_KABUPATEN");
   const [allowedRegencyIds, setAllowedRegencyIds] = useState<string[]>([]);
+  const [isDraftHydrated, setIsDraftHydrated] = useState(false);
+  const draftStorageKey = user ? `event_draft_${user.id}` : null;
+  const tempDocumentStorageKey = user ? `event_draft_temp_doc_${user.id}` : null;
 
   const [formData, setFormData] = useState({
     eventName: "",
@@ -125,7 +128,7 @@ const EventSubmission = () => {
       }
 
       setTempDocumentPath(fileName);
-      localStorage.setItem("eventDraftTempDoc", fileName);
+      if (tempDocumentStorageKey) localStorage.setItem(tempDocumentStorageKey, fileName);
 
       const { data } = supabase.storage.from("documents").getPublicUrl(fileName);
       setDocumentPreview(data?.publicUrl ?? null);
@@ -138,13 +141,15 @@ const EventSubmission = () => {
 
   const saveDraftNow = () => {
     try {
-      localStorage.setItem(
-        "eventDraft",
+      if (draftStorageKey) localStorage.setItem(
+        draftStorageKey,
         JSON.stringify({
           formData,
           startDate: startDate?.toISOString(),
           endDate: endDate?.toISOString(),
           currentStep,
+          tournamentScope,
+          allowedRegencyIds,
         })
       );
     } catch (err) {
@@ -153,7 +158,7 @@ const EventSubmission = () => {
 
     if (tempDocumentPath) {
       try {
-        localStorage.setItem("eventDraftTempDoc", tempDocumentPath);
+        if (tempDocumentStorageKey) localStorage.setItem(tempDocumentStorageKey, tempDocumentPath);
       } catch (err) {
         console.warn("Failed to save temp doc path", err);
       }
@@ -255,6 +260,7 @@ const EventSubmission = () => {
         applicant_organization: formData.applicantOrganization.trim(),
         tournament_scope: tournamentScope,
         allowed_regency_ids: tournamentScope === "LINTAS_WILAYAH" ? allowedRegencyIds : null,
+        document_path: documentPath || null,
       });
 
       // Send email notification for event submission
@@ -283,6 +289,8 @@ const EventSubmission = () => {
       }
 
       setShowConfirmation(false);
+      if (draftStorageKey) localStorage.removeItem(draftStorageKey);
+      if (tempDocumentStorageKey) localStorage.removeItem(tempDocumentStorageKey);
       localStorage.removeItem("eventDraft");
       localStorage.removeItem("eventDraftTempDoc");
       setIsSubmitted(true);
@@ -295,25 +303,30 @@ const EventSubmission = () => {
 
   // Persist draft (basic) to localStorage so progress isn't lost on mobile picker reload
   useEffect(() => {
+    if (!isDraftHydrated || !draftStorageKey) return;
     try {
       localStorage.setItem(
-        "eventDraft",
+        draftStorageKey,
         JSON.stringify({
           formData,
           startDate: startDate?.toISOString(),
           endDate: endDate?.toISOString(),
           currentStep,
+          tournamentScope,
+          allowedRegencyIds,
         })
       );
     } catch (err) {
       // ignore quota errors
       console.warn("Failed to persist event draft", err);
     }
-  }, [formData, startDate, endDate, currentStep]);
+  }, [draftStorageKey, formData, startDate, endDate, currentStep, tournamentScope, allowedRegencyIds, isDraftHydrated]);
 
   // Restore draft on mount
   useEffect(() => {
-    const stored = localStorage.getItem("eventDraft");
+    if (!draftStorageKey) return;
+    setIsDraftHydrated(false);
+    const stored = localStorage.getItem(draftStorageKey);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
@@ -321,16 +334,21 @@ const EventSubmission = () => {
         if (parsed.startDate) setStartDate(new Date(parsed.startDate));
         if (parsed.endDate) setEndDate(new Date(parsed.endDate));
         if (parsed.currentStep) setCurrentStep(parsed.currentStep);
+        if (parsed.tournamentScope) setTournamentScope(parsed.tournamentScope);
+        if (Array.isArray(parsed.allowedRegencyIds)) setAllowedRegencyIds(parsed.allowedRegencyIds);
       } catch (err) {
         console.warn("Failed to restore event draft", err);
       }
     }
 
-    const tempDoc = localStorage.getItem("eventDraftTempDoc");
+    const tempDoc = tempDocumentStorageKey
+      ? localStorage.getItem(tempDocumentStorageKey)
+      : localStorage.getItem("eventDraftTempDoc");
     if (tempDoc) {
       setTempDocumentPath(tempDoc);
     }
-  }, []);
+    setIsDraftHydrated(true);
+  }, [draftStorageKey, tempDocumentStorageKey]);
 
   // Fetch preview when user is available (storage public url may depend on auth)
   useEffect(() => {
