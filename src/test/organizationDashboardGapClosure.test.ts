@@ -24,8 +24,9 @@ describe("organization dashboard gap closure", () => {
     expect(migration).not.toContain("AND club.is_verified = true");
   });
 
-  it("renders manager organization profile for both organization roles", () => {
-    expect(profileRoute).toContain("ManagerOrganizationProfileView");
+  it("renders separate organization profiles for club and school roles", () => {
+    expect(profileRoute).toContain("ManajerKlubProfileView");
+    expect(profileRoute).toContain("OfficialSekolahProfileView");
     expect(profileRoute).toContain('case "manajer_klub"');
     expect(profileRoute).toContain('case "official_sekolah"');
   });

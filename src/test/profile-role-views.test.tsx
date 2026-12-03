@@ -80,12 +80,17 @@ afterEach(() => {
 });
 
 describe("unified role profile", () => {
+  const notificationSource = readFileSync(`${process.cwd()}/src/components/notifications/NotificationPreferences.tsx`, "utf8");
+  const headerSource = readFileSync(`${process.cwd()}/src/components/profile/ProfileHeaderCard.tsx`, "utf8");
+
   const roleCases: Array<[AppRole, string]> = [
     ["admin_provinsi", "membawahi 24 AFK Kabupaten/Kota"],
     ["admin_kab_kota", "AFK Kota Makassar"],
     ["panitia", "Riwayat pengajuan"],
     ["evaluator", "Assessor / Evaluator Wasit"],
     ["wasit", "Berlaku Seumur Hidup"],
+    ["manajer_klub", "Profil Klub Futsal"],
+    ["official_sekolah", "Profil Tim Sekolah"],
   ];
 
   it.each(roleCases)("renders identity and profile tabs for %s", (role, expectedRoleContent) => {
@@ -97,6 +102,15 @@ describe("unified role profile", () => {
     expect(screen.getByRole("tab", { name: "Keamanan & Akun" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Notifikasi" })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(expectedRoleContent, "i"))).toBeInTheDocument();
+  });
+
+  it("shows role-specific notification switches and universal WhatsApp editing", () => {
+    expect(notificationSource).toContain("Persetujuan & Rekomendasi Turnamen");
+    expect(notificationSource).toContain("Verifikasi Klub & Pemain");
+    expect(notificationSource).toContain("Pencairan Honor");
+    expect(notificationSource).toContain("ROLE_NOTIFICATION_CONFIG");
+    expect(headerSource).toContain('id="whatsapp-number"');
+    expect(headerSource).toContain("supabase.auth.updateUser");
   });
 
   it("rejects short passwords and mismatched confirmations", () => {

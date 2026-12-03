@@ -7,29 +7,59 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRefereeContact } from "@/hooks/useRefereeContact";
 import { useState } from "react";
+import { useProfile } from "@/hooks/useProfile";
+import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import {
   useNotificationPreferences,
   useUpdateNotificationPreferences,
-  NOTIFICATION_TYPE_LABELS,
   NotificationType,
 } from "@/hooks/useNotificationPreferences";
 
-const NOTIFICATION_TYPES: NotificationType[] = [
-  "honor",
-  "assignment",
-  "evaluation",
-  "registration",
-  "discussion",
-  "learning",
-  "pengurus",
-  "event",
-];
+const ROLE_NOTIFICATION_CONFIG: Record<string, Array<{ type: NotificationType; label: string; description: string }>> = {
+  wasit: [
+    { type: "assignment", label: "Penugasan Pertandingan", description: "Saat menerima, mengubah, atau membatalkan tugas perwasitan." },
+    { type: "honor", label: "Pencairan Honor", description: "Pemberitahuan verifikasi dan pengiriman honor wasit." },
+    { type: "evaluation", label: "Evaluasi & Penilaian", description: "Saat menerima lembar penilaian dan evaluasi kinerja dari assessor." },
+    { type: "discussion", label: "Diskusi & Tanya LOTG", description: "Saat ada tanggapan baru pada forum peraturan pertandingan futsal." },
+    { type: "learning", label: "Materi Edukasi Wasit", description: "Saat modul Law of the Game baru diterbitkan." },
+  ],
+  panitia: [
+    { type: "event", label: "Persetujuan & Rekomendasi Turnamen", description: "Pembaruan status turnamen dan penerbitan Surat Rekomendasi resmi." },
+    { type: "assignment", label: "Penugasan Perangkat Pertandingan", description: "Pemberitahuan penugasan wasit resmi ke turnamen Anda." },
+    { type: "registration", label: "Pendaftaran Tim & Atlet", description: "Saat tim sekolah atau klub mendaftar ke kategori turnamen Anda." },
+  ],
+  manajer_klub: [
+    { type: "registration", label: "Verifikasi Klub & Pemain", description: "Status verifikasi klub AFK dan validasi berkas Player Identity." },
+    { type: "event", label: "Jadwal & Hasil Drawing", description: "Pembaruan bagan grup, jadwal kickoff, dan lembar pertandingan." },
+  ],
+  official_sekolah: [
+    { type: "registration", label: "Verifikasi Sekolah & Siswa", description: "Validasi NPSN dan kelayakan dokumen siswa antarsekolah." },
+    { type: "event", label: "Kompetisi & Jadwal Pelajar", description: "Pembaruan jadwal pertandingan dan status pendaftaran turnamen pelajar." },
+  ],
+  evaluator: [
+    { type: "assignment", label: "Penugasan Penilai", description: "Penunjukan tugas untuk mengawasi dan menilai perangkat pertandingan." },
+    { type: "evaluation", label: "Pengingat Laporan Evaluasi", description: "Pengingat pengisian lembar evaluasi pasca pertandingan." },
+    { type: "discussion", label: "Diskusi Teknis Perwasitan", description: "Pembahasan insiden dan keputusan pertandingan bersama komite." },
+  ],
+  admin_provinsi: [
+    { type: "event", label: "Permohonan Rekomendasi Event", description: "Pengajuan turnamen baru yang membutuhkan persetujuan provinsi." },
+    { type: "honor", label: "Verifikasi Pencairan Honor", description: "Pengajuan honor wasit yang siap diverifikasi." },
+    { type: "pengurus", label: "Kepengurusan Asosiasi", description: "Pembaruan struktur kepengurusan AFP dan AFK se-Sulawesi Selatan." },
+  ],
+  admin_kab_kota: [
+    { type: "event", label: "Turnamen Wilayah AFK", description: "Permohonan turnamen baru di wilayah kabupaten/kota Anda." },
+    { type: "registration", label: "Verifikasi Klub & Sekolah Baru", description: "Pendaftaran entitas klub atau sekolah baru di wilayah AFK Anda." },
+    { type: "assignment", label: "Koordinasi Wasit Wilayah", description: "Penugasan dan ketersediaan wasit lokal wilayah." },
+  ],
+};
 
 export const NotificationPreferences = () => {
   const { data: preferences, isLoading } = useNotificationPreferences();
   const updatePreferences = useUpdateNotificationPreferences();
-  const { user } = useAuth();
+  const { user, role, profile } = useAuth();
   const { data: refereeContact } = useRefereeContact();
+  const { data: profileRecord } = useProfile();
+  const { data: entitySummary } = useMyOrganizationSummary();
   const [savingType, setSavingType] = useState<NotificationType | null>(null);
   const [saveError, setSaveError] = useState(false);
 
@@ -53,8 +83,20 @@ export const NotificationPreferences = () => {
     return value !== false;
   };
 
-  const maskedWhatsapp = refereeContact?.whatsapp_number
-    ? `${refereeContact.whatsapp_number.slice(0, 4)}••••••${refereeContact.whatsapp_number.slice(-2)}`
+  const rawWhatsapp = role === "wasit"
+    ? refereeContact?.whatsapp_number
+    : role === "manajer_klub" || role === "official_sekolah"
+      ? entitySummary?.phone
+      : profileRecord && "whatsapp_number" in profileRecord
+        ? String((profileRecord as { whatsapp_number?: unknown }).whatsapp_number ?? "")
+        : typeof user?.user_metadata?.whatsapp_number === "string"
+          ? user.user_metadata.whatsapp_number
+          : null;
+  const normalizedWhatsapp = typeof rawWhatsapp === "string" && rawWhatsapp.trim() ? rawWhatsapp.trim() : null;
+  const maskedWhatsapp = normalizedWhatsapp
+    ? normalizedWhatsapp.length > 6
+      ? `${normalizedWhatsapp.slice(0, 4)}••••••${normalizedWhatsapp.slice(-2)}`
+      : normalizedWhatsapp
     : null;
 
   const focusWhatsappField = () => {
@@ -163,8 +205,8 @@ export const NotificationPreferences = () => {
           )}
 
           <div className="divide-y">
-            {NOTIFICATION_TYPES.map((type) => {
-              const { label, description } = NOTIFICATION_TYPE_LABELS[type];
+            {(ROLE_NOTIFICATION_CONFIG[role ?? ""] ?? []).map((item) => {
+              const { type, label, description } = item;
               const enabled = getPreferenceValue(type);
               const isSaving = savingType === type;
 

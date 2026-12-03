@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@/lib/navigation";
-import { Building2, CalendarDays, CheckCircle2, Clock3, Phone, Send, Sparkles } from "lucide-react";
+import { Building2, CalendarDays, CheckCircle2, Clock3, Phone, Send, Sparkles, LayoutDashboard, Trophy } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +86,24 @@ export function PanitiaProfileView() {
 
   return (
     <div className="space-y-5">
+      <Card className="border-primary/20 bg-primary/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Trophy className="h-5 w-5 text-primary" />Pusat Kendali Turnamen</CardTitle>
+          <CardDescription>Hub operasional untuk setiap turnamen yang Anda kelola.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {["Kategori & Kuota", "Screening Pemain", "Studio Undian", "Jadwal & Match Sheet", "Klasemen & Disiplin Kartu", "E-Sertifikat"].map((module) => (
+              <div key={module} className="rounded-md border border-border bg-card p-3 text-sm font-medium">{module}</div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild><Link to="/organizer-dashboard"><LayoutDashboard className="mr-2 h-4 w-4" />Dashboard Penyelenggara</Link></Button>
+            <Button variant="outline" asChild><Link to="/tournament-control-center"><Trophy className="mr-2 h-4 w-4" />Pusat Kendali</Link></Button>
+            <Button variant="outline" asChild><Link to="/events/submit"><Send className="mr-2 h-4 w-4" />Ajukan Turnamen Baru</Link></Button>
+          </div>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Data penyelenggara</CardTitle>

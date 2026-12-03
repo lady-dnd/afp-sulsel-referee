@@ -82,10 +82,19 @@ export function AdminKabKotaProfileView() {
             </Link>
           </Button>
           <Button variant="outline" asChild>
+            <Link to="/clubs">Verifikasi klub<ArrowUpRight className="ml-2 h-4 w-4" /></Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to="/schools">Verifikasi sekolah<ArrowUpRight className="ml-2 h-4 w-4" /></Link>
+          </Button>
+          <Button variant="outline" asChild>
             <Link to="/referees">
               Daftar wasit terdaftar
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to="/events/calendar">Kalender wilayah<ArrowUpRight className="ml-2 h-4 w-4" /></Link>
           </Button>
         </CardContent>
       </Card>

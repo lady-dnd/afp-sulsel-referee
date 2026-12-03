@@ -14,6 +14,8 @@ const shortcuts = [
   { label: "Event menunggu persetujuan", to: "/approvals" },
   { label: "Kelola honor", to: "/admin/honor" },
   { label: "Manajemen pengguna", to: "/users" },
+  { label: "Audit log", to: "/audit-logs" },
+  { label: "Kalender wilayah", to: "/events/calendar" },
   { label: "Pengaturan sistem", to: "/settings" },
 ];
 

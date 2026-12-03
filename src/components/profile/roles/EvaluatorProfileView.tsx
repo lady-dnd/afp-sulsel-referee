@@ -78,6 +78,12 @@ export function EvaluatorProfileView() {
             <ArrowUpRight className="ml-2 h-4 w-4" />
           </Link>
         </Button>
+        <Button variant="outline" asChild>
+          <Link to="/events/calendar">
+            Kalender Turnamen Wilayah
+            <ArrowUpRight className="ml-2 h-4 w-4" />
+          </Link>
+        </Button>
       </div>
     </div>
   );

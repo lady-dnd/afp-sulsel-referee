@@ -19,6 +19,7 @@ import { uploadProfileImage, useProfile, useUpdateProfile } from "@/hooks/usePro
 import { useRefereeContact, useUpsertRefereeContact } from "@/hooks/useRefereeContact";
 import { ROLE_LABELS } from "@/lib/roleLabels";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 export function ProfileHeaderCard() {
   const { user, role, kabupatenKotaId, registrationStatus } = useAuth();
@@ -47,7 +48,10 @@ export function ProfileHeaderCard() {
 
   const openEdit = () => {
     setFullName(displayName);
-    setWhatsappNumber(refereeContact?.whatsapp_number ?? "");
+    setWhatsappNumber(
+      refereeContact?.whatsapp_number
+      ?? (typeof user?.user_metadata?.whatsapp_number === "string" ? user.user_metadata.whatsapp_number : "")
+    );
     setDialogOpen(true);
   };
 
@@ -84,8 +88,13 @@ export function ProfileHeaderCard() {
 
     try {
       await updateProfile.mutateAsync({ full_name: normalizedName });
-      if (role === "wasit" && whatsappNumber.trim()) {
-        await updateContact.mutateAsync({ whatsapp_number: whatsappNumber });
+      if (role === "wasit") {
+        if (whatsappNumber.trim()) await updateContact.mutateAsync({ whatsapp_number: whatsappNumber });
+      } else if (whatsappNumber.trim()) {
+        const { error } = await supabase.auth.updateUser({
+          data: { whatsapp_number: whatsappNumber.trim() },
+        });
+        if (error) throw error;
       }
       setDialogOpen(false);
     } catch {
@@ -185,11 +194,10 @@ export function ProfileHeaderCard() {
                 autoComplete="name"
               />
             </div>
-            {role === "wasit" && (
-              <div className="space-y-2">
-                <Label htmlFor="profile-whatsapp">Nomor WhatsApp</Label>
+            <div className="space-y-2">
+                <Label htmlFor="whatsapp-number">Nomor WhatsApp</Label>
                 <Input
-                  id="profile-whatsapp"
+                  id="whatsapp-number"
                   value={whatsappNumber}
                   onChange={(event) => setWhatsappNumber(event.target.value)}
                   inputMode="tel"
@@ -200,7 +208,6 @@ export function ProfileHeaderCard() {
                   Gunakan format internasional, misalnya 6285812345678.
                 </p>
               </div>
-            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

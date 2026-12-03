@@ -9,7 +9,8 @@ import { AdminProvinsiProfileView } from "@/components/profile/roles/AdminProvin
 import { EvaluatorProfileView } from "@/components/profile/roles/EvaluatorProfileView";
 import { PanitiaProfileView } from "@/components/profile/roles/PanitiaProfileView";
 import { WasitProfileView } from "@/components/profile/roles/WasitProfileView";
-import { ManagerOrganizationProfileView } from "@/components/profile/roles/ManagerOrganizationProfileView";
+import { ManajerKlubProfileView } from "@/components/profile/roles/ManajerKlubProfileView";
+import { OfficialSekolahProfileView } from "@/components/profile/roles/OfficialSekolahProfileView";
 import { useAuth } from "@/contexts/AuthContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -27,8 +28,9 @@ function ActiveRoleProfile() {
     case "wasit":
       return <WasitProfileView />;
     case "manajer_klub":
+      return <ManajerKlubProfileView />;
     case "official_sekolah":
-      return <ManagerOrganizationProfileView />;
+      return <OfficialSekolahProfileView />;
     default:
       return <p className="text-sm text-muted-foreground">Data profil peran belum tersedia.</p>;
   }
