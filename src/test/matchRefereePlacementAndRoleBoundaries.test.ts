@@ -12,7 +12,8 @@ describe("match referee placement and role boundaries", () => {
   it("ensures Admin AFP/AFK cannot see team registration CTA", () => {
     expect(canManageTournamentOperations("admin_provinsi", "admin-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(true);
     expect(canManageTournamentOperations("admin_kab_kota", "admin-afk-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(false);
-    expect(eventRouteSource).not.toContain("/register-team");
+    expect(eventRouteSource).toContain("role === \"panitia\" && isOrganizerOfEvent");
+    expect(eventRouteSource).toContain("role === \"panitia\" && canManageTournament");
   });
 
   it("ensures Panitia organizer can access screening and tournament draw", () => {

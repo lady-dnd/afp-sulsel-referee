@@ -15,6 +15,7 @@ import {
   MessageSquare,
   PlusCircle,
   TrendingUp,
+  Trophy,
   User,
   UserCheck,
   UserCog,
@@ -91,9 +92,9 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     ? evaluatorNavItems
     : isPanitia
     ? [
-        { icon: Calendar, label: "Event", path: "/events" },
-        { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
-        { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
+        { icon: Trophy, label: "Turnamen Saya", path: "/events?scope=my_events" },
+        { icon: PlusCircle, label: "Ajukan Turnamen", path: "/events/submit" },
+        { icon: CalendarDays, label: "Kalender Wilayah", path: "/events/calendar" },
       ]
     : [
         { icon: Home, label: "Beranda", path: "/dashboard" },

@@ -30,9 +30,10 @@ const statusTabs = [
 function Events() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAdminProvinsi } = useAuth();
+  const { isAdminProvinsi, role, user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState(searchParams.get("status") || "all");
+  const [scope, setScope] = useState(searchParams.get("scope") === "my_events" ? "my_events" : "all");
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [filters, setFilters] = useState<EventFilters>({
     kabupatenKotaId: searchParams.get("kabupatenKotaId") || null,
@@ -66,9 +67,13 @@ function Events() {
       const matchesTab = activeTab === "all" || event.status === activeTab;
       const matchesKabKota = !filters.kabupatenKotaId || event.kabupaten_kota_id === filters.kabupatenKotaId;
       const matchesCategory = !filters.category || event.category === filters.category;
-      return matchesSearch && matchesTab && matchesKabKota && matchesCategory;
+      const matchesScope = role !== "panitia"
+        || scope !== "my_events"
+        || event.organizer_user_id === user?.id
+        || event.created_by === user?.id;
+      return matchesSearch && matchesTab && matchesKabKota && matchesCategory && matchesScope;
     }) || [];
-  }, [events, searchQuery, activeTab, filters]);
+  }, [events, searchQuery, activeTab, filters, role, scope, user?.id]);
 
   const activeFilterCount = [filters.kabupatenKotaId, filters.category].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
@@ -120,6 +125,37 @@ function Events() {
           </Button>
         </div>
 
+        {role === "panitia" && (
+          <ScrollArea className="w-full whitespace-nowrap">
+            <div className="flex gap-2 pb-2">
+              {[
+                { value: "all", label: "Semua Turnamen" },
+                { value: "my_events", label: "Turnamen Saya" },
+              ].map((scopeTab) => (
+                <button
+                  key={scopeTab.value}
+                  onClick={() => {
+                    setScope(scopeTab.value);
+                    const next = new URLSearchParams(searchParams);
+                    if (scopeTab.value === "all") next.delete("scope");
+                    else next.set("scope", scopeTab.value);
+                    setSearchParams(next, { replace: true });
+                  }}
+                  className={cn(
+                    "inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-colors min-h-[40px] min-w-[120px]",
+                    scope === scopeTab.value
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80",
+                  )}
+                >
+                  {scopeTab.label}
+                </button>
+              ))}
+            </div>
+            <ScrollBar orientation="horizontal" className="h-1" />
+          </ScrollArea>
+        )}
+
         {/* Scrollable Tabs */}
         <ScrollArea className="w-full whitespace-nowrap">
           <div className="flex gap-2 pb-2">
@@ -162,6 +198,7 @@ function Events() {
           ) : (
             filteredEvents.map((event) => {
               const statusDisplay = getEventStatusDisplay(event.status as EventStatus);
+              const isMyEvent = role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id);
 
               return (
                 <Link key={event.id} to={`/events/${event.id}`}>
@@ -191,17 +228,26 @@ function Events() {
                           <StatusBadge status={statusDisplay.variant}>
                             {statusDisplay.label}
                           </StatusBadge>
+                          {isMyEvent && (
+                            <Badge variant="secondary" className="bg-primary/10 text-primary">
+                              Penyelenggara Anda
+                            </Badge>
+                          )}
                           {event.kabupaten_kota && (
                             <span className="text-xs text-muted-foreground truncate max-w-[100px]">
                               {event.kabupaten_kota.name}
                             </span>
                           )}
                         </div>
-                        {event.category && (
+                        {isMyEvent ? (
+                          <Button size="sm" variant="ghost" className="h-8 px-2 text-primary" asChild>
+                            <Link to={`/events/${event.id}`}>Pusat Kendali Turnamen</Link>
+                          </Button>
+                        ) : event.category ? (
                           <span className="text-xs text-muted-foreground capitalize">
                             {event.category}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </CardContent>
                   </Card>

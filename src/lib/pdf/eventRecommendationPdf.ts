@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { readFileSync } from "node:fs";
+import ffiLogoUrl from "@/assets/ffi-logo.png";
 
 export interface RecommendationPdfPayload {
   documentNumber: string;
@@ -30,6 +32,30 @@ export interface VerifiedRecommendationDocument {
 const PAGE_MARGIN = 50;
 const BLACK = rgb(0, 0, 0);
 const DARK_GRAY = rgb(0.2, 0.2, 0.2);
+const ASSOCIATION_BLUE = rgb(0.08, 0.28, 0.58);
+
+export async function loadLogoPngBytes(): Promise<Uint8Array | null> {
+  if (typeof process !== "undefined" && process.versions?.node) {
+    try {
+      const bytes = readFileSync(`${process.cwd()}/src/assets/ffi-logo.png`);
+      return new Uint8Array(bytes);
+    } catch {
+      return null;
+    }
+  }
+
+  if (typeof document !== "undefined") {
+    try {
+      const response = await fetch(ffiLogoUrl);
+      if (!response.ok) return null;
+      return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
 
 function safeText(value: unknown, fallback = "-"): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -71,9 +97,10 @@ export function buildRecommendationPdfPayload(
 export function buildRecommendationPdfTextLines(payload: RecommendationPdfPayload): string[] {
   return [
     `Nomor Surat: ${payload.documentNumber}`,
-    "Lampiran: 1 (Satu) Berkas",
-    "Perihal: REKOMENDASI PENYELENGGARAAN TURNAMEN FUTSAL",
-    "Dasar: Statuta PSSI dan AD/ART Federasi Futsal Indonesia (FFI).",
+    `Nomor Registrasi: ${payload.documentNumber}`,
+    "Lampiran: -",
+    "Perihal: Rekomendasi Penyelenggaraan Turnamen",
+    `Token Verifikasi: ${payload.verificationToken}`,
     `Memberikan Rekomendasi Resmi kepada ${payload.applicantOrganization} (PIC: ${payload.applicantName}) untuk penyelenggaraan kegiatan berikut:`,
     `Nama Kegiatan: ${payload.eventName}`,
     `Waktu Pelaksanaan: ${payload.eventDates}`,
@@ -212,73 +239,116 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  let page = pdf.addPage(PageSizes.A4);
+  const page = pdf.addPage(PageSizes.A4);
   const { width, height } = page.getSize();
-  const centerText = (text: string, y: number, font: PDFFont, size: number) => {
-    const textWidth = font.widthOfTextAtSize(text, size);
-    page.drawText(text, { x: (width - textWidth) / 2, y, size, font, color: BLACK });
-  };
-
-  centerText("ASOSIASI FUTSAL PROVINSI (AFP) SULAWESI SELATAN", height - 48, bold, 12);
-  centerText("Sekretariat: Jl. AP Pettarani Makassar | Email: sulsel.afp@gmail.com", height - 65, regular, 8);
-  page.drawLine({ start: { x: PAGE_MARGIN, y: height - 78 }, end: { x: width - PAGE_MARGIN, y: height - 78 }, thickness: 2, color: BLACK });
-  page.drawLine({ start: { x: PAGE_MARGIN, y: height - 82 }, end: { x: width - PAGE_MARGIN, y: height - 82 }, thickness: 0.75, color: BLACK });
-  centerText("SURAT REKOMENDASI", height - 111, bold, 13);
-
-  let cursorY = height - 145;
   const bodyWidth = width - PAGE_MARGIN * 2;
-  const drawParagraph = (text: string, font = regular, size = 9, gap = 7) => {
-    const lineHeight = size + 4;
-    for (const line of wrapText(text, font, size, bodyWidth)) {
-      if (cursorY < 165) {
-        page = pdf.addPage(PageSizes.A4);
-        cursorY = height - PAGE_MARGIN;
-      }
-      page.drawText(line, { x: PAGE_MARGIN, y: cursorY, size, font, color: DARK_GRAY });
-      cursorY -= lineHeight;
-    }
-    cursorY -= gap;
-  };
 
-  const textLines = buildRecommendationPdfTextLines(payload);
-  textLines.slice(0, 3).forEach((line) => {
-    drawParagraph(line, line.startsWith("Perihal:") ? bold : regular, 9, 3);
-  });
-  drawParagraph("Dengan hormat,", regular, 9, 7);
-  textLines.slice(3, -3).forEach((line) => {
-    const isEmphasized = line.startsWith("Nama Kegiatan:") || line.startsWith("Pejabat Pengesah:");
-    drawParagraph(line, isEmphasized ? bold : regular, 9, 6);
-  });
-
-  if (cursorY < 165) {
-    page = pdf.addPage(PageSizes.A4);
-    cursorY = height - PAGE_MARGIN;
+  const logoBytes = await loadLogoPngBytes();
+  if (logoBytes) {
+    const logo = await pdf.embedPng(logoBytes);
+    const logoSize = logo.scale(0.28);
+    page.drawImage(logo, { x: PAGE_MARGIN, y: height - 70, width: logoSize.width, height: logoSize.height });
   }
 
-  const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, {
-    value: payload.verificationUrl,
-    size: 256,
-    level: "H",
-    includeMargin: true,
-  }));
-  const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
-  page.drawLine({ start: { x: PAGE_MARGIN, y: 139 }, end: { x: width - PAGE_MARGIN, y: 139 }, thickness: 0.75, color: BLACK });
-  page.drawImage(qrImage, { x: PAGE_MARGIN, y: 42, width: 88, height: 88 });
+  const logoTitle = "ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN";
+  const logoTitleWidth = bold.widthOfTextAtSize(logoTitle, 12);
+  page.drawText(logoTitle, {
+    x: (width - logoTitleWidth) / 2,
+    y: height - 92,
+    size: 12,
+    font: bold,
+    color: ASSOCIATION_BLUE,
+  });
 
-  let footerY = 119;
-  footerY = drawWrappedText(
-    page,
-    "Dokumen ini diterbitkan secara elektronik oleh AFP Sulsel. Pindai QR Code untuk memeriksa keaslian dan status dokumen.",
-    regular,
-    8,
-    PAGE_MARGIN + 103,
-    footerY,
-    width - PAGE_MARGIN * 2 - 103,
-    11,
-  ) - 5;
-  footerY = drawWrappedText(page, textLines[textLines.length - 3], regular, 7, PAGE_MARGIN + 103, footerY, width - PAGE_MARGIN * 2 - 103, 10) - 5;
-  footerY = drawWrappedText(page, textLines[textLines.length - 2], regular, 7, PAGE_MARGIN + 103, footerY, width - PAGE_MARGIN * 2 - 103, 10) - 5;
-  drawWrappedText(page, textLines[textLines.length - 1], regular, 7, PAGE_MARGIN + 103, footerY, width - PAGE_MARGIN * 2 - 103, 10);
+  page.drawLine({ start: { x: PAGE_MARGIN, y: height - 108 }, end: { x: width - PAGE_MARGIN, y: height - 108 }, thickness: 2, color: ASSOCIATION_BLUE });
+  page.drawLine({ start: { x: PAGE_MARGIN, y: height - 112 }, end: { x: width - PAGE_MARGIN, y: height - 112 }, thickness: 0.75, color: ASSOCIATION_BLUE });
+
+  const issueDate = formatIssuedDate(payload.issuedAt);
+  const city = safeText(payload.kabupatenKotaName, "Makassar");
+  let cursorY = height - 137;
+
+  page.drawText("No      : " + payload.documentNumber, { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText("Lamp    : -", { x: PAGE_MARGIN, y: cursorY - 14, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText("Perihal : Rekomendasi Penyelenggaraan Turnamen", { x: PAGE_MARGIN, y: cursorY - 28, size: 9, font: bold, color: DARK_GRAY });
+
+  const rightText = `${city}, ${issueDate}`;
+  const rightWidth = regular.widthOfTextAtSize(rightText, 9);
+  page.drawText(rightText, { x: width - PAGE_MARGIN - rightWidth, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+
+  cursorY -= 58;
+  page.drawText("Kepada Yth,", { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText(`Ketua Pelaksana ${payload.eventName}`, { x: PAGE_MARGIN, y: cursorY - 14, size: 9, font: bold, color: DARK_GRAY });
+  page.drawText("di Tempat", { x: PAGE_MARGIN, y: cursorY - 28, size: 9, font: regular, color: DARK_GRAY });
+
+  cursorY -= 55;
+  page.drawText("Salam Olahraga,", { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  cursorY -= 18;
+
+  const opening = `Sehubungan dengan adanya surat dari ${payload.applicantOrganization} (PIC: ${payload.applicantName}) perihal permohonan bantuan kerjasama perangkat pertandingan untuk pelaksanaan ${payload.eventName}, maka kami merekomendasikan wasit futsal Asosiasi Futsal Provinsi (AFP) Sulawesi Selatan untuk menyukseskan turnamen tersebut yang akan dilaksanakan pada:`;
+  const openingLines = wrapText(opening, regular, 9, bodyWidth);
+  openingLines.forEach((line, index) => {
+    page.drawText(line, { x: PAGE_MARGIN, y: cursorY - index * 13, size: 9, font: regular, color: DARK_GRAY });
+  });
+  cursorY -= openingLines.length * 13 + 12;
+
+  const tableX = PAGE_MARGIN;
+  const labelWidth = 95;
+  page.drawText("Hari/Tanggal", { x: tableX, y: cursorY, size: 9, font: bold, color: DARK_GRAY });
+  page.drawText(":", { x: tableX + labelWidth - 10, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText(payload.eventDates, { x: tableX + labelWidth, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  cursorY -= 18;
+  page.drawText("Tempat", { x: tableX, y: cursorY, size: 9, font: bold, color: DARK_GRAY });
+  page.drawText(":", { x: tableX + labelWidth - 10, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText(`${payload.eventLocation}, ${payload.kabupatenKotaName}`, { x: tableX + labelWidth, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+
+  cursorY -= 28;
+  const closing = "Demikian surat rekomendasi ini kami sampaikan untuk digunakan sebagaimana mestinya. Atas perhatian dan atensinya, kami ucapkan terimakasih. Salam olahraga.";
+  const closingLines = wrapText(closing, regular, 9, bodyWidth);
+  closingLines.forEach((line, index) => {
+    page.drawText(line, { x: PAGE_MARGIN, y: cursorY - index * 13, size: 9, font: regular, color: DARK_GRAY });
+  });
+
+  let signaturesY = Math.max(150, cursorY - closingLines.length * 13 - 42);
+  page.drawText("Hormat Kami,", { x: width - PAGE_MARGIN - 180, y: signaturesY + 55, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText("ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN", { x: width - PAGE_MARGIN - 180, y: signaturesY + 43, size: 8, font: bold, color: ASSOCIATION_BLUE });
+
+  const leftCenter = PAGE_MARGIN + 82;
+  const rightCenter = width - PAGE_MARGIN - 82;
+  page.drawText("Ketua Umum", { x: leftCenter - 35, y: signaturesY + 20, size: 9, font: bold, color: DARK_GRAY });
+  page.drawText("Sekretaris Umum", { x: rightCenter - 50, y: signaturesY + 20, size: 9, font: bold, color: DARK_GRAY });
+
+  page.drawLine({ start: { x: leftCenter - 65, y: signaturesY - 34 }, end: { x: leftCenter + 65, y: signaturesY - 34 }, thickness: 0.6, color: ASSOCIATION_BLUE });
+  page.drawLine({ start: { x: rightCenter - 65, y: signaturesY - 34 }, end: { x: rightCenter + 65, y: signaturesY - 34 }, thickness: 0.6, color: ASSOCIATION_BLUE });
+  page.drawText("AHMAD SUSANTO, S.TP.", { x: leftCenter - 58, y: signaturesY - 48, size: 8, font: bold, color: DARK_GRAY });
+  const approverName = safeText(payload.approverName, "M. RIDWAN, S.Pd.");
+  const approverWidth = bold.widthOfTextAtSize(approverName, 8);
+  page.drawText(approverName, { x: rightCenter - approverWidth / 2, y: signaturesY - 48, size: 8, font: bold, color: DARK_GRAY });
+
+  const stampCenterX = width / 2;
+  const stampCenterY = signaturesY - 8;
+  page.drawEllipse({ x: stampCenterX, y: stampCenterY, xScale: 52, yScale: 52, borderWidth: 1.5, borderColor: ASSOCIATION_BLUE });
+  page.drawEllipse({ x: stampCenterX, y: stampCenterY, xScale: 43, yScale: 43, borderWidth: 0.75, borderColor: ASSOCIATION_BLUE });
+  const stampText = "ASOSIASI FUTSAL";
+  const stampWidth = bold.widthOfTextAtSize(stampText, 7);
+  page.drawText(stampText, { x: stampCenterX - stampWidth / 2, y: stampCenterY + 4, size: 7, font: bold, color: ASSOCIATION_BLUE });
+
+  if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
+    try {
+      const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload.verificationUrl, size: 256, level: "H", includeMargin: true }));
+      const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
+      page.drawImage(qrImage, { x: stampCenterX - 35, y: Math.max(58, stampCenterY - 125), width: 70, height: 70 });
+      const qrText = "Pindai untuk memeriksa keaslian dokumen elektronik";
+      const qrTextWidth = regular.widthOfTextAtSize(qrText, 6);
+      page.drawText(qrText, { x: stampCenterX - qrTextWidth / 2, y: Math.max(48, stampCenterY - 138), size: 6, font: regular, color: DARK_GRAY });
+    } catch {
+      // Node and browsers without Canvas still receive the complete document.
+    }
+  }
+
+  page.drawLine({ start: { x: PAGE_MARGIN, y: 38 }, end: { x: width - PAGE_MARGIN, y: 38 }, thickness: 0.75, color: ASSOCIATION_BLUE });
+  const footer = "Sekretariat: Jl. AP Pettarani No. 102 Makassar | Telp: 0811-4444-2222 | Instagram: @afpsulsel | Email: sulsel.afp@gmail.com";
+  const footerWidth = regular.widthOfTextAtSize(footer, 6.5);
+  page.drawText(footer, { x: (width - footerWidth) / 2, y: 24, size: 6.5, font: regular, color: ASSOCIATION_BLUE });
 
   return pdf.save();
 }

@@ -45,7 +45,12 @@ function EventDetail() {
   const { data: approvals } = useEventApprovals(eventId || "");
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
   const { data: activeAssignmentsCount = 0 } = useActiveAssignmentsCount(eventId || "");
-  const canViewWhatsAppStatus = Boolean(event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event));
+  const isPurePanitia = role === "panitia";
+  const isOrganizerOfEvent = Boolean(event && (
+    (role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id))
+    || isAdminProvinsi()
+  ));
+  const canViewWhatsAppStatus = Boolean(event && role !== "panitia" && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event));
   const { data: whatsappStatusData } = useEventWhatsAppStatus(eventId || "", canViewWhatsAppStatus);
   const approveEvent = useApproveEvent();
   const rejectEvent = useRejectEvent();
@@ -53,13 +58,13 @@ function EventDetail() {
   const deleteEvent = useDeleteEvent();
   const issueRecommendation = useIssueEventRecommendation();
   const cancelAssignment = useCancelConfirmedAssignment();
-  const canViewAccessAudit = Boolean(event && (isAdminProvinsi() || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)));
+  const canViewAccessAudit = Boolean(event && !isPurePanitia && (isAdminProvinsi() || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)));
   const { data: accessAuditLogs } = useAuditLogs({
     entityType: "events",
     entityId: event?.id,
     action: "EVENT_ACCESS_CHANGED",
   });
-  const canViewOperationalChecklist = Boolean(event && (
+  const canViewOperationalChecklist = Boolean(event && !isPurePanitia && (
     isAdminProvinsi()
     || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)
     || (role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id))
@@ -293,6 +298,85 @@ function EventDetail() {
             </p>
           )}
 
+          {role === "panitia" && isOrganizerOfEvent && event.status === "DISETUJUI" && (
+            <Card className="border-success/30 bg-success/5 shadow-none">
+              <CardContent className="p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-success">Pusat Kendali Turnamen</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Status dokumen dan modul operasional harian berada di sisi penyelenggara.
+                    </p>
+                  </div>
+                  {event.recommendation_token ? (
+                    <Button size="sm" onClick={() => void handleDownloadRecommendation()} disabled={!recommendationVerification?.document}>
+                      <Download className="mr-2 h-4 w-4" />Unduh Surat Rekomendasi Resmi (PDF)
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Surat resmi menunggu penerbitan asosiasi.</span>
+                  )}
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <Card className="shadow-none">
+                    <CardContent className="p-3">
+                      <p className="font-medium">Kategori &amp; Kuota Tim</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Kuota usia, biaya pendaftaran, rekening, dan tautan peserta.</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setActiveTab("categories")}>Kelola Kategori</Button>
+                        <Button size="sm" variant="ghost" onClick={async () => {
+                          const url = `${window.location.origin}/events/${event.id}/register-team`;
+                          await navigator.clipboard.writeText(url);
+                          toast.success("Tautan pendaftaran tim berhasil disalin");
+                        }}>Salin Tautan Pendaftaran Tim</Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="shadow-none">
+                    <CardContent className="p-3">
+                      <p className="font-medium">Meja Keabsahan</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Verifikasi berkas pemain dan kunci roster turnamen.</p>
+                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/screening`}>Buka Screening</Link></Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="shadow-none">
+                    <CardContent className="p-3">
+                      <p className="font-medium">Studio Undian</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Drawing grup dan susunan bagan gugur.</p>
+                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/tournament-draw`}>Buka Studio Undian</Link></Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="shadow-none">
+                    <CardContent className="p-3">
+                      <p className="font-medium">Jadwal &amp; Lembar Laga</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Atur kickoff, lapangan, dan lembar pertandingan digital.</p>
+                      <Button className="mt-3" size="sm" variant="outline" onClick={() => setActiveTab("matches")}>Kelola Jadwal</Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="shadow-none">
+                    <CardContent className="p-3">
+                      <p className="font-medium">Klasemen &amp; Top Scorer</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Pantau klasemen, pencetak gol, dan kartu pelanggaran.</p>
+                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/standings`}>Buka Klasemen</Link></Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="shadow-none">
+                    <CardContent className="p-3">
+                      <p className="font-medium">Penerbitan Sertifikat</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Kelola sertifikat peserta dan pejabat turnamen.</p>
+                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/certificates`}>Buka Sertifikat</Link></Button>
+                    </CardContent>
+                  </Card>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {(event.status === "DISETUJUI" || event.status === "SELESAI") && (
             <Card className="border-primary/20 bg-primary/[0.03] shadow-none">
               <CardContent className="space-y-3 p-4">
@@ -381,7 +465,7 @@ function EventDetail() {
             </Card>
           )}
 
-          {canManageTournament && (
+          {role === "panitia" && canManageTournament && (
             <Card className="border-primary/20 bg-primary/5">
               <CardContent className="p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -626,7 +710,7 @@ function EventDetail() {
             <EventMatchesTab
               eventId={event.id}
               eventDate={event.start_date}
-              canManageSchedule={canManageTournament}
+              canManageSchedule={role === "panitia" && canManageTournament}
               canAssignOfficials={canAssignReferees}
             />
           </TabsContent>

@@ -9,6 +9,7 @@ import {
 import {
   buildRecommendationPdfPayload,
   buildRecommendationPdfTextLines,
+  generateEventRecommendationPdf,
   normalizeSvgMarkup,
 } from "@/lib/pdf/eventRecommendationPdf";
 import {
@@ -146,6 +147,21 @@ describe("event recommendation documents and notifications", () => {
     expect(normalized).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(normalizeSvgMarkup(normalized)).toBe(normalized);
   });
+
+  it("generates an official PDF with the AFP logo, new letterhead, and verification text", async () => {
+    const payload = buildRecommendationPdfPayload({
+      document_number: "033/AFP-SULSEL/VIII/2026",
+      issued_at: "2026-08-01T10:00:00.000Z",
+      content_hash: "ab".repeat(32),
+      snapshot,
+    }, "verify-token-123", "https://afpsulsel.example/verify/verify-token-123");
+
+    const pdfBytes = await generateEventRecommendationPdf(payload);
+    expect(pdfBytes.byteLength).toBeGreaterThan(1000);
+    expect(recommendationPdfSource).toContain("ffiLogoUrl");
+    expect(recommendationPdfSource).toContain("ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN");
+    expect(recommendationPdfSource).toContain("Pindai untuk memeriksa keaslian dokumen elektronik");
+  }, 15000);
 
   it("links Admin Provinsi-created events to an approved panitia account", () => {
     expect(organizerMigration).toContain("CREATE OR REPLACE FUNCTION public.search_event_organizers");
