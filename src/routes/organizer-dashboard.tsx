@@ -43,7 +43,7 @@ function OrganizerDashboard() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             ["Total Turnamen Dikelola", myEvents.length],
             ["Turnamen Berjalan / Disetujui", approvedCount],
@@ -60,9 +60,9 @@ function OrganizerDashboard() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Card><CardContent className="p-4"><Trophy className="mb-3 h-5 w-5 text-primary" /><Button asChild className="w-full"><Link to="/tournament-control-center">Buka Pusat Kendali Turnamen</Link></Button></CardContent></Card>
-          <Card><CardContent className="p-4"><PlusCircle className="mb-3 h-5 w-5 text-primary" /><Button asChild variant="outline" className="w-full"><Link to="/events/submit">Ajukan Turnamen Baru</Link></Button></CardContent></Card>
-          <Card><CardContent className="p-4"><CalendarDays className="mb-3 h-5 w-5 text-primary" /><Button asChild variant="outline" className="w-full"><Link to="/events/calendar">Cek Kalender Wilayah</Link></Button></CardContent></Card>
+          <Card><CardContent className="p-4"><Trophy className="mb-3 h-5 w-5 text-primary" /><Button asChild className="min-h-12 w-full whitespace-normal"><Link to="/tournament-control-center">Buka Pusat Kendali Turnamen</Link></Button></CardContent></Card>
+          <Card><CardContent className="p-4"><PlusCircle className="mb-3 h-5 w-5 text-primary" /><Button asChild variant="outline" className="min-h-12 w-full whitespace-normal"><Link to="/events/submit">Ajukan Turnamen Baru</Link></Button></CardContent></Card>
+          <Card><CardContent className="p-4"><CalendarDays className="mb-3 h-5 w-5 text-primary" /><Button asChild variant="outline" className="min-h-12 w-full whitespace-normal"><Link to="/events/calendar">Cek Kalender Wilayah</Link></Button></CardContent></Card>
         </div>
 
         <Card>
@@ -72,9 +72,9 @@ function OrganizerDashboard() {
               const status = getEventStatusDisplay(event.status as EventStatus);
               return (
                 <Card key={event.id} className="shadow-none">
-                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <CardContent className="flex min-w-0 flex-col items-stretch justify-between gap-3 p-4 sm:flex-row sm:items-center">
                     <div>
-                      <p className="font-semibold">{event.name}</p>
+                      <p className="break-words font-semibold">{event.name}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{event.location || regionName || "Lokasi belum ditentukan"}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Badge variant="outline">{status.label}</Badge>
@@ -83,8 +83,8 @@ function OrganizerDashboard() {
                         </Badge>
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali Turnamen</Link></Button>
+                    <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
+                      <Button size="sm" className="min-h-11 whitespace-normal" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>
                       <Button size="sm" variant="outline" asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>
                     </div>
                   </CardContent>
@@ -103,7 +103,14 @@ function OrganizerDashboard() {
 
 export const Route = createFileRoute("/organizer-dashboard")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Dashboard Penyelenggara - AFP Sulsel" }] }),
+  head: () => ({ meta: [
+    { title: "Dashboard Penyelenggara - AFP Sulsel" },
+    { name: "description", content: "Pantau pengajuan, status rekomendasi, dan turnamen yang Anda kelola." },
+    { property: "og:title", content: "Dashboard Penyelenggara - AFP Sulsel" },
+    { property: "og:description", content: "Pantau pengajuan, status rekomendasi, dan turnamen yang Anda kelola." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => (
     <ProtectedRoute requireRole="panitia" requireProfileComplete>
       <OrganizerDashboard />

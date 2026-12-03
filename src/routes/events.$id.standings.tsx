@@ -51,7 +51,7 @@ function TournamentStandingsPage() {
               {selectedCategory?.name ?? "Seluruh kategori"}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex max-w-full flex-wrap gap-2 [&_button]:min-h-11">
             <Button variant="outline" size="sm" onClick={() => void sharePage()}>
               <Share2 className="mr-2 h-4 w-4" />Bagikan
             </Button>
@@ -65,10 +65,10 @@ function TournamentStandingsPage() {
         </div>
 
         <div className="w-full max-w-sm">
-          <Select value={categoryId} onValueChange={setCategoryId}>
+          <Select value={categoryId || "ALL"} onValueChange={(value) => setCategoryId(value === "ALL" ? "" : value)}>
             <SelectTrigger><SelectValue placeholder="Seluruh kategori" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Seluruh kategori</SelectItem>
+              <SelectItem value="ALL">Seluruh kategori</SelectItem>
               {(categories.data ?? []).map((category) => (
                 <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
               ))}
@@ -77,7 +77,7 @@ function TournamentStandingsPage() {
         </div>
 
         <Tabs defaultValue="standings">
-          <TabsList className="grid h-auto w-full grid-cols-3">
+          <TabsList scrollable>
             <TabsTrigger value="standings">Klasemen Grup</TabsTrigger>
             <TabsTrigger value="scorers">Top Scorer</TabsTrigger>
             <TabsTrigger value="fairplay">Fair Play &amp; Disiplin</TabsTrigger>
@@ -91,7 +91,16 @@ function TournamentStandingsPage() {
                 <Card key={groupName}>
                   <CardContent className="p-0">
                     <div className="border-b px-4 py-3 font-semibold">Grup {groupName}</div>
-                    <div className="overflow-x-auto">
+                    <div className="divide-y sm:hidden">
+                      <div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem_2.5rem] gap-1 px-3 py-2 text-xs text-muted-foreground"><span>Pos</span><span>Tim</span><span>Main</span><span>SG</span><span>Poin</span></div>
+                      {(standings.data ?? []).filter((row) => row.groupName === groupName).map((row) => <details key={row.teamId} className="group">
+                        <summary className="grid min-h-12 cursor-pointer list-none grid-cols-[2rem_minmax(0,1fr)_2rem_2rem_2.5rem] items-center gap-1 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-ring">
+                          <span className={row.rank <= 2 ? "font-semibold text-success" : "text-muted-foreground"}>{row.rank}</span><span className="min-w-0 break-words font-medium">{row.teamName}</span><span>{row.played}</span><span>{row.goalDifference}</span><span className="font-bold text-primary">{row.points}</span>
+                        </summary>
+                        <dl className="grid grid-cols-3 gap-2 bg-muted/30 px-3 py-3 text-xs">{[["Menang", row.won], ["Seri", row.drawn], ["Kalah", row.lost], ["Gol Masuk", row.goalsFor], ["Gol Kebobolan", row.goalsAgainst], ["Selisih Gol", row.goalDifference]].map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}</dl>
+                      </details>)}
+                    </div>
+                    <div className="hidden overflow-x-auto sm:block">
                       <table className="w-full text-sm">
                         <thead className="border-b text-center text-muted-foreground">
                           <tr>
@@ -127,11 +136,11 @@ function TournamentStandingsPage() {
               <CardContent className="divide-y p-0">
                 {(topScorers.data ?? []).map((scorer) => (
                   <div key={scorer.playerId} className="flex items-center gap-3 p-4">
-                    <div className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold ${scorer.rank === 1 ? "bg-yellow-400 text-black" : scorer.rank === 2 ? "bg-gray-300 text-black" : scorer.rank === 3 ? "bg-amber-700 text-white" : "bg-muted"}`}>
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${scorer.rank === 1 ? "bg-warning text-warning-foreground" : scorer.rank === 2 ? "bg-secondary text-secondary-foreground" : scorer.rank === 3 ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
                       {scorer.rank <= 3 ? <Trophy className="h-4 w-4" /> : scorer.rank}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">#{scorer.jerseyNumber ?? "-"} {scorer.fullName}</p>
+                      <p className="break-words font-medium">#{scorer.jerseyNumber ?? "-"} {scorer.fullName}</p>
                       <p className="text-xs text-muted-foreground">{scorer.teamName} · {scorer.penaltyGoals} gol penalti</p>
                     </div>
                     <div className="text-right"><p className="text-xl font-semibold">{scorer.totalGoals}</p><p className="text-xs text-muted-foreground">gol</p></div>
@@ -166,6 +175,13 @@ function TournamentStandingsPage() {
 
 export const Route = createFileRoute("/events/$id/standings")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Klasemen & Top Scorer — AFP Sulsel" }] }),
+  head: () => ({ meta: [
+    { title: "Klasemen & Top Scorer — AFP Sulsel" },
+    { name: "description", content: "Klasemen grup, pencetak gol, dan disiplin tim turnamen futsal." },
+    { property: "og:title", content: "Klasemen & Top Scorer — AFP Sulsel" },
+    { property: "og:description", content: "Klasemen grup, pencetak gol, dan disiplin tim turnamen futsal." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: TournamentStandingsPage,
 });

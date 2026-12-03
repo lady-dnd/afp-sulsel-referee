@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import type { Event, EventApplicantContact } from "@/hooks/useEvents";
@@ -13,7 +13,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-afterEach(cleanup);
+const approveClick = vi.fn();
+const rejectClick = vi.fn();
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const event: Event = {
   id: "event-1",
@@ -89,8 +91,8 @@ function renderDossier(bookedRanges: BookedDateRange[] = []) {
         { id: "gowa", name: "Kabupaten Gowa" },
         { id: "makassar", name: "Kota Makassar" },
       ]}
-      onApproveClick={() => undefined}
-      onRejectClick={() => undefined}
+      onApproveClick={approveClick}
+      onRejectClick={rejectClick}
       isApproving={false}
       isRejecting={false}
     />,
@@ -98,6 +100,20 @@ function renderDossier(bookedRanges: BookedDateRange[] = []) {
 }
 
 describe("event approval dossier", () => {
+  it("opens the approve flow without invoking rejection", () => {
+    renderDossier();
+    fireEvent.click(screen.getByRole("button", { name: "Setujui Pengajuan" }));
+    expect(approveClick).toHaveBeenCalledTimes(1);
+    expect(rejectClick).not.toHaveBeenCalled();
+  });
+
+  it("opens the rejection flow without approving the event", () => {
+    renderDossier();
+    fireEvent.click(screen.getByRole("button", { name: "Tolak Pengajuan" }));
+    expect(rejectClick).toHaveBeenCalledTimes(1);
+    expect(approveClick).not.toHaveBeenCalled();
+  });
+
   it("renders applicant, organization, phone, and email details", () => {
     renderDossier();
     expect(screen.getByText("Ahmad Syukur")).toBeTruthy();

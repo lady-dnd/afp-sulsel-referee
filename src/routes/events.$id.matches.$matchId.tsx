@@ -335,12 +335,12 @@ function DigitalMatchSheet() {
 
         <Card className="overflow-hidden border-0 bg-primary text-primary-foreground shadow-lg">
           <CardContent className="p-0">
-            <div className="grid grid-cols-3 items-center gap-2 px-4 py-8 sm:px-8 sm:py-10">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-8 sm:px-8 sm:py-10">
               <div className="text-center">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary-foreground/75">
                   Tim A
                 </p>
-                <p className="text-lg font-semibold leading-tight sm:text-2xl">
+                <p className="min-w-0 break-words text-base font-semibold leading-tight sm:text-2xl">
                   {match.team_a_name}
                 </p>
                 <span className={`mt-3 inline-flex min-h-8 items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold ${fouls.warningA ? "bg-destructive text-destructive-foreground" : "bg-primary-foreground/15 text-primary-foreground"}`}>
@@ -352,7 +352,7 @@ function DigitalMatchSheet() {
               </div>
               <div className="text-center">
                 <div
-                  className="flex items-center justify-center gap-2 font-mono text-5xl font-bold tabular-nums sm:gap-4 sm:text-7xl"
+                  className="flex items-center justify-center gap-2 font-mono text-4xl font-bold tabular-nums sm:gap-4 sm:text-7xl"
                   aria-label={`${score.scoreA} banding ${score.scoreB}`}
                 >
                   <span>{score.scoreA}</span>
@@ -368,7 +368,7 @@ function DigitalMatchSheet() {
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-primary-foreground/75">
                   Tim B
                 </p>
-                <p className="text-lg font-semibold leading-tight sm:text-2xl">
+                <p className="min-w-0 break-words text-base font-semibold leading-tight sm:text-2xl">
                   {match.team_b_name}
                 </p>
                 <span className={`mt-3 inline-flex min-h-8 items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold ${fouls.warningB ? "bg-destructive text-destructive-foreground" : "bg-primary-foreground/15 text-primary-foreground"}`}>
@@ -441,7 +441,7 @@ function DigitalMatchSheet() {
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid h-auto w-full grid-cols-3">
+          <TabsList scrollable>
             <TabsTrigger value="dsp">Susunan Pemain (DSP)</TabsTrigger>
             <TabsTrigger value="live">Live Match Sheet</TabsTrigger>
             <TabsTrigger value="fines">Denda & Disiplin</TabsTrigger>
@@ -581,11 +581,11 @@ function DigitalMatchSheet() {
             <CardContent className="space-y-4 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-semibold">Catat Kejadian</h2>
-                <div className="flex gap-2" role="group" aria-label="Pilih tim">
+                <div className="grid w-full grid-cols-2 gap-2 sm:w-auto" role="group" aria-label="Pilih tim">
                   <Button
                     type="button"
                     size="sm"
-                    className="min-h-11"
+                    className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
                     variant={selectedTeam === "team_a" ? "default" : "outline"}
                     onClick={() => setSelectedTeam("team_a")}
                   >
@@ -594,7 +594,7 @@ function DigitalMatchSheet() {
                   <Button
                     type="button"
                     size="sm"
-                    className="min-h-11"
+                    className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
                     variant={selectedTeam === "team_b" ? "default" : "outline"}
                     onClick={() => setSelectedTeam("team_b")}
                   >
@@ -608,7 +608,8 @@ function DigitalMatchSheet() {
                     key={type}
                     type="button"
                     variant={activeIncident === type ? "default" : "outline"}
-                    className="h-auto min-h-12 justify-start px-3"
+                    className="h-auto min-h-12 justify-start whitespace-normal px-3 py-3 active:scale-[0.98] motion-reduce:transform-none"
+                    aria-pressed={activeIncident === type}
                     onClick={() => {
                       setActiveIncident((current) => (current === type ? null : type));
                     }}
@@ -645,7 +646,7 @@ function DigitalMatchSheet() {
                           <Button
                             type="button"
                             variant={selectedTeam === "team_a" ? "default" : "outline"}
-                            className="min-h-11"
+                            className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
                             onClick={() => setSelectedTeam("team_a")}
                           >
                             {match.team_a_name}
@@ -653,7 +654,7 @@ function DigitalMatchSheet() {
                           <Button
                             type="button"
                             variant={selectedTeam === "team_b" ? "default" : "outline"}
-                            className="min-h-11"
+                            className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
                             onClick={() => setSelectedTeam("team_b")}
                           >
                             {match.team_b_name}
@@ -1085,6 +1086,13 @@ function DigitalMatchSheet() {
 
 export const Route = createFileRoute("/events/$id/matches/$matchId")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Digital Match Sheet — AFP Sulsel" }] }),
+  head: () => ({ meta: [
+    { title: "Digital Match Sheet — AFP Sulsel" },
+    { name: "description", content: "Roster pertandingan, skor, dan pencatatan kejadian laga futsal." },
+    { property: "og:title", content: "Digital Match Sheet — AFP Sulsel" },
+    { property: "og:description", content: "Roster pertandingan, skor, dan pencatatan kejadian laga futsal." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: DigitalMatchSheet,
 });

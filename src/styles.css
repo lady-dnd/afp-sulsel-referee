@@ -68,6 +68,10 @@
 }
 
 :root {
+  --mobile-nav-height: 5.25rem;
+  --app-header-height: 4.25rem;
+  --mobile-nav-shadow: 0 -4px 12px rgb(0 0 0 / 0.05);
+  --dialog-overlay: rgb(0 0 0 / 0.8);
   --radius: 0.75rem;
   --background: oklch(0.985 0 0);
   --foreground: oklch(0.232 0.026 161.8);
@@ -168,9 +172,21 @@
   }
 }
 
+@media (width >= 768px) {
+  :root { --mobile-nav-height: 0px; }
+}
+
+@utility mobile-content-space {
+  padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+}
+
+@utility mobile-review-height {
+  height: calc(100dvh - var(--app-header-height) - var(--mobile-nav-height) - env(safe-area-inset-bottom, 0px));
+}
+
 /* Safe area utilities for mobile devices */
 @utility pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
 }
 @utility mb-safe {
   margin-bottom: env(safe-area-inset-bottom);

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useEffect, useState } from "react";
-import { Search, CheckCircle, XCircle, Clock, User, MapPin, Calendar, FileText, Loader2, Mail } from "lucide-react";
+import { ArrowLeft, Search, CheckCircle, XCircle, Clock, User, MapPin, Calendar, FileText, Loader2, Mail } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
@@ -194,9 +194,9 @@ function UserApprovals() {
 
   return (
     <AppLayout title="Persetujuan Pendaftaran">
-      <div className="h-[calc(100vh-4rem)] flex flex-col lg:flex-row animate-fade-in">
+      <div className="mobile-review-height flex min-h-0 flex-col lg:flex-row animate-fade-in">
         {/* Left Panel - User List */}
-        <div className="w-full lg:w-[420px] xl:w-[480px] flex-shrink-0 border-r border-border flex flex-col bg-muted/30">
+        <div className={`min-h-0 w-full lg:w-[420px] xl:w-[480px] shrink-0 border-r border-border flex-col bg-muted/30 ${selectedUser ? "hidden lg:flex" : "flex"}`}>
           {/* Summary Cards */}
           <div className="p-4 border-b border-border bg-background">
             <div className="grid grid-cols-3 gap-3">
@@ -252,7 +252,7 @@ function UserApprovals() {
                 <SelectContent>
                   <SelectItem value="all">Semua Kab/Kota</SelectItem>
                   {kabKotaOptions.map((option) => (
-                    <SelectItem key={option} value={option!}>
+                    <SelectItem key={option} value={option ?? "all"}>
                       {option}
                     </SelectItem>
                   ))}
@@ -289,7 +289,7 @@ function UserApprovals() {
           </div>
 
           {/* User List */}
-          <ScrollArea className="flex-1">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="p-4 space-y-2">
               {activeTab === "pending" && (
                 <>
@@ -434,11 +434,12 @@ function UserApprovals() {
         </div>
 
         {/* Right Panel - User Detail */}
-        <div className="flex-1 flex flex-col bg-background">
+        <div className={`min-h-0 min-w-0 flex-1 flex-col bg-background ${selectedUser ? "flex" : "hidden lg:flex"}`}>
+          {selectedUser && <div className="shrink-0 border-b p-2 lg:hidden"><Button variant="ghost" className="min-h-11" onClick={() => setSelectedUser(null)}><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Daftar</Button></div>}
           {selectedUser ? (
             <>
-              <ScrollArea className="flex-1">
-                <div className="p-6 lg:p-8 max-w-3xl">
+              <ScrollArea className="min-h-0 flex-1">
+                <div className="p-4 lg:p-8 max-w-3xl break-words">
                   {/* Header */}
                   <div className="mb-6">
                     <StatusBadge status="warning" className="mb-2">
@@ -614,6 +615,8 @@ export const Route = createFileRoute("/user-approvals")({
     meta: [
       { title: "Persetujuan Pengguna \u2014 AFP Sulsel" },
       { name: "description", content: "Persetujuan Pengguna \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Persetujuan Pengguna \u2014 AFP Sulsel" },
       { property: "og:description", content: "Persetujuan Pengguna \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
     ],

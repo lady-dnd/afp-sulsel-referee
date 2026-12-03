@@ -71,8 +71,8 @@ export function EventApprovalDossier({
 
   return (
     <>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-5xl space-y-5 p-6 lg:p-8">
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="mx-auto max-w-5xl space-y-5 p-4 lg:p-8 break-words">
           <Card>
             <CardHeader>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -111,8 +111,8 @@ export function EventApprovalDossier({
               <CardContent className="space-y-3 text-sm">
                 <div><p className="text-muted-foreground">Lembaga / Organisasi</p><p className="font-medium">{event.applicant_organization || "-"}</p></div>
                 <div><p className="text-muted-foreground">Nama PIC Pemohon</p><p className="font-medium">{event.applicant_name || "-"}</p></div>
-                <div className="flex items-center justify-between gap-3"><div><p className="text-muted-foreground">Nomor WhatsApp</p><p>{contact?.applicant_phone || "-"}</p></div>{whatsappUrl && <Button size="sm" variant="outline" asChild><a href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" />WhatsApp</a></Button>}</div>
-                <div className="flex items-center justify-between gap-3"><div><p className="text-muted-foreground">Email</p><p>{contact?.applicant_email || "-"}</p></div>{contact?.applicant_email && <Button size="sm" variant="outline" asChild><a href={`mailto:${contact.applicant_email}`}><Mail className="mr-2 h-4 w-4" />Email</a></Button>}</div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><div className="min-w-0 break-all"><p className="text-muted-foreground">Nomor WhatsApp</p><p>{contact?.applicant_phone || "-"}</p></div>{whatsappUrl && <Button size="sm" variant="outline" asChild><a href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" />WhatsApp</a></Button>}</div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><div className="min-w-0 break-all"><p className="text-muted-foreground">Email</p><p>{contact?.applicant_email || "-"}</p></div>{contact?.applicant_email && <Button size="sm" variant="outline" asChild><a href={`mailto:${contact.applicant_email}`}><Mail className="mr-2 h-4 w-4" />Email</a></Button>}</div>
                 <Separator />
                 <div><p className="text-muted-foreground">Akun Pembuat Sistem</p><p className="font-medium">{event.creator?.full_name || "-"}</p></div>
                 <div><p className="text-muted-foreground">Akun Penyelenggara Resmi</p><p className="font-medium">{event.organizer?.full_name || "Belum ditautkan"}</p></div>
@@ -175,10 +175,10 @@ export function EventApprovalDossier({
         </div>
       </ScrollArea>
 
-      <div className="border-t border-border bg-muted/30 p-4">
+      <div className="shrink-0 border-t border-border bg-background p-3">
         <div className="mx-auto flex max-w-5xl gap-3">
-          <Button variant="destructive" className="flex-1" onClick={onRejectClick} disabled={isRejecting}>{isRejecting ? "Menolak..." : "Tolak Pengajuan"}</Button>
-          <Button className="flex-1" onClick={onApproveClick} disabled={isApproving}>{isApproving ? "Memproses..." : "Setujui & Terbitkan Rekomendasi"}</Button>
+          <Button variant="destructive" className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onRejectClick} disabled={isRejecting}>{isRejecting ? "Menolak..." : "Tolak Pengajuan"}</Button>
+          <Button className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onApproveClick} disabled={isApproving}>{isApproving ? "Memproses..." : "Setujui Pengajuan"}</Button>
         </div>
       </div>
     </>

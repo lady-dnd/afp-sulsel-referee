@@ -90,7 +90,7 @@ function TournamentControlCenter() {
           <>
             <Card className="border-success/30 bg-success/5">
               <CardContent className="p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row">
                   <div>
                     <p className="font-semibold">Status Legalitas Rekomendasi</p>
                     <p className="mt-1 text-sm text-muted-foreground">{selectedEvent.recommendation_number || verification.data?.document?.document_number || "Nomor surat belum diterbitkan"}</p>
@@ -122,9 +122,9 @@ function TournamentControlCenter() {
                       <p className="mt-3 font-semibold">{module.title}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{module.description}</p>
                       {module.title === "Kategori & Kuota" && (
-                        <Button size="sm" variant="ghost" className="mt-2 px-0" onClick={() => void copyRegistrationLink()}>Salin Tautan Pendaftaran</Button>
+                        <Button size="sm" variant="ghost" className="mt-2 min-h-11 w-full whitespace-normal px-0" onClick={() => void copyRegistrationLink()}>Salin Tautan Pendaftaran</Button>
                       )}
-                      <Button size="sm" variant="outline" className="mt-3" asChild><Link to={module.href}>{module.action}</Link></Button>
+                      <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" asChild><Link to={module.href}>{module.action}</Link></Button>
                     </CardContent>
                   </Card>
                 );
@@ -139,7 +139,14 @@ function TournamentControlCenter() {
 
 export const Route = createFileRoute("/tournament-control-center")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Pusat Kendali Turnamen - AFP Sulsel" }] }),
+  head: () => ({ meta: [
+    { title: "Pusat Kendali Turnamen - AFP Sulsel" },
+    { name: "description", content: "Kelola kategori, screening, jadwal, klasemen, dan sertifikat turnamen." },
+    { property: "og:title", content: "Pusat Kendali Turnamen - AFP Sulsel" },
+    { property: "og:description", content: "Kelola kategori, screening, jadwal, klasemen, dan sertifikat turnamen." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => (
     <ProtectedRoute requireRole="panitia" requireProfileComplete>
       <TournamentControlCenter />

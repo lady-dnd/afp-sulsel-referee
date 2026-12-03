@@ -26,11 +26,11 @@ export const AppLayout = ({ children, title, showBackButton, onBack }: AppLayout
                 variant="ghost"
                 size="icon"
                 onClick={onBack}
-                className="min-h-[44px] min-w-[44px]"
+                className="min-h-[44px] min-w-[44px] shrink-0" aria-label="Kembali"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
-              {title && <h1 className="text-lg font-semibold">{title}</h1>}
+              {title && <h1 className="min-w-0 truncate text-lg font-semibold">{title}</h1>}
             </div>
           </header>
         ) : (
@@ -39,7 +39,7 @@ export const AppLayout = ({ children, title, showBackButton, onBack }: AppLayout
             onMenuClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
           />
         )}
-        <main className="flex-1 pb-24 md:pb-6">{children}</main>
+        <main className="min-w-0 flex-1 mobile-content-space md:pb-6">{children}</main>
         {!showBackButton && <MobileNav />}
       </div>
     </div>
