@@ -67,6 +67,7 @@ function AuditLogs() {
   const actionOptions = [
     { value: "all", label: "Semua Aksi" },
     { value: "EVENT_APPROVAL", label: "Persetujuan Event" },
+    { value: "EVENT_ACCESS_CHANGED", label: "Perubahan Izin Akses Event" },
     { value: "REFEREE_ASSIGNED", label: "Wasit Ditugaskan" },
     { value: "REFEREE_ASSIGNMENT_UPDATED", label: "Penugasan Diupdate" },
     { value: "REFEREE_UNASSIGNED", label: "Wasit Dicopot" },

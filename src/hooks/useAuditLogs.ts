@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type AuditAction = 
   | 'EVENT_APPROVAL'
+  | 'EVENT_ACCESS_CHANGED'
   | 'REFEREE_ASSIGNED'
   | 'REFEREE_ASSIGNMENT_UPDATED'
   | 'REFEREE_UNASSIGNED'
@@ -69,6 +70,7 @@ export function useEntityAuditLogs(entityType: EntityType, entityId: string) {
 export function getActionLabel(action: string): string {
   const labels: Record<string, string> = {
     'EVENT_APPROVAL': 'Event Disetujui/Ditolak',
+    'EVENT_ACCESS_CHANGED': 'Perubahan Akses Event',
     'REFEREE_ASSIGNED': 'Wasit Ditugaskan',
     'REFEREE_ASSIGNMENT_UPDATED': 'Penugasan Diperbarui',
     'REFEREE_UNASSIGNED': 'Wasit Dibatalkan',
@@ -90,6 +92,8 @@ export function getActionVariant(action: string): 'success' | 'warning' | 'error
     case 'REFEREE_ASSIGNED':
     case 'HONOR_SUBMITTED':
       return 'info';
+    case 'EVENT_ACCESS_CHANGED':
+      return 'warning';
     case 'REFEREE_UNASSIGNED':
     case 'HONOR_REJECTED':
     case 'CANCEL_ASSIGNMENT':

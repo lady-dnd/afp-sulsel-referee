@@ -26,6 +26,8 @@ import { id } from "date-fns/locale";
 import { formatEventDateRangeFull } from "@/lib/dateUtils";
 import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
+import { useAuditLogs } from "@/hooks/useAuditLogs";
+import { OperationalChecklistTab } from "@/components/events/OperationalChecklistTab";
 
 function EventDetail() {
   const { id: eventId } = useParams();
@@ -50,6 +52,17 @@ function EventDetail() {
   const deleteEvent = useDeleteEvent();
   const issueRecommendation = useIssueEventRecommendation();
   const cancelAssignment = useCancelConfirmedAssignment();
+  const canViewAccessAudit = Boolean(event && (isAdminProvinsi() || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)));
+  const { data: accessAuditLogs } = useAuditLogs({
+    entityType: "events",
+    entityId: event?.id,
+    action: "EVENT_ACCESS_CHANGED",
+  });
+  const canViewOperationalChecklist = Boolean(event && (
+    isAdminProvinsi()
+    || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)
+    || (role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id))
+  ));
 
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
@@ -445,6 +458,12 @@ function EventDetail() {
                 {activeCategoryCount}
               </span>
             </TabsTrigger>
+            {canViewOperationalChecklist && (
+              <TabsTrigger value="operational">Kesiapan Operasional (AI)</TabsTrigger>
+            )}
+            {canViewAccessAudit && (
+              <TabsTrigger value="audit-access">Audit Akses</TabsTrigger>
+            )}
             {canViewWhatsAppStatus && (
               <TabsTrigger value="whatsapp">
                 Notifikasi WA
@@ -617,6 +636,42 @@ function EventDetail() {
           <TabsContent value="categories" className="mt-4">
             <EventCategoriesTab event={event} canManage={canManageCategories} />
           </TabsContent>
+
+          {canViewOperationalChecklist && (
+            <TabsContent value="operational" className="mt-4">
+              <OperationalChecklistTab event={event} />
+            </TabsContent>
+          )}
+
+          {canViewAccessAudit && (
+            <TabsContent value="audit-access" className="mt-4 space-y-3">
+              <Card>
+                <CardContent className="p-4">
+                  <p className="font-medium">Riwayat Akses &amp; Delegasi Event</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Perubahan panitia penyelenggara dan delegasi event.</p>
+                </CardContent>
+              </Card>
+              {accessAuditLogs && accessAuditLogs.length > 0 ? accessAuditLogs.map((log) => {
+                const oldData = log.old_data as { organizer_name?: string | null; organizer_user_id?: string | null } | null;
+                const newData = log.new_data as { organizer_name?: string | null; organizer_user_id?: string | null } | null;
+                const reason = typeof log.metadata?.reason === "string" ? log.metadata.reason : "Perubahan delegasi panitia event";
+                return (
+                  <Card key={log.id}>
+                    <CardContent className="p-4 text-sm">
+                      <p className="font-medium">{oldData?.organizer_name || "Belum ada panitia"} → {newData?.organizer_name || "Akses dicopot"}</p>
+                      <p className="mt-1 text-muted-foreground">Oleh: {log.actor_name || "Admin"}</p>
+                      <p className="mt-1 text-muted-foreground">Keterangan: {reason}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Makassar" }).format(new Date(log.created_at))} WITA
+                      </p>
+                    </CardContent>
+                  </Card>
+                );
+              }) : (
+                <Card><CardContent className="p-8 text-center text-muted-foreground">Belum ada riwayat perubahan akses</CardContent></Card>
+              )}
+            </TabsContent>
+          )}
 
           {canViewWhatsAppStatus && (
             <TabsContent value="whatsapp" className="mt-4">

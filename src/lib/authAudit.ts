@@ -31,6 +31,39 @@ export async function logAuthAudit(params: {
   }
 }
 
+export async function logEventAccessChange(params: {
+  eventId: string;
+  actorId: string;
+  oldOrganizerId: string | null;
+  oldOrganizerName?: string | null;
+  newOrganizerId: string | null;
+  newOrganizerName?: string | null;
+  reason?: string;
+}) {
+  try {
+    await supabase.from("audit_logs").insert({
+      action: "EVENT_ACCESS_CHANGED",
+      entity_type: "events",
+      entity_id: params.eventId,
+      actor_id: params.actorId,
+      old_data: {
+        organizer_user_id: params.oldOrganizerId,
+        organizer_name: params.oldOrganizerName ?? null,
+      },
+      new_data: {
+        organizer_user_id: params.newOrganizerId,
+        organizer_name: params.newOrganizerName ?? null,
+      },
+      metadata: {
+        reason: params.reason || "Perubahan delegasi panitia event",
+        timestamp: new Date().toISOString(),
+      },
+    } as never);
+  } catch (err) {
+    console.error("Gagal mencatat jejak audit akses event:", err);
+  }
+}
+
 export async function writeAuditLog(params: {
   action: string;
   actorId: string;

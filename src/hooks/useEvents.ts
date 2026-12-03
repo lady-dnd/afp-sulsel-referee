@@ -5,7 +5,7 @@ import { computeDocumentHash } from "@/lib/officialDocument";
 import { toast } from "sonner";
 import { createNotification } from "./useNotifications";
 import { format } from "date-fns";
-import { writeAuditLog } from "@/lib/authAudit";
+import { logEventAccessChange, writeAuditLog } from "@/lib/authAudit";
 import { mapBookingErrorMessage, type BookedDateRange } from "@/lib/eventBooking";
 
 export type EventStatus = "DIAJUKAN" | "DISETUJUI" | "DITOLAK" | "SELESAI";
@@ -446,6 +446,26 @@ export function useCreateEvent() {
         console.error("Failed to create approval record:", approvalError);
       }
 
+      if (event.organizer_user_id) {
+        const actorId = event.created_by ?? (await supabase.auth.getUser()).data.user?.id ?? "";
+        if (actorId) {
+          const { data: organizerProfile } = await supabase
+            .from("profiles")
+            .select("full_name")
+            .eq("id", event.organizer_user_id)
+            .maybeSingle();
+          await logEventAccessChange({
+            eventId: eventData.id,
+            actorId,
+            oldOrganizerId: null,
+            oldOrganizerName: null,
+            newOrganizerId: event.organizer_user_id,
+            newOrganizerName: organizerProfile?.full_name ?? null,
+            reason: "Delegasi awal panitia penyelenggara event",
+          });
+        }
+      }
+
       if (initialStatus === "DISETUJUI" && event.created_by) {
         try {
           await issueEventRecommendation(eventData.id, event.created_by);
@@ -528,6 +548,19 @@ export function useUpdateEvent() {
         await writeAuditLog({ action: "HISTORICAL_EVENT_STEP_UP_SUCCESS", actorId: currentUser.id, entityId: id, metadata: { result: "success" } });
       }
 
+      let oldOrganizerId: string | null = null;
+      let oldOrganizerName: string | null = null;
+      if (Object.prototype.hasOwnProperty.call(updates, "organizer_user_id")) {
+        const { data: currentEvent } = await supabase
+          .from("events")
+          .select("organizer_user_id, organizer:profiles!events_organizer_user_id_fkey(full_name)")
+          .eq("id", id)
+          .maybeSingle();
+        oldOrganizerId = (currentEvent as { organizer_user_id?: string | null } | null)?.organizer_user_id ?? null;
+        const organizerRelation = (currentEvent as { organizer?: { full_name?: string } | null } | null)?.organizer;
+        oldOrganizerName = organizerRelation?.full_name ?? null;
+      }
+
       const { data, error } = await supabase
         .from("events")
         .update(updates as never)
@@ -536,6 +569,34 @@ export function useUpdateEvent() {
         .single();
 
       if (error) throw error;
+
+      if (
+        Object.prototype.hasOwnProperty.call(updates, "organizer_user_id")
+        && oldOrganizerId !== (updates.organizer_user_id ?? null)
+      ) {
+        const actorId = (await supabase.auth.getUser()).data.user?.id;
+        if (actorId) {
+          const newOrganizerId = updates.organizer_user_id ?? null;
+          let newOrganizerName: string | null = null;
+          if (newOrganizerId) {
+            const { data: organizerProfile } = await supabase
+              .from("profiles")
+              .select("full_name")
+              .eq("id", newOrganizerId)
+              .maybeSingle();
+            newOrganizerName = organizerProfile?.full_name ?? null;
+          }
+          await logEventAccessChange({
+            eventId: id,
+            actorId,
+            oldOrganizerId,
+            oldOrganizerName,
+            newOrganizerId,
+            newOrganizerName,
+            reason: "Perubahan delegasi panitia penyelenggara event",
+          });
+        }
+      }
       if (historicalAuthorization && existingEvent) {
         await writeAuditLog({
           action: "HISTORICAL_EVENT_UPDATED",

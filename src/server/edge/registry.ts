@@ -15,6 +15,7 @@ export const serverTasks: Record<string, Loader> = {
   "get-honor-bank-details": () => import("./get-honor-bank-details"),
   "get-own-bank-account": () => import("./get-own-bank-account"),
   "generate-report-pdf": () => import("./generate-report-pdf"),
+  "generate-operational-checklist": () => import("./generate-operational-checklist"),
   "import-database": () => import("./import-database"),
   "notification-orchestrator": () => import("./notification-orchestrator"),
   "referee-leaderboard": () => import("./referee-leaderboard"),
