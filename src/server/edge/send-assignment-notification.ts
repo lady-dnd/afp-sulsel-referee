@@ -420,7 +420,7 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     }
 
-    console.log("Sending email via", emailSettings.email_provider, "to:", recipientEmail);
+    console.log("Sending assignment email via", emailSettings.email_provider, "for referee:", referee.id);
 
     let emailResult;
     if (emailSettings.email_provider === "smtp") {

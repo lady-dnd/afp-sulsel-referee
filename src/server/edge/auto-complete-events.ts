@@ -64,6 +64,13 @@ export const handler = (async (req: Request): Promise<Response> => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const isProvincialAdmin = hasAnyRole(caller, ["admin_provinsi"]);
+    if (!isProvincialAdmin && !caller.kabupatenKotaId) {
+      return new Response(JSON.stringify({ error: "Forbidden: regional scope required" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Parse request body
     let trigger = "unknown";
@@ -85,13 +92,16 @@ export const handler = (async (req: Request): Promise<Response> => {
 
     // Find events that should be auto-completed
     // Conditions: status = DISETUJUI, end_date < today, deleted_at IS NULL
-    const { data: eligibleEvents, error: fetchError } = await supabase
+    let eligibleEventsQuery = supabase
       .from("events")
       .select("id, name, end_date, start_date, date")
       .eq("status", "DISETUJUI")
       .is("deleted_at", null)
-      .lt("end_date", todayStr)
-      .limit(50); // Batch limit for performance
+      .lt("end_date", todayStr);
+    if (!isProvincialAdmin && caller.kabupatenKotaId) {
+      eligibleEventsQuery = eligibleEventsQuery.eq("kabupaten_kota_id", caller.kabupatenKotaId);
+    }
+    const { data: eligibleEvents, error: fetchError } = await eligibleEventsQuery.limit(50); // Batch limit for performance
 
     if (fetchError) {
       console.error("[auto-complete-events] Error fetching events:", fetchError);

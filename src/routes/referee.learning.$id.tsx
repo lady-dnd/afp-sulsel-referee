@@ -87,11 +87,28 @@ const LearningMaterialDetail = () => {
     };
 
     const renderInline = (text: string) => {
-      // Bold
-      text = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      // Inline code
-      text = text.replace(/`(.*?)`/g, "<code>$1</code>");
-      return <span dangerouslySetInnerHTML={{ __html: text }} />;
+      const parts: Array<string | React.ReactElement> = [];
+      const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+      let lastIndex = 0;
+      let match: RegExpExecArray | null;
+      let keyIndex = 0;
+
+      while ((match = tokenRegex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+          parts.push(text.slice(lastIndex, match.index));
+        }
+        const token = match[0];
+        if (token.startsWith("**") && token.endsWith("**")) {
+          parts.push(<strong key={keyIndex++}>{token.slice(2, -2)}</strong>);
+        } else if (token.startsWith("`") && token.endsWith("`")) {
+          parts.push(<code key={keyIndex++}>{token.slice(1, -1)}</code>);
+        }
+        lastIndex = tokenRegex.lastIndex;
+      }
+      if (lastIndex < text.length) {
+        parts.push(text.slice(lastIndex));
+      }
+      return <span>{parts}</span>;
     };
 
     lines.forEach((line, index) => {

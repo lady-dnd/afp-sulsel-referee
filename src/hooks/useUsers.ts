@@ -2,6 +2,7 @@ import { invokeServerTask } from "@/lib/server-tasks";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { AppRole } from "@/contexts/AuthContext";
+import { escapeCsvCell } from "@/lib/csv";
 
 export interface User {
   id: string;
@@ -438,8 +439,8 @@ export function exportUsersToCSV(users: User[], filename: string = "users-export
 
   // Combine headers and rows
   const csvContent = [
-    headers.join(","),
-    ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    headers.map(h => escapeCsvCell(h)).join(","),
+    ...rows.map(row => row.map(cell => escapeCsvCell(cell)).join(","))
   ].join("\n");
 
   // Add BOM for Excel compatibility

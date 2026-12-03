@@ -10,7 +10,18 @@ export const Route = createFileRoute("/api/public/avatars/$")({
       GET: async ({ params }) => {
         const path = params._splat ?? "";
         if (!SAFE_PATH.test(path)) return new Response("Not found", { status: 404 });
+        const ownerId = path.split("/")[0];
+        if (!ownerId) return new Response("Not found", { status: 404 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const expectedUrl = `/api/public/avatars/${path}`;
+        const { data: profile, error: profileError } = await supabaseAdmin
+          .from("profiles")
+          .select("id")
+          .eq("id", ownerId)
+          .eq("profile_photo_url", expectedUrl)
+          .is("deleted_at", null)
+          .maybeSingle();
+        if (profileError || !profile) return new Response("Not found", { status: 404 });
         const { data, error } = await supabaseAdmin.storage.from("avatars").download(path);
         if (error || !data) return new Response("Not found", { status: 404 });
         return new Response(data, {

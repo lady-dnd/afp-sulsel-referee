@@ -134,8 +134,8 @@ const handler = async (req: Request): Promise<Response> => {
     const senderEmail = `${emailSettings.sender_email_name} <${emailSettings.sender_email_address}>`;
     console.log("Email settings loaded:", {
       provider: emailSettings.email_provider,
-      senderEmail,
-      associationEmail: emailSettings.association_email,
+      hasSenderEmail: Boolean(emailSettings.sender_email_address),
+      hasAssociationEmail: Boolean(emailSettings.association_email),
     });
 
     const { eventId, type = "submission", approvalNotes }: EventNotificationRequest = await req.json();

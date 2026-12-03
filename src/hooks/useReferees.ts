@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { escapeCsvCell } from "@/lib/csv";
 
 const REFEREE_PROFILE_COLUMNS =
   "id, full_name, birth_date, occupation, kabupaten_kota_id, afk_origin, license_level, license_expiry, profile_photo_url, license_photo_url, ktp_photo_url, is_active, is_profile_complete, registration_status, requested_role, rejected_reason, approved_at, approved_by, deleted_at, created_at, updated_at, email";
@@ -114,8 +115,8 @@ export function exportRefereesToCSV(referees: Referee[], filename: string = 'ref
   ]);
 
   const csvContent = [
-    headers.join(','),
-    ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+    headers.map(h => escapeCsvCell(h)).join(','),
+    ...rows.map(row => row.map(cell => escapeCsvCell(cell)).join(','))
   ].join('\n');
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

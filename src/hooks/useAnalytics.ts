@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { subDays } from "date-fns";
+import { escapeCsvCell } from "@/lib/csv";
 
 export interface RefereePerformance {
   referee_id: string;
@@ -254,14 +255,9 @@ export function useEventAnalytics(filters?: DateRangeFilter & { kabupatenKotaId?
 
 // Export to CSV helper
 export function exportToCSV(data: any[], filename: string, columns: { key: string; label: string }[]) {
-  const headers = columns.map(c => c.label);
+  const headers = columns.map(c => escapeCsvCell(c.label));
   const rows = data.map(item =>
-    columns.map(c => {
-      const value = item[c.key];
-      if (value === null || value === undefined) return '-';
-      if (typeof value === 'number') return value.toString();
-      return `"${value}"`;
-    })
+    columns.map(c => escapeCsvCell(item[c.key]))
   );
 
   const csvContent = [

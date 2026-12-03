@@ -184,7 +184,7 @@ const handler = async (req: Request): Promise<Response> => {
       </html>
     `;
 
-    console.log("Sending test email via", emailSettings.email_provider, "to:", testEmail);
+    console.log("Sending test email via", emailSettings.email_provider);
 
     let emailResult;
     if (emailSettings.email_provider === "smtp") {

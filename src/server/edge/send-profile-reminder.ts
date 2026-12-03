@@ -28,6 +28,15 @@ interface ProfileReminderResult {
   email?: string;
   error?: string;
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
  
 async function sendEmail(to: string, subject: string, html: string): Promise<{ success: boolean; error?: string }> {
   const response = await fetch("https://api.resend.com/emails", {
@@ -140,12 +149,13 @@ async function sendEmail(to: string, subject: string, html: string): Promise<{ s
          const email = authUser.user.email;
  
          // Send email using Resend
+        const safeFullName = escapeHtml(profile.full_name || "Pengguna");
         const emailResponse = await sendEmail(
           email,
           "Lengkapi Profil Anda - Asosiasi Futsal Sulsel",
           `
              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-               <h2 style="color: #2563eb;">Halo ${profile.full_name},</h2>
+               <h2 style="color: #2563eb;">Halo ${safeFullName},</h2>
                
                <p>Kami melihat bahwa profil Anda di sistem Asosiasi Futsal Provinsi Sulawesi Selatan belum lengkap.</p>
                
@@ -179,7 +189,7 @@ async function sendEmail(to: string, subject: string, html: string): Promise<{ s
           `
         );
  
-         console.log(`Email sent to ${email}:`, emailResponse);
+         console.log(`Profile reminder email sent for user ${profile.id}:`, emailResponse.success);
  
          results.push({
            userId: profile.id,

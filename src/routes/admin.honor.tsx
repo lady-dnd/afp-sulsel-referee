@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
+import { escapeCsvCell } from "@/lib/csv";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -301,7 +302,10 @@ function AdminHonorMonitoring() {
       r.pending_count.toString(),
     ]);
     
-    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const csvContent = [
+      headers.map(h => escapeCsvCell(h)).join(","),
+      ...rows.map(r => r.map(cell => escapeCsvCell(cell)).join(",")),
+    ].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);

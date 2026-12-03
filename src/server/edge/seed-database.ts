@@ -10,7 +10,6 @@ const corsHeaders = {
 
 interface SeedUser {
   email: string;
-  password: string;
   full_name: string;
   role: "admin_provinsi" | "admin_kab_kota" | "panitia" | "wasit" | "evaluator";
   kabupaten_kota_id?: string;
@@ -19,6 +18,13 @@ interface SeedUser {
   afk_origin?: string;
   occupation?: string;
   is_active?: boolean;
+}
+
+function generateSeedPassword(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
 export const handler = (async (req) => {
@@ -95,7 +101,6 @@ export const handler = (async (req) => {
       // Admin Provinsi
       {
         email: "admin.provinsi@ffss.id",
-        password: "Admin123!",
         full_name: "Admin Provinsi Sulsel",
         role: "admin_provinsi",
         kabupaten_kota_id: makassarId,
@@ -104,7 +109,6 @@ export const handler = (async (req) => {
       // Admin Kab/Kota
       {
         email: "admin.makassar@ffss.id",
-        password: "Admin123!",
         full_name: "Admin Kota Makassar",
         role: "admin_kab_kota",
         kabupaten_kota_id: makassarId,
@@ -112,7 +116,6 @@ export const handler = (async (req) => {
       },
       {
         email: "admin.gowa@ffss.id",
-        password: "Admin123!",
         full_name: "Admin Kabupaten Gowa",
         role: "admin_kab_kota",
         kabupaten_kota_id: gowaId,
@@ -121,7 +124,6 @@ export const handler = (async (req) => {
       // Panitia
       {
         email: "panitia.makassar@ffss.id",
-        password: "Panitia123!",
         full_name: "Panitia Makassar 1",
         role: "panitia",
         kabupaten_kota_id: makassarId,
@@ -129,7 +131,6 @@ export const handler = (async (req) => {
       },
       {
         email: "panitia.gowa@ffss.id",
-        password: "Panitia123!",
         full_name: "Panitia Gowa 1",
         role: "panitia",
         kabupaten_kota_id: gowaId,
@@ -138,7 +139,6 @@ export const handler = (async (req) => {
       // Evaluator
       {
         email: "evaluator@ffss.id",
-        password: "Evaluator123!",
         full_name: "Evaluator Sulsel",
         role: "evaluator",
         kabupaten_kota_id: makassarId,
@@ -148,7 +148,6 @@ export const handler = (async (req) => {
       // Level 1 - 5 wasit
       {
         email: "ahmad.rizky@ffss.id",
-        password: "Wasit123!",
         full_name: "Ahmad Rizky Pratama",
         role: "wasit",
         kabupaten_kota_id: makassarId,
@@ -160,7 +159,6 @@ export const handler = (async (req) => {
       },
       {
         email: "budi.santoso@ffss.id",
-        password: "Wasit123!",
         full_name: "Budi Santoso",
         role: "wasit",
         kabupaten_kota_id: gowaId,
@@ -172,7 +170,6 @@ export const handler = (async (req) => {
       },
       {
         email: "gunawan.setiawan@ffss.id",
-        password: "Wasit123!",
         full_name: "Gunawan Setiawan",
         role: "wasit",
         kabupaten_kota_id: boneId,
@@ -184,7 +181,6 @@ export const handler = (async (req) => {
       },
       {
         email: "kurnia.hidayat@ffss.id",
-        password: "Wasit123!",
         full_name: "Kurnia Hidayat",
         role: "wasit",
         kabupaten_kota_id: jenepontoId,
@@ -196,7 +192,6 @@ export const handler = (async (req) => {
       },
       {
         email: "oscar.pratama@ffss.id",
-        password: "Wasit123!",
         full_name: "Oscar Pratama",
         role: "wasit",
         kabupaten_kota_id: parepareId,
@@ -209,7 +204,6 @@ export const handler = (async (req) => {
       // Level 2 - 6 wasit
       {
         email: "cahya.putra@ffss.id",
-        password: "Wasit123!",
         full_name: "Cahya Putra Wijaya",
         role: "wasit",
         kabupaten_kota_id: marosId,
@@ -221,7 +215,6 @@ export const handler = (async (req) => {
       },
       {
         email: "dedi.kurniawan@ffss.id",
-        password: "Wasit123!",
         full_name: "Dedi Kurniawan",
         role: "wasit",
         kabupaten_kota_id: makassarId,
@@ -233,7 +226,6 @@ export const handler = (async (req) => {
       },
       {
         email: "hendra.saputra@ffss.id",
-        password: "Wasit123!",
         full_name: "Hendra Saputra",
         role: "wasit",
         kabupaten_kota_id: makassarId,
@@ -245,7 +237,6 @@ export const handler = (async (req) => {
       },
       {
         email: "irfan.maulana@ffss.id",
-        password: "Wasit123!",
         full_name: "Irfan Maulana",
         role: "wasit",
         kabupaten_kota_id: bulukumbaId,
@@ -257,7 +248,6 @@ export const handler = (async (req) => {
       },
       {
         email: "lukman.hakim@ffss.id",
-        password: "Wasit123!",
         full_name: "Lukman Hakim",
         role: "wasit",
         kabupaten_kota_id: bantaengId,
@@ -269,7 +259,6 @@ export const handler = (async (req) => {
       },
       {
         email: "nur.alam@ffss.id",
-        password: "Wasit123!",
         full_name: "Nur Alam",
         role: "wasit",
         kabupaten_kota_id: soppengId,
@@ -282,7 +271,6 @@ export const handler = (async (req) => {
       // Level 3 - 4 wasit
       {
         email: "eko.prasetyo@ffss.id",
-        password: "Wasit123!",
         full_name: "Eko Prasetyo",
         role: "wasit",
         kabupaten_kota_id: takalarId,
@@ -294,7 +282,6 @@ export const handler = (async (req) => {
       },
       {
         email: "fajar.ramadhan@ffss.id",
-        password: "Wasit123!",
         full_name: "Fajar Ramadhan",
         role: "wasit",
         kabupaten_kota_id: gowaId,
@@ -306,7 +293,6 @@ export const handler = (async (req) => {
       },
       {
         email: "joko.susanto@ffss.id",
-        password: "Wasit123!",
         full_name: "Joko Susanto",
         role: "wasit",
         kabupaten_kota_id: sinjaiId,
@@ -318,7 +304,6 @@ export const handler = (async (req) => {
       },
       {
         email: "muhammad.fauzi@ffss.id",
-        password: "Wasit123!",
         full_name: "Muhammad Fauzi",
         role: "wasit",
         kabupaten_kota_id: wajoId,
@@ -341,14 +326,13 @@ export const handler = (async (req) => {
         const userExists = existingUser?.users?.some(u => u.email === user.email);
         
         if (userExists) {
-          console.log(`User ${user.email} already exists, skipping...`);
           skippedUsers.push({ email: user.email, reason: "Already exists" });
           continue;
         }
 
         const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
           email: user.email,
-          password: user.password,
+          password: generateSeedPassword(),
           email_confirm: true,
           user_metadata: { full_name: user.full_name },
         });
@@ -374,7 +358,7 @@ export const handler = (async (req) => {
         await supabaseAdmin.from("user_roles").insert({ user_id: newUser.user.id, role: user.role });
 
         createdUsers.push({ email: user.email, id: newUser.user.id, role: user.role });
-        console.log(`Created user: ${user.email} with role ${user.role}`);
+        console.log(`Created seed user ${newUser.user.id} with role ${user.role}`);
       } catch (err) {
         errors.push({ email: user.email, error: String(err) });
       }

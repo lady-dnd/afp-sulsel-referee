@@ -17,11 +17,22 @@ const IMPORTABLE_TABLES = [
   'evaluations',
   'evaluation_scores',
   'kabupaten_kota',
-  'user_roles',
   'pengurus',
 ] as const;
 
 type ImportableTable = typeof IMPORTABLE_TABLES[number];
+
+const ALLOWED_IMPORT_COLUMNS: Record<ImportableTable, readonly string[]> = {
+  profiles: ['id', 'full_name', 'birth_date', 'afk_origin', 'occupation', 'license_level', 'kabupaten_kota_id', 'is_active'],
+  events: ['id', 'name', 'date', 'start_date', 'end_date', 'location', 'category', 'description', 'kabupaten_kota_id', 'status'],
+  event_assignments: ['id', 'event_id', 'referee_id', 'role', 'status'],
+  event_approvals: ['id', 'event_id', 'status', 'notes'],
+  honors: ['id', 'event_id', 'referee_id', 'amount', 'notes', 'status'],
+  evaluations: ['id', 'event_id', 'referee_id', 'evaluator_id', 'notes', 'status', 'total_score'],
+  evaluation_scores: ['id', 'evaluation_id', 'criteria_id', 'score', 'notes'],
+  kabupaten_kota: ['id', 'name', 'code', 'provinsi_id'],
+  pengurus: ['id', 'user_id', 'jabatan', 'level', 'kabupaten_kota_id', 'provinsi_id', 'is_active'],
+};
 
 interface ImportResult {
   table: string;
@@ -69,20 +80,14 @@ function parseCSV(csvContent: string): Record<string, unknown>[] {
   return rows;
 }
 
-function sanitizeRecord(record: Record<string, unknown>, table: string): Record<string, unknown> {
-  const sanitized = { ...record };
-  
-  // Remove system-managed fields that shouldn't be imported
-  delete sanitized.created_at;
-  delete sanitized.updated_at;
-  delete sanitized.deleted_at;
-  
-  // For profiles table, be careful with sensitive fields
-  if (table === 'profiles') {
-    delete sanitized.approved_at;
-    delete sanitized.approved_by;
+function sanitizeRecord(record: Record<string, unknown>, table: ImportableTable): Record<string, unknown> {
+  const allowedColumns = ALLOWED_IMPORT_COLUMNS[table];
+  const sanitized: Record<string, unknown> = {};
+  for (const column of allowedColumns) {
+    if (Object.prototype.hasOwnProperty.call(record, column)) {
+      sanitized[column] = record[column];
+    }
   }
-  
   return sanitized;
 }
 
@@ -190,7 +195,7 @@ export const handler = (async (req) => {
 
       for (const record of records) {
         try {
-          const sanitizedRecord = sanitizeRecord(record, table);
+          const sanitizedRecord = sanitizeRecord(record, table as ImportableTable);
           
           if (conflictStrategy === 'update' && sanitizedRecord.id) {
             // Upsert - update if exists, insert if not

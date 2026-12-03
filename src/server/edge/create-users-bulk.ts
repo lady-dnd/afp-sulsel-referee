@@ -226,7 +226,7 @@ export const handler = (async (req: Request): Promise<Response> => {
         successCount++;
 
       } catch (error) {
-        console.error("Error processing user:", email, error);
+        console.error("Error processing bulk user entry:", error instanceof Error ? error.message : "unknown error");
         results.push({
           email: email || "unknown",
           status: "error",
