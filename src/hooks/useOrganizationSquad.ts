@@ -4,29 +4,57 @@ import type { PlayerRow } from "@/integrations/supabase/playerTypes";
 import { useMyManagedEntities } from "@/hooks/useOrganizations";
 import { useAuth } from "@/contexts/AuthContext";
 
+interface SquadQueryResult {
+  data: Array<Record<string, unknown>> | null;
+  error: { message: string } | null;
+}
+
+interface SquadQueryBuilder extends PromiseLike<SquadQueryResult> {
+  select(columns: string): SquadQueryBuilder;
+  eq(column: string, value: unknown): SquadQueryBuilder;
+  in(column: string, values: string[]): SquadQueryBuilder;
+  order(column: string): Promise<SquadQueryResult>;
+}
+
 interface SquadQueryClient {
-  from(table: string): any;
+  from(table: string): SquadQueryBuilder;
 }
 
 const squadClient = supabase as unknown as SquadQueryClient;
 
-export function useOrganizationSquad(entityType: "club" | "school" | "region" | undefined, entityId: string | undefined) {
+export function useOrganizationSquad(
+  entityType: "club" | "school" | "region" | undefined,
+  entityId: string | undefined,
+  includeUnverified = false,
+) {
   const managedEntities = useMyManagedEntities();
   const { role, kabupatenKotaId, isAdminProvinsi } = useAuth();
-  const isManagedEntity = entityType === "region"
-    ? Boolean(entityId && (isAdminProvinsi() || (role === "admin_kab_kota" && kabupatenKotaId === entityId)))
-    : Boolean(entityType && entityId && managedEntities.data?.some((entity) =>
-      entity.entity_type === entityType && entity.entity_id === entityId && entity.is_verified,
-    ));
+  const isManagedEntity =
+    entityType === "region"
+      ? Boolean(
+          entityId &&
+          (isAdminProvinsi() || (role === "admin_kab_kota" && kabupatenKotaId === entityId)),
+        )
+      : Boolean(
+          entityType &&
+          entityId &&
+          managedEntities.data?.some(
+            (entity) =>
+              entity.entity_type === entityType &&
+              entity.entity_id === entityId &&
+              entity.is_verified,
+          ),
+        );
 
   return useQuery({
-    queryKey: ["organization-squad", entityType, entityId],
+    queryKey: ["organization-squad", entityType, entityId, includeUnverified],
     enabled: Boolean(entityType && entityId && isManagedEntity),
     queryFn: async (): Promise<PlayerRow[]> => {
       if (!entityType || !entityId || !isManagedEntity) return [];
 
       if (entityType === "region") {
-        const players = await squadClient.from("players")
+        const players = await squadClient
+          .from("players")
           .select("*")
           .eq("verification_status", "verified")
           .eq("kabupaten_kota_id", entityId)
@@ -42,9 +70,13 @@ export function useOrganizationSquad(entityType: "club" | "school" | "region" | 
           .eq("club_id", entityId)
           .eq("is_active", true);
         if (affiliations.error) throw affiliations.error;
-        const playerIds = [...new Set((affiliations.data ?? []).map((row: { player_id: string }) => row.player_id))];
+        const playerIds = [
+          ...new Set((affiliations.data ?? []).map((row) => row.player_id as string)),
+        ];
         if (!playerIds.length) return [];
-        const players = await squadClient.from("players").select("*").eq("verification_status", "verified").in("id", playerIds).order("full_name");
+        let query = squadClient.from("players").select("*").in("id", playerIds);
+        if (!includeUnverified) query = query.eq("verification_status", "verified");
+        const players = await query.order("full_name");
         if (players.error) throw players.error;
         return (players.data ?? []) as PlayerRow[];
       }
@@ -56,9 +88,11 @@ export function useOrganizationSquad(entityType: "club" | "school" | "region" | 
         .eq("is_current", true)
         .eq("status", "aktif");
       if (histories.error) throw histories.error;
-      const playerIds = [...new Set((histories.data ?? []).map((row: { player_id: string }) => row.player_id))];
+      const playerIds = [...new Set((histories.data ?? []).map((row) => row.player_id as string))];
       if (!playerIds.length) return [];
-      const players = await squadClient.from("players").select("*").eq("verification_status", "verified").in("id", playerIds).order("full_name");
+      let query = squadClient.from("players").select("*").in("id", playerIds);
+      if (!includeUnverified) query = query.eq("verification_status", "verified");
+      const players = await query.order("full_name");
       if (players.error) throw players.error;
       return (players.data ?? []) as PlayerRow[];
     },

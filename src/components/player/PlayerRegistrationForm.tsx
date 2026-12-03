@@ -6,6 +6,10 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useMyManagedEntities, useVerifiedSchools } from "@/hooks/useOrganizations";
 import { useRegisterPlayer, type PlayerRegistrationInput } from "@/hooks/usePlayers";
 import type { PlayerAcademicTier, PlayerDocumentType } from "@/lib/playerIdentity";
+import {
+  validatePlayerRegistrationStep,
+  type RegistrationFormValues,
+} from "@/lib/playerRegistrationValidation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,31 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-interface RegistrationFormValues {
-  nik: string;
-  nisn: string;
-  fullName: string;
-  nickname: string;
-  gender: "M" | "F" | "";
-  birthPlace: string;
-  dateOfBirth: string;
-  bloodType: string;
-  heightCm: string;
-  weightKg: string;
-  dominantFoot: "left" | "right" | "both" | "";
-  primaryPosition: "anchor" | "flank" | "pivot" | "goalkeeper" | "";
-  regionId: string;
-  tier: PlayerAcademicTier | "";
-  institutionName: string;
-  schoolCode: string;
-  studentIdNumber: string;
-  yearStart: string;
-  yearEnd: string;
-  academicStatus: "aktif" | "tamat" | "pindah";
-  schoolId: string;
-  clubId: string;
-}
 
 const initialValues: RegistrationFormValues = {
   nik: "",
@@ -70,8 +49,8 @@ const initialValues: RegistrationFormValues = {
 
 const documentChoices: Array<{ type: PlayerDocumentType; label: string }> = [
   { type: "akta_kelahiran", label: "Akta kelahiran" },
-  { type: "kartu_keluarga", label: "Kartu Keluarga" },
-  { type: "kia", label: "Kartu Identitas Anak" },
+  { type: "kartu_keluarga", label: "Kartu Keluarga (alternatif KIA)" },
+  { type: "kia", label: "Kartu Identitas Anak (alternatif KK)" },
   { type: "ijazah_sd", label: "Ijazah SD" },
   { type: "ijazah_smp", label: "Ijazah SMP" },
   { type: "rapor", label: "Rapor terakhir" },
@@ -85,7 +64,7 @@ export function PlayerRegistrationForm({
   onComplete?: (playerId: string) => void;
   prefill?: { schoolId?: string; clubId?: string };
 }) {
-  const { kabupatenKotaId } = useAuth();
+  const { kabupatenKotaId, role } = useAuth();
   const { data: regions = [], isLoading: regionsLoading } = useKabupatenKotaList();
   const { data: schools = [] } = useVerifiedSchools(kabupatenKotaId ?? undefined);
   const { data: managedEntities = [] } = useMyManagedEntities();
@@ -101,6 +80,20 @@ export function PlayerRegistrationForm({
   const [photo, setPhoto] = useState<File | null>(null);
   const [documents, setDocuments] = useState<Partial<Record<PlayerDocumentType, File>>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const isClubMode = Boolean(values.clubId || role === "manajer_klub");
+  const isSchoolMode = Boolean(values.schoolId || role === "official_sekolah");
+  const selectedSchool = schools.find((school) => school.id === values.schoolId);
+  const resolvedInstitution = values.institutionName.trim() || selectedSchool?.name || "";
+  const hasAcademicDetails = Boolean(
+    values.tier ||
+    values.schoolId ||
+    values.institutionName.trim() ||
+    values.schoolCode.trim() ||
+    values.studentIdNumber.trim() ||
+    values.yearEnd,
+  );
+  const requiresAcademic = isSchoolMode || !isClubMode;
+  const requiresSchoolDocuments = isSchoolMode || !isClubMode;
 
   const change = <K extends keyof RegistrationFormValues>(
     key: K,
@@ -111,63 +104,13 @@ export function PlayerRegistrationForm({
   };
 
   const validateStep = (): boolean => {
-    if (step === 1) {
-      if (!/^\d{16}$/.test(values.nik))
-        return (setFormError("NIK harus terdiri dari 16 angka."), false);
-      if (values.nisn && !/^\d{10}$/.test(values.nisn))
-        return (setFormError("NISN harus terdiri dari 10 angka."), false);
-      if (values.fullName.trim().length < 2)
-        return (setFormError("Nama lengkap wajib diisi."), false);
-      if (!values.birthPlace.trim() || !values.dateOfBirth || !values.gender || !values.regionId) {
-        return (
-          setFormError("Lengkapi tempat dan tanggal lahir, jenis kelamin, serta wilayah."),
-          false
-        );
-      }
-      if (values.dateOfBirth > new Date().toISOString().slice(0, 10))
-        return (setFormError("Tanggal lahir tidak boleh di masa depan."), false);
-      if (!photo) return (setFormError("Foto pemain wajib diunggah."), false);
-    }
-    if (step === 2) {
-      if (!values.tier || values.institutionName.trim().length < 2)
-        return (setFormError("Pilih jenjang dan isi nama institusi."), false);
-      const startYear = Number(values.yearStart);
-      const endYear = values.yearEnd ? Number(values.yearEnd) : null;
-      if (
-        !Number.isInteger(startYear) ||
-        startYear < 1950 ||
-        startYear > new Date().getFullYear()
-      ) {
-        return (setFormError("Tahun masuk tidak valid."), false);
-      }
-      if (
-        endYear !== null &&
-        (!Number.isInteger(endYear) ||
-          endYear < startYear ||
-          endYear > new Date().getFullYear() + 10)
-      ) {
-        return (setFormError("Tahun lulus tidak valid."), false);
-      }
-      if (values.academicStatus !== "aktif" && endYear === null)
-        return (setFormError("Tahun lulus wajib diisi untuk status tamat atau pindah."), false);
-    }
-    const requiredDocumentTypes: PlayerDocumentType[] = [
-      "akta_kelahiran",
-      "kartu_keluarga",
-      values.tier === "MAHASISWA" ? "ktm" : "rapor",
-    ];
-    if (step === 3 && requiredDocumentTypes.some((type) => !documents[type])) {
-      return (
-        setFormError(
-          values.tier === "MAHASISWA"
-            ? "Akta kelahiran, Kartu Keluarga, dan KTM wajib dilampirkan."
-            : "Akta kelahiran, Kartu Keluarga, dan rapor terakhir wajib dilampirkan.",
-        ),
-        false
-      );
-    }
-    setFormError(null);
-    return true;
+    const error = validatePlayerRegistrationStep(step, values, photo, documents, {
+      isClubMode,
+      isSchoolMode,
+      institutionName: resolvedInstitution,
+    });
+    setFormError(error);
+    return error === null;
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -192,16 +135,19 @@ export function PlayerRegistrationForm({
       dominant_foot: values.dominantFoot || undefined,
       primary_position: values.primaryPosition || undefined,
       kabupaten_kota_id: values.regionId,
-      academic: {
-        tier: values.tier as PlayerAcademicTier,
-        school_id: values.schoolId || undefined,
-        institution_name: values.institutionName,
-        npsn_or_code: values.schoolCode || undefined,
-        student_id_number: values.studentIdNumber || values.nisn || undefined,
-        year_start: Number(values.yearStart),
-        year_end: values.yearEnd ? Number(values.yearEnd) : undefined,
-        status: values.academicStatus,
-      },
+      academic:
+        requiresAcademic || hasAcademicDetails
+          ? {
+              tier: values.tier as PlayerAcademicTier,
+              school_id: values.schoolId || undefined,
+              institution_name: resolvedInstitution,
+              npsn_or_code: values.schoolCode || undefined,
+              student_id_number: values.studentIdNumber || values.nisn || undefined,
+              year_start: Number(values.yearStart),
+              year_end: values.yearEnd ? Number(values.yearEnd) : undefined,
+              status: values.academicStatus,
+            }
+          : undefined,
       club_id: values.clubId || undefined,
       photo: photo as File,
       documents: documentChoices.flatMap((choice) => {
@@ -222,7 +168,11 @@ export function PlayerRegistrationForm({
     }
   };
 
-  const stepTitles = ["Biodata pemain", "Riwayat pendidikan", "Dokumen keabsahan"];
+  const stepTitles = [
+    "Biodata pemain",
+    isClubMode ? "Pendidikan (opsional)" : "Riwayat pendidikan",
+    "Dokumen keabsahan",
+  ];
 
   return (
     <Card>
@@ -231,8 +181,9 @@ export function PlayerRegistrationForm({
           <div>
             <CardTitle>Pendaftaran pemain</CardTitle>
             <CardDescription className="mt-1">
-              Data identitas dan dokumen hanya dapat dilihat oleh pengunggah serta verifikator
-              wilayah yang berwenang.
+              {isClubMode
+                ? "Lengkapi identitas dan dokumen dasar pemain. Riwayat sekolah bersifat opsional untuk pendaftaran klub."
+                : "Data identitas dan dokumen hanya dapat dilihat oleh pengunggah serta verifikator wilayah yang berwenang."}
             </CardDescription>
           </div>
           <span className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-medium">
@@ -269,7 +220,7 @@ export function PlayerRegistrationForm({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="player-nisn">NISN</Label>
+                <Label htmlFor="player-nisn">NISN{isSchoolMode ? " *" : ""}</Label>
                 <Input
                   id="player-nisn"
                   value={values.nisn}
@@ -278,6 +229,7 @@ export function PlayerRegistrationForm({
                   }
                   inputMode="numeric"
                   maxLength={10}
+                  required={isSchoolMode}
                 />
               </div>
               <div className="space-y-2 sm:col-span-2">
@@ -458,13 +410,15 @@ export function PlayerRegistrationForm({
           {step === 2 && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="academic-tier">Jenjang pendidikan</Label>
+                <Label htmlFor="academic-tier">
+                  Jenjang pendidikan{requiresAcademic ? " *" : ""}
+                </Label>
                 <Select
                   value={values.tier}
                   onValueChange={(value) => change("tier", value as PlayerAcademicTier)}
                 >
                   <SelectTrigger id="academic-tier">
-                    <SelectValue placeholder="Pilih jenjang" />
+                    <SelectValue placeholder={isClubMode ? "Pilih (opsional)" : "Pilih jenjang"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="SD">SD</SelectItem>
@@ -475,7 +429,7 @@ export function PlayerRegistrationForm({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="academic-school">Sekolah Terdaftar</Label>
+                <Label htmlFor="academic-school">Sekolah Terdaftar{isSchoolMode ? " *" : ""}</Label>
                 <Select
                   value={values.schoolId}
                   disabled={Boolean(prefill?.schoolId)}
@@ -489,10 +443,15 @@ export function PlayerRegistrationForm({
                     }));
                   }}
                 >
-                  <SelectTrigger id="academic-school"><SelectValue placeholder="Pilih sekolah terverifikasi" /></SelectTrigger>
+                  <SelectTrigger id="academic-school">
+                    <SelectValue placeholder="Pilih sekolah terverifikasi" />
+                  </SelectTrigger>
                   <SelectContent>
                     {schools.map((school) => (
-                      <SelectItem key={school.id} value={school.id}>{school.name}{school.npsn ? ` (${school.npsn})` : ""}</SelectItem>
+                      <SelectItem key={school.id} value={school.id}>
+                        {school.name}
+                        {school.npsn ? ` (${school.npsn})` : ""}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -504,16 +463,25 @@ export function PlayerRegistrationForm({
                   value={values.institutionName}
                   onChange={(event) => change("institutionName", event.target.value)}
                   maxLength={200}
-                  required
+                  required={requiresAcademic && !values.schoolId}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="academic-club">Afiliasi klub (opsional)</Label>
-                <Select value={values.clubId} onValueChange={(clubId) => change("clubId", clubId)} disabled={Boolean(prefill?.clubId)}>
-                  <SelectTrigger id="academic-club"><SelectValue placeholder="Pilih klub yang dikelola" /></SelectTrigger>
+                <Select
+                  value={values.clubId}
+                  onValueChange={(clubId) => change("clubId", clubId)}
+                  disabled={Boolean(prefill?.clubId)}
+                >
+                  <SelectTrigger id="academic-club">
+                    <SelectValue placeholder="Pilih klub yang dikelola" />
+                  </SelectTrigger>
                   <SelectContent>
                     {managedClubs.map((club) => (
-                      <SelectItem key={club.entity_id} value={club.entity_id}>{club.name}{club.is_verified ? "" : " (Menunggu Verifikasi AFK)"}</SelectItem>
+                      <SelectItem key={club.entity_id} value={club.entity_id}>
+                        {club.name}
+                        {club.is_verified ? "" : " (Menunggu Verifikasi AFK)"}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -545,7 +513,7 @@ export function PlayerRegistrationForm({
                   max={new Date().getFullYear()}
                   value={values.yearStart}
                   onChange={(event) => change("yearStart", event.target.value)}
-                  required
+                  required={requiresAcademic || hasAcademicDetails}
                 />
               </div>
               <div className="space-y-2">
@@ -564,6 +532,7 @@ export function PlayerRegistrationForm({
                 <Label htmlFor="academic-status">Status pendidikan</Label>
                 <Select
                   value={values.academicStatus}
+                  disabled={isSchoolMode}
                   onValueChange={(value) =>
                     change("academicStatus", value as RegistrationFormValues["academicStatus"])
                   }
@@ -573,8 +542,8 @@ export function PlayerRegistrationForm({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="aktif">Aktif</SelectItem>
-                    <SelectItem value="tamat">Tamat</SelectItem>
-                    <SelectItem value="pindah">Pindah</SelectItem>
+                    {!isSchoolMode && <SelectItem value="tamat">Tamat</SelectItem>}
+                    {!isSchoolMode && <SelectItem value="pindah">Pindah</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>
@@ -587,15 +556,18 @@ export function PlayerRegistrationForm({
           {step === 3 && (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Berkas disimpan di bucket privat. Dokumen akta dan Kartu Keluarga harus ditandai
-                valid oleh verifikator sebelum pemain disahkan.
+                Berkas disimpan di bucket privat. Akta kelahiran dan Kartu Keluarga atau KIA wajib
+                dilampirkan.{" "}
+                {requiresSchoolDocuments && "Rapor atau KTM juga wajib untuk mode sekolah."}
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 {documentChoices.map((choice) => {
                   const required =
                     choice.type === "akta_kelahiran" ||
-                    choice.type === "kartu_keluarga" ||
-                    (values.tier === "MAHASISWA" ? choice.type === "ktm" : choice.type === "rapor");
+                    (requiresSchoolDocuments &&
+                      (values.tier === "MAHASISWA"
+                        ? choice.type === "ktm"
+                        : choice.type === "rapor"));
                   return (
                     <div
                       key={choice.type}

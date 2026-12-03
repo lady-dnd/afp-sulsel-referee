@@ -1,25 +1,54 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeft, UsersRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, BadgeCheck, Building2, UsersRound } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { KeabsahanVerificationTable } from "@/components/player/KeabsahanVerificationTable";
 import { PlayerRegistrationForm } from "@/components/player/PlayerRegistrationForm";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate, Link } from "@/lib/navigation";
+import type { PlayerRow } from "@/integrations/supabase/playerTypes";
+import { useMyManagedEntities } from "@/hooks/useOrganizations";
+import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
+import { createPlayerPhotoSignedUrl } from "@/hooks/usePlayers";
+import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 function PlayersPage() {
   const { role } = useAuth();
-  const navigate = useNavigate();
-  const { schoolId, clubId } = Route.useSearch();
+  const queryClient = useQueryClient();
+  const { schoolId, clubId, action } = Route.useSearch();
+  const managedEntities = useMyManagedEntities();
   const canVerify = role === "admin_provinsi" || role === "admin_kab_kota";
   const organizationManager = role === "manajer_klub" || role === "official_sekolah";
   const isSchool = role === "official_sekolah";
   const isClub = role === "manajer_klub";
   const backPath = isSchool ? "/school-dashboard" : isClub ? "/club-dashboard" : "/";
-  const backLabel = isSchool ? "Kembali ke Dashboard Sekolah" : isClub ? "Kembali ke Dashboard Klub" : "Kembali";
+  const backLabel = isSchool
+    ? "Kembali ke Dashboard Sekolah"
+    : isClub
+      ? "Kembali ke Dashboard Klub"
+      : "Kembali";
+  const entityType = isSchool ? "school" : "club";
+  const primaryEntity =
+    managedEntities.data?.find(
+      (entity) => entity.entity_type === entityType && entity.is_verified,
+    ) ?? managedEntities.data?.[0];
+  const targetEntityId = (isSchool ? schoolId : clubId) || primaryEntity?.entity_id;
+  const targetEntity =
+    managedEntities.data?.find(
+      (entity) => entity.entity_type === entityType && entity.entity_id === targetEntityId,
+    ) ?? primaryEntity;
+  const squad = useOrganizationSquad(
+    organizationManager ? entityType : undefined,
+    targetEntityId,
+    true,
+  );
+  const [isRegistering, setIsRegistering] = useState(action === "new");
 
   return (
     <AppLayout title="Pemain Futsal">
@@ -37,23 +66,90 @@ function PlayersPage() {
         </header>
         {organizationManager ? (
           <div className="space-y-4">
-            <Link to={backPath}>
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                {backLabel}
-              </Button>
-            </Link>
-            <PlayerRegistrationForm
-              prefill={{ schoolId, clubId }}
-              onComplete={() => {
-                toast.success(
-                  isSchool
-                    ? "Siswa binaan berhasil ditambahkan ke skuad resmi sekolah!"
-                    : "Pemain binaan berhasil didaftarkan ke skuad klub!",
-                );
-                navigate(backPath);
-              }}
-            />
+            {isRegistering ? (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setIsRegistering(false)}>
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Kembali ke Katalog Skuad
+                </Button>
+                <PlayerRegistrationForm
+                  prefill={{
+                    schoolId: isSchool ? targetEntityId : undefined,
+                    clubId: !isSchool ? targetEntityId : undefined,
+                  }}
+                  onComplete={() => {
+                    void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+                    toast.success(
+                      isSchool
+                        ? "Siswa binaan berhasil ditambahkan ke skuad resmi sekolah!"
+                        : "Pemain binaan berhasil didaftarkan ke skuad klub!",
+                    );
+                    setIsRegistering(false);
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Link to={backPath}>
+                    <Button variant="ghost" size="sm">
+                      <ArrowLeft className="mr-2 h-4 w-4" />
+                      {backLabel}
+                    </Button>
+                  </Link>
+                  <Button onClick={() => setIsRegistering(true)}>
+                    <UsersRound className="mr-2 h-4 w-4" />+ Tambah Pemain Binaan
+                  </Button>
+                </div>
+                <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-semibold">Katalog Skuad Binaan</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {targetEntity?.name ?? "Entitas organisasi"}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant={targetEntity?.is_verified ? "default" : "secondary"}>
+                    <BadgeCheck className="mr-1 h-3.5 w-3.5" />
+                    {targetEntity?.is_verified
+                      ? "Legalitas terverifikasi"
+                      : "Legalitas menunggu verifikasi"}
+                  </Badge>
+                </header>
+                <Card>
+                  <CardContent className="p-0">
+                    {squad.isLoading ? (
+                      <p className="p-6 text-sm text-muted-foreground">Memuat skuad binaan...</p>
+                    ) : squad.isError ? (
+                      <p className="p-6 text-sm text-destructive" role="alert">
+                        Data skuad belum dapat dimuat. Coba muat ulang halaman.
+                      </p>
+                    ) : squad.data?.length ? (
+                      <div className="divide-y divide-border">
+                        {squad.data.map((player) => (
+                          <SquadPlayerRow key={player.id} player={player} isSchool={isSchool} />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center">
+                        <UsersRound className="mx-auto h-8 w-8 text-muted-foreground" />
+                        <h3 className="mt-3 font-medium">Belum ada pemain binaan</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Daftarkan atlet pertama untuk mulai membangun skuad resmi.
+                        </p>
+                        <Button className="mt-4" onClick={() => setIsRegistering(true)}>
+                          + Daftarkan Pemain Binaan
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            )}
           </div>
         ) : canVerify ? (
           <Tabs defaultValue="review" className="space-y-4">
@@ -81,6 +177,7 @@ export const Route = createFileRoute("/players/")({
   validateSearch: (search: Record<string, unknown>) => ({
     schoolId: typeof search.schoolId === "string" ? search.schoolId : undefined,
     clubId: typeof search.clubId === "string" ? search.clubId : undefined,
+    action: search.action === "new" ? "new" : undefined,
   }),
   head: () => ({
     meta: [
@@ -103,3 +200,70 @@ export const Route = createFileRoute("/players/")({
     </ProtectedRoute>
   ),
 });
+
+function SquadPlayerRow({ player, isSchool }: { player: PlayerRow; isSchool: boolean }) {
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (player.verification_status === "verified") {
+      setPhotoUrl(`/api/public/players/${player.barcode_value}/photo`);
+    } else if (player.photo_url) {
+      void createPlayerPhotoSignedUrl(player.photo_url)
+        .then((url) => {
+          if (active) setPhotoUrl(url);
+        })
+        .catch(() => {
+          if (active) setPhotoUrl(null);
+        });
+    } else {
+      setPhotoUrl(null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [player.barcode_value, player.photo_url, player.verification_status]);
+
+  const statusLabel = {
+    verified: "Terverifikasi",
+    pending: "Menunggu verifikasi",
+    rejected: "Ditolak",
+    suspended: "Ditangguhkan",
+  }[player.verification_status];
+
+  return (
+    <div className="grid gap-3 p-4 sm:grid-cols-[48px_1fr_auto] sm:items-center">
+      <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt={`Foto ${player.full_name}`}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <UsersRound className="h-5 w-5 text-muted-foreground" />
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-medium">{player.full_name}</span>
+        <span className="block text-sm text-muted-foreground">
+          NIK {player.nik} · NISN {player.nisn ?? "-"} ·{" "}
+          {player.primary_position ?? "Posisi belum diisi"}
+        </span>
+      </span>
+      <Badge
+        variant={
+          player.verification_status === "verified"
+            ? "default"
+            : player.verification_status === "rejected"
+              ? "destructive"
+              : "secondary"
+        }
+      >
+        {isSchool && player.verification_status === "pending"
+          ? "Menunggu verifikasi siswa"
+          : statusLabel}
+      </Badge>
+    </div>
+  );
+}

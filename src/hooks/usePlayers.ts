@@ -34,16 +34,18 @@ export interface PlayerRegistrationInput {
   dominant_foot?: "left" | "right" | "both";
   primary_position?: "anchor" | "flank" | "pivot" | "goalkeeper";
   kabupaten_kota_id: string;
-  academic: {
-    tier: PlayerAcademicTier;
-    school_id?: string;
-    institution_name: string;
-    npsn_or_code?: string;
-    student_id_number?: string;
-    year_start: number;
-    year_end?: number;
-    status: "aktif" | "tamat" | "pindah";
-  };
+  academic:
+    | {
+        tier: PlayerAcademicTier;
+        school_id?: string;
+        institution_name: string;
+        npsn_or_code?: string;
+        student_id_number?: string;
+        year_start: number;
+        year_end?: number;
+        status: "aktif" | "tamat" | "pindah";
+      }
+    | undefined;
   club_id?: string;
   photo: File;
   documents: Array<{
@@ -81,9 +83,8 @@ export function usePlayers(filters?: {
   verificationQueue?: boolean;
 }) {
   const { role, kabupatenKotaId } = useAuth();
-  const effectiveRegion = role === "admin_kab_kota"
-    ? kabupatenKotaId ?? undefined
-    : filters?.regionId || undefined;
+  const effectiveRegion =
+    role === "admin_kab_kota" ? (kabupatenKotaId ?? undefined) : filters?.regionId || undefined;
 
   return useQuery({
     queryKey: ["players", filters, effectiveRegion],
@@ -125,25 +126,28 @@ export function usePlayerDetails(playerId: string) {
   return useQuery({
     queryKey: ["player-details", playerId],
     queryFn: async () => {
-      const [playerResult, academicResult, documentsResult, clubAffiliationResult] = await Promise.all([
-        playerSupabase.from("players").select("*").eq("id", playerId).maybeSingle(),
-        playerSupabase
-          .from("player_academic_history")
-          .select("*")
-          .eq("player_id", playerId)
-          .order("year_start", { ascending: false }),
-        playerSupabase
-          .from("player_verification_documents")
-          .select("*")
-          .eq("player_id", playerId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("player_club_affiliations")
-          .select("id, club_id, is_active, started_at, clubs(id, name, logo_url, kabupaten_kota_id)")
-          .eq("player_id", playerId)
-          .eq("is_active", true)
-          .maybeSingle(),
-      ]);
+      const [playerResult, academicResult, documentsResult, clubAffiliationResult] =
+        await Promise.all([
+          playerSupabase.from("players").select("*").eq("id", playerId).maybeSingle(),
+          playerSupabase
+            .from("player_academic_history")
+            .select("*")
+            .eq("player_id", playerId)
+            .order("year_start", { ascending: false }),
+          playerSupabase
+            .from("player_verification_documents")
+            .select("*")
+            .eq("player_id", playerId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("player_club_affiliations")
+            .select(
+              "id, club_id, is_active, started_at, clubs(id, name, logo_url, kabupaten_kota_id)",
+            )
+            .eq("player_id", playerId)
+            .eq("is_active", true)
+            .maybeSingle(),
+        ]);
       if (playerResult.error) throw playerResult.error;
       if (academicResult.error) throw academicResult.error;
       if (documentsResult.error) throw documentsResult.error;
@@ -157,7 +161,12 @@ export function usePlayerDetails(playerId: string) {
           club_id: string;
           is_active: boolean;
           started_at: string | null;
-          clubs: { id: string; name: string; logo_url: string | null; kabupaten_kota_id: string } | null;
+          clubs: {
+            id: string;
+            name: string;
+            logo_url: string | null;
+            kabupaten_kota_id: string;
+          } | null;
         } | null,
       };
     },
@@ -237,28 +246,33 @@ export function useRegisterPlayer() {
           .eq("id", player.id);
         if (photoUpdateError) throw photoUpdateError;
 
-        const { error: academicError } = await playerSupabase
-          .from("player_academic_history")
-          .insert({
-            player_id: player.id,
-            tier: input.academic.tier,
-            institution_name: input.academic.institution_name.trim(),
-            npsn_or_code: input.academic.npsn_or_code?.trim() || null,
-            school_id: input.academic.school_id ?? null,
-            student_id_number: input.academic.student_id_number?.trim() || null,
-            year_start: input.academic.year_start,
-            year_end: input.academic.year_end ?? null,
-            is_current: input.academic.status === "aktif",
-            status: input.academic.status,
-          });
-        if (academicError) throw academicError;
+        if (input.academic) {
+          const { error: academicError } = await playerSupabase
+            .from("player_academic_history")
+            .insert({
+              player_id: player.id,
+              tier: input.academic.tier,
+              institution_name: input.academic.institution_name.trim(),
+              npsn_or_code: input.academic.npsn_or_code?.trim() || null,
+              school_id: input.academic.school_id ?? null,
+              student_id_number: input.academic.student_id_number?.trim() || null,
+              year_start: input.academic.year_start,
+              year_end: input.academic.year_end ?? null,
+              is_current: input.academic.status === "aktif",
+              status: input.academic.status,
+            });
+          if (academicError) throw academicError;
+        }
 
         if (input.club_id) {
-          const { error: affiliationError } = await playerRpcClient.rpc("affiliate_player_to_club_rpc", {
-            p_player_id: player.id,
-            p_club_id: input.club_id,
-            p_started_at: new Date().toISOString().slice(0, 10),
-          });
+          const { error: affiliationError } = await playerRpcClient.rpc(
+            "affiliate_player_to_club_rpc",
+            {
+              p_player_id: player.id,
+              p_club_id: input.club_id,
+              p_started_at: new Date().toISOString().slice(0, 10),
+            },
+          );
           if (affiliationError) throw affiliationError;
         }
 
@@ -357,5 +371,14 @@ export async function createPlayerDocumentSignedUrl(filePath: string): Promise<s
     .createSignedUrl(filePath, 300);
   if (error) throw error;
   if (!data) throw new Error("URL dokumen privat tidak dapat dibuat.");
+  return data.signedUrl;
+}
+
+export async function createPlayerPhotoSignedUrl(filePath: string): Promise<string> {
+  const { data, error } = await playerSupabase.storage
+    .from(PLAYER_BUCKET)
+    .createSignedUrl(filePath, 300);
+  if (error) throw error;
+  if (!data) throw new Error("URL foto privat tidak dapat dibuat.");
   return data.signedUrl;
 }
