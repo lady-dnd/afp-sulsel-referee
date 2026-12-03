@@ -1161,6 +1161,51 @@ export type Database = {
           },
         ]
       }
+      event_team_officials: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          id_card_number: string | null
+          license_number: string | null
+          license_type: string | null
+          phone: string
+          role: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          full_name: string
+          id?: string
+          id_card_number?: string | null
+          license_number?: string | null
+          license_type?: string | null
+          phone: string
+          role: string
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          id_card_number?: string | null
+          license_number?: string | null
+          license_type?: string | null
+          phone?: string
+          role?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_team_officials_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "event_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_team_rosters: {
         Row: {
           created_at: string
@@ -1227,9 +1272,19 @@ export type Database = {
           manager_user_id: string
           official_color_primary: string | null
           official_color_secondary: string | null
+          payment_notes: string | null
+          payment_proof_url: string | null
+          payment_status: string
+          payment_verified_at: string | null
+          payment_verified_by: string | null
           pot_number: number
+          roster_locked: boolean
+          roster_locked_at: string | null
+          roster_locked_by: string | null
           school_id: string | null
           screening_notes: string | null
+          screening_verified_at: string | null
+          screening_verified_by: string | null
           seed_number: number | null
           status: Database["public"]["Enums"]["event_team_status"]
           submitted_at: string | null
@@ -1252,9 +1307,19 @@ export type Database = {
           manager_user_id: string
           official_color_primary?: string | null
           official_color_secondary?: string | null
+          payment_notes?: string | null
+          payment_proof_url?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
+          payment_verified_by?: string | null
           pot_number?: number
+          roster_locked?: boolean
+          roster_locked_at?: string | null
+          roster_locked_by?: string | null
           school_id?: string | null
           screening_notes?: string | null
+          screening_verified_at?: string | null
+          screening_verified_by?: string | null
           seed_number?: number | null
           status?: Database["public"]["Enums"]["event_team_status"]
           submitted_at?: string | null
@@ -1276,9 +1341,19 @@ export type Database = {
           manager_user_id?: string
           official_color_primary?: string | null
           official_color_secondary?: string | null
+          payment_notes?: string | null
+          payment_proof_url?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
+          payment_verified_by?: string | null
           pot_number?: number
+          roster_locked?: boolean
+          roster_locked_at?: string | null
+          roster_locked_by?: string | null
           school_id?: string | null
           screening_notes?: string | null
+          screening_verified_at?: string | null
+          screening_verified_by?: string | null
           seed_number?: number | null
           status?: Database["public"]["Enums"]["event_team_status"]
           submitted_at?: string | null
@@ -1324,10 +1399,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "event_teams_payment_verified_by_fkey"
+            columns: ["payment_verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_teams_roster_locked_by_fkey"
+            columns: ["roster_locked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "event_teams_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_teams_screening_verified_by_fkey"
+            columns: ["screening_verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -3677,6 +3773,10 @@ export type Database = {
         Returns: boolean
       }
       can_read_assigned_event: { Args: { _event_id: string }; Returns: boolean }
+      can_review_tournament_player: {
+        Args: { p_player_id: string }
+        Returns: boolean
+      }
       check_duplicate_event: {
         Args: { p_kota_id: string; p_location: string; p_name: string }
         Returns: boolean
@@ -3836,6 +3936,7 @@ export type Database = {
           p_daily_start_time: string
           p_event_id: string
           p_format: string
+          p_group_count?: number
           p_match_duration_minutes: number
           p_matches_per_day_limit: number
           p_start_date: string
@@ -3924,6 +4025,10 @@ export type Database = {
           yellow_card_fine: number
         }[]
       }
+      get_event_screening_stats_rpc: {
+        Args: { p_event_id: string }
+        Returns: Json
+      }
       get_honor_statistics: {
         Args: { _referee_id?: string }
         Returns: {
@@ -3934,6 +4039,10 @@ export type Database = {
           total_rejected: number
           total_verified: number
         }[]
+      }
+      get_match_dsp_official_document_rpc: {
+        Args: { p_match_id: string }
+        Returns: Json
       }
       get_my_managed_entities_rpc: {
         Args: Record<PropertyKey, never>
@@ -4207,6 +4316,10 @@ export type Database = {
           requested_role: string
         }[]
       }
+      get_team_screening_details_rpc: {
+        Args: { p_team_id: string }
+        Returns: Json
+      }
       get_tournament_fairplay_rpc: {
         Args: { p_category_id?: string; p_event_id: string }
         Returns: Json
@@ -4312,6 +4425,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      lock_team_roster_rpc: {
+        Args: { p_locked: boolean; p_team_id: string }
+        Returns: Json
       }
       mark_event_completed: {
         Args: { p_event_id: string; p_notes?: string }
@@ -4486,6 +4603,23 @@ export type Database = {
         }
         Returns: boolean
       }
+      submit_tournament_entry_rpc: {
+        Args: {
+          p_afk_regency_id?: string
+          p_category_id: string
+          p_club_id?: string
+          p_event_id: string
+          p_manager_name?: string
+          p_manager_phone?: string
+          p_official_color_primary?: string
+          p_official_color_secondary?: string
+          p_officials?: Json
+          p_roster?: Json
+          p_school_id?: string
+          p_team_name?: string
+        }
+        Returns: Json
+      }
       transition_event_assignment_status: {
         Args: {
           p_assignment_id: string
@@ -4545,6 +4679,19 @@ export type Database = {
         }[]
       }
       verify_referee_card: { Args: { p_code: string }; Returns: Json }
+      verify_team_payment_rpc: {
+        Args: { p_notes?: string; p_payment_status: string; p_team_id: string }
+        Returns: Json
+      }
+      verify_team_screening_rpc: {
+        Args: {
+          p_notes?: string
+          p_player_verdicts?: Json
+          p_status: string
+          p_team_id: string
+        }
+        Returns: Json
+      }
       verify_tournament_certificate_rpc: {
         Args: { p_verification_code: string }
         Returns: Json
