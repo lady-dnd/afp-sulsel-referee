@@ -61,6 +61,8 @@ const categories: EventCategory[] = [{
   max_teams: 16,
   registration_deadline: null,
   is_active: true,
+  is_registration_open: true,
+  stats_available: true,
   registration_fee: 750000,
   match_duration_minutes: 20,
   extra_time_minutes: 5,

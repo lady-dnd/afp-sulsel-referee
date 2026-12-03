@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
-import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { readFileSync } from "node:fs";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
@@ -353,7 +353,7 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
       y: stampCenterY - stampSize.height / 2,
       width: stampSize.width,
       height: stampSize.height,
-      rotate: { angle: -6 * (Math.PI / 180), type: "degrees" },
+      rotate: degrees(-6),
     });
   }
 

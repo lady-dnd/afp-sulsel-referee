@@ -34,11 +34,11 @@ import {
   useEvents,
   useApproveEvent,
   useRejectEvent,
-  useEventApplicantContact,
   useEventApprovals,
   useKabupatenBookedDates,
   type Event,
 } from "@/hooks/useEvents";
+import { useEventApplicantContact } from "@/hooks/useEventApplicantContact";
 import { useEventCategories } from "@/hooks/useEventCategories";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import { useKabupatenKota } from "@/hooks/useUsers";
@@ -407,7 +407,7 @@ function Approvals() {
                                  </span>
                                  <span className="flex items-center gap-1 text-muted-foreground">
                                    <Calendar className="h-3 w-3" />
-                                   {format(new Date(event.start_date), "d MMM yyyy", { locale: localeId })}
+                                   {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}
                                  </span>
                                </div>
                                <div className="flex items-center justify-between mt-3">
@@ -452,7 +452,7 @@ function Approvals() {
                             </span>
                             <span className="flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
-                              {format(new Date(event.start_date), "d MMM yyyy", { locale: localeId })}
+                              {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}
                             </span>
                           </div>
                         </CardContent>
@@ -595,6 +595,8 @@ export const Route = createFileRoute("/approvals")({
       { name: "description", content: "Persetujuan Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
       { property: "og:title", content: "Persetujuan Event \u2014 AFP Sulsel" },
       { property: "og:description", content: "Persetujuan Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (

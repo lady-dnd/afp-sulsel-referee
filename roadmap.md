@@ -1,5 +1,10 @@
 # Rencana tugas
 
+- [x] Pulihkan impor kontak pemohon pada Persetujuan Event dan selesaikan kesalahan pemeriksaan kode terkait; pemeriksaan otomatis berhasil.
+- [x] Jalankan pengujian regresi kontak pemohon, dossier persetujuan, dan dokumen rekomendasi; 29 tes lulus.
+- [x] Verifikasi ekspor fungsi kontak pada browser dan pengalihan Persetujuan Event tanpa sesi ke login; tidak ada error runtime.
+- [ ] Verifikasi dossier Persetujuan Event setelah login: sesi admin tidak dapat disediakan untuk backend yang dikelola pengguna.
+
 - [x] Siapkan skrip rekonsiliasi WhatsApp lokal tanpa eksekusi database.
 - [x] Tambahkan panduan migrasi aman dan instruksi Copilot.
 - [x] Validasi sintaks SQL serta kelengkapan file; siap disimpan di repositori.

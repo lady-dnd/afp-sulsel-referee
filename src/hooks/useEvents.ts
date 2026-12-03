@@ -7,6 +7,7 @@ import { createNotification } from "./useNotifications";
 import { format } from "date-fns";
 import { logEventAccessChange, writeAuditLog } from "@/lib/authAudit";
 import { mapBookingErrorMessage, type BookedDateRange } from "@/lib/eventBooking";
+export { useEventApplicantContact, type EventApplicantContact } from "./useEventApplicantContact";
 
 export type EventStatus = "DIAJUKAN" | "DISETUJUI" | "DITOLAK" | "SELESAI";
 
@@ -65,11 +66,6 @@ interface EventOrganizerSearchClient {
 }
 
 const eventOrganizerSearchClient = supabase as unknown as EventOrganizerSearchClient;
-
-export interface EventApplicantContact {
-  applicant_phone: string | null;
-  applicant_email: string | null;
-}
 
 export interface EventApproval {
   id: string;
@@ -195,27 +191,6 @@ export function useActiveAssignmentsCount(eventId: string) {
       return count || 0;
     },
     enabled: !!eventId,
-  });
-}
-
-export function useEventApplicantContact(eventId?: string | null) {
-  return useQuery({
-    queryKey: ["event-applicant-contact", eventId],
-    queryFn: async (): Promise<EventApplicantContact | null> => {
-      if (!eventId) return null;
-      const { data, error } = await supabase
-        .from("event_applicant_contacts" as never)
-        .select("applicant_phone, applicant_email")
-        .eq("event_id", eventId)
-        .maybeSingle();
-
-      if (error) {
-        console.warn("Failed to fetch applicant contact:", error);
-        return null;
-      }
-      return data as EventApplicantContact | null;
-    },
-    enabled: Boolean(eventId),
   });
 }
 
