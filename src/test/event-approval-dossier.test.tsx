@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import type { Event, EventApplicantContact } from "@/hooks/useEvents";
@@ -7,6 +8,7 @@ import type { BookedDateRange } from "@/lib/eventBooking";
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async () => ({ data: [], error: null }),
     storage: {
       from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://example.test/${path}` } }) }),
     },
@@ -76,7 +78,9 @@ const categories: EventCategory[] = [{
 }];
 
 function renderDossier(bookedRanges: BookedDateRange[] = []) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
+    <QueryClientProvider client={queryClient}>
     <EventApprovalDossier
       event={event}
       contact={contact}
@@ -91,7 +95,9 @@ function renderDossier(bookedRanges: BookedDateRange[] = []) {
       onRejectClick={() => undefined}
       isApproving={false}
       isRejecting={false}
-    />,
+      canManageOrganizer={true}
+    />
+    </QueryClientProvider>,
   );
 }
 
@@ -120,6 +126,36 @@ describe("event approval dossier", () => {
     renderDossier();
     expect(screen.getByText("Lintas Wilayah Terbuka")).toBeTruthy();
     expect(screen.getByText("Kabupaten Gowa, Kota Makassar")).toBeTruthy();
+  });
+
+  it("renders connected organizer status and province-admin linking control", () => {
+    renderDossier();
+    expect(screen.getByText("Akun Penyelenggara Resmi")).toBeTruthy();
+    expect(screen.getByText("Terhubung")).toBeTruthy();
+    expect(screen.getByText("Tautkan / Ubah Penyelenggara")).toBeTruthy();
+  });
+
+  it("renders unlinked organizer status when organizer is null", () => {
+    cleanup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+      <EventApprovalDossier
+        event={{ ...event, organizer: null, organizer_user_id: null }}
+        contact={contact}
+        categories={categories}
+        approvals={[]}
+        bookedRanges={[]}
+        kabupatenKotaList={[{ id: "gowa", name: "Kabupaten Gowa" }, { id: "makassar", name: "Kota Makassar" }]}
+        onApproveClick={() => undefined}
+        onRejectClick={() => undefined}
+        isApproving={false}
+        isRejecting={false}
+        canManageOrganizer={false}
+      />
+      </QueryClientProvider>,
+    );
+    expect(screen.getAllByText("Belum ditautkan").length).toBeGreaterThanOrEqual(2);
   });
 
   it("renders yellow and red card fines", () => {

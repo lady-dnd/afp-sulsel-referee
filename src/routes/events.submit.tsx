@@ -237,6 +237,7 @@ const EventSubmission = () => {
       }
 
       // Create event
+      const effectiveOrganizerUserId = isProvinceAdmin ? formData.organizerUserId || null : user.id;
       const eventData = await createEvent.mutateAsync({
         name: formData.eventName,
         start_date: format(startDate, "yyyy-MM-dd"),
@@ -246,7 +247,7 @@ const EventSubmission = () => {
         category: formData.category || undefined,
         kabupaten_kota_id: formData.kabupatenKotaId || undefined,
         created_by: user.id,
-        organizer_user_id: formData.organizerUserId || null,
+        organizer_user_id: effectiveOrganizerUserId,
         status: initialEventStatus,
         applicant_name: formData.applicantName.trim(),
         applicant_phone: normalizedApplicantPhone,

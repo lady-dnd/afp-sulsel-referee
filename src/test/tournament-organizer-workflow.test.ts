@@ -7,8 +7,16 @@ const detailRoute = readFileSync(`${process.cwd()}/src/routes/events.$id.index.t
 const eventsRoute = readFileSync(`${process.cwd()}/src/routes/events.index.tsx`, "utf8");
 const sidebar = readFileSync(`${process.cwd()}/src/components/layout/DesktopSidebar.tsx`, "utf8");
 const controlCenter = readFileSync(`${process.cwd()}/src/routes/tournament-control-center.tsx`, "utf8");
+const eventSubmit = readFileSync(`${process.cwd()}/src/routes/events.submit.tsx`, "utf8");
+const organizerMigration = readFileSync(`${process.cwd()}/database/migrations/0043_panitia_organizer_auto_link_and_dossier_sync.sql`, "utf8");
 
 describe("tournament organizer workflow", () => {
+  it("auto-links a panitia submission to the logged-in user", () => {
+    expect(eventSubmit).toContain("const effectiveOrganizerUserId = isProvinceAdmin ? formData.organizerUserId || null : user.id;");
+    expect(eventSubmit).toContain("organizer_user_id: effectiveOrganizerUserId");
+    expect(organizerMigration).toContain("NEW.organizer_user_id := caller;");
+  });
+
   it("allows Panitia to manage only events they organize or created", () => {
     const ownedEvent = { status: "DISETUJUI", organizer_user_id: "panitia-1", created_by: "creator-1" };
     const otherEvent = { status: "DISETUJUI", organizer_user_id: "panitia-2", created_by: "creator-2" };

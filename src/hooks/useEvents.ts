@@ -645,9 +645,15 @@ export function useUpdateEvent() {
       return data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["events", data.id] });
-      queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] });
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["event", data.id] }),
+        queryClient.invalidateQueries({ queryKey: ["events", data.id] }),
+        queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["pending-events-count"] }),
+        queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] }),
+      ]);
       toast.success("Event berhasil diperbarui");
     },
     onError: (error) => {

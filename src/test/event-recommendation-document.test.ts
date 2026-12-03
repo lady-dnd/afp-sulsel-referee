@@ -174,7 +174,8 @@ describe("event recommendation documents and notifications", () => {
     expect(organizerVerification).toContain("NOT has_function_privilege('anon', search_oid, 'EXECUTE')");
     expect(eventSubmissionRoute).toContain("useSearchEventOrganizers");
     expect(eventSubmissionRoute).toContain("Akun Panitia Pelaksana");
-    expect(eventSubmissionRoute).toContain("organizer_user_id: formData.organizerUserId || null");
+    expect(eventSubmissionRoute).toContain("const effectiveOrganizerUserId = isProvinceAdmin ? formData.organizerUserId || null : user.id");
+    expect(eventSubmissionRoute).toContain("organizer_user_id: effectiveOrganizerUserId");
     expect(eventHooks).toContain('rpc("search_event_organizers"');
     expect(eventHooks).toContain("input.organizer_user_id");
     expect(eventNotificationTask).toContain("eventWithRecommendation.organizer_user_id || event.created_by");

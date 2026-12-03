@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { format, differenceInCalendarDays } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { CalendarDays, MapPin, Building2, Mail, MessageCircle, ExternalLink, UserRound, FileText, ShieldCheck, Scale } from "lucide-react";
@@ -6,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useSearchEventOrganizers, useUpdateEvent } from "@/hooks/useEvents";
 import type { Event, EventApplicantContact, EventApproval } from "@/hooks/useEvents";
 import type { EventCategory } from "@/hooks/useEventCategories";
 import type { BookedDateRange } from "@/lib/eventBooking";
@@ -23,6 +28,7 @@ interface EventApprovalDossierProps {
   onRejectClick: () => void;
   isApproving: boolean;
   isRejecting: boolean;
+  canManageOrganizer?: boolean;
 }
 
 function formatRupiah(value: number | null | undefined): string {
@@ -51,6 +57,7 @@ export function EventApprovalDossier({
   onRejectClick,
   isApproving,
   isRejecting,
+  canManageOrganizer = false,
 }: EventApprovalDossierProps) {
   const startDate = event.start_date ? new Date(`${event.start_date}T00:00:00`) : undefined;
   const endDate = event.end_date ? new Date(`${event.end_date}T00:00:00`) : startDate;
@@ -65,6 +72,11 @@ export function EventApprovalDossier({
   const whatsappUrl = whatsappNumber
     ? `https://wa.me/${whatsappNumber.startsWith("62") ? whatsappNumber : `62${whatsappNumber.replace(/^0/, "")}`}`
     : null;
+  const [organizerDialogOpen, setOrganizerDialogOpen] = useState(false);
+  const [organizerSearch, setOrganizerSearch] = useState("");
+  const [selectedOrganizerId, setSelectedOrganizerId] = useState(event.organizer_user_id ?? "");
+  const organizers = useSearchEventOrganizers(organizerSearch, organizerDialogOpen && canManageOrganizer);
+  const updateEvent = useUpdateEvent();
   const proposalUrl = event.document_path
     ? supabase.storage.from("documents").getPublicUrl(event.document_path).data.publicUrl
     : null;
@@ -115,7 +127,20 @@ export function EventApprovalDossier({
                 <div className="flex items-center justify-between gap-3"><div><p className="text-muted-foreground">Email</p><p>{contact?.applicant_email || "-"}</p></div>{contact?.applicant_email && <Button size="sm" variant="outline" asChild><a href={`mailto:${contact.applicant_email}`}><Mail className="mr-2 h-4 w-4" />Email</a></Button>}</div>
                 <Separator />
                 <div><p className="text-muted-foreground">Akun Pembuat Sistem</p><p className="font-medium">{event.creator?.full_name || "-"}</p></div>
-                <div><p className="text-muted-foreground">Akun Penyelenggara Resmi</p><p className="font-medium">{event.organizer?.full_name || "Belum ditautkan"}</p></div>
+                <div>
+                  <p className="text-muted-foreground">Akun Penyelenggara Resmi</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{event.organizer?.full_name || "Belum ditautkan"}</p>
+                    {event.organizer?.full_name
+                      ? <Badge variant="outline" className="border-success/30 bg-success/10 text-success">Terhubung</Badge>
+                      : <Badge variant="destructive">Belum ditautkan</Badge>}
+                  </div>
+                  {canManageOrganizer && (
+                    <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setOrganizerDialogOpen(true)}>
+                      Tautkan / Ubah Penyelenggara
+                    </Button>
+                  )}
+                </div>
               </CardContent>
             </Card>
 
@@ -174,6 +199,51 @@ export function EventApprovalDossier({
           </Card>
         </div>
       </ScrollArea>
+
+      <Dialog open={organizerDialogOpen} onOpenChange={setOrganizerDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Tautkan / Ubah Penyelenggara</DialogTitle>
+            <DialogDescription>Pilih akun panitia aktif yang menjadi penyelenggara resmi event ini.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="organizer-search">Cari Panitia</Label>
+              <input
+                id="organizer-search"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={organizerSearch}
+                onChange={(change) => setOrganizerSearch(change.target.value)}
+                placeholder="Nama atau email panitia"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Akunn Panitia</Label>
+              <Select value={selectedOrganizerId} onValueChange={setSelectedOrganizerId}>
+                <SelectTrigger><SelectValue placeholder="Pilih panitia terdaftar" /></SelectTrigger>
+                <SelectContent>
+                  {(organizers.data ?? []).map((organizer) => (
+                    <SelectItem key={organizer.id} value={organizer.id}>{organizer.full_name}{organizer.email ? ` · ${organizer.email}` : ""}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOrganizerDialogOpen(false)}>Batal</Button>
+            <Button
+              type="button"
+              disabled={!selectedOrganizerId || updateEvent.isPending}
+              onClick={async () => {
+                await updateEvent.mutateAsync({ id: event.id, organizer_user_id: selectedOrganizerId });
+                setOrganizerDialogOpen(false);
+              }}
+            >
+              {updateEvent.isPending ? "Menyimpan..." : "Simpan Penautan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="border-t border-border bg-muted/30 p-4">
         <div className="mx-auto flex max-w-5xl gap-3">
