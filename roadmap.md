@@ -1,5 +1,7 @@
 # Rencana tugas
 
+- [x] Audit sinkronisasi pengajuan penyelenggara dan persetujuan AFP/AFK: petakan 13 temuan, verifikasi data read-only, dan jalankan 54 tes terkait; laporan tersedia untuk persetujuan tanpa perubahan aplikasi atau data.
+
 - [x] Perbaiki shell mobile: header, navigasi, safe-area dan dialog.
 - [x] Terapkan daftar/detail mobile pada persetujuan event dan akun.
 - [x] Rapikan tab event, dashboard penyelenggara dan pusat kendali.
