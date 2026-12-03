@@ -26,6 +26,8 @@ const officialFields = [
   ["matchCommissionerId", "Pengawas Pertandingan"],
 ] as const;
 
+type MatchOfficialsTarget = Omit<EventMatch, "referee_1" | "referee_2" | "referee_3" | "timekeeper" | "match_commissioner">;
+
 export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false, canAssignOfficials = false }: EventMatchesTabProps) {
   const { data: matches = [], isLoading, error, refetch } = useEventMatches(eventId);
   const { data: assignments = [] } = useEventAssignments(eventId);
@@ -43,7 +45,7 @@ export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false,
   const [teamBName, setTeamBName] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showOfficialsDialog, setShowOfficialsDialog] = useState(false);
-  const [selectedMatch, setSelectedMatch] = useState<EventMatch | null>(null);
+  const [selectedMatch, setSelectedMatch] = useState<MatchOfficialsTarget | null>(null);
   const [officialIds, setOfficialIds] = useState<
     Record<(typeof officialFields)[number][0], string>
   >({
@@ -107,7 +109,7 @@ export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false,
     }
   };
 
-  const openOfficialsDialog = (match: EventMatch) => {
+  const openOfficialsDialog = (match: MatchOfficialsTarget) => {
     setSelectedMatch(match);
     setOfficialIds({
       referee1Id: match.referee_1_id ?? "",

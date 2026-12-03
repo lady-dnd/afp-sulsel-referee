@@ -4,20 +4,21 @@ import type { PlayerRow } from "@/integrations/supabase/playerTypes";
 import { useMyManagedEntities } from "@/hooks/useOrganizations";
 import { useAuth } from "@/contexts/AuthContext";
 
-interface SquadQueryResult {
-  data: Array<Record<string, unknown>> | null;
+interface SquadQueryResult<Row> {
+  data: Row[] | null;
   error: { message: string } | null;
 }
 
-interface SquadQueryBuilder extends PromiseLike<SquadQueryResult> {
-  select(columns: string): SquadQueryBuilder;
-  eq(column: string, value: unknown): SquadQueryBuilder;
-  in(column: string, values: string[]): SquadQueryBuilder;
-  order(column: string): Promise<SquadQueryResult>;
+interface SquadQueryBuilder<Row> extends PromiseLike<SquadQueryResult<Row>> {
+  select(columns: string): SquadQueryBuilder<Row>;
+  eq(column: string, value: unknown): SquadQueryBuilder<Row>;
+  in(column: string, values: string[]): SquadQueryBuilder<Row>;
+  order(column: string): Promise<SquadQueryResult<Row>>;
 }
 
 interface SquadQueryClient {
-  from(table: string): SquadQueryBuilder;
+  from(table: "players"): SquadQueryBuilder<PlayerRow>;
+  from(table: "player_club_affiliations" | "player_academic_history"): SquadQueryBuilder<{ player_id: string }>;
 }
 
 const squadClient = supabase as unknown as SquadQueryClient;
@@ -60,7 +61,7 @@ export function useOrganizationSquad(
           .eq("kabupaten_kota_id", entityId)
           .order("full_name");
         if (players.error) throw players.error;
-        return (players.data ?? []) as PlayerRow[];
+        return players.data ?? [];
       }
 
       if (entityType === "club") {
@@ -71,14 +72,14 @@ export function useOrganizationSquad(
           .eq("is_active", true);
         if (affiliations.error) throw affiliations.error;
         const playerIds = [
-          ...new Set((affiliations.data ?? []).map((row) => row.player_id as string)),
+          ...new Set((affiliations.data ?? []).map((row) => row.player_id)),
         ];
         if (!playerIds.length) return [];
         let query = squadClient.from("players").select("*").in("id", playerIds);
         if (!includeUnverified) query = query.eq("verification_status", "verified");
         const players = await query.order("full_name");
         if (players.error) throw players.error;
-        return (players.data ?? []) as PlayerRow[];
+        return players.data ?? [];
       }
 
       const histories = await squadClient
@@ -88,13 +89,13 @@ export function useOrganizationSquad(
         .eq("is_current", true)
         .eq("status", "aktif");
       if (histories.error) throw histories.error;
-      const playerIds = [...new Set((histories.data ?? []).map((row) => row.player_id as string))];
+      const playerIds = [...new Set((histories.data ?? []).map((row) => row.player_id))];
       if (!playerIds.length) return [];
       let query = squadClient.from("players").select("*").in("id", playerIds);
       if (!includeUnverified) query = query.eq("verification_status", "verified");
       const players = await query.order("full_name");
       if (players.error) throw players.error;
-      return (players.data ?? []) as PlayerRow[];
+      return players.data ?? [];
     },
   });
 }

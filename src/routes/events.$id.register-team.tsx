@@ -131,8 +131,9 @@ function RegisterTeam() {
     setOfficials((current) => ({ ...current, [role]: { ...current[role], [field]: value } }));
   };
 
-  const buildOfficials = (): RegistrationOfficial[] => ["HEAD_COACH", "TEAM_MANAGER", ...enabledOptionalOfficials]
-    .map((officialRole) => ({
+  const buildOfficials = (): RegistrationOfficial[] => {
+    const selectedRoles: TournamentOfficialRole[] = ["HEAD_COACH", "TEAM_MANAGER", ...enabledOptionalOfficials];
+    return selectedRoles.map((officialRole) => ({
       role: officialRole,
       fullName: officials[officialRole].fullName.trim(),
       phone: officials[officialRole].phone.trim(),
@@ -140,6 +141,7 @@ function RegisterTeam() {
       licenseType: officials[officialRole].licenseType.trim() || undefined,
       licenseNumber: officials[officialRole].licenseNumber.trim() || undefined,
     }));
+  };
 
   const validateStep = (targetStep: number): boolean => {
     if (targetStep === 2) {

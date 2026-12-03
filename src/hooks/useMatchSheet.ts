@@ -351,7 +351,7 @@ export function useUpdateMatchOfficials() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpdateMatchOfficialsInput) => {
-      const payload: Record<string, string | null> = {};
+      const payload: Pick<EventMatchTable["Update"], "referee_1_id" | "referee_2_id" | "referee_3_id" | "timekeeper_id" | "match_commissioner_id"> = {};
       if (input.referee1Id !== undefined) payload.referee_1_id = input.referee1Id;
       if (input.referee2Id !== undefined) payload.referee_2_id = input.referee2Id;
       if (input.referee3Id !== undefined) payload.referee_3_id = input.referee3Id;

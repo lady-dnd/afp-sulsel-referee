@@ -1,5 +1,5 @@
 import { generateResponse } from "@lovable.dev/ai-gateway";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, Deno } from "../edge-runtime";
 
 export interface TournamentChecklistInput {
   eventName: string;
@@ -67,7 +67,11 @@ Berikan output murni dalam format JSON yang valid tanpa markdown code block, den
       input: prompt,
     });
 
-    const textOutput = response.output_text || "";
+    const textOutput = response.output
+      .flatMap((item) => item.type === "message" ? item.content : [])
+      .filter((content) => content.type === "output_text")
+      .map((content) => content.text)
+      .join("");
     const cleanedJson = textOutput.replace(/^```json\s*/, "").replace(/\s*```$/, "").trim();
     const parsedData = JSON.parse(cleanedJson);
 

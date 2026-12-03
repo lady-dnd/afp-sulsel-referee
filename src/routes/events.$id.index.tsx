@@ -15,7 +15,8 @@ import { Label } from "@/components/ui/label";
 import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useCompleteEvent, useDeleteEvent, useActiveAssignmentsCount, useIssueEventRecommendation, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
 import { useEventAssignments, getRoleBadgeVariant, getStatusBadgeVariant, RefereeRole, AssignmentStatus, useCancelConfirmedAssignment, EventAssignment } from "@/hooks/useEventAssignments";
 import { useAuth } from "@/contexts/AuthContext";
-import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent, canManageTournamentOperations } from "@/lib/eventPermissions";
+import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent } from "@/lib/eventPermissions";
+import { canManageTournamentOperations } from "@/lib/tournamentOperationsPermissions";
 import { useEventWhatsAppStatus } from "@/hooks/useEventWhatsAppStatus";
 import { EventWhatsAppStatusTab } from "@/components/events/EventWhatsAppStatusTab";
 import { EventMatchesTab } from "@/components/events/EventMatchesTab";
@@ -844,6 +845,8 @@ export const Route = createFileRoute("/events/$id/")({
       { name: "description", content: "Detail Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
       { property: "og:title", content: "Detail Event \u2014 AFP Sulsel" },
       { property: "og:description", content: "Detail Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: () => (

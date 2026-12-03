@@ -44,6 +44,7 @@ export interface TournamentCategory {
   max_officials: number;
   max_teams: number;
   registration_deadline: string | null;
+  registration_fee: number;
   is_active: boolean;
 }
 
