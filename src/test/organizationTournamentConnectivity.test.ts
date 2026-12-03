@@ -7,19 +7,19 @@ const dashboard = readFileSync(
 );
 
 describe("organization tournament connectivity contract", () => {
-  it("offers local and province-wide event scopes", () => {
-    expect(dashboard).toMatch(/useState<"local" \| "all">\("local"\)/);
+  it("offers eligible, local, and cross-region event scopes", () => {
+    expect(dashboard).toContain('useState<"eligible" | "local" | "cross_region">("eligible")');
+    expect(dashboard).toContain('value="eligible"');
+    expect(dashboard).toContain("Semua Kompetisi yang Berhak Diikuti Sekolah Saya");
     expect(dashboard).toContain('value="local"');
-    expect(dashboard).toContain('Wilayah {entity.region_name || "Lokal"}');
-    expect(dashboard).toContain('value="all"');
-    expect(dashboard).toContain("Seluruh Sulawesi Selatan (Level Provinsi)");
+    expect(dashboard).toContain('value="cross_region"');
   });
 
-  it("removes the region constraint when province-wide scope is selected", () => {
-    expect(dashboard).toMatch(
-      /tournamentScope === "local" \? \(entity\?\.kabupaten_kota_id \?\? kabupatenKotaId\) : undefined/,
-    );
-    expect(dashboard).toContain("kabupatenKotaId: targetRegionId");
+  it("filters events by school eligibility and approved cross-region scopes", () => {
+    expect(dashboard).toContain("tournamentScope === \"local\"");
+    expect(dashboard).toContain("tournamentScope === \"cross_region\"");
+    expect(dashboard).toContain("LINTAS_WILAYAH",);
+    expect(dashboard).toContain("PROVINSI");
     expect(dashboard).toContain('status: "DISETUJUI"');
   });
 

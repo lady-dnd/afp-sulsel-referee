@@ -15,6 +15,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DocumentUpload } from "@/components/ui/document-upload";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, CalendarIcon, Check, ChevronsUpDown, MapPin, Trophy, CheckCircle2, FileText } from "lucide-react";
 import { format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
@@ -42,6 +43,8 @@ const EventSubmission = () => {
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [tournamentScope, setTournamentScope] = useState<"LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI">("LOKAL_KABUPATEN");
+  const [allowedRegencyIds, setAllowedRegencyIds] = useState<string[]>([]);
 
   const [formData, setFormData] = useState({
     eventName: "",
@@ -249,6 +252,8 @@ const EventSubmission = () => {
         applicant_phone: normalizedApplicantPhone,
         applicant_email: formData.applicantEmail.trim(),
         applicant_organization: formData.applicantOrganization.trim(),
+        tournament_scope: tournamentScope,
+        allowed_regency_ids: tournamentScope === "LINTAS_WILAYAH" ? allowedRegencyIds : null,
       });
 
       // Send email notification for event submission
@@ -633,6 +638,42 @@ const EventSubmission = () => {
                   </p>
                 )}
               </div>
+
+              <div className="space-y-2 md:col-span-2">
+                <Label>Skala / Cakupan Turnamen</Label>
+                <Select value={tournamentScope} onValueChange={(value) => setTournamentScope(value as typeof tournamentScope)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="LOKAL_KABUPATEN">Khusus Sekolah/Klub Lokal Kabupaten Setempat</SelectItem>
+                    <SelectItem value="LINTAS_WILAYAH">Lintas Wilayah / Terbuka Antar-Kabupaten Terpilih</SelectItem>
+                    <SelectItem value="PROVINSI">Terbuka Seluruh Sulawesi Selatan (Tingkat Provinsi)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {tournamentScope !== "LOKAL_KABUPATEN" && (
+                  <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm" role="status">
+                    Turnamen Lintas Wilayah &amp; Tingkat Provinsi wajib mendapatkan peninjauan dan pengesahan rekomendasi teknis langsung dari Pengurus Asosiasi Futsal Provinsi (AFP) Sulawesi Selatan.
+                  </div>
+                )}
+              </div>
+
+              {tournamentScope === "LINTAS_WILAYAH" && (
+                <div className="space-y-2 md:col-span-2">
+                  <Label>Wilayah yang Diundang</Label>
+                  <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-md border p-3 sm:grid-cols-2">
+                    {(kabupatenKotaList ?? []).map((region) => (
+                      <label key={region.id} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={allowedRegencyIds.includes(region.id)}
+                          onCheckedChange={(checked) => setAllowedRegencyIds((current) => checked === true
+                            ? [...current.filter((id) => id !== region.id), region.id]
+                            : current.filter((id) => id !== region.id))}
+                        />
+                        {region.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

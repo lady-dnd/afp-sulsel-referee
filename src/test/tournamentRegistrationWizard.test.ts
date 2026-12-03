@@ -108,6 +108,7 @@ describe("tournament registration wizard", () => {
       p_manager_phone: "08123456780",
       p_official_color_primary: "Merah",
       p_official_color_secondary: "Putih",
+      p_cross_region_permit_url: null,
       p_roster: [{ player_id: "player-1", jersey_number: 1, position: "GK", is_captain: false }],
       p_officials: [
         { role: "HEAD_COACH", full_name: "Pelatih Utama", phone: "08123456789", id_card_number: "7371000000000001", license_type: "FFI Level 1 Nasional", license_number: "FFI-001" },

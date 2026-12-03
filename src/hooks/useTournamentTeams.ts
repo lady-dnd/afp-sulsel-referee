@@ -29,6 +29,7 @@ export interface SubmitTournamentEntryInput {
   officialColorSecondary: string;
   roster: RegistrationRosterEntry[];
   officials: TournamentOfficial[];
+  crossRegionPermitUrl?: string | null;
 }
 
 export interface TournamentCategory {

@@ -30,6 +30,7 @@ export interface TournamentEntryPayload {
   officialColorSecondary: string;
   roster: RegistrationRosterEntry[];
   officials: RegistrationOfficial[];
+  crossRegionPermitUrl?: string | null;
 }
 
 export interface RosterComposition {
@@ -86,6 +87,7 @@ export function toTournamentEntryRpcArgs(input: TournamentEntryPayload): Record<
       position: player.position,
       is_captain: player.isCaptain,
     })),
+    p_cross_region_permit_url: input.crossRegionPermitUrl ?? null,
     p_officials: input.officials.map((official) => ({
       role: official.role,
       full_name: official.fullName,

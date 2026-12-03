@@ -7,6 +7,7 @@ export interface EventPermissionTarget {
   kabupaten_kota_id?: string | null;
   created_by?: string | null;
   organizer_user_id?: string | null;
+  tournament_scope?: "LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI" | "NASIONAL_OPEN" | null;
 }
 
 export function isRegionalEventMatch(
@@ -23,6 +24,7 @@ export function canApproveEvent(
 ): boolean {
   if (event.status !== "DIAJUKAN") return false;
   if (role === "admin_provinsi") return true;
+  if (["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(event.tournament_scope ?? "LOKAL_KABUPATEN")) return false;
   if (role === "admin_kab_kota") {
     return isRegionalEventMatch(userKabupatenKotaId, event.kabupaten_kota_id);
   }

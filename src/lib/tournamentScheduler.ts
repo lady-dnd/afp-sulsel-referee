@@ -4,6 +4,7 @@ export interface TournamentTeam {
   schoolId: string | null;
   clubId: string | null;
   afkRegencyId: string | null;
+  originRegencyId?: string | null;
   seedNumber: number | null;
   potNumber: number;
 }
@@ -38,7 +39,7 @@ export interface KnockoutSlot {
 }
 
 function teamOrigin(team: TournamentTeam): string | null {
-  return team.schoolId ?? team.afkRegencyId ?? team.clubId;
+  return team.schoolId ?? team.originRegencyId ?? team.afkRegencyId ?? team.clubId;
 }
 
 export function generateRoundRobinPairings(teams: TournamentTeam[]): RoundRobinPairing[] {

@@ -81,6 +81,7 @@ function TournamentDrawStudio() {
     schoolId: team.school_id,
     clubId: team.club_id,
     afkRegencyId: team.afk_regency_id,
+    originRegencyId: team.origin_regency_id,
     seedNumber: null,
     potNumber: 1,
   })), [approvedTeams]);

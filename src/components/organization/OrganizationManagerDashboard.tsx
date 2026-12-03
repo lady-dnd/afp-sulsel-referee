@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   Building2,
   CalendarDays,
@@ -62,13 +62,27 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
   const squad = useOrganizationSquad(entityType, entity?.entity_id);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
-  const [tournamentScope, setTournamentScope] = useState<"local" | "all">("local");
-  const targetRegionId =
-    tournamentScope === "local" ? (entity?.kabupaten_kota_id ?? kabupatenKotaId) : undefined;
-  const events = useEvents({
-    status: "DISETUJUI",
-    kabupatenKotaId: targetRegionId,
-  });
+  const [tournamentScope, setTournamentScope] = useState<"eligible" | "local" | "cross_region">("eligible");
+  const events = useEvents({ status: "DISETUJUI" });
+  const visibleEvents = useMemo(() => {
+    const schoolRegionId = entity?.kabupaten_kota_id ?? kabupatenKotaId;
+    return (events.data ?? []).filter((event) => {
+      const scope = event.tournament_scope ?? "LOKAL_KABUPATEN";
+      if (tournamentScope === "local") {
+        return scope === "LOKAL_KABUPATEN" && event.kabupaten_kota_id === schoolRegionId;
+      }
+      if (tournamentScope === "cross_region") {
+        if (!["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(scope)) return false;
+      }
+      if (scope === "LOKAL_KABUPATEN") {
+        return event.kabupaten_kota_id === schoolRegionId;
+      }
+      if (scope === "LINTAS_WILAYAH" && event.allowed_regency_ids?.length) {
+        return !schoolRegionId || event.allowed_regency_ids.includes(schoolRegionId);
+      }
+      return true;
+    });
+  }, [events.data, tournamentScope, entity?.kabupaten_kota_id, kabupatenKotaId]);
   const registerSchool = useRegisterSchool();
   const registerClub = useRegisterClub();
   const updateProfile = useUpdateOrganizationProfile();
@@ -690,26 +704,35 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     <Label htmlFor="tournament-scope">Cakupan kompetisi</Label>
                     <Select
                       value={tournamentScope}
-                      onValueChange={(value) => setTournamentScope(value as "local" | "all")}
+                      onValueChange={(value) => setTournamentScope(value as "eligible" | "local" | "cross_region")}
                     >
                       <SelectTrigger id="tournament-scope">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="local">
-                          Wilayah {entity.region_name || "Lokal"}
-                        </SelectItem>
-                        <SelectItem value="all">
-                          Seluruh Sulawesi Selatan (Level Provinsi)
-                        </SelectItem>
+                        <SelectItem value="eligible">Semua Kompetisi yang Berhak Diikuti Sekolah Saya</SelectItem>
+                        <SelectItem value="local">Kompetisi Lokal Kabupaten Saja</SelectItem>
+                        <SelectItem value="cross_region">Kompetisi Lintas Wilayah &amp; Se-Sulsel</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  {(events.data ?? []).map((event) => (
+                  {visibleEvents.map((event) => {
+                    const scope = event.tournament_scope ?? "LOKAL_KABUPATEN";
+                    const schoolRegionId = entity?.kabupaten_kota_id ?? kabupatenKotaId;
+                    const isGuest = scope !== "LOKAL_KABUPATEN" && Boolean(schoolRegionId && event.kabupaten_kota_id && schoolRegionId !== event.kabupaten_kota_id);
+                    return (
                     <Card key={event.id}>
                       <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
-                          <p className="font-medium">{event.name}</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-medium">{event.name}</p>
+                            {scope === "PROVINSI" && <Badge className="border-primary/30 bg-primary/10 text-primary">Level Provinsi Se-Sulsel</Badge>}
+                            {scope === "LINTAS_WILAYAH" && <Badge className="border-success/30 bg-success/10 text-success">Terbuka Lintas Wilayah</Badge>}
+                            {scope === "LOKAL_KABUPATEN" && (schoolRegionId === event.kabupaten_kota_id
+                              ? <Badge variant="secondary">Lokal {event.kabupaten_kota?.name ?? entity?.region_name ?? "Kabupaten"}</Badge>
+                              : <Badge variant="outline" className="text-muted-foreground">Tertutup (Khusus Tim Lokal Kabupaten Lain)</Badge>)}
+                          </div>
+                          {isGuest && <p className="text-sm text-primary">Memerlukan Surat Pengantar / Rekomendasi Kepala Sekolah saat pendaftaran.</p>}
                           <p className="text-sm text-muted-foreground">
                             {event.category ??
                               (isSchool ? "Kompetisi pelajar" : "Kompetisi futsal")}
@@ -744,8 +767,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                         </div>
                       </CardContent>
                     </Card>
-                  ))}
-                  {!events.data?.length && (
+                    );
+                  })}
+                  {!visibleEvents.length && (
                     <p className="text-sm text-muted-foreground">
                       Belum ada kompetisi terbuka untuk cakupan ini.
                     </p>

@@ -23,6 +23,8 @@ export interface Event {
   created_by: string | null;
   organizer_user_id?: string | null;
   kabupaten_kota_id: string | null;
+  tournament_scope?: "LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI" | "NASIONAL_OPEN";
+  allowed_regency_ids?: string[] | null;
   applicant_name?: string | null;
   applicant_organization?: string | null;
   recommendation_token?: string | null;
@@ -396,6 +398,8 @@ export function useCreateEvent() {
       applicant_phone?: string | null;
       applicant_email?: string | null;
       applicant_organization?: string | null;
+      tournament_scope?: "LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI";
+      allowed_regency_ids?: string[] | null;
     }) => {
       const initialStatus = event.status ?? "DIAJUKAN";
       const { data: eventData, error: eventError } = await supabase
@@ -409,6 +413,8 @@ export function useCreateEvent() {
           category: event.category,
           description: event.description,
           kabupaten_kota_id: event.kabupaten_kota_id,
+          tournament_scope: event.tournament_scope ?? "LOKAL_KABUPATEN",
+          allowed_regency_ids: event.allowed_regency_ids ?? null,
           created_by: event.created_by,
           organizer_user_id: event.organizer_user_id ?? null,
           status: initialStatus,
