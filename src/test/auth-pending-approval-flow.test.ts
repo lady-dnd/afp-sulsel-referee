@@ -58,7 +58,7 @@ describe("auth pending approval redirect flow", () => {
         registrationStatus: "approved",
         from: "/pending-approval",
       })
-    ).toBe("/events");
+    ).toBe("/organizer-dashboard");
 
     expect(
       resolveAuthenticatedRedirect({

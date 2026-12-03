@@ -159,7 +159,8 @@ describe("event recommendation documents and notifications", () => {
     const pdfBytes = await generateEventRecommendationPdf(payload);
     expect(pdfBytes.byteLength).toBeGreaterThan(1000);
     expect(recommendationPdfSource).toContain("ffiLogoUrl");
-    expect(recommendationPdfSource).toContain("ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN");
+    expect(recommendationPdfSource).toContain("afp-stamp.png");
+    expect(recommendationPdfSource).not.toContain("const logoTitle = \"ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN\"");
     expect(recommendationPdfSource).toContain("Pindai untuk memeriksa keaslian dokumen elektronik");
   }, 15000);
 

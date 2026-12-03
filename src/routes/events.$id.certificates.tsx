@@ -11,6 +11,7 @@ import { useTournamentTeams } from "@/hooks/useTournamentTeams";
 import { useTournamentStandings, useTournamentTopScorers } from "@/hooks/useTournamentStandings";
 import { useGenerateEventCertificates, useTournamentCertificates, type GenerateEventCertificatesInput } from "@/hooks/useCertificates";
 import { downloadTournamentCertificatePdf } from "@/lib/pdf/tournamentCertificatesPdf";
+import { canManageTournamentOperations } from "@/lib/tournamentOperationsPermissions";
 
 function TournamentCertificatesPage() {
   const { id: eventId = "" } = Route.useParams();
@@ -20,7 +21,9 @@ function TournamentCertificatesPage() {
   const topScorers = useTournamentTopScorers(eventId, undefined, 25);
   const certificates = useTournamentCertificates(eventId);
   const generateCertificates = useGenerateEventCertificates();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+
+  const canIssueCertificates = canManageTournamentOperations(role, user?.id, event.data);
 
   const issueParticipation = () => {
     const approvedTeams = (teams.data ?? []).filter((team) => team.status === "OFFICIALLY_APPROVED");
@@ -92,10 +95,15 @@ function TournamentCertificatesPage() {
           <div><Button variant="ghost" size="sm" asChild><Link to={`/events/${eventId}`}><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Event</Link></Button><h1 className="mt-3 text-2xl font-semibold">Pusat e-Sertifikat</h1></div>
           <p className="text-sm text-muted-foreground">{event.data?.name ?? "Turnamen"}</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={issueParticipation} disabled={generateCertificates.isPending || !user}>{generateCertificates.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}Terbitkan Semua e-Sertifikat Tim Peserta</Button>
-          <Button variant="outline" onClick={issueAwards} disabled={generateCertificates.isPending || !user}><ShieldCheck className="mr-2 h-4 w-4" />Terbitkan Piagam Top Scorer &amp; Juara</Button>
-        </div>
+        {canIssueCertificates && (
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={issueParticipation} disabled={generateCertificates.isPending || !user}>{generateCertificates.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}Terbitkan Semua e-Sertifikat Tim Peserta</Button>
+            <Button variant="outline" onClick={issueAwards} disabled={generateCertificates.isPending || !user}><ShieldCheck className="mr-2 h-4 w-4" />Terbitkan Piagam Top Scorer &amp; Juara</Button>
+          </div>
+        )}
+        {!canIssueCertificates && (
+          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">Mode audit: penerbitan sertifikat dibatasi untuk penyelenggara turnamen.</p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {(certificates.data ?? []).map((certificate) => (
             <Card key={certificate.id}><CardContent className="space-y-3 p-4">

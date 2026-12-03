@@ -19,6 +19,7 @@ import {
   CalendarDays,
   TrendingUp,
   LayoutDashboard,
+  Trophy,
   Wallet,
   User,
   type LucideIcon,
@@ -54,7 +55,8 @@ export const MobileNav = () => {
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
 
   const panitiaMainNavItems = [
-    { icon: Calendar, label: "Event", path: "/events" },
+    { icon: LayoutDashboard, label: "Dashboard", path: "/organizer-dashboard" },
+    { icon: Trophy, label: "Kendali", path: "/tournament-control-center" },
     { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
     { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
   ];

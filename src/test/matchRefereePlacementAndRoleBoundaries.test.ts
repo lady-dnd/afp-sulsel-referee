@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import {
   canManageTournamentOperations,
   isEventOrganizer,
-} from "@/lib/eventPermissions";
+} from "@/lib/tournamentOperationsPermissions";
 
 const eventRouteSource = readFileSync(`${process.cwd()}/src/routes/events.$id.index.tsx`, "utf8");
 const matchesSource = readFileSync(`${process.cwd()}/src/components/events/EventMatchesTab.tsx`, "utf8");
 
 describe("match referee placement and role boundaries", () => {
   it("ensures Admin AFP/AFK cannot see team registration CTA", () => {
-    expect(canManageTournamentOperations("admin_provinsi", "admin-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(true);
+    expect(canManageTournamentOperations("admin_provinsi", "admin-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(false);
     expect(canManageTournamentOperations("admin_kab_kota", "admin-afk-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(false);
     expect(eventRouteSource).toContain("role === \"panitia\" && isOrganizerOfEvent");
     expect(eventRouteSource).toContain("role === \"panitia\" && canManageTournament");

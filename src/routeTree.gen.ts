@@ -21,11 +21,13 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyOrganizationRouteImport } from './routes/my-organization'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OrganizationRouteImport } from './routes/organization'
+import { Route as OrganizerDashboardRouteImport } from './routes/organizer-dashboard'
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SchoolDashboardRouteImport } from './routes/school-dashboard'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TournamentControlCenterRouteImport } from './routes/tournament-control-center'
 import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as AdminAuthLogsRouteImport } from './routes/admin.auth-logs'
@@ -147,6 +149,11 @@ const OrganizationRoute = OrganizationRouteImport.update({
   path: '/organization',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrganizerDashboardRoute = OrganizerDashboardRouteImport.update({
+  id: '/organizer-dashboard',
+  path: '/organizer-dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PendingApprovalRoute = PendingApprovalRouteImport.update({
   id: '/pending-approval',
   path: '/pending-approval',
@@ -170,6 +177,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentControlCenterRoute = TournamentControlCenterRouteImport.update({
+  id: '/tournament-control-center',
+  path: '/tournament-control-center',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserApprovalsRoute = UserApprovalsRouteImport.update({
@@ -491,11 +503,13 @@ export interface FileRoutesByFullPath {
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
   '/organization': typeof OrganizationRoute
+  '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/tournament-control-center': typeof TournamentControlCenterRoute
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
@@ -570,11 +584,13 @@ export interface FileRoutesByTo {
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
   '/organization': typeof OrganizationRoute
+  '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/tournament-control-center': typeof TournamentControlCenterRoute
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
@@ -650,11 +666,13 @@ export interface FileRoutesById {
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
   '/organization': typeof OrganizationRoute
+  '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
   '/reset-password': typeof ResetPasswordRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/tournament-control-center': typeof TournamentControlCenterRoute
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
@@ -731,11 +749,13 @@ export interface FileRouteTypes {
     | '/my-organization'
     | '/notifications'
     | '/organization'
+    | '/organizer-dashboard'
     | '/pending-approval'
     | '/reset-password'
     | '/school-dashboard'
     | '/settings'
     | '/signup'
+    | '/tournament-control-center'
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
@@ -810,11 +830,13 @@ export interface FileRouteTypes {
     | '/my-organization'
     | '/notifications'
     | '/organization'
+    | '/organizer-dashboard'
     | '/pending-approval'
     | '/reset-password'
     | '/school-dashboard'
     | '/settings'
     | '/signup'
+    | '/tournament-control-center'
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
@@ -889,11 +911,13 @@ export interface FileRouteTypes {
     | '/my-organization'
     | '/notifications'
     | '/organization'
+    | '/organizer-dashboard'
     | '/pending-approval'
     | '/reset-password'
     | '/school-dashboard'
     | '/settings'
     | '/signup'
+    | '/tournament-control-center'
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
@@ -969,11 +993,13 @@ export interface RootRouteChildren {
   MyOrganizationRoute: typeof MyOrganizationRoute
   NotificationsRoute: typeof NotificationsRoute
   OrganizationRoute: typeof OrganizationRoute
+  OrganizerDashboardRoute: typeof OrganizerDashboardRoute
   PendingApprovalRoute: typeof PendingApprovalRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SchoolDashboardRoute: typeof SchoolDashboardRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
+  TournamentControlCenterRoute: typeof TournamentControlCenterRoute
   UserApprovalsRoute: typeof UserApprovalsRoute
   UsersRoute: typeof UsersRoute
   AdminAuthLogsRoute: typeof AdminAuthLogsRoute
@@ -1122,6 +1148,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/organizer-dashboard': {
+      id: '/organizer-dashboard'
+      path: '/organizer-dashboard'
+      fullPath: '/organizer-dashboard'
+      preLoaderRoute: typeof OrganizerDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pending-approval': {
       id: '/pending-approval'
       path: '/pending-approval'
@@ -1155,6 +1188,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournament-control-center': {
+      id: '/tournament-control-center'
+      path: '/tournament-control-center'
+      fullPath: '/tournament-control-center'
+      preLoaderRoute: typeof TournamentControlCenterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-approvals': {
@@ -1593,11 +1633,13 @@ const rootRouteChildren: RootRouteChildren = {
   MyOrganizationRoute: MyOrganizationRoute,
   NotificationsRoute: NotificationsRoute,
   OrganizationRoute: OrganizationRoute,
+  OrganizerDashboardRoute: OrganizerDashboardRoute,
   PendingApprovalRoute: PendingApprovalRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SchoolDashboardRoute: SchoolDashboardRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
+  TournamentControlCenterRoute: TournamentControlCenterRoute,
   UserApprovalsRoute: UserApprovalsRoute,
   UsersRoute: UsersRoute,
   AdminAuthLogsRoute: AdminAuthLogsRoute,

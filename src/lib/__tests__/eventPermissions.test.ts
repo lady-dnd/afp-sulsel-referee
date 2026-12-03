@@ -43,7 +43,7 @@ describe("eventPermissions", () => {
 
     expect(isEventOrganizer("panitia", "panitia-1", approved)).toBe(true);
     expect(isEventOrganizer("panitia", "panitia-2", approved)).toBe(false);
-    expect(isEventOrganizer("admin_provinsi", "admin-1", approved)).toBe(true);
+    expect(isEventOrganizer("admin_provinsi", "admin-1", approved)).toBe(false);
     expect(canManageTournamentOperations("panitia", "panitia-1", approved)).toBe(true);
     expect(canManageTournamentOperations("admin_kab_kota", "admin-1", approved)).toBe(false);
     expect(canManageTournamentOperations("panitia", "panitia-1", { ...approved, status: "DIAJUKAN" })).toBe(false);

@@ -46,10 +46,8 @@ function EventDetail() {
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
   const { data: activeAssignmentsCount = 0 } = useActiveAssignmentsCount(eventId || "");
   const isPurePanitia = role === "panitia";
-  const isOrganizerOfEvent = Boolean(event && (
-    (role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id))
-    || isAdminProvinsi()
-  ));
+  const isOrganizerOfEvent = Boolean(event && role === "panitia"
+    && (event.organizer_user_id === user?.id || event.created_by === user?.id));
   const canViewWhatsAppStatus = Boolean(event && role !== "panitia" && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event));
   const { data: whatsappStatusData } = useEventWhatsAppStatus(eventId || "", canViewWhatsAppStatus);
   const approveEvent = useApproveEvent();
@@ -64,11 +62,7 @@ function EventDetail() {
     entityId: event?.id,
     action: "EVENT_ACCESS_CHANGED",
   });
-  const canViewOperationalChecklist = Boolean(event && !isPurePanitia && (
-    isAdminProvinsi()
-    || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)
-    || (role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id))
-  ));
+  const canViewOperationalChecklist = false;
 
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
@@ -308,13 +302,9 @@ function EventDetail() {
                       Status dokumen dan modul operasional harian berada di sisi penyelenggara.
                     </p>
                   </div>
-                  {event.recommendation_token ? (
-                    <Button size="sm" onClick={() => void handleDownloadRecommendation()} disabled={!recommendationVerification?.document}>
-                      <Download className="mr-2 h-4 w-4" />Unduh Surat Rekomendasi Resmi (PDF)
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Surat resmi menunggu penerbitan asosiasi.</span>
-                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {event.recommendation_token ? "Surat rekomendasi tersedia pada kartu legalitas." : "Surat resmi menunggu penerbitan asosiasi."}
+                  </span>
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -390,7 +380,7 @@ function EventDetail() {
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => void handleDownloadRecommendation()} disabled={!recommendationVerification?.document}>
                       <Download className="mr-2 h-4 w-4" />
-                      Unduh Surat Rekomendasi (PDF)
+                      Unduh Surat Rekomendasi Resmi (PDF)
                     </Button>
                     <Button variant="outline" size="sm" asChild>
                       <Link to={`/verify/${event.recommendation_token}`}>
@@ -421,20 +411,19 @@ function EventDetail() {
             </Card>
           )}
 
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="secondary" asChild>
-              <Link to={`/events/${event.id}/standings`}>
-                <Trophy className="mr-2 h-4 w-4" />
-                Lihat Klasemen &amp; Top Scorer
-              </Link>
-            </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to={`/events/${event.id}/match-center`}>Match Center</Link>
-            </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to={`/events/${event.id}/certificates`}>Pusat E-Sertifikat</Link>
-            </Button>
-          </div>
+          {role === "panitia" && isOrganizerOfEvent && (
+            <Card className="border-primary/20 bg-primary/5 shadow-none">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <p className="font-medium">Buka Pusat Kendali Turnamen</p>
+                  <p className="text-xs text-muted-foreground">Kelola seluruh operasi turnamen dari satu command center.</p>
+                </div>
+                <Button size="sm" asChild>
+                  <Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Action Buttons */}
           {(canApprove || canComplete) && (
@@ -533,12 +522,14 @@ function EventDetail() {
               )}
             </TabsTrigger>
             <TabsTrigger value="matches">Jadwal &amp; Lembar Pertandingan</TabsTrigger>
-            <TabsTrigger value="categories">
-              Kategori &amp; Kuota
-              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
-                {activeCategoryCount}
-              </span>
-            </TabsTrigger>
+            {isOrganizerOfEvent && (
+              <TabsTrigger value="categories">
+                Kategori &amp; Kuota
+                <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+                  {activeCategoryCount}
+                </span>
+              </TabsTrigger>
+            )}
             {canViewOperationalChecklist && (
               <TabsTrigger value="operational">Kesiapan Operasional (AI)</TabsTrigger>
             )}
@@ -715,9 +706,11 @@ function EventDetail() {
             />
           </TabsContent>
 
-          <TabsContent value="categories" className="mt-4">
-            <EventCategoriesTab event={event} canManage={canManageCategories} />
-          </TabsContent>
+          {isOrganizerOfEvent && (
+            <TabsContent value="categories" className="mt-4">
+              <EventCategoriesTab event={event} canManage={canManageCategories} />
+            </TabsContent>
+          )}
 
           {canViewOperationalChecklist && (
             <TabsContent value="operational" className="mt-4">

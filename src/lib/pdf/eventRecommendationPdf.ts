@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { readFileSync } from "node:fs";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
+import afpStampUrl from "@/assets/afp-stamp.png";
 
 export interface RecommendationPdfPayload {
   documentNumber: string;
@@ -33,6 +34,29 @@ const PAGE_MARGIN = 50;
 const BLACK = rgb(0, 0, 0);
 const DARK_GRAY = rgb(0.2, 0.2, 0.2);
 const ASSOCIATION_BLUE = rgb(0.08, 0.28, 0.58);
+
+export async function loadStampPngBytes(): Promise<Uint8Array | null> {
+  if (typeof process !== "undefined" && process.versions?.node) {
+    try {
+      const bytes = readFileSync(`${process.cwd()}/src/assets/afp-stamp.png`);
+      return new Uint8Array(bytes);
+    } catch {
+      return null;
+    }
+  }
+
+  if (typeof document !== "undefined") {
+    try {
+      const response = await fetch(afpStampUrl);
+      if (!response.ok) return null;
+      return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
 
 export async function loadLogoPngBytes(): Promise<Uint8Array | null> {
   if (typeof process !== "undefined" && process.versions?.node) {
@@ -246,19 +270,14 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   const logoBytes = await loadLogoPngBytes();
   if (logoBytes) {
     const logo = await pdf.embedPng(logoBytes);
-    const logoSize = logo.scale(0.28);
-    page.drawImage(logo, { x: PAGE_MARGIN, y: height - 70, width: logoSize.width, height: logoSize.height });
+    const logoSize = logo.scaleToFit(110, 35);
+    page.drawImage(logo, {
+      x: (width - logoSize.width) / 2,
+      y: height - 78,
+      width: logoSize.width,
+      height: logoSize.height,
+    });
   }
-
-  const logoTitle = "ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN";
-  const logoTitleWidth = bold.widthOfTextAtSize(logoTitle, 12);
-  page.drawText(logoTitle, {
-    x: (width - logoTitleWidth) / 2,
-    y: height - 92,
-    size: 12,
-    font: bold,
-    color: ASSOCIATION_BLUE,
-  });
 
   page.drawLine({ start: { x: PAGE_MARGIN, y: height - 108 }, end: { x: width - PAGE_MARGIN, y: height - 108 }, thickness: 2, color: ASSOCIATION_BLUE });
   page.drawLine({ start: { x: PAGE_MARGIN, y: height - 112 }, end: { x: width - PAGE_MARGIN, y: height - 112 }, thickness: 0.75, color: ASSOCIATION_BLUE });
@@ -310,7 +329,6 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
 
   let signaturesY = Math.max(150, cursorY - closingLines.length * 13 - 42);
   page.drawText("Hormat Kami,", { x: width - PAGE_MARGIN - 180, y: signaturesY + 55, size: 9, font: regular, color: DARK_GRAY });
-  page.drawText("ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN", { x: width - PAGE_MARGIN - 180, y: signaturesY + 43, size: 8, font: bold, color: ASSOCIATION_BLUE });
 
   const leftCenter = PAGE_MARGIN + 82;
   const rightCenter = width - PAGE_MARGIN - 82;
@@ -326,11 +344,18 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
 
   const stampCenterX = width / 2;
   const stampCenterY = signaturesY - 8;
-  page.drawEllipse({ x: stampCenterX, y: stampCenterY, xScale: 52, yScale: 52, borderWidth: 1.5, borderColor: ASSOCIATION_BLUE });
-  page.drawEllipse({ x: stampCenterX, y: stampCenterY, xScale: 43, yScale: 43, borderWidth: 0.75, borderColor: ASSOCIATION_BLUE });
-  const stampText = "ASOSIASI FUTSAL";
-  const stampWidth = bold.widthOfTextAtSize(stampText, 7);
-  page.drawText(stampText, { x: stampCenterX - stampWidth / 2, y: stampCenterY + 4, size: 7, font: bold, color: ASSOCIATION_BLUE });
+  const stampBytes = await loadStampPngBytes();
+  if (stampBytes) {
+    const stamp = await pdf.embedPng(stampBytes);
+    const stampSize = stamp.scaleToFit(85, 85);
+    page.drawImage(stamp, {
+      x: stampCenterX - stampSize.width / 2,
+      y: stampCenterY - stampSize.height / 2,
+      width: stampSize.width,
+      height: stampSize.height,
+      rotate: { angle: -6 * (Math.PI / 180), type: "degrees" },
+    });
+  }
 
   if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
     try {

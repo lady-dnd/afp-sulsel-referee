@@ -11,12 +11,9 @@ export function isEventOrganizer(
   userId: string | null | undefined,
   event: TournamentPermissionTarget | null | undefined,
 ): boolean {
-  if (!event || !userId) return false;
-  if (role === "admin_provinsi") return true;
-  if (role === "panitia") {
-    return event.organizer_user_id === userId || event.created_by === userId;
-  }
-  return false;
+  if (!role || !userId || !event) return false;
+  return role === "panitia"
+    && (event.organizer_user_id === userId || event.created_by === userId);
 }
 
 export function canManageTournamentOperations(

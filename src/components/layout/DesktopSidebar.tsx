@@ -92,9 +92,11 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     ? evaluatorNavItems
     : isPanitia
     ? [
-        { icon: Trophy, label: "Turnamen Saya", path: "/events?scope=my_events" },
+        { icon: LayoutDashboard, label: "Dashboard", path: "/organizer-dashboard" },
+        { icon: Trophy, label: "Pusat Kendali Turnamen", path: "/tournament-control-center" },
         { icon: PlusCircle, label: "Ajukan Turnamen", path: "/events/submit" },
         { icon: CalendarDays, label: "Kalender Wilayah", path: "/events/calendar" },
+        { icon: Calendar, label: "Semua Turnamen", path: "/events" },
       ]
     : [
         { icon: Home, label: "Beranda", path: "/dashboard" },

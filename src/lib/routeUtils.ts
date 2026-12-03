@@ -20,7 +20,7 @@ import type { AppRole, RegistrationStatus } from "@/contexts/AuthContext";
      case "evaluator":
        return "/evaluations";
      case "panitia":
-       return "/events";
+       return "/organizer-dashboard";
      case "manajer_klub":
       return "/club-dashboard";
      case "official_sekolah":
