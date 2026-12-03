@@ -79,13 +79,15 @@ export const MobileNav = () => {
   ];
   const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = isClubManager
     ? [
-        { icon: Building2, label: "Dashboard Klub", path: "/club-dashboard" },
+        { icon: Building2, label: "Dashboard", path: "/club-dashboard" },
         { icon: Users, label: "Pemain", path: "/players" },
+        { icon: Calendar, label: "Turnamen", path: "/events" },
       ]
     : isSchoolOfficial
     ? [
-        { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
-        { icon: Users, label: "Siswa Binaan", path: "/players" },
+        { icon: GraduationCap, label: "Dashboard", path: "/school-dashboard" },
+        { icon: Users, label: "Siswa", path: "/players" },
+        { icon: Calendar, label: "Turnamen", path: "/events" },
       ]
     : isWasit
     ? wasitMainNavItems
@@ -104,7 +106,7 @@ export const MobileNav = () => {
         { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
         { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
       ]
-    : isEvaluator
+    : isClubManager || isSchoolOfficial || isEvaluator
       ? []
     : [
     ...(isAdminProvinsi()

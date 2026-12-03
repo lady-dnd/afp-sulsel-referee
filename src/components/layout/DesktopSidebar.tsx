@@ -77,11 +77,13 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     ? [
         { icon: Building2, label: "Dashboard Klub", path: "/club-dashboard" },
         { icon: Users, label: "Pemain Futsal", path: "/players" },
+        { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
       ]
     : isSchoolOfficial
     ? [
         { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
         { icon: Users, label: "Siswa Binaan", path: "/players" },
+        { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
       ]
     : isWasit
     ? wasitNavItems
@@ -100,7 +102,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
       ];
 
-  const moreItems: SidebarNavItem[] = isWasit || isEvaluator ? [] : [
+  const moreItems: SidebarNavItem[] = isClubManager || isSchoolOfficial || isWasit || isEvaluator ? [] : [
     ...(isAdminProvinsi()
       ? [
           { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
@@ -196,7 +198,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
       </div>
 
       <div className="space-y-1 border-t border-border p-2">
-        {isAdminProvinsi() && (
+        {isAdminProvinsi() && !isClubManager && !isSchoolOfficial && (
           <NavLink
             to="/settings"
             title={collapsed ? "Pengaturan" : undefined}

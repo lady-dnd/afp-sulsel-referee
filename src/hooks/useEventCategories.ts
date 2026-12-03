@@ -57,6 +57,21 @@ export interface EventCategoryWriteInput {
   description: string | null;
 }
 
+function sanitizeCategoryPayload(category: Partial<EventCategoryWriteInput>): Record<string, unknown> {
+  const allowedKeys: (keyof EventCategoryWriteInput)[] = [
+    "category_type", "name", "gender", "min_birth_date", "max_birth_date",
+    "min_players", "max_players", "max_officials", "max_teams",
+    "registration_deadline", "is_active", "registration_fee",
+    "match_duration_minutes", "extra_time_minutes", "break_duration_minutes",
+    "yellow_card_fine", "red_card_fine", "description",
+  ];
+  const payload: Record<string, unknown> = {};
+  for (const key of allowedKeys) {
+    if (key in category) payload[key] = category[key];
+  }
+  return payload;
+}
+
 interface CategoryDatabaseError {
   message: string;
   code?: string;
@@ -185,7 +200,7 @@ export function useCreateEventCategory() {
     mutationFn: async (input: { eventId: string; category: EventCategoryWriteInput }) => {
       const { data, error } = await categoryClient
         .from("event_categories")
-        .insert({ ...input.category, event_id: input.eventId })
+        .insert({ ...sanitizeCategoryPayload(input.category), event_id: input.eventId })
         .select("*")
         .maybeSingle();
       if (error) throw new Error(error.message);
@@ -203,7 +218,7 @@ export function useUpdateEventCategory() {
     mutationFn: async (input: { eventId: string; categoryId: string; updates: Partial<EventCategoryWriteInput> }) => {
       const { data, error } = await categoryClient
         .from("event_categories")
-        .update(input.updates)
+        .update(sanitizeCategoryPayload(input.updates))
         .eq("id", input.categoryId)
         .eq("event_id", input.eventId)
         .select("*")

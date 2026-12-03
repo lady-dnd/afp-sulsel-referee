@@ -25,6 +25,7 @@ database/
     0038_tournament_categories_and_event_config.sql # Draft config kategori, statistik kuota, RLS, dan screening usia
     0039_atomic_team_registration_and_officials.sql # Draft pendaftaran atomik, ofisial tim, dan validasi roster FFI
     0040_screening_desk_payment_and_roster_freeze.sql # Draft meja keabsahan, audit pembayaran, dan roster freeze
+    0041_tournament_draw_schedule_and_dsp_lineup.sql # Draft undian anti-collision, jadwal matchday, dan DSP resmi
     README.md
   scripts/
     verify_whatsapp_settings.sql     # Audit read-only, tidak mencetak secret
@@ -95,6 +96,8 @@ Draft `0038_tournament_categories_and_event_config.sql` bergantung pada identita
 Draft `0039_atomic_team_registration_and_officials.sql` bergantung pada 0024, 0029, dan 0038 beserta helper otorisasi AFP. Draft ini menambah tabel ofisial, status pembayaran dan roster freeze, mengganti constraint `NULLS NOT DISTINCT` yang membatasi satu kategori hanya satu tim menjadi keunikan per entitas, serta menyediakan RPC pendaftaran tunggal yang mengunci kategori, memeriksa kuota, afiliasi, umur, komposisi roster futsal 10–14, dan ofisial sebelum insert. Listing publik ofisial hanya memberi akses anonim ke nama/peran; NIK, telepon, dan lisensi tetap dibatasi ke manajer/admin. Sebelum review staging, pastikan tidak ada duplikasi organisasi per kategori; fungsi screening yang dipanggil RPC juga dapat memperbarui status final menjadi `SCREENING_PASSED` atau `NEEDS_REVISION`. Terapkan hanya setelah 0022, 0024, 0029, 0037, dan 0038 diverifikasi di staging; uji pendaftaran simultan pada slot terakhir, rollback transaksi, matriks RLS, dan seleksi pemain managed school/club. File ini draft offline dan belum diterapkan.
 
 Draft `0040_screening_desk_payment_and_roster_freeze.sql` bergantung pada 0022, 0024, 0037, dan 0039. Draft ini menambah jejak verifikasi pembayaran/keabsahan/freeze, empat RPC meja keabsahan, ringkasan statistik event, projection roster yang hanya mengembalikan kolom inspeksi, dan akses dokumen privat yang dibatasi pada admin atau panitia event terkait. RLS restrictive menolak tulis roster setelah `roster_locked`; RPC freeze mensyaratkan pembayaran `PAID`/`WAIVED` serta status `OFFICIALLY_APPROVED`/`SCREENING_PASSED`. Jalankan setelah dependensi diverifikasi; uji matriks peran, pembayaran, verdict roster, akses storage dokumen, lock/unlock, serta penolakan edit roster manajer pada staging. File ini tetap draft offline dan belum diterapkan.
+
+Draft `0041_tournament_draw_schedule_and_dsp_lineup.sql` bergantung pada 0016, 0024, 0025, 0026, 0038, 0039, dan 0040. Generator mengunci kategori untuk mencegah jadwal ganda, hanya memakai tim `OFFICIALLY_APPROVED` dengan roster terkunci, menyebar sekolah/klub/AFK yang sama ke grup berbeda, lalu menyimpan jadwal memakai foreign key tim. RPC DSP membatasi pembacaan pada admin, panitia event, manajer kedua tim, dan perangkat pertandingan yang ditugaskan. Terapkan hanya di staging setelah semua dependensi; uji group draw berbasis pot/afiliasi, format jumlah grup, slot lintas hari/lapangan, RLS/grants DSP, dan lineup valid/tidak valid. File ini draft offline dan belum diterapkan.
 
 ## Alur eksekusi aman
 

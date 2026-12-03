@@ -176,6 +176,7 @@ export function useSaveMatchLineups(matchId: string) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });
+      void queryClient.invalidateQueries({ queryKey: ["match-dsp-official", matchId] });
     },
   });
 }

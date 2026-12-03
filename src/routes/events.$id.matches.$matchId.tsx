@@ -52,6 +52,8 @@ import {
   filterEligibleRoster,
   validateLineupCounts,
 } from "@/lib/matchLineupEligibility";
+import { useMatchDsp } from "@/hooks/useMatchDsp";
+import { generateDspPrintHtml, validateFutsalDspCompliance } from "@/lib/matchDspDocument";
 
 const incidentActions: { type: MatchIncidentType; label: string; icon: typeof Trophy }[] = [
   { type: "goal", label: "Gol", icon: Trophy },
@@ -87,6 +89,7 @@ function DigitalMatchSheet() {
   const updatePeriod = useUpdateMatchPeriod();
   const addIncident = useAddMatchIncident();
   const discipline = useMatchDiscipline(eventId, matchId);
+  const dspDocument = useMatchDsp(matchId);
   const saveLineups = useSaveMatchLineups(matchId);
   const settleFine = useSettleCardFine();
   const [now, setNow] = useState(Date.now());
@@ -104,6 +107,25 @@ function DigitalMatchSheet() {
   const [draftLineups, setDraftLineups] = useState<MatchLineupRow[]>([]);
   const [receiptNumber, setReceiptNumber] = useState("");
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
+
+  const handlePrintDsp = () => {
+    if (!dspDocument.data) {
+      toast.error("Data formulir DSP belum siap.");
+      return;
+    }
+    const validationA = validateFutsalDspCompliance(dspDocument.data.team_a);
+    const validationB = validateFutsalDspCompliance(dspDocument.data.team_b);
+    if (!validationA.isValid || !validationB.isValid) {
+      toast.warning("Peringatan: Susunan DSP belum memenuhi standar FFI (5 starter / 1 GK / pelatih kepala). Anda tetap dapat mencetak draf.");
+    }
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      toast.error("Pop-up cetak diblokir browser.");
+      return;
+    }
+    printWindow.document.write(generateDspPrintHtml(dspDocument.data));
+    printWindow.document.close();
+  };
 
   useEffect(() => {
     if (discipline.data?.lineups) setDraftLineups(discipline.data.lineups);
@@ -442,6 +464,11 @@ function DigitalMatchSheet() {
                   [],
                 ) : [];
                 const teamLineups = draftLineups.filter((item) => item.team_id === team?.id);
+                const dspTeam = dspDocument.data?.team_a.name === teamName
+                  ? dspDocument.data.team_a
+                  : dspDocument.data?.team_b.name === teamName
+                    ? dspDocument.data.team_b
+                    : null;
 
                 const togglePlayer = (rosterPlayer: (typeof eligibleRoster)[number]) => {
                   if (!team || !rosterPlayer.is_eligible) return;
@@ -497,12 +524,25 @@ function DigitalMatchSheet() {
                           <p className="text-sm text-muted-foreground">Roster resmi belum tersedia.</p>
                         )}
                       </div>
+                      <div className="mt-4 border-t pt-3">
+                        <h3 className="mb-2 text-sm font-semibold">Ofisial Bangku Cadangan</h3>
+                        {dspDocument.isLoading && <p className="text-xs text-muted-foreground">Memuat data ofisial...</p>}
+                        {(dspTeam?.officials ?? []).map((official) => (
+                          <div key={`${official.role}:${official.full_name}`} className="flex flex-wrap justify-between gap-2 border-b py-1.5 text-xs">
+                            <span>{official.role.replaceAll("_", " ")} · {official.full_name}</span>
+                            <span className="text-muted-foreground">{official.license_type ?? "Tanpa lisensi"}{official.license_number ? ` · ${official.license_number}` : ""}</span>
+                          </div>
+                        ))}
+                        {!dspDocument.isLoading && (dspTeam?.officials.length ?? 0) === 0 && (
+                          <p className="text-xs text-muted-foreground">Data ofisial belum tersedia.</p>
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 );
               })}
             </div>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 onClick={() => {
                   const homeTeam = discipline.data?.teams.find((item) => item.team_name === match.team_a_name);
@@ -528,6 +568,9 @@ function DigitalMatchSheet() {
               >
                 {saveLineups.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Simpan DSP
+              </Button>
+              <Button variant="outline" onClick={handlePrintDsp} disabled={dspDocument.isLoading || !dspDocument.data}>
+                <Printer className="mr-2 h-4 w-4" />Cetak Formulir DSP (FFI / AFP)
               </Button>
             </div>
           </TabsContent>

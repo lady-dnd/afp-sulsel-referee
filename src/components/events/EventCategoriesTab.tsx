@@ -176,10 +176,11 @@ export function EventCategoriesTab({ event, canManage }: EventCategoriesTabProps
     const cutoff = preset.age_limit === null
       ? { minBirthDate: null, maxBirthDate: null }
       : calculateBirthDateCutOff(tournamentYear, preset.age_limit);
+    const { id: _presetId, age_limit: _ageLimit, ...presetFields } = preset;
 
     setForm((current) => ({
       ...current,
-      ...preset,
+      ...presetFields,
       min_birth_date: cutoff.minBirthDate,
       max_birth_date: cutoff.maxBirthDate,
     }));
@@ -219,9 +220,23 @@ export function EventCategoriesTab({ event, canManage }: EventCategoriesTabProps
     }
 
     const category: EventCategoryWriteInput = {
-      ...form,
+      category_type: form.category_type,
       name: form.name.trim(),
-      registration_deadline: deadline?.toISOString() ?? null,
+      gender: form.gender,
+      min_birth_date: form.min_birth_date ? form.min_birth_date : null,
+      max_birth_date: form.max_birth_date ? form.max_birth_date : null,
+      min_players: form.min_players,
+      max_players: form.max_players,
+      max_officials: form.max_officials,
+      max_teams: form.max_teams,
+      registration_deadline: deadline ? deadline.toISOString() : null,
+      is_active: form.is_active,
+      registration_fee: form.registration_fee,
+      match_duration_minutes: form.match_duration_minutes,
+      extra_time_minutes: form.extra_time_minutes,
+      break_duration_minutes: form.break_duration_minutes,
+      yellow_card_fine: form.yellow_card_fine,
+      red_card_fine: form.red_card_fine,
       description: form.description.trim() || null,
     };
 

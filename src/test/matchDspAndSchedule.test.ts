@@ -1,0 +1,98 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  generateDspPrintHtml,
+  validateFutsalDspCompliance,
+  type DspTeamSection,
+  type MatchDspOfficialDocument,
+} from "@/lib/matchDspDocument";
+
+const migrationSql = readFileSync(
+  `${process.cwd()}/database/migrations/0041_tournament_draw_schedule_and_dsp_lineup.sql`,
+  "utf8",
+);
+
+describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
+  it("enforces FFI futsal DSP lineup rules", () => {
+    const validTeam: DspTeamSection = {
+      id: "team-1",
+      name: "Futsal Makassar U-18",
+      jersey_color: "Biru",
+      manager_name: "Ahmad",
+      lineup: [
+        { lineup_id: "l-1", player_id: "p-1", jersey_number: 1, player_name: "Kiper", lineup_role: "STARTER", position: "GK", is_captain: false },
+        { lineup_id: "l-2", player_id: "p-2", jersey_number: 7, player_name: "Anchor", lineup_role: "STARTER", position: "ANKER", is_captain: true },
+        { lineup_id: "l-3", player_id: "p-3", jersey_number: 10, player_name: "Flank 1", lineup_role: "STARTER", position: "FLANK", is_captain: false },
+        { lineup_id: "l-4", player_id: "p-4", jersey_number: 11, player_name: "Flank 2", lineup_role: "STARTER", position: "FLANK", is_captain: false },
+        { lineup_id: "l-5", player_id: "p-5", jersey_number: 9, player_name: "Pivot", lineup_role: "STARTER", position: "PIVOT", is_captain: false },
+      ],
+      officials: [
+        { role: "HEAD_COACH", full_name: "Coach Syamsul", license_type: "AFC Futsal Level 1", license_number: "AFC-1234", phone: "08123456789" },
+      ],
+    };
+
+    expect(validateFutsalDspCompliance(validTeam).isValid).toBe(true);
+    expect(validateFutsalDspCompliance({
+      ...validTeam,
+      lineup: validTeam.lineup.map((player) => ({ ...player, position: "FLANK" })),
+    }).isValid).toBe(false);
+    expect(validateFutsalDspCompliance({
+      ...validTeam,
+      officials: [{ ...validTeam.officials[0], license_type: "Lisensi Lokal" }],
+    }).errors).toContain("Futsal Makassar U-18: Lisensi Pelatih Kepala harus berlisensi AFC atau Nasional.");
+  });
+
+  it("generates printable official FFI/AFP matchday DSP HTML", () => {
+    const mockDoc: MatchDspOfficialDocument = {
+      match: {
+        id: "m-1",
+        match_number: 1,
+        match_date: "2026-12-10",
+        kickoff_time: "09:00:00",
+        scheduled_kickoff: "2026-12-10T09:00:00Z",
+        court_name: "Lapangan 1 GOR Sudiang",
+        stage_round: "Penyisihan Grup A",
+        status: "scheduled",
+      },
+      event: { id: "e-1", name: "Kejurda Futsal AFP Sulsel 2026", location: "Makassar" },
+      category: { id: "c-1", name: "U-18 Putra", gender: "PUTRA", match_duration_minutes: 40 },
+      officials_match: {
+        referee_1: "Wasit Utama",
+        referee_2: "Wasit Kedua",
+        referee_3: "Wasit Ketiga",
+        timekeeper: "Pencatat Waktu",
+        match_commissioner: "Pengawas Pertandingan",
+      },
+      team_a: { id: "t-1", name: "Makassar FC", jersey_color: "Merah", manager_name: "Manajer A", lineup: [], officials: [] },
+      team_b: { id: "t-2", name: "Gowa FC", jersey_color: "Putih", manager_name: "Manajer B", lineup: [], officials: [] },
+    };
+
+    const html = generateDspPrintHtml(mockDoc);
+    expect(html).toContain("ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN");
+    expect(html).toContain("DAFTAR SUSUNAN PEMAIN &amp; OFISIAL (DSP)");
+    expect(html).toContain("Makassar FC");
+    expect(html).toContain("Gowa FC");
+    expect(html).toContain("Wasit 1");
+    expect(html).toContain("Wasit 2");
+    expect(html).toContain("Match Commissioner");
+    expect(generateDspPrintHtml({ ...mockDoc, team_a: { ...mockDoc.team_a, name: "<script>alert(1)</script>" } }))
+      .not.toContain("<script>alert(1)</script>");
+  });
+
+  it("keeps database schedule, draw, and DSP invariants in migration 0041", () => {
+    expect(migrationSql).toContain("generate_tournament_schedule_rpc");
+    expect(migrationSql).toContain("get_match_dsp_official_document_rpc");
+    expect(migrationSql).toContain("status = 'OFFICIALLY_APPROVED'::public.event_team_status");
+    expect(migrationSql).toContain("AND team_row.roster_locked");
+    expect(migrationSql).toContain("draw_origin");
+    expect(migrationSql).toContain("p_group_count integer DEFAULT 4");
+    expect(migrationSql).toContain("WHERE id = p_category_id AND event_id = p_event_id");
+    expect(migrationSql).toContain("FOR UPDATE;");
+    expect(migrationSql).toContain("pg_catalog.random()");
+    expect(migrationSql).toContain("'bye_teams', v_byes");
+    expect(migrationSql).toContain("public.event_team_officials");
+    expect(migrationSql).toContain("SET search_path = ''");
+    expect(migrationSql).not.toContain("public.regencies");
+    expect(migrationSql).not.toContain("pg_catalog.extract");
+  });
+});

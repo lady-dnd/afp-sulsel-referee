@@ -62,6 +62,14 @@ describe("organization dashboard and manager roles", () => {
     expect(getDefaultRouteForRole("official_sekolah")).toBe("/school-dashboard");
   });
 
+  it("gives organization roles direct tournament navigation without admin overflow links", () => {
+    expect(desktopSidebar).toContain('{ icon: Calendar, label: "Turnamen Futsal", path: "/events" }');
+    expect(mobileNav).toContain('{ icon: Calendar, label: "Turnamen", path: "/events" }');
+    expect(desktopSidebar).toContain("isClubManager || isSchoolOfficial || isWasit || isEvaluator ? []");
+    expect(desktopSidebar).toContain("isAdminProvinsi() && !isClubManager && !isSchoolOfficial");
+    expect(mobileNav).toContain(": isClubManager || isSchoolOfficial || isEvaluator");
+  });
+
   it("filters squad pool strictly by the managed entity", () => {
     const players = [
       { id: "a", clubId: "club-a", schoolId: null },

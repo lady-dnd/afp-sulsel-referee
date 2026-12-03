@@ -12,6 +12,14 @@ const categoryMigration = readFileSync(
   `${process.cwd()}/database/migrations/0038_tournament_categories_and_event_config.sql`,
   "utf8",
 );
+const categoryFormSource = readFileSync(
+  `${process.cwd()}/src/components/events/EventCategoriesTab.tsx`,
+  "utf8",
+);
+const categoryHookSource = readFileSync(
+  `${process.cwd()}/src/hooks/useEventCategories.ts`,
+  "utf8",
+);
 
 describe("tournament category configuration", () => {
   it("calculates four birth-year cohorts from the January 1 cutoff", () => {
@@ -49,6 +57,19 @@ describe("tournament category configuration", () => {
       yellow_card_fine: 25_000,
       red_card_fine: 50_000,
     });
+  });
+
+  it("keeps preset metadata and non-database fields out of category write payloads", () => {
+    expect(categoryFormSource).toContain("const { id: _presetId, age_limit: _ageLimit, ...presetFields } = preset;");
+    expect(categoryFormSource).toContain("...presetFields,");
+    expect(categoryFormSource).not.toContain("...preset,");
+    expect(categoryFormSource).toContain("category_type: form.category_type,");
+    expect(categoryFormSource).toContain("min_birth_date: form.min_birth_date ? form.min_birth_date : null,");
+    expect(categoryFormSource).not.toContain("...form,");
+
+    expect(categoryHookSource).toContain("function sanitizeCategoryPayload(category: Partial<EventCategoryWriteInput>)");
+    expect(categoryHookSource).toContain(".insert({ ...sanitizeCategoryPayload(input.category), event_id: input.eventId })");
+    expect(categoryHookSource).toContain(".update(sanitizeCategoryPayload(input.updates))");
   });
 
   it("calculates quota and registration state for full, inactive, and expired categories", () => {
