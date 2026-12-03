@@ -62,9 +62,12 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
   const squad = useOrganizationSquad(entityType, entity?.entity_id);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
+  const [tournamentScope, setTournamentScope] = useState<"local" | "all">("local");
+  const targetRegionId =
+    tournamentScope === "local" ? (entity?.kabupaten_kota_id ?? kabupatenKotaId) : undefined;
   const events = useEvents({
     status: "DISETUJUI",
-    kabupatenKotaId: entity?.kabupaten_kota_id ?? kabupatenKotaId,
+    kabupatenKotaId: targetRegionId,
   });
   const registerSchool = useRegisterSchool();
   const registerClub = useRegisterClub();
@@ -107,15 +110,17 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
     );
   };
 
-  const handleSchoolSearchResults = useEffectEvent((query: string, results: KemdikbudSchoolItem[]) => {
-    const exactSchool = findUniqueSchoolByNpsn(query, results);
-    if (exactSchool && isSchoolInSulsel(exactSchool, regions)) {
-      selectSchool(exactSchool);
-      return;
-    }
-    setSchoolResults(results);
-    setIsSearchingSchools(false);
-  });
+  const handleSchoolSearchResults = useEffectEvent(
+    (query: string, results: KemdikbudSchoolItem[]) => {
+      const exactSchool = findUniqueSchoolByNpsn(query, results);
+      if (exactSchool && isSchoolInSulsel(exactSchool, regions)) {
+        selectSchool(exactSchool);
+        return;
+      }
+      setSchoolResults(results);
+      setIsSearchingSchools(false);
+    },
+  );
 
   useEffect(() => {
     const query = schoolSearch.trim();
@@ -139,8 +144,8 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
       window.clearTimeout(timer);
       controller.abort();
     };
-  // Effect Events are intentionally omitted from the dependency list.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Effect Events are intentionally omitted from the dependency list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSchool, schoolSearch, summary.data]);
 
   const registerEntity = async () => {
@@ -260,7 +265,10 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 {otherEntity.entity_type === "school" ? "sekolah" : "klub"} {otherEntity.name}. Satu
                 akun tidak dapat mendaftarkan entitas tambahan.
               </p>
-              <Button variant="outline" onClick={() => navigate(isSchool ? "/school-dashboard" : "/club-dashboard")}>
+              <Button
+                variant="outline"
+                onClick={() => navigate(isSchool ? "/school-dashboard" : "/club-dashboard")}
+              >
                 Buka organisasi saya
               </Button>
             </CardContent>
@@ -629,16 +637,46 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                   <h2 className="font-semibold">Riwayat Tim</h2>
                   {(teams.data ?? []).map((team) => (
                     <Card key={team.team_id}>
-                      <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <p className="font-medium">{team.team_name}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {team.event_name} · {team.category_name} · {team.roster_count} pemain
-                          </p>
+                      <CardContent className="space-y-3 pt-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium">{team.team_name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {team.event_name} · {team.category_name} · {team.roster_count} pemain
+                            </p>
+                          </div>
+                          <Badge variant={team.is_approved ? "default" : "secondary"}>
+                            {team.is_approved ? "Disetujui" : team.team_status}
+                          </Badge>
                         </div>
-                        <Badge variant={team.is_approved ? "default" : "secondary"}>
-                          {team.is_approved ? "Disetujui" : team.team_status}
-                        </Badge>
+                        {team.screening_notes && (
+                          <p className="text-sm text-muted-foreground">
+                            Catatan screening: {team.screening_notes}
+                          </p>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/events/${team.event_id}/tournament-draw`)}
+                          >
+                            Bagan &amp; Jadwal
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/events/${team.event_id}/standings`)}
+                          >
+                            Klasemen
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => navigate(`/events/${team.event_id}`)}
+                          >
+                            Detail Event
+                          </Button>
+                        </div>
                       </CardContent>
                     </Card>
                   ))}
@@ -648,30 +686,68 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 </section>
                 <section className="space-y-3">
                   <h2 className="font-semibold">Kompetisi Terbuka</h2>
+                  <div className="max-w-sm space-y-2">
+                    <Label htmlFor="tournament-scope">Cakupan kompetisi</Label>
+                    <Select
+                      value={tournamentScope}
+                      onValueChange={(value) => setTournamentScope(value as "local" | "all")}
+                    >
+                      <SelectTrigger id="tournament-scope">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="local">
+                          Wilayah {entity.region_name || "Lokal"}
+                        </SelectItem>
+                        <SelectItem value="all">
+                          Seluruh Sulawesi Selatan (Level Provinsi)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {(events.data ?? []).map((event) => (
                     <Card key={event.id}>
                       <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
+                        <div className="min-w-0">
                           <p className="font-medium">{event.name}</p>
                           <p className="text-sm text-muted-foreground">
                             {event.category ??
-                              (isSchool ? "Kompetisi pelajar" : "Kompetisi futsal")}{" "}
-                            · {event.location ?? "Lokasi belum ditentukan"}
+                              (isSchool ? "Kompetisi pelajar" : "Kompetisi futsal")}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            Wilayah {event.kabupaten_kota?.name ?? "belum ditentukan"} ·{" "}
+                            {event.location ?? "Venue belum ditentukan"}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            Pelaksanaan:{" "}
+                            {formatEventDateRange(event.start_date ?? event.date, event.end_date)}
                           </p>
                         </div>
-                        <Button
-                          disabled={!entity.is_verified}
-                          onClick={() => navigate(`/events/${event.id}/register-team`)}
-                        >
-                          <CalendarDays className="mr-2 h-4 w-4" />
-                          Daftarkan Tim
-                        </Button>
+                        <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+                          <Button
+                            disabled={!entity.is_verified}
+                            title={
+                              entity.is_verified
+                                ? undefined
+                                : "Pendaftaran tim aktif setelah entitas terverifikasi."
+                            }
+                            onClick={() => navigate(`/events/${event.id}/register-team`)}
+                          >
+                            <CalendarDays className="mr-2 h-4 w-4" />
+                            Daftarkan Tim
+                          </Button>
+                          {!entity.is_verified && (
+                            <p className="text-xs text-muted-foreground">
+                              Aktif setelah entitas terverifikasi.
+                            </p>
+                          )}
+                        </div>
                       </CardContent>
                     </Card>
                   ))}
                   {!events.data?.length && (
                     <p className="text-sm text-muted-foreground">
-                      Belum ada kompetisi terbuka di wilayah ini.
+                      Belum ada kompetisi terbuka untuk cakupan ini.
                     </p>
                   )}
                 </section>
@@ -812,4 +888,20 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
       </div>
     </AppLayout>
   );
+}
+
+function formatEventDateRange(startDate: string | null, endDate: string | null): string {
+  if (!startDate) return "Tanggal belum ditentukan";
+  const formatDate = (date: string) => {
+    const dateOnly = date.slice(0, 10);
+    return new Date(`${dateOnly}T00:00:00`).toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
+  const start = formatDate(startDate);
+  return endDate && endDate.slice(0, 10) !== startDate.slice(0, 10)
+    ? `${start} - ${formatDate(endDate)}`
+    : start;
 }
