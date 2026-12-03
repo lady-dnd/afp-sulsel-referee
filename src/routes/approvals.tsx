@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState } from "react";
@@ -31,7 +30,17 @@ import {
  import { Checkbox } from "@/components/ui/checkbox";
  import { BulkEventActionsDialog } from "@/components/events/BulkEventActionsDialog";
 import { useToast } from "@/hooks/use-toast";
-import { useEvents, useApproveEvent, useRejectEvent, Event } from "@/hooks/useEvents";
+import {
+  useEvents,
+  useApproveEvent,
+  useRejectEvent,
+  useEventApplicantContact,
+  useEventApprovals,
+  useKabupatenBookedDates,
+  type Event,
+} from "@/hooks/useEvents";
+import { useEventCategories } from "@/hooks/useEventCategories";
+import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
@@ -72,6 +81,10 @@ function Approvals() {
   const { data: kabupatenKotaList } = useKabupatenKota();
   const approveEvent = useApproveEvent();
   const rejectEvent = useRejectEvent();
+  const { data: applicantContact } = useEventApplicantContact(selectedEvent?.id);
+  const { data: eventCategories } = useEventCategories(selectedEvent?.id ?? "");
+  const { data: eventApprovals } = useEventApprovals(selectedEvent?.id ?? "");
+  const { data: bookedRanges = [] } = useKabupatenBookedDates(selectedEvent?.kabupaten_kota_id ?? null, selectedEvent?.id);
 
   const filteredPendingEvents = pendingEvents?.filter((event) => {
     const matchesSearch = event.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -455,101 +468,18 @@ function Approvals() {
         {/* Right Panel - Event Detail */}
         <div className="flex-1 flex flex-col bg-background">
           {selectedEvent ? (
-            <>
-              <ScrollArea className="flex-1">
-                <div className="p-6 lg:p-8 max-w-3xl">
-                  {/* Header */}
-                  <div className="mb-6">
-                    <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <StatusBadge status="warning" className="mb-2">Menunggu Review</StatusBadge>
-                        <h1 className="text-2xl font-bold">{selectedEvent.name}</h1>
-                      </div>
-                    </div>
-                    <p className="text-muted-foreground">{selectedEvent.creator?.full_name}</p>
-                  </div>
-
-                  <Separator className="mb-6" />
-
-                  {/* Event Details Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                    <div className="space-y-4">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 bg-primary/10 rounded-lg">
-                          <Calendar className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">Tanggal</p>
-                          <p className="font-medium">
-                            {format(new Date(selectedEvent.start_date), "d MMMM yyyy", { locale: localeId })}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 bg-primary/10 rounded-lg">
-                          <MapPin className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">Lokasi</p>
-                          <p className="font-medium">{selectedEvent.location || "-"}</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 bg-primary/10 rounded-lg">
-                          <MapPin className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">Kabupaten/Kota</p>
-                          <p className="font-medium">{selectedEvent.kabupaten_kota?.name || "-"}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 bg-primary/10 rounded-lg">
-                          <FileText className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">Kategori</p>
-                          <p className="font-medium">{selectedEvent.category || "-"}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedEvent.description && (
-                    <>
-                      <Separator className="mb-6" />
-                      <div className="mb-6">
-                        <h3 className="font-semibold mb-2">Deskripsi</h3>
-                        <p className="text-muted-foreground">{selectedEvent.description}</p>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </ScrollArea>
-
-              {/* Action Buttons */}
-              <div className="p-4 border-t border-border bg-muted/30">
-                <div className="flex gap-3 max-w-3xl">
-                  <Button
-                    variant="destructive"
-                    className="flex-1"
-                    onClick={() => setShowRejectDialog(true)}
-                  >
-                    <XCircle className="h-4 w-4 mr-2" />
-                    Tolak
-                  </Button>
-                  <Button
-                    className="flex-1"
-                    onClick={() => setShowApproveDialog(true)}
-                  >
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Setujui
-                  </Button>
-                </div>
-              </div>
-            </>
+            <EventApprovalDossier
+              event={selectedEvent}
+              contact={applicantContact ?? null}
+              categories={eventCategories}
+              approvals={eventApprovals}
+              bookedRanges={bookedRanges}
+              kabupatenKotaList={kabupatenKotaList}
+              onApproveClick={() => setShowApproveDialog(true)}
+              onRejectClick={() => setShowRejectDialog(true)}
+              isApproving={approveEvent.isPending}
+              isRejecting={rejectEvent.isPending}
+            />
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground">
               <div className="text-center">
@@ -572,8 +502,15 @@ function Approvals() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {selectedEvent && (
+              <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
+                <p><span className="text-muted-foreground">PIC:</span> {selectedEvent.applicant_name || "-"}</p>
+                <p><span className="text-muted-foreground">WhatsApp:</span> {applicantContact?.applicant_phone || "-"}</p>
+                <p className="mt-2 text-muted-foreground">Nomor surat rekomendasi resmi akan diterbitkan otomatis setelah persetujuan.</p>
+              </div>
+            )}
             <div>
-              <Label>Catatan (Opsional)</Label>
+              <Label>Catatan / Disposisi Persetujuan (Opsional)</Label>
               <Textarea
                 value={approvalNotes}
                 onChange={(e) => setApprovalNotes(e.target.value)}
@@ -602,6 +539,17 @@ function Approvals() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {[
+                "Jadwal bentrok dengan agenda resmi asosiasi di wilayah ini.",
+                "Dokumen proposal atau perizinan belum lengkap.",
+                "Cakupan peserta tidak memenuhi regulasi kompetisi.",
+              ].map((template) => (
+                <Button key={template} type="button" size="sm" variant="outline" onClick={() => setRejectReason(template)}>
+                  {template}
+                </Button>
+              ))}
+            </div>
             <div>
               <Label>Alasan Penolakan *</Label>
               <Textarea
@@ -618,7 +566,7 @@ function Approvals() {
             <Button 
               variant="destructive" 
               onClick={handleReject} 
-              disabled={rejectEvent.isPending || !rejectReason.trim()}
+              disabled={rejectEvent.isPending || rejectReason.trim().length < 5}
             >
               {rejectEvent.isPending ? "Menolak..." : "Tolak Event"}
             </Button>

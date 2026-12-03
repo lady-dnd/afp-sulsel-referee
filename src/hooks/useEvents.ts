@@ -29,6 +29,9 @@ export interface Event {
   applicant_organization?: string | null;
   recommendation_token?: string | null;
   recommendation_number?: string | null;
+  yellow_card_fine?: number;
+  red_card_fine?: number;
+  document_path?: string | null;
   created_at: string;
   updated_at: string;
   // Joined data
@@ -62,6 +65,11 @@ interface EventOrganizerSearchClient {
 }
 
 const eventOrganizerSearchClient = supabase as unknown as EventOrganizerSearchClient;
+
+export interface EventApplicantContact {
+  applicant_phone: string | null;
+  applicant_email: string | null;
+}
 
 export interface EventApproval {
   id: string;
@@ -187,6 +195,27 @@ export function useActiveAssignmentsCount(eventId: string) {
       return count || 0;
     },
     enabled: !!eventId,
+  });
+}
+
+export function useEventApplicantContact(eventId?: string | null) {
+  return useQuery({
+    queryKey: ["event-applicant-contact", eventId],
+    queryFn: async (): Promise<EventApplicantContact | null> => {
+      if (!eventId) return null;
+      const { data, error } = await supabase
+        .from("event_applicant_contacts" as never)
+        .select("applicant_phone, applicant_email")
+        .eq("event_id", eventId)
+        .maybeSingle();
+
+      if (error) {
+        console.warn("Failed to fetch applicant contact:", error);
+        return null;
+      }
+      return data as EventApplicantContact | null;
+    },
+    enabled: Boolean(eventId),
   });
 }
 
