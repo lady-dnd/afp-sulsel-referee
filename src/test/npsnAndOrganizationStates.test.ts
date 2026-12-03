@@ -117,17 +117,21 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(organizationDashboard).toContain("Daftarkan Klub Resmi");
   });
 
-  it("integrates school lookup and prevents duplicate school registration", () => {
-    expect(schoolsRoute).toContain("@/lib/npsnService");
-    expect(schoolsRoute).toContain("findUniqueSchoolByNpsn(query, results)");
-    expect(schoolsRoute).toContain("useMyOrganizationSummary");
-    expect(schoolsRoute).toContain("organization.isLoading || organization.isError || Boolean(existingEntity)");
-    expect(schoolsRoute).toContain("Buka Dashboard Sekolah Saya");
+  it("keeps directory NPSN search and routes school registration to its dashboard", () => {
+    expect(schoolsRoute).toContain('placeholder="Cari nama atau NPSN"');
+    expect(schoolsRoute).toContain('role === "official_sekolah"');
+    expect(schoolsRoute).toContain('to="/school-dashboard"');
+    expect(schoolsRoute).not.toContain('TabsTrigger value="register"');
+    expect(schoolsRoute).not.toContain("ProtectedRoute");
+    expect(schoolsRoute).not.toContain("Pendaftaran Sekolah Baru");
   });
 
-  it("prevents duplicate club registration for existing entities", () => {
-    expect(clubsRoute).toContain("useMyOrganizationSummary");
-    expect(clubsRoute).toContain("organization.isLoading || organization.isError || Boolean(existingEntity)");
-    expect(clubsRoute).toContain("Buka Dashboard Klub Saya");
+  it("routes club registration to the manager dashboard and keeps public guidance", () => {
+    expect(clubsRoute).toContain('role === "manajer_klub"');
+    expect(clubsRoute).toContain('to="/club-dashboard"');
+    expect(clubsRoute).toContain("Ingin mendaftarkan Klub Futsal Anda ke AFK/AFP Sulsel?");
+    expect(clubsRoute).not.toContain('TabsTrigger value="register"');
+    expect(clubsRoute).not.toContain("ProtectedRoute");
+    expect(clubsRoute).not.toContain("Pendaftaran Klub Baru");
   });
 });

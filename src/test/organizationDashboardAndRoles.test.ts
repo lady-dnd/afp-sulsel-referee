@@ -127,6 +127,10 @@ describe("organization dashboard and manager roles", () => {
     expect(mobileNav).toContain('label: "Sekolah", path: "/schools"');
     expect(schoolRoute).toContain('useOrganizationVerifications("school"');
     expect(clubRoute).toContain('useOrganizationVerifications("club"');
+    expect(schoolRoute).toContain('TabsTrigger value="verify"');
+    expect(clubRoute).toContain('TabsTrigger value="verify"');
+    expect(schoolRoute).not.toContain('TabsTrigger value="register"');
+    expect(clubRoute).not.toContain('TabsTrigger value="register"');
   });
 
   it("supports rejected organization review and requeue", () => {
