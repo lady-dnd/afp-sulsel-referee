@@ -26,7 +26,7 @@ describe("atomic event submission and proposal drafts", () => {
 
   it("calls the atomic RPC and retains document_path in fallback insert", () => {
     expect(eventHooks).toContain('supabase.rpc("submit_event_with_details_rpc"');
-    expect(eventHooks).toContain("p_document_path: event.document_path ?? null");
+    expect(eventHooks).toContain("p_document_path: event.document_path");
     expect(eventHooks).toContain("document_path: event.document_path ?? null");
   });
 

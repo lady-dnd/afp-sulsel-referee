@@ -410,22 +410,22 @@ export function useCreateEvent() {
         p_name: event.name,
         p_start_date: event.start_date,
         p_end_date: event.end_date,
-        p_location: event.location ?? null,
-        p_category: event.category ?? null,
-        p_description: event.description ?? null,
-        p_kabupaten_kota_id: event.kabupaten_kota_id ?? null,
         p_tournament_scope: event.tournament_scope ?? "LOKAL_KABUPATEN",
-        p_allowed_regency_ids: event.allowed_regency_ids ?? null,
-        p_organizer_user_id: event.organizer_user_id ?? null,
-        p_document_path: event.document_path ?? null,
-        p_applicant_name: event.applicant_name ?? null,
-        p_applicant_organization: event.applicant_organization ?? null,
-        p_applicant_phone: event.applicant_phone ?? null,
-        p_applicant_email: event.applicant_email ?? null,
+        ...(event.location ? { p_location: event.location } : {}),
+        ...(event.category ? { p_category: event.category } : {}),
+        ...(event.description ? { p_description: event.description } : {}),
+        ...(event.kabupaten_kota_id ? { p_kabupaten_kota_id: event.kabupaten_kota_id } : {}),
+        ...(event.allowed_regency_ids ? { p_allowed_regency_ids: event.allowed_regency_ids } : {}),
+        ...(event.organizer_user_id ? { p_organizer_user_id: event.organizer_user_id } : {}),
+        ...(event.document_path ? { p_document_path: event.document_path } : {}),
+        ...(event.applicant_name ? { p_applicant_name: event.applicant_name } : {}),
+        ...(event.applicant_organization ? { p_applicant_organization: event.applicant_organization } : {}),
+        ...(event.applicant_phone ? { p_applicant_phone: event.applicant_phone } : {}),
+        ...(event.applicant_email ? { p_applicant_email: event.applicant_email } : {}),
       });
 
       if (!rpcResult.error) {
-        return rpcResult.data as Event;
+        return rpcResult.data as unknown as Event;
       }
 
       if (!/Could not find the function|PGRST202|submit_event_with_details_rpc/i.test(rpcResult.error.message)) {
