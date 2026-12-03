@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useCompleteEvent, useDeleteEvent, useActiveAssignmentsCount, useIssueEventRecommendation, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
 import { useEventAssignments, getRoleBadgeVariant, getStatusBadgeVariant, RefereeRole, AssignmentStatus, useCancelConfirmedAssignment, EventAssignment } from "@/hooks/useEventAssignments";
 import { useAuth } from "@/contexts/AuthContext";
-import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent } from "@/lib/eventPermissions";
+import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent, canManageTournamentOperations } from "@/lib/eventPermissions";
 import { useEventWhatsAppStatus } from "@/hooks/useEventWhatsAppStatus";
 import { EventWhatsAppStatusTab } from "@/components/events/EventWhatsAppStatusTab";
 import { EventMatchesTab } from "@/components/events/EventMatchesTab";
@@ -107,6 +107,7 @@ function EventDetail() {
     && (event.status === "DISETUJUI" || event.status === "SELESAI")
     && (!event.recommendation_token || !event.recommendation_number);
   const canAssignReferees = canAssignRefereesToEvent(role, kabupatenKotaId, event);
+  const canManageTournament = canManageTournamentOperations(role, user?.id, event);
   
   // Delete permission:
   // - Admin Provinsi: can delete any event
@@ -379,49 +380,44 @@ function EventDetail() {
             </Card>
           )}
 
-          {event.status === "DISETUJUI" && (
-            <Card>
+          {canManageTournament && (
+            <Card className="border-primary/20 bg-primary/5">
               <CardContent className="p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-medium text-sm">Pendaftaran Tim Turnamen</p>
-                    <p className="text-xs text-muted-foreground">Susun roster organisasi dan jalankan screening otomatis</p>
+                    <p className="font-medium text-sm text-primary">Manajemen Turnamen &amp; Jadwal</p>
+                    <p className="text-xs text-muted-foreground">Kelola screening keabsahan berkas, kunci roster, dan undian jadwal pertandingan.</p>
                   </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" asChild>
-                      <Link to={`/events/${event.id}/register-team`}>Daftar Tim</Link>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to={`/events/${event.id}/screening`}>Meja Screening</Link>
                     </Button>
-                    {canAssignReferees && (
-                      <Button size="sm" variant="outline" asChild>
-                        <Link to={`/events/${event.id}/screening`}>Review Screening</Link>
-                      </Button>
-                    )}
-                    {canAssignReferees && (
-                      <Button size="sm" variant="outline" asChild>
-                        <Link to={`/events/${event.id}/tournament-draw`}>Studio Undian &amp; Jadwal</Link>
-                      </Button>
-                    )}
+                    <Button size="sm" variant="default" asChild>
+                      <Link to={`/events/${event.id}/tournament-draw`}>Studio Undian &amp; Jadwal</Link>
+                    </Button>
                   </div>
                 </div>
               </CardContent>
             </Card>
           )}
 
-          {/* Assign Referees CTA */}
           {canAssignReferees && (
-            <Card>
+            <Card className="border-info/20 bg-info/5">
               <CardContent className="p-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-medium text-sm">Penugasan Wasit</p>
-                    <p className="text-xs text-muted-foreground">Event sudah disetujui, silakan tugaskan wasit</p>
+                    <p className="font-medium text-sm text-info">Otoritas Perwasitan (AFP / AFK)</p>
+                    <p className="text-xs text-muted-foreground">Tugaskan korps wasit resmi ke event ini, lalu tempatkan perangkat pada setiap jadwal laga.</p>
                   </div>
-                  <Button size="sm" asChild>
-                    <Link to={`/events/${event.id}/assign-referees`}>
-                      <UserPlus className="h-4 w-4 mr-1" />
-                      Tugaskan
-                    </Link>
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button size="sm" asChild>
+                      <Link to={`/events/${event.id}/assign-referees`}>
+                        <UserPlus className="h-4 w-4 mr-1" />
+                        Tugaskan Wasit Event
+                      </Link>
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setActiveTab("matches")}>Penempatan Wasit Match</Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -629,7 +625,8 @@ function EventDetail() {
             <EventMatchesTab
               eventId={event.id}
               eventDate={event.start_date}
-              canManage={canAssignReferees}
+              canManageSchedule={canManageTournament}
+              canAssignOfficials={canAssignReferees}
             />
           </TabsContent>
 

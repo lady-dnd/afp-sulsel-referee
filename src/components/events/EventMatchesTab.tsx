@@ -3,17 +3,19 @@ import { Link } from "@/lib/navigation";
 import { CalendarClock, Loader2, Plus, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { useEventAssignments } from "@/hooks/useEventAssignments";
-import { useCreateEventMatch, useEventMatches } from "@/hooks/useMatchSheet";
+import { useCreateEventMatch, useEventMatches, useUpdateMatchOfficials, type EventMatch } from "@/hooks/useMatchSheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 interface EventMatchesTabProps {
   eventId: string;
   eventDate: string | null;
-  canManage: boolean;
+  canManageSchedule?: boolean;
+  canAssignOfficials?: boolean;
 }
 
 const officialFields = [
@@ -24,10 +26,11 @@ const officialFields = [
   ["matchCommissionerId", "Pengawas Pertandingan"],
 ] as const;
 
-export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesTabProps) {
+export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false, canAssignOfficials = false }: EventMatchesTabProps) {
   const { data: matches = [], isLoading, error, refetch } = useEventMatches(eventId);
   const { data: assignments = [] } = useEventAssignments(eventId);
   const createMatch = useCreateEventMatch();
+  const updateOfficials = useUpdateMatchOfficials();
   const availableOfficials = assignments.filter(
     (assignment) => assignment.status === "confirmed" && assignment.referee,
   );
@@ -39,6 +42,8 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
   const [teamAName, setTeamAName] = useState("");
   const [teamBName, setTeamBName] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showOfficialsDialog, setShowOfficialsDialog] = useState(false);
+  const [selectedMatch, setSelectedMatch] = useState<EventMatch | null>(null);
   const [officialIds, setOfficialIds] = useState<
     Record<(typeof officialFields)[number][0], string>
   >({
@@ -53,10 +58,6 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
     event.preventDefault();
     if (!matchNumber || !matchDate || !kickoffTime || !teamAName.trim() || !teamBName.trim()) {
       toast.error("Lengkapi nomor, jadwal, dan nama kedua tim");
-      return;
-    }
-    if (!officialIds.referee1Id || !officialIds.referee2Id) {
-      toast.error("Wasit 1 dan Wasit 2 wajib ditetapkan dari penugasan terkonfirmasi");
       return;
     }
     if (!Number.isSafeInteger(Number(matchNumber)) || Number(matchNumber) < 1) {
@@ -78,11 +79,11 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
         venueCourt,
         teamAName,
         teamBName,
-        referee1Id: officialIds.referee1Id || null,
-        referee2Id: officialIds.referee2Id || null,
-        referee3Id: officialIds.referee3Id || null,
-        timekeeperId: officialIds.timekeeperId || null,
-        matchCommissionerId: officialIds.matchCommissionerId || null,
+        referee1Id: null,
+        referee2Id: null,
+        referee3Id: null,
+        timekeeperId: null,
+        matchCommissionerId: null,
       });
       toast.success("Pertandingan berhasil dijadwalkan");
       setShowCreateDialog(false);
@@ -106,6 +107,42 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
     }
   };
 
+  const openOfficialsDialog = (match: EventMatch) => {
+    setSelectedMatch(match);
+    setOfficialIds({
+      referee1Id: match.referee_1_id ?? "",
+      referee2Id: match.referee_2_id ?? "",
+      referee3Id: match.referee_3_id ?? "",
+      timekeeperId: match.timekeeper_id ?? "",
+      matchCommissionerId: match.match_commissioner_id ?? "",
+    });
+    setShowOfficialsDialog(true);
+  };
+
+  const saveOfficials = async () => {
+    if (!selectedMatch) return;
+    const selectedIds = officialFields.map(([field]) => officialIds[field]).filter(Boolean);
+    if (new Set(selectedIds).size !== selectedIds.length) {
+      toast.error("Satu wasit tidak boleh ditempatkan pada dua posisi dalam pertandingan yang sama");
+      return;
+    }
+    try {
+      await updateOfficials.mutateAsync({
+        eventId,
+        matchId: selectedMatch.id,
+        referee1Id: officialIds.referee1Id || null,
+        referee2Id: officialIds.referee2Id || null,
+        referee3Id: officialIds.referee3Id || null,
+        timekeeperId: officialIds.timekeeperId || null,
+        matchCommissionerId: officialIds.matchCommissionerId || null,
+      });
+      toast.success("Perangkat pertandingan berhasil diperbarui");
+      setShowOfficialsDialog(false);
+    } catch (saveError) {
+      toast.error(saveError instanceof Error ? saveError.message : "Gagal memperbarui perangkat pertandingan");
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
@@ -116,7 +153,7 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
           </Link>
         </Button>
       </div>
-      {canManage && (
+      {canManageSchedule && (
         <div className="flex justify-end">
           <Button onClick={() => setShowCreateDialog(true)}>
             <Plus className="mr-2 h-4 w-4" />
@@ -202,46 +239,6 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
                     />
                   </div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {officialFields.map(([field, label]) => (
-                    <div className="space-y-1.5" key={field}>
-                      <Label htmlFor={field}>{label}</Label>
-                      <select
-                        id={field}
-                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                        value={officialIds[field]}
-                        onChange={(event) =>
-                          setOfficialIds((current) => ({ ...current, [field]: event.target.value }))
-                        }
-                        required={field === "referee1Id" || field === "referee2Id"}
-                      >
-                        <option value="">Pilih petugas</option>
-                        {availableOfficials.map(({ referee }) => {
-                          if (!referee) return null;
-                          const selectedElsewhere = officialFields.some(
-                            ([otherField]) =>
-                              otherField !== field && officialIds[otherField] === referee.id,
-                          );
-                          return (
-                            <option
-                              key={referee.id}
-                              value={referee.id}
-                              disabled={selectedElsewhere}
-                            >
-                              {referee.full_name}
-                              {referee.license_level ? ` · ${referee.license_level}` : ""}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                  ))}
-                </div>
-                {availableOfficials.length === 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    Konfirmasi penugasan wasit event sebelum menetapkan perangkat pertandingan.
-                  </p>
-                )}
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"
@@ -286,9 +283,8 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
       ) : (
         <div className="divide-y rounded-md border">
           {matches.map((match) => (
-            <Link
+            <div
               key={match.id}
-              to={`/events/${eventId}/matches/${match.id}`}
               className="flex flex-wrap items-center justify-between gap-4 p-4 transition-colors hover:bg-muted/50"
             >
               <div className="flex min-w-0 items-center gap-4">
@@ -336,7 +332,17 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {match.status === "scheduled" && (!match.referee_1_id || !match.referee_2_id) ? (
+                  <Badge variant="outline" className="border-warning text-warning">Belum Ada Wasit</Badge>
+                ) : (
+                  <Badge variant="outline" className="border-success text-success">Wasit Lengkap</Badge>
+                )}
+                {canAssignOfficials && (
+                  <Button size="sm" variant="outline" onClick={() => openOfficialsDialog(match)}>
+                    {match.referee_1_id || match.referee_2_id ? "Ubah Wasit" : "Tempatkan Wasit"}
+                  </Button>
+                )}
                 <div
                   className="flex items-center gap-2 text-xl font-bold tabular-nums"
                   aria-label={`${match.score_a} banding ${match.score_b}`}
@@ -360,10 +366,64 @@ export function EventMatchesTab({ eventId, eventDate, canManage }: EventMatchesT
                             : match.status}
                 </span>
               </div>
-            </Link>
+            </div>
           ))}
         </div>
       )}
+
+      <Dialog open={showOfficialsDialog} onOpenChange={setShowOfficialsDialog}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Penempatan Perangkat Pertandingan</DialogTitle>
+          </DialogHeader>
+          {selectedMatch && (
+            <div className="space-y-4">
+              <div className="rounded-md border p-3 text-sm">
+                <p className="font-medium">Pertandingan {selectedMatch.match_number}: {selectedMatch.team_a_name} vs {selectedMatch.team_b_name}</p>
+                <p className="mt-1 text-muted-foreground">
+                  {selectedMatch.match_date} · {selectedMatch.kickoff_time.slice(0, 5)} · {selectedMatch.venue_court || "Lapangan belum ditetapkan"}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {officialFields.map(([field, label]) => (
+                  <div className="space-y-1.5" key={field}>
+                    <Label htmlFor={`official-${field}`}>{label}</Label>
+                    <select
+                      id={`official-${field}`}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      value={officialIds[field]}
+                      onChange={(event) => setOfficialIds((current) => ({ ...current, [field]: event.target.value }))}
+                    >
+                      <option value="">Belum ditetapkan</option>
+                      {availableOfficials.map(({ referee }) => {
+                        if (!referee) return null;
+                        const usedElsewhere = officialFields.some(
+                          ([otherField]) => otherField !== field && officialIds[otherField] === referee.id,
+                        );
+                        return (
+                          <option key={referee.id} value={referee.id} disabled={usedElsewhere}>
+                            {referee.full_name}{referee.license_level ? ` · ${referee.license_level}` : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              {availableOfficials.length === 0 && (
+                <p className="text-sm text-muted-foreground">Belum ada wasit terkonfirmasi pada event ini.</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setShowOfficialsDialog(false)}>Batal</Button>
+                <Button type="button" onClick={() => void saveOfficials()} disabled={updateOfficials.isPending || availableOfficials.length === 0}>
+                  {updateOfficials.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Simpan Penempatan
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

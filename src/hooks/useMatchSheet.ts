@@ -173,6 +173,16 @@ export interface CreateEventMatchInput {
   matchCommissionerId: string | null;
 }
 
+export interface UpdateMatchOfficialsInput {
+  eventId: string;
+  matchId: string;
+  referee1Id?: string | null;
+  referee2Id?: string | null;
+  referee3Id?: string | null;
+  timekeeperId?: string | null;
+  matchCommissionerId?: string | null;
+}
+
 export interface AddMatchIncidentInput {
   eventId: string;
   matchId: string;
@@ -334,6 +344,34 @@ export function useCreateEventMatch() {
     },
     onSuccess: (_data, input) =>
       queryClient.invalidateQueries({ queryKey: ["event-matches", input.eventId] }),
+  });
+}
+
+export function useUpdateMatchOfficials() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: UpdateMatchOfficialsInput) => {
+      const payload: Record<string, string | null> = {};
+      if (input.referee1Id !== undefined) payload.referee_1_id = input.referee1Id;
+      if (input.referee2Id !== undefined) payload.referee_2_id = input.referee2Id;
+      if (input.referee3Id !== undefined) payload.referee_3_id = input.referee3Id;
+      if (input.timekeeperId !== undefined) payload.timekeeper_id = input.timekeeperId;
+      if (input.matchCommissionerId !== undefined) payload.match_commissioner_id = input.matchCommissionerId;
+
+      const { data, error } = await matchSupabase
+        .from("event_matches")
+        .update(payload)
+        .eq("id", input.matchId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["match-sheet", input.matchId] });
+      void queryClient.invalidateQueries({ queryKey: ["event-matches", input.eventId] });
+    },
   });
 }
 

@@ -22,7 +22,7 @@ import {
   Wallet,
   MapPin,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -42,6 +42,7 @@ import { getRegionColor } from "@/lib/regionColors";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
+import { supabase } from "@/integrations/supabase/client";
 
 function Dashboard() {
   const { role, kabupatenKotaId, isAdminProvinsi } = useAuth();
@@ -57,6 +58,30 @@ function Dashboard() {
   const { data: eventRows = [], isLoading: eventsLoading } = useEvents({ kabupatenKotaId: isAdminProvinsi() ? null : kabupatenKotaId });
   const { data: auditLogs, isLoading: logsLoading } = useAuditLogs({ limit: 5 });
   const kpis = useMemo(() => getDashboardKpiSummary(eventRows, { currentYear, today }), [eventRows, currentYear, today]);
+  const [matchesWithoutReferees, setMatchesWithoutReferees] = useState<Array<{ eventId: string; matchNumber: number }>>([]);
+
+  useEffect(() => {
+    const activeEventIds = eventRows
+      .filter((event) => event.status === "DISETUJUI" || event.status === "SELESAI")
+      .map((event) => event.id);
+    if (!activeEventIds.length) {
+      setMatchesWithoutReferees([]);
+      return;
+    }
+
+    void supabase
+      .from("event_matches")
+      .select("event_id,match_number")
+      .in("event_id", activeEventIds)
+      .eq("status", "scheduled")
+      .or("referee_1_id.is.null,referee_2_id.is.null")
+      .then(({ data }) => {
+        setMatchesWithoutReferees((data || []).map((match) => ({
+          eventId: match.event_id,
+          matchNumber: match.match_number,
+        })));
+      });
+  }, [eventRows]);
   const regionBreakdown = useMemo(() => {
     const seen = new Map<string, { id: string; name: string; count: number }>();
     eventRows.forEach((event) => {
@@ -310,6 +335,29 @@ function Dashboard() {
             )}
           </CardContent>
         </Card>
+
+        {(role === "admin_provinsi" || role === "admin_kab_kota") && matchesWithoutReferees.length > 0 && (
+          <Card className="border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/20">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Pertandingan Menunggu Penempatan Wasit</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {matchesWithoutReferees.map((match) => {
+                const event = eventRows.find((item) => item.id === match.eventId);
+                return (
+                  <Link
+                    key={`${match.eventId}-${match.matchNumber}`}
+                    to={`/events/${match.eventId}?tab=matches`}
+                    className="flex items-center justify-between rounded-lg border border-border bg-background/50 px-3 py-2"
+                  >
+                    <span className="text-sm">{event?.name || "Event"} · Pertandingan {match.matchNumber}</span>
+                    <span className="text-xs font-medium text-amber-700">Tempatkan</span>
+                  </Link>
+                );
+              })}
+            </CardContent>
+          </Card>
+        )}
 
         {kpis.attention.length > 0 && (
           <Card className="border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/20">

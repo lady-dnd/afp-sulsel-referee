@@ -4,7 +4,9 @@ import {
   canApproveEvent,
   canAssignRefereesToEvent,
   canEditEvent,
+  canManageTournamentOperations,
   getInitialEventStatusForRole,
+  isEventOrganizer,
 } from "../eventPermissions";
 
 const MAKASSAR = "kab-makassar";
@@ -34,6 +36,17 @@ describe("eventPermissions", () => {
     expect(canAssignRefereesToEvent("admin_kab_kota", MAKASSAR, approvedGowa)).toBe(false);
     expect(canAccessAssignRefereesForEvent("admin_kab_kota", MAKASSAR, approvedGowa)).toBe(false);
     expect(getInitialEventStatusForRole("admin_kab_kota")).toBe("DIAJUKAN");
+  });
+
+  it("identifies event organizers and separates tournament operations from admin referee authority", () => {
+    const approved = { status: "DISETUJUI", organizer_user_id: "panitia-1", created_by: "creator-1" };
+
+    expect(isEventOrganizer("panitia", "panitia-1", approved)).toBe(true);
+    expect(isEventOrganizer("panitia", "panitia-2", approved)).toBe(false);
+    expect(isEventOrganizer("admin_provinsi", "admin-1", approved)).toBe(true);
+    expect(canManageTournamentOperations("panitia", "panitia-1", approved)).toBe(true);
+    expect(canManageTournamentOperations("admin_kab_kota", "admin-1", approved)).toBe(false);
+    expect(canManageTournamentOperations("panitia", "panitia-1", { ...approved, status: "DIAJUKAN" })).toBe(false);
   });
 
   it("prevents Panitia from approving events or assigning referees, and limits edits to own pending events", () => {

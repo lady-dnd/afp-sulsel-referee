@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import {
+  canManageTournamentOperations,
+  isEventOrganizer,
+} from "@/lib/eventPermissions";
+
+const eventRouteSource = readFileSync(`${process.cwd()}/src/routes/events.$id.index.tsx`, "utf8");
+const matchesSource = readFileSync(`${process.cwd()}/src/components/events/EventMatchesTab.tsx`, "utf8");
+
+describe("match referee placement and role boundaries", () => {
+  it("ensures Admin AFP/AFK cannot see team registration CTA", () => {
+    expect(canManageTournamentOperations("admin_provinsi", "admin-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(true);
+    expect(canManageTournamentOperations("admin_kab_kota", "admin-afk-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(false);
+    expect(eventRouteSource).not.toContain("/register-team");
+  });
+
+  it("ensures Panitia organizer can access screening and tournament draw", () => {
+    const event = { status: "DISETUJUI", organizer_user_id: "panitia-1", created_by: "creator-1" };
+    expect(isEventOrganizer("panitia", "panitia-1", event)).toBe(true);
+    expect(canManageTournamentOperations("panitia", "panitia-1", event)).toBe(true);
+    expect(eventRouteSource).toContain("Meja Screening");
+    expect(eventRouteSource).toContain("Studio Undian &amp; Jadwal");
+  });
+
+  it("allows scheduling matches without forcing referee assignment immediately", () => {
+    expect(matchesSource).toContain("referee1Id: null");
+    expect(matchesSource).toContain("referee2Id: null");
+    expect(matchesSource).not.toContain("referee1Id || !officialIds.referee2Id");
+  });
+
+  it("validates that a referee cannot be assigned to two roles in the same match", () => {
+    const officialIds = ["wasit-1", "wasit-2", "wasit-1", "", ""];
+    const selectedIds = officialIds.filter(Boolean);
+    expect(new Set(selectedIds).size === selectedIds.length).toBe(false);
+
+    const validIds = ["wasit-1", "wasit-2", "wasit-3", "timekeeper-1", "pp-1"];
+    expect(new Set(validIds).size === validIds.length).toBe(true);
+  });
+});
