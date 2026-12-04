@@ -1,5 +1,10 @@
 # Rencana tugas
 
+- [x] Simulasikan tiga event TEST tanggal sama melalui AFP, verifikasi tiga penolakan benturan wilayah; pengajuan panitia gagal karena trigger penautan live.
+- [x] Uji dua klub, registrasi pemain dan pertandingan dengan akun uji; enam konfirmasi wasit dan tiga pertandingan manual AFP berhasil; pemain/tim tertahan trigger dan panitia tertahan RLS.
+- [x] Jalankan smoke 10 akun, readback Match Center tiga wilayah, 300 permintaan baca dan 35 regresi; laporan tersedia di reports/MASS_TEST_2026-12-04.md.
+- [ ] Retest E2E penuh pengajuan panitia, roster/tim, screening dan generator jadwal: terhalang rekonsiliasi trigger penautan, izin manajer, generator identitas pemain dan akses pertandingan live; perubahan aturan di luar lingkup permintaan pengujian.
+
 - [x] Audit sinkronisasi pengajuan penyelenggara dan persetujuan AFP/AFK: petakan 13 temuan, verifikasi data read-only, dan jalankan 54 tes terkait; laporan tersedia untuk persetujuan tanpa perubahan aplikasi atau data.
 
 - [x] Perbaiki shell mobile: header, navigasi, safe-area dan dialog.
