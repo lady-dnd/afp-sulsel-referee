@@ -631,9 +631,11 @@ export type Database = {
           approver_id: string | null
           created_at: string | null
           event_id: string
+          from_status: string | null
           id: string
           notes: string | null
           status: string
+          to_status: string | null
           updated_at: string | null
         }
         ComputedFields: never
@@ -643,9 +645,11 @@ export type Database = {
           approver_id?: string | null
           created_at?: string | null
           event_id: string
+          from_status?: string | null
           id?: string
           notes?: string | null
           status?: string
+          to_status?: string | null
           updated_at?: string | null
         }
         Update: {
@@ -654,9 +658,11 @@ export type Database = {
           approver_id?: string | null
           created_at?: string | null
           event_id?: string
+          from_status?: string | null
           id?: string
           notes?: string | null
           status?: string
+          to_status?: string | null
           updated_at?: string | null
         }
         Relationships: [
@@ -3774,9 +3780,17 @@ export type Database = {
       }
     }
     Functions: {
+      add_regional_advisory_note_rpc: {
+        Args: { p_event_id: string; p_note: string }
+        Returns: Json
+      }
       affiliate_player_to_club_rpc: {
         Args: { p_club_id: string; p_player_id: string; p_started_at: string }
         Returns: string
+      }
+      approve_event_transactional_rpc: {
+        Args: { p_event_id: string; p_notes?: string }
+        Returns: Json
       }
       approve_registration: {
         Args: { _role: string; _user_id: string }
@@ -4532,6 +4546,18 @@ export type Database = {
           p_phone: string
         }
         Returns: string
+      }
+      reissue_event_recommendation_rpc: {
+        Args: {
+          p_event_id: string
+          p_new_document_hash: string
+          p_new_metadata: Json
+        }
+        Returns: Json
+      }
+      reject_event_transactional_rpc: {
+        Args: { p_event_id: string; p_reason: string }
+        Returns: Json
       }
       reject_registration: {
         Args: { _reason: string; _user_id: string }
