@@ -505,7 +505,16 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     return new Response(
-      JSON.stringify({ success: emailStatus === "sent", recipientEmail, emailId, emailSent: emailStatus === "sent" }),
+      JSON.stringify({
+        success: emailStatus === "sent",
+        recipientEmail,
+        emailId,
+        emailStatus,
+        emailSent: emailStatus === "sent",
+        ...(emailStatus !== "sent"
+          ? { warning: emailStatus === "failed" ? "Email service failed to deliver the notification." : "Email notification was skipped because delivery was unavailable." }
+          : {}),
+      }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {

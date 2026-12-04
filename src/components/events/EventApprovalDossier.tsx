@@ -20,6 +20,7 @@ import { findRangeConflict } from "@/lib/eventBooking";
 import type { AppRole } from "@/repositories/auth/auth-types";
 import { checkRecommendationDrift } from "@/lib/eventRecommendationDrift";
 import { canReissueRecommendation } from "@/lib/eventPermissions";
+import { calculateEffectiveCardFine } from "@/lib/cardFine";
 import { supabase } from "@/integrations/supabase/client";
 
 interface EventApprovalDossierProps {
@@ -192,6 +193,11 @@ export function EventApprovalDossier({
             <CardContent className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-md border p-3"><p className="text-sm text-muted-foreground">Denda Kartu Kuning</p><p className="font-semibold">{formatRupiah(event.yellow_card_fine)}</p></div>
               <div className="rounded-md border p-3"><p className="text-sm text-muted-foreground">Denda Kartu Merah</p><p className="font-semibold">{formatRupiah(event.red_card_fine)}</p></div>
+              {categories?.length ? (
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  *Nominal dasar turnamen. Pertandingan mengikuti besaran denda spesifik sesuai kategori masing-masing.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -206,6 +212,9 @@ export function EventApprovalDossier({
                     <p>Pemain: {category.min_players}-{category.max_players}</p><p>Ofisial: maksimal {category.max_officials}</p>
                     <p>Usia lahir: {category.min_birth_date || "tanpa batas"} s/d {category.max_birth_date || "tanpa batas"}</p>
                     <p className="font-medium text-foreground">Biaya: {formatRupiah(category.registration_fee)}</p>
+                    <p className="font-medium text-foreground">
+                      Denda Kartu: {formatRupiah(calculateEffectiveCardFine("yellow_card", category.yellow_card_fine, event.yellow_card_fine))} (Kuning) / {formatRupiah(calculateEffectiveCardFine("red_card", category.red_card_fine, event.red_card_fine))} (Merah)
+                    </p>
                   </div>
                 </div>
               )) : <p className="text-sm text-muted-foreground">Belum ada kategori pertandingan yang ditetapkan.</p>}

@@ -46,6 +46,12 @@ import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAddRegionalAdvisory, canApproveEvent, canRejectEvent } from "@/lib/eventPermissions";
+import {
+  getAuthorizedApprovalEvents,
+  getSelectableApprovalEvents,
+  removeSucceededEventSelections,
+  summarizeEventApprovalBatch,
+} from "@/lib/eventApprovalBatch";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
@@ -96,6 +102,11 @@ function Approvals() {
     const matchesKabKota = !isAdminProvinsi() || filterKabKota === "all" || event.kabupaten_kota?.id === filterKabKota;
     return matchesSearch && matchesKabKota;
   }) || [];
+  const selectablePendingEvents = getSelectableApprovalEvents(
+    filteredPendingEvents,
+    role,
+    profile?.kabupaten_kota_id,
+  );
 
   const historyEvents = [...(approvedEvents || []), ...(rejectedEvents || [])].sort(
     (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
@@ -120,10 +131,14 @@ function Approvals() {
    };
 
    const handleToggleAll = () => {
-     if (selectedEventIds.size === filteredPendingEvents.length) {
-       setSelectedEventIds(new Set());
+     if (selectablePendingEvents.length > 0 && selectablePendingEvents.every((event) => selectedEventIds.has(event.id))) {
+       setSelectedEventIds((previous) => {
+         const next = new Set(previous);
+         selectablePendingEvents.forEach((event) => next.delete(event.id));
+         return next;
+       });
      } else {
-       setSelectedEventIds(new Set(filteredPendingEvents.map(e => e.id)));
+       setSelectedEventIds((previous) => new Set([...previous, ...selectablePendingEvents.map((event) => event.id)]));
      }
    };
 
@@ -145,55 +160,58 @@ function Approvals() {
 
      try {
        const selectedEvents = filteredPendingEvents.filter(e => selectedEventIds.has(e.id));
-       const authorizedEvents = selectedEvents.filter((event) => bulkAction === "approve"
-         ? canApproveEvent(role, profile?.kabupaten_kota_id, event)
-         : canRejectEvent(role, profile?.kabupaten_kota_id, event));
+       const authorizedEvents = getAuthorizedApprovalEvents(
+         selectedEvents,
+         bulkAction,
+         role,
+         profile?.kabupaten_kota_id,
+       );
        const excludedCount = selectedEvents.length - authorizedEvents.length;
 
-       if (excludedCount > 0) {
-         toast({
-           title: "Sebagian event dilewati",
-           description: `${excludedCount} event tidak dapat diproses karena berada di luar kewenangan Anda.`,
-           variant: "destructive",
-         });
-       }
        if (authorizedEvents.length === 0) {
+         if (excludedCount > 0) {
+           toast({
+             title: "Tidak ada event dalam kewenangan",
+             description: `${excludedCount} event tidak dapat diproses oleh role atau wilayah Anda.`,
+             variant: "warning",
+           });
+         }
          setShowBulkDialog(false);
          setBulkAction(null);
          return;
        }
-       
-       if (bulkAction === "approve") {
-         await Promise.all(
-           authorizedEvents.map(event =>
-             approveEvent.mutateAsync({
-               eventId: event.id,
-               notes: notes || "",
-               userId: user.id,
-             })
-           )
-         );
+       const results = await Promise.allSettled(
+         authorizedEvents.map((event) => bulkAction === "approve"
+           ? approveEvent.mutateAsync({ eventId: event.id, notes: notes || "", userId: user.id })
+           : rejectEvent.mutateAsync({ eventId: event.id, notes: notes || "Ditolak secara massal", userId: user.id })),
+       );
+       const { succeededIds, failedItems } = summarizeEventApprovalBatch(authorizedEvents, results);
+       setSelectedEventIds((previous) => removeSucceededEventSelections(previous, succeededIds));
+
+       if (failedItems.length === 0 && excludedCount === 0) {
          toast({
-           title: "Event Disetujui",
-           description: `${authorizedEvents.length} event berhasil disetujui`,
+           title: bulkAction === "approve" ? "Event Disetujui" : "Event Ditolak",
+           description: `${succeededIds.length} event berhasil diproses.`,
+         });
+       } else if (succeededIds.length > 0) {
+         const failureDetails = failedItems.slice(0, 3).map((item) => `${item.name}: ${item.reason}`).join("; ");
+         const additionalFailures = failedItems.length > 3 ? `; dan ${failedItems.length - 3} kegagalan lainnya` : "";
+         const excludedDetails = excludedCount > 0 ? ` ${excludedCount} event di luar kewenangan tidak diproses.` : "";
+         toast({
+           title: "Sebagian Berhasil Diproses",
+           description: `${succeededIds.length} berhasil, ${failedItems.length} gagal.${excludedDetails}${failureDetails ? ` ${failureDetails}${additionalFailures}.` : ""} Event gagal tetap dipilih.`,
+           variant: "warning",
          });
        } else {
-         await Promise.all(
-           authorizedEvents.map(event =>
-             rejectEvent.mutateAsync({
-               eventId: event.id,
-               notes: notes || "Ditolak secara massal",
-               userId: user.id,
-             })
-           )
-         );
          toast({
-           title: "Event Ditolak",
-           description: `${authorizedEvents.length} event berhasil ditolak`,
+           title: "Gagal Memproses Event",
+           description: failedItems.length > 0
+             ? `Seluruh ${failedItems.length} event gagal diproses. ${failedItems[0].name}: ${failedItems[0].reason}`
+             : `${excludedCount} event tidak dapat diproses karena berada di luar kewenangan Anda.`,
+           variant: "destructive",
          });
        }
-       
-       setSelectedEventIds(new Set());
+
        setShowBulkDialog(false);
        setBulkAction(null);
      } catch (error) {
@@ -304,7 +322,7 @@ function Approvals() {
              {activeTab === "pending" && filteredPendingEvents.length > 0 && (
                <div className="flex flex-wrap items-center gap-2 p-3 bg-muted/50 rounded-lg border border-border">
                  <Checkbox
-                   checked={selectedEventIds.size === filteredPendingEvents.length && filteredPendingEvents.length > 0}
+                   checked={selectablePendingEvents.length > 0 && selectablePendingEvents.every((event) => selectedEventIds.has(event.id))}
                    onCheckedChange={handleToggleAll}
                    className="mt-0"
                  />
@@ -412,6 +430,7 @@ function Approvals() {
                                checked={selectedEventIds.has(event.id)}
                                onCheckedChange={() => handleToggleEvent(event.id)}
                                onClick={(e) => e.stopPropagation()}
+                               disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}
                                className="mt-1"
                              />
                              <div

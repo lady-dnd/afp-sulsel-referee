@@ -24,8 +24,8 @@ export interface EventCategory {
   match_duration_minutes: number;
   extra_time_minutes: number;
   break_duration_minutes: number;
-  yellow_card_fine: number;
-  red_card_fine: number;
+  yellow_card_fine: number | null;
+  red_card_fine: number | null;
   description: string | null;
   total_registered_teams: number;
   approved_teams: number;
@@ -148,8 +148,8 @@ function normalizeCategory(row: Record<string, unknown>, statsAvailable: boolean
     match_duration_minutes: Number(row.match_duration_minutes ?? 40),
     extra_time_minutes: Number(row.extra_time_minutes ?? 10),
     break_duration_minutes: Number(row.break_duration_minutes ?? 10),
-    yellow_card_fine: Number(row.yellow_card_fine ?? 25_000),
-    red_card_fine: Number(row.red_card_fine ?? 50_000),
+    yellow_card_fine: row.yellow_card_fine == null ? null : Number(row.yellow_card_fine),
+    red_card_fine: row.red_card_fine == null ? null : Number(row.red_card_fine),
     description: typeof row.description === "string" ? row.description : null,
     total_registered_teams: totalRegisteredTeams,
     approved_teams: Number(row.approved_teams ?? 0),

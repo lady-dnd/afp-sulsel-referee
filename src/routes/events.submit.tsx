@@ -1,4 +1,5 @@
 import { invokeServerTask } from "@/lib/server-tasks";
+import { getEmailNotificationFeedback } from "@/lib/eventNotification";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState, useEffect, useDeferredValue } from "react";
@@ -266,7 +267,11 @@ const EventSubmission = () => {
       // Send email notification for event submission
       if (eventData) {
         try {
-          const { error: notifyError } = await invokeServerTask(
+          const { data: notifyResult, error: notifyError } = await invokeServerTask<{
+            success?: boolean;
+            emailSent?: boolean;
+            warning?: string;
+          }>(
             "send-event-notification",
             {
               body: { 
@@ -278,10 +283,13 @@ const EventSubmission = () => {
           );
 
           if (notifyError) {
-            console.error("Notification error:", notifyError);
-            // Don't block submission, just log the error
-          } else {
-            toast.success("Notifikasi email berhasil dikirim ke asosiasi");
+            console.error("Notification dispatch error:", notifyError);
+          } else if (getEmailNotificationFeedback(notifyResult, null) === "sent") {
+            toast.success("Notifikasi email berhasil dikirim ke pengurus asosiasi.");
+          } else if (getEmailNotificationFeedback(notifyResult, null) === "skipped") {
+            console.info("Email notification skipped:", notifyResult?.warning);
+          } else if (getEmailNotificationFeedback(notifyResult, null) === "none") {
+            console.info("Email notification was not confirmed as sent.");
           }
         } catch (err) {
           console.error("Failed to send notification:", err);

@@ -8,6 +8,7 @@ import { createNotification } from "./useNotifications";
 import { format } from "date-fns";
 import { logEventAccessChange, writeAuditLog } from "@/lib/authAudit";
 import { mapBookingErrorMessage, type BookedDateRange } from "@/lib/eventBooking";
+import { getEventNotificationRecipientIds } from "@/lib/eventNotification";
 export { useEventApplicantContact, type EventApplicantContact } from "./useEventApplicantContact";
 
 export type EventStatus = "DIAJUKAN" | "DISETUJUI" | "DITOLAK" | "SELESAI";
@@ -629,8 +630,6 @@ export function useCreateEvent() {
       return eventData;
     },
     onSuccess: async (eventData, input) => {
-      queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] });
       if (input.organizer_user_id && input.organizer_user_id !== input.created_by) {
         await createNotification({
           userId: input.organizer_user_id,
@@ -645,6 +644,15 @@ export function useCreateEvent() {
         });
       }
       toast.success(eventData.status === "DISETUJUI" ? "Event berhasil dibuat dan disetujui" : "Event berhasil diajukan");
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["pending-events-count"] }),
+        queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] }),
+      ]);
     },
     onError: (error) => {
       const bookingMsg = mapBookingErrorMessage(error);
@@ -836,6 +844,8 @@ export function useApproveEvent() {
         queryClient.invalidateQueries({ queryKey: ["pending-events-count"] }),
         queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
         queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
+        queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] }),
       ]);
     },
     onError: (error) => {
@@ -868,21 +878,23 @@ export function useRejectEvent() {
       // Get event details for notification
       const { data: event } = await supabase
         .from("events")
-        .select("name, created_by")
+        .select("name, created_by, organizer_user_id")
         .eq("id", variables.eventId)
         .single();
-      
-      if (event?.created_by) {
-        await createNotification({
-          userId: event.created_by,
+
+      const recipientIds = getEventNotificationRecipientIds(event);
+      await Promise.all(recipientIds.map((userId) => createNotification({
+          userId,
           type: "event",
           action: "rejected",
           title: "Event Ditolak",
-          message: `Event "${event.name}" ditolak. Alasan: ${variables.notes}`,
+          message: `Event "${event?.name ?? "Event"}" ditolak. Alasan: ${variables.notes}`,
           entityType: "events",
           entityId: variables.eventId,
-        });
-      }
+        }).catch((error: unknown) => {
+          console.error("Rejection in-app notification error:", error);
+        })),
+      );
       
       toast.success("Event ditolak");
     },
@@ -895,6 +907,8 @@ export function useRejectEvent() {
         queryClient.invalidateQueries({ queryKey: ["admin-events"] }),
         queryClient.invalidateQueries({ queryKey: ["pending-events-count"] }),
         queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
+        queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] }),
       ]);
     },
   });

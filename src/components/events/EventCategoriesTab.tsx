@@ -157,8 +157,8 @@ export function EventCategoriesTab({ event, canManage }: EventCategoriesTabProps
       match_duration_minutes: category.match_duration_minutes,
       extra_time_minutes: category.extra_time_minutes,
       break_duration_minutes: category.break_duration_minutes,
-      yellow_card_fine: category.yellow_card_fine,
-      red_card_fine: category.red_card_fine,
+      yellow_card_fine: category.yellow_card_fine ?? 25_000,
+      red_card_fine: category.red_card_fine ?? 50_000,
       description: category.description ?? "",
     });
     setDialogOpen(true);
@@ -388,7 +388,7 @@ export function EventCategoriesTab({ event, canManage }: EventCategoriesTabProps
                     <dt className="text-muted-foreground">Biaya pendaftaran</dt>
                     <dd className="text-right">{formatRupiah(category.registration_fee)}</dd>
                     <dt className="text-muted-foreground">Denda kuning / merah</dt>
-                    <dd className="text-right">{formatRupiah(category.yellow_card_fine)} / {formatRupiah(category.red_card_fine)}</dd>
+                    <dd className="text-right">{category.yellow_card_fine == null ? "Denda dasar event" : formatRupiah(category.yellow_card_fine)} / {category.red_card_fine == null ? "Denda dasar event" : formatRupiah(category.red_card_fine)}</dd>
                     <dt className="text-muted-foreground">Batas pendaftaran</dt>
                     <dd className="text-right">
                       {category.registration_deadline

@@ -256,7 +256,7 @@ describe("event approval dossier", () => {
 
   it("renders yellow and red card fines", () => {
     renderDossier();
-    expect(screen.getByText(/Rp\s*25\.000/)).toBeTruthy();
-    expect(screen.getByText(/Rp\s*50\.000/)).toBeTruthy();
+    expect(screen.getAllByText(/Rp\s*25\.000/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Rp\s*50\.000/).length).toBeGreaterThanOrEqual(2);
   });
 });
