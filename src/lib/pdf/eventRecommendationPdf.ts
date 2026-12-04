@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { readFileSync } from "node:fs";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
 
@@ -38,6 +37,7 @@ const ASSOCIATION_BLUE = rgb(0.08, 0.28, 0.58);
 export async function loadStampPngBytes(): Promise<Uint8Array | null> {
   if (typeof process !== "undefined" && process.versions?.node) {
     try {
+      const { readFileSync } = await import("node:fs");
       const bytes = readFileSync(`${process.cwd()}/src/assets/afp-stamp.png`);
       return new Uint8Array(bytes);
     } catch {
@@ -61,6 +61,7 @@ export async function loadStampPngBytes(): Promise<Uint8Array | null> {
 export async function loadLogoPngBytes(): Promise<Uint8Array | null> {
   if (typeof process !== "undefined" && process.versions?.node) {
     try {
+      const { readFileSync } = await import("node:fs");
       const bytes = readFileSync(`${process.cwd()}/src/assets/ffi-logo.png`);
       return new Uint8Array(bytes);
     } catch {
