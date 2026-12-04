@@ -186,7 +186,8 @@ describe("event recommendation documents and notifications", () => {
     expect(eventHooks).toContain("organizer:profiles!events_organizer_user_id_fkey");
     expect(eventHooks).toContain("creator:profiles!events_created_by_fkey");
     expect(eventHooks).toContain('if (initialStatus === "DISETUJUI" && event.created_by)');
-    expect(eventHooks).toContain("issueEventRecommendation(eventId, userId, true)");
+    expect(eventHooks).toContain('rpc("approve_event_transactional_rpc"');
+    expect(eventHooks).toContain("issueEventRecommendation(eventId, userId, false)");
     expect(eventHooks).toContain('if (!allowPending && event.status !== "DISETUJUI"');
     expect(eventDetailRoute).toContain("useIssueEventRecommendation");
     expect(eventDetailRoute).toContain("canIssueRecommendation");

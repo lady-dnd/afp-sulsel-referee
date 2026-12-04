@@ -7,14 +7,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useSearchEventOrganizers, useUpdateEvent } from "@/hooks/useEvents";
-import type { Event, EventApplicantContact, EventApproval } from "@/hooks/useEvents";
+import { Textarea } from "@/components/ui/textarea";
+import { useAddRegionalAdvisoryNote, useSearchEventOrganizers, useUpdateEvent } from "@/hooks/useEvents";
+import type { Event, EventApplicantContact, EventApproval, IssuedDocument } from "@/hooks/useEvents";
 import type { EventCategory } from "@/hooks/useEventCategories";
 import type { BookedDateRange } from "@/lib/eventBooking";
 import { findRangeConflict } from "@/lib/eventBooking";
+import type { AppRole } from "@/repositories/auth/auth-types";
+import { checkRecommendationDrift } from "@/lib/eventRecommendationDrift";
+import { canReissueRecommendation } from "@/lib/eventPermissions";
 import { supabase } from "@/integrations/supabase/client";
 
 interface EventApprovalDossierProps {
@@ -28,6 +33,14 @@ interface EventApprovalDossierProps {
   onRejectClick: () => void;
   isApproving: boolean;
   isRejecting: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  role: AppRole | null;
+  authorityWarning?: string | null;
+  recommendationDocument?: IssuedDocument | null;
+  onReissueClick?: () => void;
+  isReissuing?: boolean;
+  canAddRegionalAdvisory?: boolean;
   canManageOrganizer?: boolean;
 }
 
@@ -57,6 +70,14 @@ export function EventApprovalDossier({
   onRejectClick,
   isApproving,
   isRejecting,
+  canApprove,
+  canReject,
+  role,
+  authorityWarning,
+  recommendationDocument,
+  onReissueClick,
+  isReissuing = false,
+  canAddRegionalAdvisory = false,
   canManageOrganizer = false,
 }: EventApprovalDossierProps) {
   const startDate = event.start_date ? new Date(`${event.start_date}T00:00:00`) : undefined;
@@ -75,8 +96,19 @@ export function EventApprovalDossier({
   const [organizerDialogOpen, setOrganizerDialogOpen] = useState(false);
   const [organizerSearch, setOrganizerSearch] = useState("");
   const [selectedOrganizerId, setSelectedOrganizerId] = useState(event.organizer_user_id ?? "");
+  const [advisoryDialogOpen, setAdvisoryDialogOpen] = useState(false);
+  const [advisoryNote, setAdvisoryNote] = useState("");
   const organizers = useSearchEventOrganizers(organizerSearch, organizerDialogOpen && canManageOrganizer);
   const updateEvent = useUpdateEvent();
+  const addAdvisoryNote = useAddRegionalAdvisoryNote();
+  const recommendationDrift = recommendationDocument?.status === "issued"
+    ? checkRecommendationDrift({
+      name: event.name,
+      start_date: event.start_date ?? event.date,
+      end_date: event.end_date ?? event.start_date ?? event.date,
+      location: event.location,
+    }, recommendationDocument.snapshot)
+    : { isDrifted: false, reasons: [] };
   const proposalUrl = event.document_path
     ? supabase.storage.from("documents").getPublicUrl(event.document_path).data.publicUrl
     : null;
@@ -194,6 +226,22 @@ export function EventApprovalDossier({
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-5 w-5 text-primary" />Legalitas &amp; E-Rekomendasi</CardTitle></CardHeader>
             <CardContent className="space-y-4 text-sm">
               <p className="text-muted-foreground">Persetujuan event ini akan langsung menerbitkan Surat Rekomendasi Resmi ber-QR Code SHA-256 dan mendisposisikan notifikasi WhatsApp/Email ke PIC pemohon.</p>
+              {recommendationDrift.isDrifted && (
+                <Alert className="border-orange-400/60 bg-orange-50 text-orange-950 dark:bg-orange-950/30 dark:text-orange-100">
+                  <AlertTitle>Data turnamen telah diperbarui sejak Surat Rekomendasi diterbitkan.</AlertTitle>
+                  <AlertDescription>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {recommendationDrift.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+              {recommendationDocument && canReissueRecommendation(role) && onReissueClick && (
+                <Button type="button" variant="outline" disabled={isReissuing} onClick={onReissueClick}>
+                  <FileText className="mr-2 h-4 w-4" />
+                  {isReissuing ? "Menerbitkan Ulang..." : "Terbitkan Ulang Surat Rekomendasi"}
+                </Button>
+              )}
               <Separator />
               <div>
                 <p className="mb-2 font-medium">Riwayat Catatan Review</p>
@@ -251,10 +299,55 @@ export function EventApprovalDossier({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={advisoryDialogOpen} onOpenChange={setAdvisoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Beri Catatan Masukan Wilayah</DialogTitle>
+            <DialogDescription>Catatan ini menjadi masukan regional dan tidak mengubah status pengajuan.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="regional-advisory-note">Evaluasi lapangan *</Label>
+            <Textarea
+              id="regional-advisory-note"
+              value={advisoryNote}
+              onChange={(change) => setAdvisoryNote(change.target.value)}
+              placeholder="Contoh: kesiapan gedung, lapangan, atau koordinasi wilayah..."
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setAdvisoryDialogOpen(false)}>Batal</Button>
+            <Button
+              type="button"
+              disabled={advisoryNote.trim().length < 5 || addAdvisoryNote.isPending}
+              onClick={async () => {
+                await addAdvisoryNote.mutateAsync({ eventId: event.id, note: advisoryNote.trim() });
+                setAdvisoryDialogOpen(false);
+                setAdvisoryNote("");
+              }}
+            >
+              {addAdvisoryNote.isPending ? "Menyimpan..." : "Simpan Catatan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <div className="shrink-0 border-t border-border bg-background p-3">
-        <div className="mx-auto flex max-w-5xl gap-3">
-          <Button variant="destructive" className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onRejectClick} disabled={isRejecting}>{isRejecting ? "Menolak..." : "Tolak Pengajuan"}</Button>
-          <Button className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onApproveClick} disabled={isApproving}>{isApproving ? "Memproses..." : "Setujui Pengajuan"}</Button>
+        <div className="mx-auto max-w-5xl space-y-3">
+          {authorityWarning && (
+            <Alert variant="warning">
+              <AlertTitle>⚠️ Kewenangan persetujuan</AlertTitle>
+              <AlertDescription>{authorityWarning}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex flex-wrap gap-3">
+            {!canApprove && role === "admin_kab_kota" && canAddRegionalAdvisory && (
+              <Button type="button" variant="outline" className="min-h-12 flex-1 whitespace-normal text-sm" onClick={() => setAdvisoryDialogOpen(true)}>
+                Beri Catatan Masukan Wilayah
+              </Button>
+            )}
+            <Button variant="destructive" className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onRejectClick} disabled={!canReject || isRejecting}>{isRejecting ? "Menolak..." : "Tolak Pengajuan"}</Button>
+            <Button className="min-h-12 min-w-0 flex-1 whitespace-normal text-sm" onClick={onApproveClick} disabled={!canApprove || isApproving}>{isApproving ? "Memproses..." : "Setujui Pengajuan"}</Button>
+          </div>
         </div>
       </div>
     </>

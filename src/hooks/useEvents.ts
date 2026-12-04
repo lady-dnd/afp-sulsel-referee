@@ -2,6 +2,7 @@ import { invokeServerTask } from "@/lib/server-tasks";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { computeDocumentHash } from "@/lib/officialDocument";
+import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 import { toast } from "sonner";
 import { createNotification } from "./useNotifications";
 import { format } from "date-fns";
@@ -67,6 +68,15 @@ interface EventOrganizerSearchClient {
 
 const eventOrganizerSearchClient = supabase as unknown as EventOrganizerSearchClient;
 
+interface EventMutationRpcClient {
+  rpc(name: string, args: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { message: string; code?: string } | null;
+  }>;
+}
+
+const eventMutationRpcClient = supabase as unknown as EventMutationRpcClient;
+
 export interface EventApproval {
   id: string;
   event_id: string;
@@ -80,6 +90,19 @@ export interface EventApproval {
     id: string;
     full_name: string;
   } | null;
+}
+
+export interface IssuedDocument {
+  id: string;
+  document_number: string;
+  verification_token: string;
+  document_type: string;
+  source_entity_type: string;
+  source_entity_id: string;
+  snapshot: Record<string, unknown>;
+  content_hash: string;
+  status: string;
+  issued_at: string;
 }
 
 export function useEvents(filters?: { status?: EventStatus; kabupatenKotaId?: string | null; includeDeleted?: boolean }) {
@@ -225,6 +248,25 @@ export function useEventApprovals(eventId: string) {
   });
 }
 
+export function useEventRecommendationDocument(eventId: string) {
+  return useQuery({
+    queryKey: ["event-recommendation-document", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("issued_documents")
+        .select("*")
+        .eq("source_entity_type", "events")
+        .eq("source_entity_id", eventId)
+        .eq("document_type", "event_recommendation")
+        .maybeSingle();
+
+      if (error) throw error;
+      return data as IssuedDocument | null;
+    },
+    enabled: Boolean(eventId),
+  });
+}
+
 export function useKabupatenBookedDates(
   kabupatenKotaId?: string | null,
   excludeEventId?: string | null,
@@ -245,15 +287,20 @@ export function useKabupatenBookedDates(
 }
 
 type EventRecommendationDocument = {
+  id?: string;
   document_number: string;
   verification_token: string;
   status?: string;
+  snapshot?: Record<string, unknown>;
+  content_hash?: string;
+  issued_at?: string;
 };
 
 async function issueEventRecommendation(
   eventId: string,
   userId: string,
   allowPending = false,
+  reissue = false,
 ): Promise<EventRecommendationDocument> {
   const { data: eventData, error: eventError } = await supabase
     .from("events")
@@ -306,7 +353,7 @@ async function issueEventRecommendation(
 
   const { data: existingDocument, error: existingDocumentError } = await supabase
     .from("issued_documents")
-    .select("id, document_number, verification_token, status")
+    .select("id, document_number, verification_token, status, snapshot, content_hash, issued_at")
     .eq("source_entity_type", "events")
     .eq("source_entity_id", eventId)
     .eq("document_type", "event_recommendation")
@@ -314,6 +361,23 @@ async function issueEventRecommendation(
   if (existingDocumentError) throw existingDocumentError;
 
   let issuedDocument = existingDocument as EventRecommendationDocument | null;
+  if (reissue && !issuedDocument) {
+    throw new Error("Surat rekomendasi event belum pernah diterbitkan.");
+  }
+  if (reissue && issuedDocument) {
+    const { error } = await eventMutationRpcClient.rpc("reissue_event_recommendation_rpc", {
+      p_event_id: eventId,
+      p_new_document_hash: contentHash,
+      p_new_metadata: snapshot,
+    });
+    if (error) throw new Error(error.message);
+    issuedDocument = {
+      ...issuedDocument,
+      snapshot,
+      content_hash: contentHash,
+      issued_at: new Date().toISOString(),
+    };
+  }
   if (!issuedDocument) {
     const { data, error } = await supabase.rpc("issue_official_document", {
       p_document_type: "event_recommendation",
@@ -326,7 +390,7 @@ async function issueEventRecommendation(
     if (error?.code === "23505") {
       const { data: concurrentDocument, error: concurrentDocumentError } = await supabase
         .from("issued_documents")
-        .select("id, document_number, verification_token, status")
+        .select("id, document_number, verification_token, status, snapshot, content_hash, issued_at")
         .eq("source_entity_type", "events")
         .eq("source_entity_id", eventId)
         .eq("document_type", "event_recommendation")
@@ -335,7 +399,7 @@ async function issueEventRecommendation(
       issuedDocument = concurrentDocument as EventRecommendationDocument | null;
     } else {
       if (error) throw error;
-      issuedDocument = data;
+      issuedDocument = data as unknown as EventRecommendationDocument;
     }
   }
   if (!issuedDocument) throw new Error("Dokumen rekomendasi gagal diterbitkan");
@@ -379,6 +443,47 @@ export function useIssueEventRecommendation() {
     },
     onError: (error) => {
       toast.error("Gagal menerbitkan surat rekomendasi: " + error.message);
+    },
+  });
+}
+
+export function useReissueEventRecommendation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ eventId, userId }: { eventId: string; userId: string }) => {
+      const document = await issueEventRecommendation(eventId, userId, false, true);
+      if (!document.content_hash || !document.issued_at) {
+        throw new Error("Metadata surat rekomendasi belum lengkap untuk membuat PDF.");
+      }
+      const verificationUrl = new URL(
+        `/verify/${encodeURIComponent(document.verification_token)}`,
+        window.location.origin,
+      ).toString();
+      const payload = buildRecommendationPdfPayload({
+        document_number: document.document_number,
+        issued_at: document.issued_at,
+        content_hash: document.content_hash,
+        snapshot: document.snapshot,
+      }, document.verification_token, verificationUrl);
+      await downloadEventRecommendationPdf(
+        payload,
+        `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`,
+      );
+      return document;
+    },
+    onSuccess: async () => {
+      toast.success("Surat rekomendasi berhasil diterbitkan ulang.");
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
+        queryClient.invalidateQueries({ queryKey: ["official-document-verify"] }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error("Gagal menerbitkan ulang surat rekomendasi: " + error.message);
     },
   });
 }
@@ -671,26 +776,13 @@ export function useApproveEvent() {
 
   return useMutation({
     mutationFn: async ({ eventId, notes, userId }: { eventId: string; notes?: string; userId: string }) => {
-      await issueEventRecommendation(eventId, userId, true);
+      const { error } = await eventMutationRpcClient.rpc("approve_event_transactional_rpc", {
+        p_event_id: eventId,
+        p_notes: notes ?? null,
+      });
+      if (error) throw new Error(error.message);
 
-      const { error: updateError } = await supabase
-        .from("events")
-        .update({ status: "DISETUJUI" })
-        .eq("id", eventId);
-
-      if (updateError) throw updateError;
-
-      // Create approval record
-      const { error: approvalError } = await supabase
-        .from("event_approvals")
-        .insert({
-          event_id: eventId,
-          status: "approved",
-          approver_id: userId,
-          notes: notes || "Event disetujui",
-        });
-
-      if (approvalError) throw approvalError;
+      await issueEventRecommendation(eventId, userId, false);
 
       // Send approval notification email to event creator
       try {
@@ -713,9 +805,6 @@ export function useApproveEvent() {
       }
     },
     onSuccess: async (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["event-approvals"] });
-      
       // Get event details for notification
       const { data: eventData } = await supabase
         .from("events")
@@ -740,6 +829,15 @@ export function useApproveEvent() {
       
       toast.success("Event berhasil disetujui");
     },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["pending-events-count"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
+      ]);
+    },
     onError: (error) => {
       toast.error("Gagal menyetujui event: " + error.message);
     },
@@ -751,39 +849,22 @@ export function useRejectEvent() {
 
   return useMutation({
     mutationFn: async ({ eventId, notes, userId }: { eventId: string; notes: string; userId: string }) => {
-      // Get current event status
-      const { data: event } = await supabase
-        .from("events")
-        .select("status")
-        .eq("id", eventId)
-        .single();
+      const { error } = await eventMutationRpcClient.rpc("reject_event_transactional_rpc", {
+        p_event_id: eventId,
+        p_reason: notes,
+      });
+      if (error) throw new Error(error.message);
 
-      if (!event) throw new Error("Event tidak ditemukan");
-
-      // Update event status
-      const { error: updateError } = await supabase
-        .from("events")
-        .update({ status: "DITOLAK" })
-        .eq("id", eventId);
-
-      if (updateError) throw updateError;
-
-      // Create approval record
-      const { error: approvalError } = await supabase
-        .from("event_approvals")
-        .insert({
-          event_id: eventId,
-          status: "rejected",
-          approver_id: userId,
-          notes,
+      try {
+        const { error: notificationError } = await invokeServerTask("send-event-notification", {
+          body: { eventId, type: "rejection", rejectionReason: notes },
         });
-
-      if (approvalError) throw approvalError;
+        if (notificationError) console.error("Event rejection notification failed:", notificationError);
+      } catch (error) {
+        console.error("Event rejection notification failed:", error);
+      }
     },
     onSuccess: async (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["event-approvals"] });
-      
       // Get event details for notification
       const { data: event } = await supabase
         .from("events")
@@ -807,6 +888,38 @@ export function useRejectEvent() {
     },
     onError: (error) => {
       toast.error("Gagal menolak event: " + error.message);
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["pending-events-count"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
+      ]);
+    },
+  });
+}
+
+export function useAddRegionalAdvisoryNote() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ eventId, note }: { eventId: string; note: string }) => {
+      const { error } = await eventMutationRpcClient.rpc("add_regional_advisory_note_rpc", {
+        p_event_id: eventId,
+        p_note: note,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: async (_, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["event-approvals", variables.eventId] }),
+        queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
+      ]);
+      toast.success("Catatan masukan wilayah berhasil disimpan.");
+    },
+    onError: (error) => {
+      toast.error("Gagal menyimpan catatan masukan wilayah: " + error.message);
     },
   });
 }

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import type { Event, EventApplicantContact } from "@/hooks/useEvents";
 import type { EventCategory } from "@/hooks/useEventCategories";
+import type { IssuedDocument } from "@/hooks/useEvents";
 import type { BookedDateRange } from "@/lib/eventBooking";
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -81,7 +82,17 @@ const categories: EventCategory[] = [{
   slots_remaining: 16,
 }];
 
-function renderDossier(bookedRanges: BookedDateRange[] = []) {
+function renderDossier(
+  bookedRanges: BookedDateRange[] = [],
+  permissions: {
+    canApprove?: boolean;
+    canReject?: boolean;
+    role?: "admin_provinsi" | "admin_kab_kota";
+    authorityWarning?: string;
+    canAddRegionalAdvisory?: boolean;
+    recommendationDocument?: IssuedDocument | null;
+  } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -99,6 +110,13 @@ function renderDossier(bookedRanges: BookedDateRange[] = []) {
       onRejectClick={rejectClick}
       isApproving={false}
       isRejecting={false}
+      canApprove={permissions.canApprove ?? true}
+      canReject={permissions.canReject ?? true}
+      role={permissions.role ?? "admin_provinsi"}
+      authorityWarning={permissions.authorityWarning}
+      recommendationDocument={permissions.recommendationDocument}
+      onReissueClick={() => undefined}
+      canAddRegionalAdvisory={permissions.canAddRegionalAdvisory}
       canManageOrganizer={true}
     />
     </QueryClientProvider>,
@@ -118,6 +136,63 @@ describe("event approval dossier", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tolak Pengajuan" }));
     expect(rejectClick).toHaveBeenCalledTimes(1);
     expect(approveClick).not.toHaveBeenCalled();
+  });
+
+  it("disables AFK decisions for cross-region events and offers regional advisory notes", () => {
+    renderDossier([], {
+      canApprove: false,
+      canReject: false,
+      role: "admin_kab_kota",
+      authorityWarning: "Turnamen berskala Lintas Wilayah/Provinsi wajib ditinjau langsung oleh AFP Sulsel.",
+      canAddRegionalAdvisory: true,
+    });
+
+    expect(screen.getByRole("button", { name: "Setujui Pengajuan" }).getAttribute("disabled")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Tolak Pengajuan" }).getAttribute("disabled")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Beri Catatan Masukan Wilayah" }));
+    expect(screen.getByText("Evaluasi lapangan *")).toBeTruthy();
+  });
+
+  it("shows recommendation reissue only to Admin Provinsi", () => {
+    const recommendationDocument: IssuedDocument = {
+      id: "document-1",
+      document_number: "AFP-SULSEL/REK-EVENT/2026/000001",
+      verification_token: "token-1",
+      document_type: "event_recommendation",
+      source_entity_type: "events",
+      source_entity_id: event.id,
+      snapshot: { name: event.name, start_date: event.start_date ?? "", end_date: event.end_date ?? "" },
+      content_hash: "hash-1",
+      status: "issued",
+      issued_at: "2026-12-01T08:30:00Z",
+    };
+
+    renderDossier([], { role: "admin_provinsi", recommendationDocument });
+    expect(screen.getByRole("button", { name: "Terbitkan Ulang Surat Rekomendasi" })).toBeTruthy();
+
+    cleanup();
+    renderDossier([], { role: "admin_kab_kota", recommendationDocument });
+    expect(screen.queryByRole("button", { name: "Terbitkan Ulang Surat Rekomendasi" })).toBeNull();
+  });
+
+  it("displays drift details from the issued snapshot", () => {
+    const recommendationDocument: IssuedDocument = {
+      id: "document-2",
+      document_number: "AFP-SULSEL/REK-EVENT/2026/000002",
+      verification_token: "token-2",
+      document_type: "event_recommendation",
+      source_entity_type: "events",
+      source_entity_id: event.id,
+      snapshot: { name: "Nama Sebelumnya", start_date: "2026-12-09" },
+      content_hash: "hash-2",
+      status: "issued",
+      issued_at: "2026-12-01T08:30:00Z",
+    };
+
+    renderDossier([], { recommendationDocument });
+    expect(screen.getByText("Data turnamen telah diperbarui sejak Surat Rekomendasi diterbitkan.")).toBeTruthy();
+    expect(screen.getByText(/Nama turnamen berubah/)).toBeTruthy();
+    expect(screen.getByText(/Tanggal mulai berubah/)).toBeTruthy();
   });
 
   it("renders applicant, organization, phone, and email details", () => {
@@ -169,6 +244,9 @@ describe("event approval dossier", () => {
         onRejectClick={() => undefined}
         isApproving={false}
         isRejecting={false}
+        canApprove={true}
+        canReject={true}
+        role="admin_kab_kota"
         canManageOrganizer={false}
       />
       </QueryClientProvider>,

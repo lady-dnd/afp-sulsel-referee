@@ -35,6 +35,8 @@ import {
   useApproveEvent,
   useRejectEvent,
   useEventApprovals,
+  useEventRecommendationDocument,
+  useReissueEventRecommendation,
   useKabupatenBookedDates,
   type Event,
 } from "@/hooks/useEvents";
@@ -43,12 +45,13 @@ import { useEventCategories } from "@/hooks/useEventCategories";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
+import { canAddRegionalAdvisory, canApproveEvent, canRejectEvent } from "@/lib/eventPermissions";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
 function Approvals() {
   const { toast } = useToast();
-  const { user, kabupatenKotaId, isAdminProvinsi } = useAuth();
+  const { user, role, profile, kabupatenKotaId, isAdminProvinsi } = useAuth();
   
   const [activeTab, setActiveTab] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
@@ -81,9 +84,11 @@ function Approvals() {
   const { data: kabupatenKotaList } = useKabupatenKota();
   const approveEvent = useApproveEvent();
   const rejectEvent = useRejectEvent();
+  const reissueRecommendation = useReissueEventRecommendation();
   const { data: applicantContact } = useEventApplicantContact(selectedEvent?.id);
   const { data: eventCategories } = useEventCategories(selectedEvent?.id ?? "");
   const { data: eventApprovals } = useEventApprovals(selectedEvent?.id ?? "");
+  const { data: recommendationDocument } = useEventRecommendationDocument(selectedEvent?.id ?? "");
   const { data: bookedRanges = [] } = useKabupatenBookedDates(selectedEvent?.kabupaten_kota_id ?? null, selectedEvent?.id);
 
   const filteredPendingEvents = pendingEvents?.filter((event) => {
@@ -140,10 +145,27 @@ function Approvals() {
 
      try {
        const selectedEvents = filteredPendingEvents.filter(e => selectedEventIds.has(e.id));
+       const authorizedEvents = selectedEvents.filter((event) => bulkAction === "approve"
+         ? canApproveEvent(role, profile?.kabupaten_kota_id, event)
+         : canRejectEvent(role, profile?.kabupaten_kota_id, event));
+       const excludedCount = selectedEvents.length - authorizedEvents.length;
+
+       if (excludedCount > 0) {
+         toast({
+           title: "Sebagian event dilewati",
+           description: `${excludedCount} event tidak dapat diproses karena berada di luar kewenangan Anda.`,
+           variant: "destructive",
+         });
+       }
+       if (authorizedEvents.length === 0) {
+         setShowBulkDialog(false);
+         setBulkAction(null);
+         return;
+       }
        
        if (bulkAction === "approve") {
          await Promise.all(
-           selectedEvents.map(event =>
+           authorizedEvents.map(event =>
              approveEvent.mutateAsync({
                eventId: event.id,
                notes: notes || "",
@@ -153,11 +175,11 @@ function Approvals() {
          );
          toast({
            title: "Event Disetujui",
-           description: `${selectedEventIds.size} event berhasil disetujui`,
+           description: `${authorizedEvents.length} event berhasil disetujui`,
          });
        } else {
          await Promise.all(
-           selectedEvents.map(event =>
+           authorizedEvents.map(event =>
              rejectEvent.mutateAsync({
                eventId: event.id,
                notes: notes || "Ditolak secara massal",
@@ -167,7 +189,7 @@ function Approvals() {
          );
          toast({
            title: "Event Ditolak",
-           description: `${selectedEventIds.size} event berhasil ditolak`,
+           description: `${authorizedEvents.length} event berhasil ditolak`,
          });
        }
        
@@ -184,7 +206,7 @@ function Approvals() {
    };
 
   const handleApprove = async () => {
-    if (selectedEvent && user) {
+    if (selectedEvent && user && canApproveEvent(role, profile?.kabupaten_kota_id, selectedEvent)) {
       try {
         await approveEvent.mutateAsync({ 
           eventId: selectedEvent.id, 
@@ -209,7 +231,7 @@ function Approvals() {
   };
 
   const handleReject = async () => {
-    if (selectedEvent && user && rejectReason.trim()) {
+    if (selectedEvent && user && canRejectEvent(role, profile?.kabupaten_kota_id, selectedEvent) && rejectReason.trim()) {
       try {
         await rejectEvent.mutateAsync({ 
           eventId: selectedEvent.id, 
@@ -232,6 +254,11 @@ function Approvals() {
         });
       }
     }
+  };
+
+  const handleReissueRecommendation = async () => {
+    if (!selectedEvent || !user || role !== "admin_provinsi") return;
+    await reissueRecommendation.mutateAsync({ eventId: selectedEvent.id, userId: user.id });
   };
 
   const pendingCount = filteredPendingEvents.length;
@@ -432,7 +459,11 @@ function Approvals() {
                     </div>
                   ) : (
                     filteredHistoryEvents.map((event) => (
-                      <Card key={event.id}>
+                      <Card
+                        key={event.id}
+                        className="cursor-pointer transition-colors hover:border-primary/50"
+                        onClick={() => setSelectedEvent(event)}
+                      >
                         <CardContent className="p-4">
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex-1 min-w-0">
@@ -469,19 +500,37 @@ function Approvals() {
         <div className={`min-h-0 min-w-0 flex-1 flex-col bg-background ${selectedEvent ? "flex" : "hidden lg:flex"}`}>
           {selectedEvent && <div className="shrink-0 border-b p-2 lg:hidden"><Button variant="ghost" className="min-h-11" onClick={() => setSelectedEvent(null)}><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke Daftar</Button></div>}
           {selectedEvent ? (
-            <EventApprovalDossier
-              event={selectedEvent}
-              contact={applicantContact ?? null}
-              categories={eventCategories}
-              approvals={eventApprovals}
-              bookedRanges={bookedRanges}
-              kabupatenKotaList={kabupatenKotaList}
-              onApproveClick={() => setShowApproveDialog(true)}
-              onRejectClick={() => setShowRejectDialog(true)}
-              isApproving={approveEvent.isPending}
-              isRejecting={rejectEvent.isPending}
-              canManageOrganizer={isAdminProvinsi()}
-            />
+            (() => {
+              const canApproveSelected = canApproveEvent(role, profile?.kabupaten_kota_id, selectedEvent);
+              const canRejectSelected = canRejectEvent(role, profile?.kabupaten_kota_id, selectedEvent);
+              const canAddAdvisory = canAddRegionalAdvisory(role, profile?.kabupaten_kota_id, selectedEvent);
+              const authorityWarning = role === "admin_kab_kota"
+                && selectedEvent.tournament_scope !== "LOKAL_KABUPATEN"
+                ? "Turnamen berskala Lintas Wilayah/Provinsi wajib ditinjau dan disetujui langsung oleh Admin Provinsi (AFP Sulsel)."
+                : null;
+
+              return <EventApprovalDossier
+                event={selectedEvent}
+                contact={applicantContact ?? null}
+                categories={eventCategories}
+                approvals={eventApprovals}
+                bookedRanges={bookedRanges}
+                kabupatenKotaList={kabupatenKotaList}
+                onApproveClick={() => setShowApproveDialog(true)}
+                onRejectClick={() => setShowRejectDialog(true)}
+                isApproving={approveEvent.isPending}
+                isRejecting={rejectEvent.isPending}
+                canApprove={canApproveSelected}
+                canReject={canRejectSelected}
+                role={role}
+                authorityWarning={authorityWarning}
+                recommendationDocument={recommendationDocument ?? null}
+                onReissueClick={handleReissueRecommendation}
+                isReissuing={reissueRecommendation.isPending}
+                canAddRegionalAdvisory={canAddAdvisory}
+                canManageOrganizer={isAdminProvinsi()}
+              />;
+            })()
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground">
               <div className="text-center">

@@ -31,6 +31,30 @@ export function canApproveEvent(
   return false;
 }
 
+export function canRejectEvent(
+  role: AppRole | null,
+  userKabupatenKotaId: string | null | undefined,
+  event: EventPermissionTarget,
+): boolean {
+  return canApproveEvent(role, userKabupatenKotaId, event);
+}
+
+export function canReissueRecommendation(role: AppRole | null): boolean {
+  return role === "admin_provinsi";
+}
+
+export function canAddRegionalAdvisory(
+  role: AppRole | null,
+  userKabupatenKotaId: string | null | undefined,
+  event: EventPermissionTarget,
+): boolean {
+  return role === "admin_kab_kota"
+    && isRegionalEventMatch(userKabupatenKotaId, event.kabupaten_kota_id)
+    && ["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(
+      event.tournament_scope ?? "LOKAL_KABUPATEN",
+    );
+}
+
 export function canAccessAssignRefereesForEvent(
   role: AppRole | null,
   userKabupatenKotaId: string | null | undefined,

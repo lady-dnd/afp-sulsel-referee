@@ -14,8 +14,9 @@ const corsHeaders = {
 
 interface EventNotificationRequest {
   eventId: string;
-  type: "submission" | "approval";
+  type: "submission" | "approval" | "rejection";
   approvalNotes?: string;
+  rejectionReason?: string;
 }
 
 interface EmailSettings {
@@ -138,10 +139,10 @@ const handler = async (req: Request): Promise<Response> => {
       hasAssociationEmail: Boolean(emailSettings.association_email),
     });
 
-    const { eventId, type = "submission", approvalNotes }: EventNotificationRequest = await req.json();
+    const { eventId, type = "submission", approvalNotes, rejectionReason }: EventNotificationRequest = await req.json();
     console.log("Processing event notification:", { eventId, type });
 
-    if (type === "approval" && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
+    if ((type === "approval" || type === "rejection") && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -169,6 +170,12 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (type === "approval" && (event.status !== "DISETUJUI" && event.status !== "SELESAI")) {
       return new Response(JSON.stringify({ error: "Event is not approved" }), {
+        status: 409,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (type === "rejection" && event.status !== "DITOLAK") {
+      return new Response(JSON.stringify({ error: "Event is not rejected" }), {
         status: 409,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -333,7 +340,7 @@ const handler = async (req: Request): Promise<Response> => {
         </body>
         </html>
       `;
-    } else {
+    } else if (type === "approval") {
       recipientEmail = applicantEmail?.trim() || null;
       const recipientUserId = eventWithRecommendation.organizer_user_id || event.created_by;
       if (!recipientEmail && recipientUserId) {
@@ -359,6 +366,30 @@ const handler = async (req: Request): Promise<Response> => {
             <p><a href="${safeVerificationUrl}">Unduh dan verifikasi Surat Rekomendasi PDF</a></p>
             ${verificationUrl ? `<p>Tautan verifikasi: <a href="${safeVerificationUrl}">${safeVerificationUrl}</a></p>` : ""}
             ${approvalNotes ? `<p>Catatan Admin: ${escapeHtml(approvalNotes)}</p>` : ""}
+            <p>Salam,<br>Asosiasi Futsal Provinsi Sulawesi Selatan</p>
+          </main>
+        </body>
+        </html>
+      `;
+    } else {
+      recipientEmail = applicantEmail?.trim() || null;
+      const recipientUserId = eventWithRecommendation.organizer_user_id || event.created_by;
+      if (!recipientEmail && recipientUserId) {
+        const { data: userData } = await supabase.auth.admin.getUserById(recipientUserId);
+        recipientEmail = userData?.user?.email ?? null;
+      }
+
+      emailSubject = `[Event Ditolak] ${event.name}`;
+      const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
+      emailHtml = `
+        <!DOCTYPE html>
+        <html lang="id">
+        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6;">
+          <main style="max-width: 600px; margin: 0 auto; padding: 24px;">
+            <h1>Pengajuan Event Belum Disetujui</h1>
+            <p>Halo <strong>${escapeHtml(applicantName)}</strong>, pengajuan event <strong>${escapeHtml(event.name)}</strong> belum dapat disetujui.</p>
+            <p>Alasan: ${escapeHtml(rejectionReason || "Tidak ada alasan yang diberikan.")}</p>
             <p>Salam,<br>Asosiasi Futsal Provinsi Sulawesi Selatan</p>
           </main>
         </body>
