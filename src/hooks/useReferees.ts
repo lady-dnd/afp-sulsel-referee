@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { escapeCsvCell } from "@/lib/csv";
+import { useAuth } from "@/contexts/AuthContext";
+import { getEffectiveRefereeRegion, isRefereeRegionLocked } from "@/lib/refereeRegionAccess";
 
 const REFEREE_PROFILE_COLUMNS =
   "id, full_name, birth_date, occupation, kabupaten_kota_id, afk_origin, license_level, license_expiry, profile_photo_url, license_photo_url, ktp_photo_url, is_active, is_profile_complete, registration_status, requested_role, rejected_reason, approved_at, approved_by, deleted_at, created_at, updated_at, email";
@@ -30,17 +32,27 @@ export interface RefereeFilters {
 }
 
 export function useReferees(filters?: RefereeFilters) {
+  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const regionLocked = isRefereeRegionLocked(
+    hasRole("admin_kab_kota"),
+    hasRole("admin_provinsi"),
+  );
+  const activeRegion = getEffectiveRefereeRegion(
+    regionLocked,
+    kabupatenKotaId,
+    filters?.kabupatenKotaId,
+  );
   const page = filters?.page || 1;
   const pageSize = filters?.pageSize || 50;
   const offset = (page - 1) * pageSize;
 
   return useQuery({
-    queryKey: ["referees", filters],
+    queryKey: ["referees", user?.id ?? null, kabupatenKotaId, regionLocked, filters],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_referees", {
         _license_level: filters?.licenseLevel || undefined,
         _is_active: filters?.isActive ?? undefined,
-        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _kabupaten_kota_id: activeRegion,
         _search: filters?.search || undefined,
         _limit: pageSize,
         _offset: offset,
@@ -76,13 +88,24 @@ export function useReferees(filters?: RefereeFilters) {
 }
 
 export function useRefereesCount(filters?: Omit<RefereeFilters, 'page' | 'pageSize'>) {
+  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const regionLocked = isRefereeRegionLocked(
+    hasRole("admin_kab_kota"),
+    hasRole("admin_provinsi"),
+  );
+  const activeRegion = getEffectiveRefereeRegion(
+    regionLocked,
+    kabupatenKotaId,
+    filters?.kabupatenKotaId,
+  );
+
   return useQuery({
-    queryKey: ["referees-count", filters],
+    queryKey: ["referees-count", user?.id ?? null, kabupatenKotaId, regionLocked, filters],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("count_referees", {
         _license_level: filters?.licenseLevel || undefined,
         _is_active: filters?.isActive ?? undefined,
-        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _kabupaten_kota_id: activeRegion,
         _search: filters?.search || undefined,
       });
 
@@ -93,7 +116,11 @@ export function useRefereesCount(filters?: Omit<RefereeFilters, 'page' | 'pageSi
 }
 
 // Export referees to CSV
-export function exportRefereesToCSV(referees: Referee[], filename: string = 'referees-export.csv') {
+export function exportRefereesToCSV(
+  referees: Referee[],
+  filename: string = 'referees-export.csv',
+  regionMetadata?: string,
+) {
   const headers = [
     'Nama Lengkap',
     'Lisensi',
@@ -115,6 +142,7 @@ export function exportRefereesToCSV(referees: Referee[], filename: string = 'ref
   ]);
 
   const csvContent = [
+    ...(regionMetadata ? [[escapeCsvCell("Wilayah Terkunci"), escapeCsvCell(regionMetadata)].join(","), ""] : []),
     headers.map(h => escapeCsvCell(h)).join(','),
     ...rows.map(row => row.map(cell => escapeCsvCell(cell)).join(','))
   ].join('\n');
@@ -168,27 +196,33 @@ export function useReferee(id: string) {
 }
 
 export function useRefereeStats() {
+  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const regionLocked = isRefereeRegionLocked(
+    hasRole("admin_kab_kota"),
+    hasRole("admin_provinsi"),
+  );
+  const activeRegion = getEffectiveRefereeRegion(regionLocked, kabupatenKotaId);
+
   return useQuery({
-    queryKey: ["referee-stats"],
+    queryKey: ["referee-stats", user?.id ?? null, kabupatenKotaId, regionLocked],
     queryFn: async () => {
-      // Get all referees
-      const { data: referees, error } = await supabase.rpc("get_referees", {
-        _license_level: undefined,
-        _is_active: undefined,
-        _kabupaten_kota_id: undefined,
-        _search: undefined,
-      });
-
-      if (error) throw error;
-
-      const total = referees?.length || 0;
-      const active = referees?.filter((r) => r.is_active).length || 0;
-      const inactive = total - active;
-
-      // Count by license
-      const level_1 = referees?.filter((r) => r.license_level === "Level_1").length || 0;
-      const level_2 = referees?.filter((r) => r.license_level === "Level_2").length || 0;
-      const level_3 = referees?.filter((r) => r.license_level === "Level_3").length || 0;
+      const count = (filters?: { _is_active?: boolean; _license_level?: string }) =>
+        supabase.rpc("count_referees", {
+          _kabupaten_kota_id: activeRegion,
+          _is_active: filters?._is_active,
+          _license_level: filters?._license_level,
+        });
+      const results = await Promise.all([
+        count(),
+        count({ _is_active: true }),
+        count({ _is_active: false }),
+        count({ _license_level: "Level_1" }),
+        count({ _license_level: "Level_2" }),
+        count({ _license_level: "Level_3" }),
+      ]);
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw failed.error;
+      const [total, active, inactive, level_1, level_2, level_3] = results.map((result) => result.data ?? 0);
 
       return {
         total,

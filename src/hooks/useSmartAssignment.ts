@@ -4,6 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { createNotification } from "./useNotifications";
+import { useAuth } from "@/contexts/AuthContext";
+import { isRefereeRegionLocked } from "@/lib/refereeRegionAccess";
 import {
   getFitnessDaysRemaining,
   getRefereeAssignmentWarnings,
@@ -72,13 +74,19 @@ export function useSmartRefereeSuggestions(
   eventKabupatenKotaId: string | null,
   eventCategory: string | null
 ) {
+  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const isAfkOnly = isRefereeRegionLocked(
+    hasRole("admin_kab_kota"),
+    hasRole("admin_provinsi"),
+  );
+
   return useQuery({
-    queryKey: ["smart-referee-suggestions", eventId, eventKabupatenKotaId, eventCategory],
+    queryKey: ["smart-referee-suggestions", eventId, eventKabupatenKotaId, eventCategory, user?.id ?? null, kabupatenKotaId, isAfkOnly],
     queryFn: async () => {
       // Get event details for date overlap checking
       const { data: event, error: eventError } = await supabase
         .from("events")
-        .select("start_date, end_date, status")
+        .select("start_date, end_date, status, kabupaten_kota_id")
         .eq("id", eventId)
         .single();
 
@@ -86,10 +94,15 @@ export function useSmartRefereeSuggestions(
       if (!event || event.status !== "DISETUJUI") {
         return [];
       }
+      if (isAfkOnly && event.kabupaten_kota_id !== kabupatenKotaId) {
+        return [];
+      }
+      const eventRegionId = event.kabupaten_kota_id ?? eventKabupatenKotaId ?? undefined;
 
       // Get all active referees
       const { data: referees, error: refError } = await supabase.rpc("get_referees", {
         _is_active: true,
+        _kabupaten_kota_id: eventRegionId,
       });
 
       if (refError) throw refError;
@@ -110,7 +123,7 @@ export function useSmartRefereeSuggestions(
         "get_referee_dispatcher_readiness" as never,
         {
           p_event_id: eventId,
-          p_kabupaten_kota_id: eventKabupatenKotaId,
+          p_kabupaten_kota_id: eventRegionId ?? null,
         } as never,
       );
       if (readinessError) throw readinessError;

@@ -8,33 +8,22 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 
+## External Backend & Database Migrations (AFP Sulsel)
+
+- The project uses an external/self-hosted Supabase PostgreSQL backend; AI Coding agents (GitHub Copilot, Cursor, etc.) are authorized to create, edit, repair, and prepare database migrations.
+- Primary migration files must reside in `supabase/migrations/` (timestamped or sequential `NNNN_*.sql`) for Supabase CLI / external push, and mirrored in `database/migrations/` for offline review and audit runbooks; why: ensures CLI compatibility while preserving local staging runbooks.
+- All migration DDL must be transactional (`BEGIN; ... COMMIT;`), idempotent (`CREATE OR REPLACE`, `IF NOT EXISTS`, `DROP POLICY IF EXISTS`), and additive; why: prevents partial schema corruption and enables safe re-runs across external staging and production environments.
+- When fixing failed or drifted migrations, AI agents must inspect existing table/function state first, write targeted repair scripts with proper dependency order, and update `supabase_migrations.schema_migrations` accordingly; why: keeps version tracking synchronized with actual database structure.
+- Never write destructive operations (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`) or in-place breaking type changes in automatic migrations without explicit pre-approval; why: safeguards live production data integrity.
+- All RPCs and triggers must enforce `SECURITY DEFINER` with explicit `SET search_path = public`, and adhere to core domain naming (e.g. `kabupaten_kota`, `date_part`); why: prevents search-path hijacking and maintains compatibility with existing application code.
+
+
 ## Project rules (AFP Sulsel)
 
 - Staging and local migrations for Docker / Supabase CLI must use drafts under `database/migrations/NNNN_*.sql` and follow `database/COPILOT_INSTRUCTIONS.md`; why: prevents accidental schema breakage or direct changes to managed drizzle migrations while enabling local Docker/staging testing.
 - Database test harness on Docker must use isolated credentials from `.env.local` (never production secrets); why: protects live database integrity and avoids sending real WhatsApp/email during local tests.
 - Execution order for local Docker migration: backup/reset test container -> apply preflight audit (`database/scripts/`) -> apply draft migration (`database/migrations/`) -> run schema verification -> run `bun test` to confirm test suite passes against new contracts.
 
-
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
 
 ## Project rules (AFP Sulsel)
 

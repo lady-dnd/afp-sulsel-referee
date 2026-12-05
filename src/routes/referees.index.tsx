@@ -39,20 +39,34 @@ import {
 import { useReferees, useRefereesCount, useRefereeStats, LICENSE_LEVELS, getLicenseBadgeColor, exportRefereesToCSV } from "@/hooks/useReferees";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { formatLicenseLevel } from "@/lib/formatters";
+import { getEffectiveRefereeRegion, isRefereeRegionLocked } from "@/lib/refereeRegionAccess";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
 function Referees() {
   const navigate = useNavigate();
+  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const isAfkOnly = isRefereeRegionLocked(
+    hasRole("admin_kab_kota"),
+    hasRole("admin_provinsi"),
+  );
+  const lockedRegionId = getEffectiveRefereeRegion(isAfkOnly, kabupatenKotaId);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
   const [searchQuery, setSearchQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState({
-    kabKota: "",
+    kabKota: isAfkOnly ? lockedRegionId ?? "" : "",
     license: "",
     status: "",
   });
   const [tempFilters, setTempFilters] = useState(filters);
+
+  useEffect(() => {
+    if (!isAfkOnly || !lockedRegionId) return;
+    setFilters((previous) => ({ ...previous, kabKota: lockedRegionId }));
+    setTempFilters((previous) => ({ ...previous, kabKota: lockedRegionId }));
+  }, [isAfkOnly, lockedRegionId, user?.id]);
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -62,7 +76,7 @@ function Referees() {
   // Build query filters
   const queryFilters = {
     search: searchQuery || undefined,
-    kabupatenKotaId: filters.kabKota || undefined,
+    kabupatenKotaId: getEffectiveRefereeRegion(isAfkOnly, kabupatenKotaId, filters.kabKota),
     licenseLevel: filters.license || undefined,
     isActive: filters.status === "active" ? true : filters.status === "inactive" ? false : undefined,
     page: currentPage,
@@ -72,7 +86,7 @@ function Referees() {
   const { data: referees, isLoading } = useReferees(queryFilters);
   const { data: totalCount } = useRefereesCount({
     search: searchQuery || undefined,
-    kabupatenKotaId: filters.kabKota || undefined,
+    kabupatenKotaId: getEffectiveRefereeRegion(isAfkOnly, kabupatenKotaId, filters.kabKota),
     licenseLevel: filters.license || undefined,
     isActive: filters.status === "active" ? true : filters.status === "inactive" ? false : undefined,
   });
@@ -83,17 +97,25 @@ function Referees() {
   const activeFilterCount = Object.values(filters).filter((v) => v !== "").length;
 
   const handleApplyFilters = () => {
-    setFilters(tempFilters);
+    setFilters({
+      ...tempFilters,
+      kabKota: isAfkOnly ? lockedRegionId ?? "" : tempFilters.kabKota,
+    });
     setFilterOpen(false);
   };
 
   const handleResetFilters = () => {
-    const resetFilters = { kabKota: "", license: "", status: "" };
+    const resetFilters = {
+      kabKota: isAfkOnly ? lockedRegionId ?? "" : "",
+      license: "",
+      status: "",
+    };
     setTempFilters(resetFilters);
     setFilters(resetFilters);
   };
 
   const removeFilter = (key: keyof typeof filters) => {
+    if (key === "kabKota" && isAfkOnly) return;
     setFilters((prev) => ({ ...prev, [key]: "" }));
     setTempFilters((prev) => ({ ...prev, [key]: "" }));
   };
@@ -118,7 +140,12 @@ function Referees() {
     }
     filename += ".csv";
 
-    exportRefereesToCSV(referees, filename);
+    const lockedRegionName = kabupatenKotaList?.find((region) => region.id === lockedRegionId)?.name;
+    exportRefereesToCSV(
+      referees,
+      filename,
+      isAfkOnly ? `AFK ${lockedRegionName ?? lockedRegionId ?? ""}` : undefined,
+    );
     toast.success(`${referees.length} wasit berhasil di-export`);
   };
 
@@ -187,19 +214,28 @@ function Referees() {
                 <div className="space-y-2">
                   <Label>Kab/Kota</Label>
                   <Select
-                    value={tempFilters.kabKota}
+                    value={isAfkOnly ? lockedRegionId ?? "" : tempFilters.kabKota}
+                    disabled={isAfkOnly}
                     onValueChange={(value) => setTempFilters((prev) => ({ ...prev, kabKota: value === "all" ? "" : value }))}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Semua Kab/Kota" />
+                      <SelectValue placeholder={isAfkOnly ? "Wilayah admin" : "Semua Kab/Kota"} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">Semua Kab/Kota</SelectItem>
-                      {kabupatenKotaList?.map((kk) => (
-                        <SelectItem key={kk.id} value={kk.id}>{kk.name}</SelectItem>
-                      ))}
+                      {!isAfkOnly && <SelectItem value="all">Semua Kab/Kota</SelectItem>}
+                      {kabupatenKotaList
+                        ?.filter((region) => !isAfkOnly || region.id === lockedRegionId)
+                        .map((kk) => (
+                          <SelectItem key={kk.id} value={kk.id}>{kk.name}</SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
+                  {isAfkOnly && (
+                    <Badge variant="secondary" className="gap-1">
+                      <MapPin className="h-3 w-3" />
+                      Wilayah Terkunci: AFK {kabupatenKotaList?.find((region) => region.id === lockedRegionId)?.name ?? ""}
+                    </Badge>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>Lisensi</Label>
@@ -254,14 +290,16 @@ function Referees() {
               <Badge variant="secondary" className="gap-1 pr-1">
                 <MapPin className="h-3 w-3" />
                 {kabupatenKotaList?.find(k => k.id === filters.kabKota)?.name || filters.kabKota}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-4 w-4 ml-1 hover:bg-transparent"
-                  onClick={() => removeFilter("kabKota")}
-                >
-                  <X className="h-3 w-3" />
-                </Button>
+                {!isAfkOnly && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-4 w-4 ml-1 hover:bg-transparent"
+                    onClick={() => removeFilter("kabKota")}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                )}
               </Badge>
             )}
             {filters.license && (
