@@ -28,7 +28,7 @@ import { useHonorStats, useHonors } from "@/hooks/useHonors";
 import { useUpcomingRefereeEvents, usePendingAssignments } from "@/hooks/useRefereeEvents";
 import { useAutoCompleteEvents } from "@/hooks/useAutoCompleteEvents";
 import { useAutoGenerateCard, useMyRefereeCard } from "@/hooks/useRefereeCard";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { formatLicenseLevel, formatCurrency, formatCompactCurrency } from "@/lib/formatters";
@@ -87,14 +87,30 @@ function RefereeDashboard() {
   
   // Auto-generate ID Card on first load
   const autoGenerateCard = useAutoGenerateCard();
+  const autoGenerateAttempted = useRef(false);
   
   useEffect(() => {
-    if (profile?.is_profile_complete && !autoGenerateCard.isPending) {
+    if (
+      !cardLoading &&
+      !refereeCard?.id &&
+      profile?.is_profile_complete &&
+      !autoGenerateCard.isPending &&
+      !autoGenerateCard.isSuccess &&
+      !autoGenerateCard.isError &&
+      !autoGenerateAttempted.current
+    ) {
+      autoGenerateAttempted.current = true;
       autoGenerateCard.mutate();
     }
-    // Only run once when profile is loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.is_profile_complete]);
+  }, [
+    cardLoading,
+    refereeCard?.id,
+    profile?.is_profile_complete,
+    autoGenerateCard.isPending,
+    autoGenerateCard.isSuccess,
+    autoGenerateCard.isError,
+    autoGenerateCard.mutate,
+  ]);
 
   // Get completed honors
   const completedHonors = honors?.filter(h => h.status === "verified") || [];

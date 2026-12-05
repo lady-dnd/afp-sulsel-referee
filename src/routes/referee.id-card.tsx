@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Download,
   Printer,
-  RefreshCw,
   Loader2,
   IdCard,
   QrCode,
@@ -21,7 +20,6 @@ import { RefereeIDCard } from "@/components/referee/RefereeIDCard";
 import {
   useMyRefereeCard,
   useGenerateCard,
-  useRegenerateCard,
 } from "@/hooks/useRefereeCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
@@ -35,7 +33,6 @@ function RefereeIDCardPage() {
 
   const { data: card, isLoading } = useMyRefereeCard();
   const generateCard = useGenerateCard();
-  const regenerateCard = useRegenerateCard();
 
   const verificationUrl = card
     ? `${window.location.origin}/verify/${card.verification_code}`
@@ -71,12 +68,6 @@ function RefereeIDCardPage() {
   const handleGenerate = () => {
     if (user?.id) {
       generateCard.mutate(user.id);
-    }
-  };
-
-  const handleRegenerate = () => {
-    if (card?.id) {
-      regenerateCard.mutate();
     }
   };
 
@@ -249,32 +240,21 @@ function RefereeIDCardPage() {
             {/* Quick Actions */}
             <Card className="print:hidden">
               <CardContent className="py-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-auto py-3 flex flex-col items-center gap-1"
-                    onClick={handleRegenerate}
-                    disabled={regenerateCard.isPending}
-                  >
-                    {regenerateCard.isPending ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-5 w-5" />
-                    )}
-                    <span className="text-xs">Generate Ulang</span>
-                  </Button>
-                  <Link to={`/verify/${card.verification_code}`}>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Link to={`/verify/${card.verification_code}`} className="flex-1">
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-auto py-3 flex flex-col items-center gap-1 w-full"
+                      className="h-auto py-3 flex items-center justify-center gap-2 w-full"
                     >
-                      <Eye className="h-5 w-5" />
-                      <span className="text-xs">Lihat Verifikasi</span>
+                      <Eye className="h-4 w-4" />
+                      <span className="text-xs font-medium">Uji Tautan QR Verifikasi Publik</span>
                     </Button>
                   </Link>
                 </div>
+                <p className="text-[11px] text-muted-foreground mt-2 text-center">
+                  Nomor kartu dan kode barcode bersifat permanen seumur hidup sesuai ketentuan lisensi AFP Sulsel.
+                </p>
               </CardContent>
             </Card>
 

@@ -494,19 +494,28 @@ export function useBulkGenerateCards() {
 // Hook: Auto-generate card for current user if eligible
 export function useAutoGenerateCard() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   return useMutation({
     mutationFn: async () => {
+      const existingCard = user?.id
+        ? queryClient.getQueryData<RefereeCard | null>(["my-referee-card", user.id])
+        : null;
+      if (existingCard?.id && existingCard.card_number) {
+        return existingCard;
+      }
+
       const { data, error } = await supabase.rpc(
         "issue_my_referee_card"
       );
 
       if (error) throw error;
-      return data as RefereeCard;
+      return data as RefereeCard | null;
     },
     onSuccess: (data) => {
-      if (data) {
+      if (data?.card_number) {
         queryClient.invalidateQueries({ queryKey: ["my-referee-card"] });
+        queryClient.invalidateQueries({ queryKey: ["referee-cards"] });
         toast.success("ID Card Anda telah dibuat otomatis!", {
           description: `Nomor kartu: ${data.card_number}`,
           action: {
@@ -517,7 +526,10 @@ export function useAutoGenerateCard() {
       }
     },
     onError: (error: any) => {
-      console.error("Auto-generate card failed:", error);
+      if (error?.message?.includes("already exists") || error?.message?.includes("UNAUTHORIZED")) {
+        return;
+      }
+      console.error("Auto-generate card check:", error);
     },
   });
 }
