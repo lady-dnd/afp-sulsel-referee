@@ -1,5 +1,8 @@
 # Rencana tugas
 
+- [ ] Audit dan batasi seluruh akses data wasit Admin Kab/Kota ke wilayahnya pada RPC, RLS, tampilan, statistik, dan ekspor; Admin Provinsi tetap mencakup Sulawesi Selatan.
+- [ ] Tambahkan serta jalankan tes aturan wilayah wasit dan verifikasi alur Admin Kab/Kota dengan akun nyata.
+
 - [x] Simulasikan tiga event TEST tanggal sama melalui AFP, verifikasi tiga penolakan benturan wilayah; pengajuan panitia gagal karena trigger penautan live.
 - [x] Uji dua klub, registrasi pemain dan pertandingan dengan akun uji; enam konfirmasi wasit dan tiga pertandingan manual AFP berhasil; pemain/tim tertahan trigger dan panitia tertahan RLS.
 - [x] Jalankan smoke 10 akun, readback Match Center tiga wilayah, 300 permintaan baca dan 35 regresi; laporan tersedia di reports/MASS_TEST_2026-12-04.md.
