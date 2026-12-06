@@ -4331,6 +4331,7 @@ export type Database = {
           is_active: boolean
           is_profile_complete: boolean
           kabupaten_kota_id: string
+          kabupaten_kota_name: string
           license_expiry: string
           license_level: string
           profile_photo_url: string
