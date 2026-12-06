@@ -8,6 +8,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,6 +30,8 @@ import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
 import { OperationalChecklistTab } from "@/components/events/OperationalChecklistTab";
+import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompetitions";
+import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 
 function EventDetail() {
   const { id: eventId } = useParams();
@@ -40,7 +43,14 @@ function EventDetail() {
   const [activeTab, setActiveTab] = useState(initialTab);
   
   const { data: event, isLoading } = useEvent(eventId || "");
-  const { data: eventCategories } = useEventCategories(eventId || "");
+  const organizationSummary = useMyOrganizationSummary();
+  const organizationEntityType = role === "official_sekolah" ? "school" : role === "manajer_klub" ? "club" : undefined;
+  const safeDetail = useOrganizationCompetitionDetail({
+    userId: user?.id,
+    entityType: organizationEntityType,
+    entityId: organizationSummary.data?.entity_id,
+    eventId,
+  });  const { data: eventCategories } = useEventCategories(eventId || "");
   const { data: recommendationVerification } = useVerifyOfficialDocument(event?.recommendation_token ?? "");
   const { data: approvals } = useEventApprovals(eventId || "");
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
@@ -72,6 +82,62 @@ function EventDetail() {
   const [selectedAssignment, setSelectedAssignment] = useState<EventAssignment | null>(null);
   const [notes, setNotes] = useState("");
   const [cancelReason, setCancelReason] = useState("");
+
+  if (organizationEntityType) {
+    if (safeDetail.isLoading || organizationSummary.isLoading) {
+      return (
+        <AppLayout title="Detail Kompetisi">
+          <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" /> Memuat detail kompetisi...
+          </div>
+        </AppLayout>
+      );
+    }
+    if (safeDetail.isError) {
+      return (
+        <AppLayout title="Detail Kompetisi">
+          <div role="alert" className="m-4 rounded-md border border-destructive/40 p-4 text-sm">
+            <p>Detail kompetisi tidak dapat dimuat.</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => void safeDetail.refetch()}>
+              Coba lagi
+            </Button>
+          </div>
+        </AppLayout>
+      );
+    }
+    if (!safeDetail.data) {
+      return (
+        <AppLayout title="Detail Kompetisi">
+          <div className="m-4 rounded-md border p-4 text-sm text-muted-foreground">
+            Detail kompetisi tidak tersedia untuk organisasi ini.
+          </div>
+        </AppLayout>
+      );
+    }
+    const detail = safeDetail.data;
+    return (
+      <AppLayout title="Detail Kompetisi">
+        <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+          <Button variant="ghost" size="sm" onClick={() => navigate(organizationEntityType === "school" ? "/school-dashboard" : "/club-dashboard")}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Kembali ke Dashboard
+          </Button>
+          <Card><CardContent className="space-y-3 pt-5">
+            <div className="flex flex-wrap items-center gap-2"><p className="text-lg font-semibold">{detail.name}</p><Badge variant={detail.status === "DISETUJUI" ? "default" : "secondary"}>{detail.status === "DISETUJUI" ? "Disetujui" : "Selesai"}</Badge></div>
+            <p className="text-sm text-muted-foreground">Wilayah: {detail.kabupaten_kota_name ?? "belum ditentukan"}</p>
+            <p className="text-sm text-muted-foreground">Lokasi: {detail.location ?? "belum ditentukan"}</p>
+            <p className="text-sm text-muted-foreground">Kategori: {detail.category ?? "belum ditentukan"}</p>
+            <p className="text-sm text-muted-foreground">Pelaksanaan: {formatEventDateRangeFull(detail)}</p>
+            {detail.status === "SELESAI" && <p className="text-sm text-muted-foreground">Kompetisi selesai. Pendaftaran tim baru tidak tersedia.</p>}
+            {detail.status === "DISETUJUI" && (
+              <Button onClick={() => navigate(`/events/${detail.id}/register-team`)} disabled={detail.region_eligibility !== "ELIGIBLE"}>
+                Daftarkan Tim
+              </Button>
+            )}
+          </CardContent></Card>
+        </div>
+      </AppLayout>
+    );
+  }
 
   if (isLoading) {
     return (

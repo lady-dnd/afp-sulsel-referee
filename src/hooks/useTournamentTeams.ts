@@ -140,6 +140,9 @@ export function useSubmitTournamentEntry() {
       void queryClient.invalidateQueries({ queryKey: ["tournament-teams", input.eventId] });
       void queryClient.invalidateQueries({ queryKey: ["event-categories", input.eventId] });
       void queryClient.invalidateQueries({ queryKey: ["my-organization-teams"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-teams"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-competitions"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-competition-detail"] });
     },
   });
 }

@@ -31,7 +31,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import type { PlayerRow } from "@/integrations/supabase/playerTypes";
-import { useEvents } from "@/hooks/useEvents";
+import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useUpdateOrganizationProfile } from "@/hooks/useOrganizationProfile";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
@@ -55,7 +55,7 @@ interface OrganizationManagerDashboardProps {
 
 export function OrganizationManagerDashboard({ entityType }: OrganizationManagerDashboardProps) {
   const navigate = useNavigate();
-  const { role, kabupatenKotaId } = useAuth();
+  const { user, role, kabupatenKotaId } = useAuth();
   const summary = useMyOrganizationSummary();
   const { data: regions = [] } = useKabupatenKotaList();
   const entity = summary.data?.entity_type === entityType ? summary.data : null;
@@ -63,26 +63,22 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const squad = useOrganizationSquad(entityType, entity?.entity_id);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
   const [tournamentScope, setTournamentScope] = useState<"eligible" | "local" | "cross_region">("eligible");
-  const events = useEvents({ status: "DISETUJUI" });
+  const competitions = useOrganizationCompetitions({
+    userId: user?.id,
+    entityType,
+    entityId: entity?.entity_id,
+    regionId: entity?.kabupaten_kota_id ?? kabupatenKotaId,
+  });
   const visibleEvents = useMemo(() => {
-    const schoolRegionId = entity?.kabupaten_kota_id ?? kabupatenKotaId;
-    return (events.data ?? []).filter((event) => {
+    return (competitions.data ?? []).filter((event) => {
       const scope = event.tournament_scope ?? "LOKAL_KABUPATEN";
-      if (tournamentScope === "local") {
-        return scope === "LOKAL_KABUPATEN" && event.kabupaten_kota_id === schoolRegionId;
-      }
+      if (tournamentScope === "local") return scope === "LOKAL_KABUPATEN";
       if (tournamentScope === "cross_region") {
-        if (!["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(scope)) return false;
-      }
-      if (scope === "LOKAL_KABUPATEN") {
-        return event.kabupaten_kota_id === schoolRegionId;
-      }
-      if (scope === "LINTAS_WILAYAH" && event.allowed_regency_ids?.length) {
-        return !schoolRegionId || event.allowed_regency_ids.includes(schoolRegionId);
+        return ["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(scope);
       }
       return true;
     });
-  }, [events.data, tournamentScope, entity?.kabupaten_kota_id, kabupatenKotaId]);
+  }, [competitions.data, tournamentScope]);
   const registerSchool = useRegisterSchool();
   const registerClub = useRegisterClub();
   const updateProfile = useUpdateOrganizationProfile();
@@ -699,7 +695,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                   )}
                 </section>
                 <section className="space-y-3">
-                  <h2 className="font-semibold">Kompetisi Terbuka</h2>
+                  <h2 className="font-semibold">
+                    {isSchool ? "Kompetisi untuk Sekolah Saya" : "Kompetisi untuk Klub Saya"}
+                  </h2>
                   <div className="max-w-sm space-y-2">
                     <Label htmlFor="tournament-scope">Cakupan kompetisi</Label>
                     <Select
@@ -710,16 +708,32 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="eligible">Semua Kompetisi yang Berhak Diikuti Sekolah Saya</SelectItem>
-                        <SelectItem value="local">Kompetisi Lokal Kabupaten Saja</SelectItem>
-                        <SelectItem value="cross_region">Kompetisi Lintas Wilayah &amp; Se-Sulsel</SelectItem>
+                        <SelectItem value="eligible">Semua kompetisi terbuka untuk organisasi saya</SelectItem>
+                        <SelectItem value="local">Kompetisi lokal kabupaten</SelectItem>
+                        <SelectItem value="cross_region">Kompetisi lintas wilayah &amp; provinsi</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  {visibleEvents.map((event) => {
+                  {competitions.isLoading && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <LoaderCircle className="h-4 w-4 animate-spin" /> Memuat kompetisi...
+                    </div>
+                  )}
+                  {competitions.isError && (
+                    <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
+                      <p>Kompetisi tidak dapat dimuat.</p>
+                      <Button variant="outline" size="sm" className="mt-3" onClick={() => void competitions.refetch()}>
+                        Coba lagi
+                      </Button>
+                    </div>
+                  )}
+                  {!competitions.isLoading && !competitions.isError && visibleEvents.map((event) => {
                     const scope = event.tournament_scope ?? "LOKAL_KABUPATEN";
-                    const schoolRegionId = entity?.kabupaten_kota_id ?? kabupatenKotaId;
-                    const isGuest = scope !== "LOKAL_KABUPATEN" && Boolean(schoolRegionId && event.kabupaten_kota_id && schoolRegionId !== event.kabupaten_kota_id);
+                    const openCategory = event.categories.find((category) => category.is_registration_open);
+                    const registrationBlocked = !entity.is_verified
+                      || event.region_eligibility !== "ELIGIBLE"
+                      || !openCategory
+                      || event.status === "SELESAI";
                     return (
                     <Card key={event.id}>
                       <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -728,17 +742,24 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                             <p className="font-medium">{event.name}</p>
                             {scope === "PROVINSI" && <Badge className="border-primary/30 bg-primary/10 text-primary">Level Provinsi Se-Sulsel</Badge>}
                             {scope === "LINTAS_WILAYAH" && <Badge className="border-success/30 bg-success/10 text-success">Terbuka Lintas Wilayah</Badge>}
-                            {scope === "LOKAL_KABUPATEN" && (schoolRegionId === event.kabupaten_kota_id
-                              ? <Badge variant="secondary">Lokal {event.kabupaten_kota?.name ?? entity?.region_name ?? "Kabupaten"}</Badge>
-                              : <Badge variant="outline" className="text-muted-foreground">Tertutup (Khusus Tim Lokal Kabupaten Lain)</Badge>)}
+                            {scope === "LOKAL_KABUPATEN" && <Badge variant="secondary">Lokal kabupaten</Badge>}
+                            {scope === "NASIONAL_OPEN" && <Badge variant="secondary">Nasional terbuka</Badge>}
                           </div>
-                          {isGuest && <p className="text-sm text-primary">Memerlukan Surat Pengantar / Rekomendasi Kepala Sekolah saat pendaftaran.</p>}
+                          {event.region_eligibility === "UNKNOWN" && (
+                            <p className="mt-2 text-sm text-amber-700">Kelayakan belum dapat dinilai. Lengkapi wilayah organisasi sebelum pendaftaran.</p>
+                          )}
+                          {event.region_eligibility === "NOT_ELIGIBLE" && (
+                            <p className="mt-2 text-sm text-destructive">{event.region_eligibility_reason}</p>
+                          )}
+                          {isSchool && event.requires_cross_region_letter && (
+                            <p className="mt-1 text-sm text-primary">Kontingen tamu sekolah diwajibkan melampirkan Surat Dispensasi / Rekomendasi Kepala Sekolah.</p>
+                          )}
                           <p className="text-sm text-muted-foreground">
                             {event.category ??
                               (isSchool ? "Kompetisi pelajar" : "Kompetisi futsal")}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            Wilayah {event.kabupaten_kota?.name ?? "belum ditentukan"} ·{" "}
+                            Wilayah {event.kabupaten_kota_name ?? "belum ditentukan"} · {" "}
                             {event.location ?? "Venue belum ditentukan"}
                           </p>
                           <p className="text-sm text-muted-foreground">
@@ -748,30 +769,30 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                         </div>
                         <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
                           <Button
-                            disabled={!entity.is_verified}
-                            title={
-                              entity.is_verified
-                                ? undefined
-                                : "Pendaftaran tim aktif setelah entitas terverifikasi."
-                            }
+                            disabled={registrationBlocked || !canRegister}
+                            title={event.region_eligibility_reason}
                             onClick={() => navigate(`/events/${event.id}/register-team`)}
                           >
                             <CalendarDays className="mr-2 h-4 w-4" />
                             Daftarkan Tim
                           </Button>
                           {!entity.is_verified && (
-                            <p className="text-xs text-muted-foreground">
-                              Aktif setelah entitas terverifikasi.
-                            </p>
+                            <p className="max-w-64 text-xs text-muted-foreground">Aktif setelah entitas terverifikasi.</p>
+                          )}
+                          {entity.is_verified && event.region_eligibility !== "ELIGIBLE" && (
+                            <p className="max-w-64 text-xs text-muted-foreground">{event.region_eligibility_reason}</p>
+                          )}
+                          {entity.is_verified && event.region_eligibility === "ELIGIBLE" && !openCategory && (
+                            <p className="max-w-64 text-xs text-muted-foreground">Tidak ada kategori pendaftaran yang terbuka saat ini.</p>
                           )}
                         </div>
                       </CardContent>
                     </Card>
                     );
                   })}
-                  {!visibleEvents.length && (
+                  {!competitions.isLoading && !competitions.isError && !visibleEvents.length && (
                     <p className="text-sm text-muted-foreground">
-                      Belum ada kompetisi terbuka untuk cakupan ini.
+                      Tidak ada kompetisi terbuka untuk filter ini.
                     </p>
                   )}
                 </section>

@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useMyManagedEntities } from "@/hooks/useOrganizations";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
 import { useSubmitTournamentEntry, useTournamentCategories, type TournamentCategory } from "@/hooks/useTournamentTeams";
-import { useEvent } from "@/hooks/useEvents";
+import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompetitions";
 import { DocumentUpload } from "@/components/ui/document-upload";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -64,9 +64,16 @@ function RegisterTeam() {
       ? "Dashboard Klub"
       : "Daftar Event";
   const categories = useTournamentCategories(eventId);
-  const event = useEvent(eventId);
-  const submitEntry = useSubmitTournamentEntry();
   const managedEntities = useMyManagedEntities();
+  const event = useOrganizationCompetitionDetail({
+    userId: user?.id,
+    entityType: role === "official_sekolah" ? "school" : role === "manajer_klub" ? "club" : undefined,
+    entityId: managedEntities.data?.find((entity) =>
+      role === "official_sekolah" ? entity.entity_type === "school" : entity.entity_type === "club"
+    )?.entity_id,
+    eventId,
+  });
+  const submitEntry = useSubmitTournamentEntry();
 
   const [step, setStep] = useState(1);
   const [categoryId, setCategoryId] = useState("");
@@ -254,6 +261,59 @@ function RegisterTeam() {
   };
 
   const stepTitles = ["Identitas Tim", "Susunan Pemain", "Ofisial Tim", "Review & Kirim"];
+
+  if (event.isLoading) {
+    return (
+      <AppLayout title="Pendaftaran Tim">
+        <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" /> Memuat detail kompetisi...
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (event.isError) {
+    return (
+      <AppLayout title="Pendaftaran Tim">
+        <div role="alert" className="m-4 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <p>Detail kompetisi tidak dapat dimuat.</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void event.refetch()}>
+            Coba lagi
+          </Button>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!event.data) {
+    return (
+      <AppLayout title="Pendaftaran Tim">
+        <div className="m-4 rounded-md border p-4 text-sm text-muted-foreground">
+          Kompetisi tidak tersedia untuk akun dan organisasi ini.
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (event.data.status === "SELESAI") {
+    return (
+      <AppLayout title="Pendaftaran Tim">
+        <div role="alert" className="m-4 rounded-md border p-4 text-sm">
+          Kompetisi sudah selesai dan tidak menerima pendaftaran baru.
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (event.data.region_eligibility !== "ELIGIBLE") {
+    return (
+      <AppLayout title="Pendaftaran Tim">
+        <div role="alert" className="m-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          {event.data.region_eligibility_reason}
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout title="Pendaftaran Tim">
