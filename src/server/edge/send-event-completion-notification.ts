@@ -46,8 +46,8 @@ async function sendEventCompletionTemplate(
       { text: eventName },
       { text: roleLabel },
     ],
-    kirisanTemplateId: process.env.KIRISAN_EVENT_COMPLETION_TEMPLATE_ID?.trim() ?? "",
-    kirisanVariables: {
+    onegateTemplateId: process.env.ONEGATE_EVENT_COMPLETION_TEMPLATE_ID?.trim() || undefined,
+    onegateVariables: {
       referee_name: refereeName,
       event_name: eventName,
       role_label: roleLabel,

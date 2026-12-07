@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.assignment_notifications (
   email_error_code TEXT,
   whatsapp_status TEXT NOT NULL DEFAULT 'pending' CHECK (whatsapp_status IN ('pending', 'sent', 'failed', 'skipped')),
   whatsapp_sent_at TIMESTAMPTZ,
-  whatsapp_provider TEXT CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'kirisan')),
+  whatsapp_provider TEXT CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'onegate')),
   whatsapp_request_id BIGINT,
   whatsapp_error_code TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -59,4 +59,4 @@ CREATE INDEX IF NOT EXISTS idx_assignment_notifications_whatsapp_request_id
   ON public.assignment_notifications(whatsapp_request_id);
 
 -- This phase intentionally avoids introducing match or fixture-specific operational columns.
--- The Kirisan contact label remains "Hubungi Koordinator Wasit" in the application contract layer.
+-- The OneGate contact label remains "Hubungi Koordinator Wasit" in the application contract layer.

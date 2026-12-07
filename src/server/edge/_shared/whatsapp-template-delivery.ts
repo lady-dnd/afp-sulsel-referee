@@ -2,8 +2,8 @@ import { isWhatsAppProvider, type WhatsAppProvider } from "@/lib/whatsappProvide
 
 export type { WhatsAppProvider } from "@/lib/whatsappProvider";
 
-const KIRISAN_API_URL = "https://api.kirisan.com/v1/send";
-const KIRISAN_API_HOST = "api.kirisan.com";
+export const ONEGATE_ALLOWED_HOST = "api.onegate.id";
+export const ONEGATE_API_URL = "https://api.onegate.id/onegate/v1/messages/send";
 
 interface ProviderSettingsClient {
   from: (table: "public_application_settings") => {
@@ -28,8 +28,9 @@ export interface WhatsAppTemplateDeliveryRequest {
   metaTemplateName: string;
   metaTemplateLanguage: string;
   metaParameters: WhatsAppTemplateParameter[];
-  kirisanTemplateId: string;
-  kirisanVariables: Record<string, string>;
+  onegateTemplateId?: string;
+  onegateVariables?: Record<string, string>;
+  text?: string;
 }
 
 export type WhatsAppTemplateDeliveryResult =
@@ -123,68 +124,65 @@ async function sendMetaTemplate(
   }
 }
 
-async function sendKirisanTemplate(
+export function validateOneGateBaseUrl(rawUrl?: string): { ok: true; url: URL } | { ok: false } {
+  const candidate = (rawUrl ?? ONEGATE_API_URL).trim();
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "https:" || url.hostname !== ONEGATE_ALLOWED_HOST) return { ok: false };
+    if (url.pathname !== "/onegate/v1/messages/send") return { ok: false };
+    return { ok: true, url };
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function sendOneGateTemplate(
   request: WhatsAppTemplateDeliveryRequest,
 ): Promise<WhatsAppTemplateDeliveryResult> {
-  const rawBaseUrl = process.env.KIRISAN_API_BASE_URL?.trim() || KIRISAN_API_URL;
-  const apiToken = process.env.KIRISAN_API_TOKEN?.trim();
-  const deviceToken = process.env.KIRISAN_WHATSAPP_DEVICE_TOKEN?.trim();
-  if (!apiToken || !deviceToken || !/^\d+$/.test(request.kirisanTemplateId)) {
-    return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_NOT_CONFIGURED" };
+  const rawBaseUrl = process.env.ONEGATE_API_BASE_URL?.trim();
+  const validatedUrl = validateOneGateBaseUrl(rawBaseUrl);
+  const apiKey = (process.env.ONEGATE_API_KEY?.trim() || process.env.ONEGATE_DEVICE_KEY?.trim());
+  if (!validatedUrl.ok || !apiKey) {
+    return { ok: false, provider: "onegate", errorCode: "WHATSAPP_NOT_CONFIGURED" };
   }
 
-  let url: URL;
-  try {
-    url = new URL(rawBaseUrl);
-  } catch {
-    return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_NOT_CONFIGURED" };
-  }
-  if (url.protocol !== "https:" || url.hostname !== KIRISAN_API_HOST || url.pathname !== "/v1/send") {
-    return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_NOT_CONFIGURED" };
+  const payload: Record<string, unknown> = { to: request.phone };
+  if (request.onegateTemplateId?.trim()) {
+    payload.templateId = request.onegateTemplateId.trim();
+    payload.variables = request.onegateVariables ?? {};
+  } else {
+    payload.text = request.text?.trim() || "Pesan notifikasi dari AFP Sulsel OS";
   }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetch(validatedUrl.url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiToken}`,
+        "X-API-Key": apiKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        keys: { waba: { token: deviceToken } },
-        content: { waba: { template: Number(request.kirisanTemplateId) } },
-        target: {
-          waba: request.phone,
-          variables: request.kirisanVariables,
-        },
-      }),
+      body: JSON.stringify(payload),
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok || !body || typeof body !== "object") {
-      return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_DELIVERY_FAILED" };
+      return { ok: false, provider: "onegate", errorCode: "WHATSAPP_DELIVERY_FAILED" };
     }
 
     const responseBody = body as Record<string, unknown>;
-    const channels = responseBody.channels;
-    const waba = channels && typeof channels === "object" && "waba" in channels
-      ? channels.waba
+    const data = responseBody.data;
+    const messageId = data && typeof data === "object" && "messageId" in data
+      ? readProviderId(data.messageId)
       : null;
-    const wabaStatus = waba && typeof waba === "object" && "status" in waba
-      ? waba.status
-      : null;
-    if (responseBody.status !== true || wabaStatus !== true) {
-      return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_DELIVERY_FAILED" };
+    if (responseBody.success !== true || !messageId) {
+      return { ok: false, provider: "onegate", errorCode: "WHATSAPP_DELIVERY_FAILED" };
     }
 
-    const send = responseBody.send;
-    const sendId = send && typeof send === "object" && "id" in send ? readProviderId(send.id) : null;
-    const requestId = readProviderId(responseBody.request_id);
-    if (!sendId || !requestId) {
-      return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_DELIVERY_FAILED" };
-    }
-    return { ok: true, provider: "kirisan", messageId: sendId, requestId };
+    const logId = data && typeof data === "object" && "logId" in data
+      ? readProviderId(data.logId)
+      : null;
+    return { ok: true, provider: "onegate", messageId, requestId: logId };
   } catch {
-    return { ok: false, provider: "kirisan", errorCode: "WHATSAPP_NETWORK_ERROR" };
+    return { ok: false, provider: "onegate", errorCode: "WHATSAPP_NETWORK_ERROR" };
   }
 }
 
@@ -192,5 +190,7 @@ export function sendWhatsAppTemplate(
   provider: WhatsAppProvider,
   request: WhatsAppTemplateDeliveryRequest,
 ): Promise<WhatsAppTemplateDeliveryResult> {
-  return provider === "meta" ? sendMetaTemplate(request) : sendKirisanTemplate(request);
+  if (provider === "meta") return sendMetaTemplate(request);
+  if (provider === "onegate") return sendOneGateTemplate(request);
+  return Promise.resolve({ ok: false, provider: "meta", errorCode: "WHATSAPP_PROVIDER_UNSUPPORTED" });
 }

@@ -449,7 +449,7 @@ const handler = async (req: Request): Promise<Response> => {
             eventName: event.name,
             documentNumber,
             verificationUrl,
-            kirisanTemplateId: Deno.env.get("KIRISAN_EVENT_APPROVAL_TEMPLATE_ID") ?? "",
+            onegateTemplateId: Deno.env.get("ONEGATE_EVENT_APPROVAL_TEMPLATE_ID")?.trim() || undefined,
           });
           const result = await sendWhatsAppTemplate(provider, {
             phone: normalizedPhone,

@@ -14,7 +14,7 @@ export const PUBLIC_APPLICATION_SETTING_KEYS = [
 ] as const;
 
 export const APPROVED_EMAIL_PROVIDERS = ["resend", "smtp"] as const;
-export const APPROVED_WHATSAPP_PROVIDERS = ["meta", "kirisan"] as const;
+export const APPROVED_WHATSAPP_PROVIDERS = ["meta", "onegate"] as const;
 
 export type PublicApplicationSettingKey = (typeof PUBLIC_APPLICATION_SETTING_KEYS)[number];
 

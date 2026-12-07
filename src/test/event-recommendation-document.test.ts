@@ -114,14 +114,14 @@ describe("event recommendation documents and notifications", () => {
     expect(lines).not.toContain("ayu@example.test");
   });
 
-  it("includes the document number and public verification URL in Meta and Kirisan payloads", () => {
+  it("includes the document number and public verification URL in Meta and OneGate payloads", () => {
     const verificationUrl = "https://afpsulsel.example/verify/verify-token-123";
     const payload = buildEventRecommendationApprovalWhatsApp({
       applicantName: "Ayu Putri",
       eventName: "Piala Sulsel",
       documentNumber: "AFP-SULSEL/REK-EVENT/2026/000012",
       verificationUrl,
-      kirisanTemplateId: "4321",
+      onegateTemplateId: "4321-template",
     });
 
     expect(payload.metaParameters.map((parameter) => parameter.text)).toEqual([
@@ -130,7 +130,7 @@ describe("event recommendation documents and notifications", () => {
       "AFP-SULSEL/REK-EVENT/2026/000012",
       verificationUrl,
     ]);
-    expect(payload.kirisanVariables).toEqual({
+    expect(payload.onegateVariables).toEqual({
       applicant_name: "Ayu Putri",
       event_name: "Piala Sulsel",
       document_number: "AFP-SULSEL/REK-EVENT/2026/000012",

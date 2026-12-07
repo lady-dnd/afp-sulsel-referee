@@ -2,7 +2,7 @@ import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import { handler as sendAssignmentNotificationHandler } from "./send-assignment-notification";
 import {
-  buildKirisanTemplateParameters,
+  buildOneGateTemplateParameters,
   createChannelOutcome,
   isTerminalStatus,
   normalizeWhatsAppNumber,
@@ -297,7 +297,7 @@ function buildWhatsAppTemplatePayload(
       ? "Wasit Cadangan"
       : assignment.role ?? "Wasit Cadangan";
   const assignmentStatus = assignment.status === "confirmed" ? "Resmi Ditugaskan" : assignment.status ?? "pending";
-  const parameters = buildKirisanTemplateParameters(
+  const parameters = buildOneGateTemplateParameters(
     assignment.referee?.full_name ?? "Referee",
     assignmentRole,
     assignment.event?.name ?? "Kompetisi",
@@ -341,8 +341,8 @@ async function invokeWhatsAppDelivery(
       metaParameters: ASSIGNMENT_TEMPLATE_PARAMETERS.map((_, index) => ({
         text: parameters[index] ?? "",
       })),
-      kirisanTemplateId: "6553",
-      kirisanVariables: Object.fromEntries(
+      onegateTemplateId: process.env.ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID?.trim() || undefined,
+      onegateVariables: Object.fromEntries(
         ASSIGNMENT_TEMPLATE_PARAMETERS.map((name, index) => [name, parameters[index] ?? ""]),
       ),
     });

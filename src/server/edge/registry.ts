@@ -38,8 +38,8 @@ export const serverTasks: Record<string, Loader> = {
 
 /** Public webhook receivers; reached only through /api/public/* routes. */
 export const webhookTasks: Record<string, Loader> = {
-  "kirisan-webhook": () => import("./kirisan-webhook"),
   "meta-whatsapp-webhook": () => import("./meta-whatsapp-webhook"),
+  "onegate-webhook": () => import("./onegate-webhook"),
 };
 
 export async function runServerTask(name: string, request: Request): Promise<Response> {

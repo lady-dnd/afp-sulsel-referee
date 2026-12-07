@@ -16,6 +16,7 @@
 - When fixing failed or drifted migrations, AI agents must inspect existing table/function state first, write targeted repair scripts with proper dependency order, and update `supabase_migrations.schema_migrations` accordingly; why: keeps version tracking synchronized with actual database structure.
 - Never write destructive operations (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`) or in-place breaking type changes in automatic migrations without explicit pre-approval; why: safeguards live production data integrity.
 - All RPCs and triggers must enforce `SECURITY DEFINER` with explicit `SET search_path = public`, and adhere to core domain naming (e.g. `kabupaten_kota`, `date_part`); why: prevents search-path hijacking and maintains compatibility with existing application code.
+- WhatsApp gateway menggunakan Meta Cloud API ('meta') dan OneGate ('onegate') melalui /v1/messages/send; provider legacy dibersihkan; why: mendukung gateway multi-device lokal Indonesia dengan API key rotasi.
 
 
 ## Project rules (AFP Sulsel)

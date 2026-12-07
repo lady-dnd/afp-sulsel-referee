@@ -1,4 +1,4 @@
-export const WHATSAPP_PROVIDERS = ["meta", "kirisan"] as const;
+export const WHATSAPP_PROVIDERS = ["meta", "onegate"] as const;
 
 export type WhatsAppProvider = (typeof WHATSAPP_PROVIDERS)[number];
 

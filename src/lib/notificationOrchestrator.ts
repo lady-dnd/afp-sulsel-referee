@@ -52,7 +52,7 @@ export function normalizeWhatsAppNumber(value: unknown): string | null {
   return digits;
 }
 
-export function buildKirisanTemplateParameters(
+export function buildOneGateTemplateParameters(
   refereeName: string,
   assignmentRole: string,
   competitionName: string,

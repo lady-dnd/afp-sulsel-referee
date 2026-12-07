@@ -3,7 +3,8 @@ export interface EventRecommendationApprovalWhatsAppInput {
   eventName: string;
   documentNumber: string;
   verificationUrl: string;
-  kirisanTemplateId: string;
+  onegateTemplateId?: string;
+  onegateVariables?: Record<string, string>;
 }
 
 export const EVENT_RECOMMENDATION_APPROVAL_TEMPLATE_NAME = "afp_sulsel_event_recommendation_approved";
@@ -23,8 +24,8 @@ export function buildEventRecommendationApprovalWhatsApp(input: EventRecommendat
     metaTemplateName: EVENT_RECOMMENDATION_APPROVAL_TEMPLATE_NAME,
     metaTemplateLanguage: EVENT_RECOMMENDATION_APPROVAL_TEMPLATE_LANGUAGE,
     metaParameters: values.map((text) => ({ text })),
-    kirisanTemplateId: input.kirisanTemplateId,
-    kirisanVariables: {
+    onegateTemplateId: input.onegateTemplateId,
+    onegateVariables: input.onegateVariables ?? {
       applicant_name: input.applicantName,
       event_name: input.eventName,
       document_number: input.documentNumber,

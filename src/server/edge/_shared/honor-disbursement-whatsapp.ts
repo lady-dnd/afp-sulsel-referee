@@ -3,7 +3,8 @@ import { isWhatsAppProvider } from "@/lib/whatsappProvider";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 
 const META_TEMPLATE_LANGUAGE = "id";
-const KIRISAN_API_URL = "https://api.kirisan.com/v1/send";
+const ONEGATE_API_URL = "https://api.onegate.id/onegate/v1/messages/send";
+const ONEGATE_ALLOWED_HOST = "api.onegate.id";
 export type HonorNotificationStatus = "verified" | "disbursed";
 
 interface HonorDisbursementMessage {
@@ -79,41 +80,42 @@ export async function sendHonorStatusWhatsApp(
         : { status: "failed" };
     }
 
-    const rawBaseUrl = Deno.env.get("KIRISAN_API_BASE_URL")?.trim() || KIRISAN_API_URL;
+    const rawBaseUrl = Deno.env.get("ONEGATE_API_BASE_URL")?.trim() || ONEGATE_API_URL;
     const baseUrl = new URL(rawBaseUrl);
-    const apiToken = Deno.env.get("KIRISAN_API_TOKEN")?.trim();
-    const deviceToken = Deno.env.get("KIRISAN_WHATSAPP_DEVICE_TOKEN")?.trim();
+    const apiKey = Deno.env.get("ONEGATE_API_KEY")?.trim() || Deno.env.get("ONEGATE_DEVICE_KEY")?.trim();
     const templateId = Deno.env.get(
-      status === "verified" ? "KIRISAN_HONOR_VERIFIED_TEMPLATE_ID" : "KIRISAN_HONOR_TEMPLATE_ID",
+      status === "verified" ? "ONEGATE_HONOR_VERIFIED_TEMPLATE_ID" : "ONEGATE_HONOR_TEMPLATE_ID",
     )?.trim();
     if (
-      baseUrl.protocol !== "https:" || baseUrl.hostname !== "api.kirisan.com" || baseUrl.pathname !== "/v1/send" ||
-      !apiToken || !deviceToken || !templateId || !/^\d+$/.test(templateId)
+      baseUrl.protocol !== "https:" || baseUrl.hostname !== ONEGATE_ALLOWED_HOST ||
+      baseUrl.pathname !== "/onegate/v1/messages/send" || !apiKey
     ) return { status: "failed" };
+
+    const payload: Record<string, unknown> = { to: phone };
+    if (templateId) {
+      payload.templateId = templateId;
+      payload.variables = {
+        referee_name: parameters[0],
+        event_name: parameters[1],
+        amount: parameters[2],
+        ...(status === "disbursed" ? { payment_reference: parameters[3] } : {}),
+      };
+    } else {
+      payload.text = `${parameters[0]} - ${parameters[1]} - ${parameters[2]}${status === "disbursed" ? ` - ${parameters[3]}` : ""}`;
+    }
 
     const response = await fetch(baseUrl, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        keys: { waba: { token: deviceToken } },
-        content: { waba: { template: Number(templateId) } },
-        target: {
-          waba: phone,
-          variables: {
-            referee_name: parameters[0],
-            event_name: parameters[1],
-            amount: parameters[2],
-            ...(status === "disbursed" ? { payment_reference: parameters[3] } : {}),
-          },
-        },
-      }),
+      headers: { "X-API-Key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
     });
     const body = await response.json().catch(() => null) as {
-      status?: unknown;
-      channels?: { waba?: { status?: unknown } };
+      success?: unknown;
+      data?: { messageId?: unknown };
     } | null;
-    return response.ok && body?.status === true && body.channels?.waba?.status === true
-      ? { status: "sent" }
+    const messageId = typeof body?.data?.messageId === "string" ? body.data.messageId : undefined;
+    return response.ok && body?.success === true && messageId
+      ? { status: "sent", messageId }
       : { status: "failed" };
   } catch {
     return { status: "failed" };

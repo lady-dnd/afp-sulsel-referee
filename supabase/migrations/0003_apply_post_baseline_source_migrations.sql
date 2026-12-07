@@ -502,7 +502,7 @@ CREATE TABLE public.message_delivery_ledger (
   production boolean NOT NULL,
   received_at timestamptz NOT NULL DEFAULT now(),
   metadata jsonb,
-  CONSTRAINT message_delivery_ledger_provider_check CHECK (provider = 'kirisan'),
+  CONSTRAINT message_delivery_ledger_provider_check CHECK (provider IN ('meta', 'onegate')),
   CONSTRAINT message_delivery_ledger_environment_check CHECK (environment IN ('test', 'production')),
   CONSTRAINT message_delivery_ledger_event_type_check CHECK (event_type = 'send_status'),
   CONSTRAINT message_delivery_ledger_normalized_status_check CHECK (normalized_status IN ('sent', 'failed', 'unknown')),
@@ -531,7 +531,7 @@ CREATE TABLE IF NOT EXISTS public.assignment_notifications (
   email_error_code TEXT,
   whatsapp_status TEXT NOT NULL DEFAULT 'pending' CHECK (whatsapp_status IN ('pending', 'sent', 'failed', 'skipped')),
   whatsapp_sent_at TIMESTAMPTZ,
-  whatsapp_provider TEXT CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'kirisan')),
+  whatsapp_provider TEXT CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'onegate')),
   whatsapp_request_id BIGINT,
   whatsapp_error_code TEXT,
   whatsapp_message_id TEXT,
@@ -659,7 +659,7 @@ BEGIN
   IF p_status NOT IN ('sent', 'failed') THEN
     RETURN 0;
   END IF;
-  IF p_channel = 'whatsapp' AND p_provider IS NOT NULL AND p_provider NOT IN ('meta', 'kirisan') THEN
+  IF p_channel = 'whatsapp' AND p_provider IS NOT NULL AND p_provider NOT IN ('meta', 'onegate') THEN
     RETURN 0;
   END IF;
   IF p_channel = 'email' THEN

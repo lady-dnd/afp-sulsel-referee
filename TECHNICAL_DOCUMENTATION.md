@@ -387,7 +387,7 @@ Rekomendasi: outbox transaksional, error eksplisit, constraint unik, serta rekon
 
 | Jalur | Implementasi terlihat |
 |---|---|
-| Penugasan | `send-whatsapp.ts` mendukung provider Meta dan Kirisan serta konfigurasi terkait |
+| Penugasan | `send-whatsapp.ts` mendukung provider Meta dan OneGate serta konfigurasi terkait |
 | Event selesai | `send-event-completion-notification.ts` mengirim langsung ke Meta menggunakan environment server |
 
 Keberhasilan uji konfigurasi penugasan tidak membuktikan konfigurasi penyelesaian tersedia. Jangan menganggap kedua jalur membaca sumber kredensial yang identik.
@@ -397,7 +397,7 @@ Keberhasilan uji konfigurasi penugasan tidak membuktikan konfigurasi penyelesaia
 | Kebutuhan | Nama/default kode | Bahasa |
 |---|---|---|
 | Default Meta penugasan di sender | `afp_sulsel_referee_assignmen_new` | `en` |
-| Kirisan penugasan | `afp_sulsel_referee_assignment` | `en_US` |
+| OneGate penugasan | `afp_sulsel_referee_assignment` | `en_US` |
 | Meta penyelesaian | `afp_sulsel_event_selesai_honor` | `id` |
 
 Pemilik proyek sebelumnya menyetujui rancangan template penugasan `afp_sulsel_penugasan_wasit`. Nama yang disetujui dan default sender tidak identik. Pastikan payload orchestrator, pengaturan aplikasi, nama/bahasa template yang disetujui Meta, dan jumlah parameter konsisten sebelum pengiriman nyata.
@@ -467,7 +467,7 @@ Batas yang harus dipertimbangkan:
 
 ### 9.7 Webhook dan pengiriman manual
 
-Receiver publik Meta dan Kirisan sudah ada. Verifikasi signature/token wajib di handler. Bukti keberadaan receiver tidak sama dengan webhook provider telah terpasang dan status telah tersinkronisasi end-to-end.
+Receiver publik Meta dan OneGate sudah ada. Verifikasi signature/token wajib di handler. Bukti keberadaan receiver tidak sama dengan webhook provider telah terpasang dan status telah tersinkronisasi end-to-end.
 
 Tombol `WA Manual` membuka `wa.me`. Itu bantuan operator, bukan pengiriman terukur dari aplikasi dan bukan bukti status provider otomatis diperbarui.
 
@@ -619,7 +619,7 @@ test-whatsapp-config                update-application-settings
 update-user-email                   upsert-whatsapp-config
 ```
 
-Webhook registry terpisah: `kirisan-webhook`, `meta-whatsapp-webhook`.
+Webhook registry terpisah: `onegate-webhook`, `meta-whatsapp-webhook`.
 
 Task dengan nama seed/import/export/delete sangat sensitif; keberadaan handler bukan izin pemanggilan untuk semua pengguna.
 
@@ -720,7 +720,7 @@ Build produksi dijalankan di lingkungan pengembangan/CI mandiri. Di editor Lovab
 | `WHATSAPP_ACCESS_TOKEN` | Dispatch penyelesaian Meta | Rahasia server |
 | `WHATSAPP_PHONE_NUMBER_ID` | Identitas nomor provider | Pengaturan server |
 | `WHATSAPP_API_VERSION` | Versi Graph API | Pengaturan server |
-| `KIRISAN_EVENT_COMPLETION_TEMPLATE_ID` | Template Kirisan untuk notifikasi event selesai | Rahasia/konfigurasi server; ID template numerik yang telah disetujui provider |
+| `ONEGATE_EVENT_COMPLETION_TEMPLATE_ID` | Template OneGate untuk notifikasi event selesai | Rahasia/konfigurasi server; ID template numerik yang telah disetujui provider |
 
 Nama identifier dicantumkan untuk kompatibilitas source; **tidak ada nilai kredensial dalam dokumen ini**. Jangan memalsukan service credential atau menganggap dapat mengekspornya dari Cloud.
 

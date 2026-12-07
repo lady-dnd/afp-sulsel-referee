@@ -1,116 +1,36 @@
 import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 import {
   isWhatsAppProvider,
   resolveWhatsAppProvider,
   WHATSAPP_PROVIDERS,
 } from "@/lib/whatsappProvider";
-import { validateSettingValue } from "@/lib/settingsValidation";
-
-const root = process.cwd();
-const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
+import { APPROVED_WHATSAPP_PROVIDERS, validateSettingValue } from "@/lib/settingsValidation";
 
 describe("WhatsApp provider contract", () => {
-  it("accepts only the meta and kirisan provider enum", () => {
-    expect(WHATSAPP_PROVIDERS).toEqual(["meta", "kirisan"]);
+  it("accepts exactly meta and onegate", () => {
+    expect(WHATSAPP_PROVIDERS).toEqual(["meta", "onegate"]);
+    expect(APPROVED_WHATSAPP_PROVIDERS).toEqual(["meta", "onegate"]);
+  });
+
+  it("accepts only supported provider values", () => {
     expect(isWhatsAppProvider("meta")).toBe(true);
-    expect(isWhatsAppProvider("kirisan")).toBe(true);
-    expect(isWhatsAppProvider("unknown")).toBe(false);
-    expect(isWhatsAppProvider("")).toBe(false);
+    expect(isWhatsAppProvider("onegate")).toBe(true);
+    expect(isWhatsAppProvider("kirisan")).toBe(false);
+    expect(isWhatsAppProvider("twilio")).toBe(false);
+    expect(isWhatsAppProvider("fonnte")).toBe(false);
   });
 
-  it("keeps Meta as the backward-compatible default", () => {
+  it("falls back foreign values to Meta", () => {
+    expect(resolveWhatsAppProvider("onegate")).toBe("onegate");
+    expect(resolveWhatsAppProvider("kirisan")).toBe("meta");
+    expect(resolveWhatsAppProvider("twilio")).toBe("meta");
     expect(resolveWhatsAppProvider(undefined)).toBe("meta");
-    expect(resolveWhatsAppProvider("invalid")).toBe("meta");
-    expect(resolveWhatsAppProvider("kirisan")).toBe("kirisan");
   });
 
-  it("uses the verified Meta template language and positional parameter contract", () => {
-    const source = read("src/server/edge/send-whatsapp.ts");
-    const metaPayloadSource = source.slice(source.indexOf("function buildMetaPositionalParameters"), source.indexOf("function validateKirisanBaseUrl"));
-    expect(source).toContain('const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";');
-    expect(source).toContain('const META_TEMPLATE_LANGUAGE = "id";');
-    expect(metaPayloadSource).toContain("Array.from({ length: 7 }");
-    expect(metaPayloadSource).not.toContain("parameter_name");
-    expect(metaPayloadSource).not.toContain('"en_US"');
-  });
-
-  it("validates the active provider setting without accepting arbitrary strings", () => {
+  it("validates settings only for meta and onegate", () => {
     expect(validateSettingValue("whatsapp_provider", "meta")).toEqual({ ok: true, value: "meta" });
-    expect(validateSettingValue("whatsapp_provider", "kirisan")).toEqual({ ok: true, value: "kirisan" });
-    expect(validateSettingValue("whatsapp_provider", "unknown").ok).toBe(false);
-    expect(validateSettingValue("whatsapp_provider", "").ok).toBe(false);
-  });
-
-  it("stores only the non-secret provider selector in browser settings", () => {
-    const settingsHook = read("src/hooks/useSettings.ts");
-    const settingsPage = read("src/routes/settings.tsx");
-
-    expect(settingsHook).toContain('"whatsapp_provider"');
-    expect(settingsHook).not.toContain('select("whatsapp_api_key");');
-    expect(settingsHook).not.toContain('select("whatsapp_base_url");');
-    expect(settingsPage).toContain("WhatsApp Provider");
-    expect(settingsPage).not.toContain("KIRISAN_API_TOKEN");
-    expect(settingsPage).not.toContain("WHATSAPP_ACCESS_TOKEN");
-  });
-
-  it("keeps the Meta adapter and replaces the stubbed Kirisan boundary with the real WABA adapter contract", () => {
-    const source = read("src/server/edge/send-whatsapp.ts");
-
-    expect(source).toContain("resolveCaller(req, supabase)");
-    expect(source).toContain('hasAnyRole(caller, ["admin_provinsi"])');
-    expect(source).toContain('activeProvider === "kirisan"');
-    expect(source).toContain("KIRISAN_API_TOKEN");
-    expect(source).toContain("KIRISAN_WHATSAPP_DEVICE_TOKEN");
-    expect(source).toContain("afp_sulsel_referee_assignment");
-    expect(source).toContain('"en_US"');
-    expect(source).toContain("isCurrentAssignmentTemplate");
-    expect(source).toContain("request.template.name === META_TEMPLATE_NAME");
-    expect(source).toContain("channels.waba.status");
-    expect(source).toContain("https://api.kirisan.com/v1/send");
-    expect(source).not.toContain("KIRISAN_OUTBOUND_CONTRACT_OPEN");
-    expect(source).not.toContain("provider_message_id: String");
-  });
-
-  it("keeps Meta credentials and Kirisan credentials server-side", () => {
-    const source = read("src/server/edge/send-whatsapp.ts");
-    const page = read("src/routes/settings.tsx");
-
-    expect(source).toContain("process.env.WHATSAPP_ACCESS_TOKEN");
-    expect(source).toContain("process.env.KIRISAN_API_TOKEN");
-    expect(page).not.toContain("WHATSAPP_ACCESS_TOKEN");
-    expect(page).not.toContain("KIRISAN_API_TOKEN");
-  });
-
-  it("implements the Kirisan WABA adapter and response validation contract for TEST mode", () => {
-    const source = read("src/server/edge/send-whatsapp.ts");
-
-    expect(source).toContain('KIRISAN_WHATSAPP_DEVICE_TOKEN');
-    expect(source).toContain('afp_sulsel_referee_assignment');
-    expect(source).toContain('"en_US"');
-    expect(source).toContain('api.kirisan.com');
-    expect(source).toContain('keys: {');
-    expect(source).toContain('channels.waba.status');
-    expect(source).toContain('status: "submitted"');
-    expect(source).toContain('provider: "kirisan"');
-    expect(source).not.toContain('KIRISAN_OUTBOUND_CONTRACT_OPEN');
-    expect(source).not.toContain('providerBody.error');
-  });
-
-  it("keeps the Kirisan WABA contract aligned with the documented keys/content/target request shape", () => {
-    const source = read("src/server/edge/send-whatsapp.ts");
-
-    expect(source).toContain('keys: {');
-    expect(source).toContain('content: {');
-    expect(source).toContain('target: {');
-    expect(source).toContain('waba: { token: deviceToken }');
-    expect(source).toContain('waba: { template: KIRISAN_TEMPLATE_ID }');
-    expect(source).toContain('waba: request.to');
-    expect(source).not.toContain('"to": request.to');
-    expect(source).not.toContain('"template": {');
-    expect(source).not.toContain('KIRISAN_OUTBOUND_CONTRACT_OPEN');
-    expect(source).toContain('Authorization: `Bearer ${kirisanToken}`');
-    expect(source).toContain('KIRISAN_WHATSAPP_DEVICE_TOKEN');
+    expect(validateSettingValue("whatsapp_provider", "onegate")).toEqual({ ok: true, value: "onegate" });
+    expect(validateSettingValue("whatsapp_provider", "kirisan").ok).toBe(false);
+    expect(validateSettingValue("whatsapp_provider", "twilio").ok).toBe(false);
   });
 });

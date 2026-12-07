@@ -332,7 +332,7 @@ function Settings() {
               <CardHeader>
                 <CardTitle>Test WhatsApp</CardTitle>
                 <CardDescription>
-                  Provider aktif: {whatsappProvider === "meta" ? "Meta WhatsApp Cloud API" : "Kirisan"}
+                  Provider aktif: {whatsappProvider === "meta" ? "Meta WhatsApp Cloud API" : "OneGate WhatsApp Gateway"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -359,7 +359,7 @@ function Settings() {
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Credential WhatsApp dikelola di server. Kirisan outbound masih menunggu kontrak /v1/send yang terverifikasi.
+                  Credential WhatsApp dikelola di server. Gunakan API key OneGate (og_dev_... atau og_grp_...) pada environment server untuk provider OneGate.
                 </p>
               </CardContent>
             </Card>
@@ -377,16 +377,16 @@ function Settings() {
                   className={`rounded-md border-2 p-4 text-left transition-colors ${whatsappProvider === "meta" ? "border-primary bg-primary/5" : "border-muted bg-popover hover:bg-accent"}`}
                 >
                   <span className="font-semibold">Meta WhatsApp Cloud API</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">Existing Cloud API integration</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">Official WhatsApp Cloud API dari Meta</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setWhatsappProvider("kirisan")}
-                  aria-pressed={whatsappProvider === "kirisan"}
-                  className={`rounded-md border-2 p-4 text-left transition-colors ${whatsappProvider === "kirisan" ? "border-primary bg-primary/5" : "border-muted bg-popover hover:bg-accent"}`}
+                  onClick={() => setWhatsappProvider("onegate")}
+                  aria-pressed={whatsappProvider === "onegate"}
+                  className={`rounded-md border-2 p-4 text-left transition-colors ${whatsappProvider === "onegate" ? "border-primary bg-primary/5" : "border-muted bg-popover hover:bg-accent"}`}
                 >
-                  <span className="font-semibold">Kirisan</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">Outbound contract open</span>
+                  <span className="font-semibold">OneGate WhatsApp Gateway</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">Multi-device QR / Session Gateway (https://onegate.id)</span>
                 </button>
               </CardContent>
             </Card>

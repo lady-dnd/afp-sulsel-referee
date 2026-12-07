@@ -62,9 +62,9 @@ import { Route as ReviewSuccessRouteImport } from './routes/review.success'
 import { Route as SchoolsIndexRouteImport } from './routes/schools.index'
 import { Route as VerifyCodeRouteImport } from './routes/verify.$code'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
-import { Route as ApiPublicKirisanWebhookRouteImport } from './routes/api/public/kirisan-webhook'
 import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
 import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/public/meta-whatsapp-webhook'
+import { Route as ApiPublicOnegateWebhookRouteImport } from './routes/api/public/onegate-webhook'
 import { Route as CertificatesVerifyCodeRouteImport } from './routes/certificates.verify.$code'
 import { Route as EventsIdIndexRouteImport } from './routes/events.$id.index'
 import { Route as EventsIdAssignRefereesRouteImport } from './routes/events.$id.assign-referees'
@@ -356,11 +356,6 @@ const ApiFunctionsNameRoute = ApiFunctionsNameRouteImport.update({
   path: '/api/functions/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicKirisanWebhookRoute = ApiPublicKirisanWebhookRouteImport.update({
-  id: '/api/public/kirisan-webhook',
-  path: '/api/public/kirisan-webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicLicenseExpiryCheckRoute =
   ApiPublicLicenseExpiryCheckRouteImport.update({
     id: '/api/public/license-expiry-check',
@@ -373,6 +368,11 @@ const ApiPublicMetaWhatsappWebhookRoute =
     path: '/api/public/meta-whatsapp-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOnegateWebhookRoute = ApiPublicOnegateWebhookRouteImport.update({
+  id: '/api/public/onegate-webhook',
+  path: '/api/public/onegate-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CertificatesVerifyCodeRoute = CertificatesVerifyCodeRouteImport.update({
   id: '/certificates/verify/$code',
   path: '/certificates/verify/$code',
@@ -544,9 +544,9 @@ export interface FileRoutesByFullPath {
   '/review/': typeof ReviewIndexRoute
   '/schools/': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
-  '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
+  '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
   '/certificates/verify/$code': typeof CertificatesVerifyCodeRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/certificates': typeof EventsIdCertificatesRoute
@@ -625,9 +625,9 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewIndexRoute
   '/schools': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
-  '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
+  '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
   '/certificates/verify/$code': typeof CertificatesVerifyCodeRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/certificates': typeof EventsIdCertificatesRoute
@@ -707,9 +707,9 @@ export interface FileRoutesById {
   '/review/': typeof ReviewIndexRoute
   '/schools/': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
-  '/api/public/kirisan-webhook': typeof ApiPublicKirisanWebhookRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
+  '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
   '/certificates/verify/$code': typeof CertificatesVerifyCodeRoute
   '/events/$id/assign-referees': typeof EventsIdAssignRefereesRoute
   '/events/$id/certificates': typeof EventsIdCertificatesRoute
@@ -790,9 +790,9 @@ export interface FileRouteTypes {
     | '/review/'
     | '/schools/'
     | '/api/functions/$name'
-    | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
+    | '/api/public/onegate-webhook'
     | '/certificates/verify/$code'
     | '/events/$id/assign-referees'
     | '/events/$id/certificates'
@@ -871,9 +871,9 @@ export interface FileRouteTypes {
     | '/review'
     | '/schools'
     | '/api/functions/$name'
-    | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
+    | '/api/public/onegate-webhook'
     | '/certificates/verify/$code'
     | '/events/$id/assign-referees'
     | '/events/$id/certificates'
@@ -952,9 +952,9 @@ export interface FileRouteTypes {
     | '/review/'
     | '/schools/'
     | '/api/functions/$name'
-    | '/api/public/kirisan-webhook'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
+    | '/api/public/onegate-webhook'
     | '/certificates/verify/$code'
     | '/events/$id/assign-referees'
     | '/events/$id/certificates'
@@ -1034,9 +1034,9 @@ export interface RootRouteChildren {
   ReviewIndexRoute: typeof ReviewIndexRoute
   SchoolsIndexRoute: typeof SchoolsIndexRoute
   ApiFunctionsNameRoute: typeof ApiFunctionsNameRoute
-  ApiPublicKirisanWebhookRoute: typeof ApiPublicKirisanWebhookRoute
   ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
+  ApiPublicOnegateWebhookRoute: typeof ApiPublicOnegateWebhookRoute
   CertificatesVerifyCodeRoute: typeof CertificatesVerifyCodeRoute
   EventsIdAssignRefereesRoute: typeof EventsIdAssignRefereesRoute
   EventsIdCertificatesRoute: typeof EventsIdCertificatesRoute
@@ -1435,13 +1435,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFunctionsNameRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/kirisan-webhook': {
-      id: '/api/public/kirisan-webhook'
-      path: '/api/public/kirisan-webhook'
-      fullPath: '/api/public/kirisan-webhook'
-      preLoaderRoute: typeof ApiPublicKirisanWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/license-expiry-check': {
       id: '/api/public/license-expiry-check'
       path: '/api/public/license-expiry-check'
@@ -1454,6 +1447,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/meta-whatsapp-webhook'
       fullPath: '/api/public/meta-whatsapp-webhook'
       preLoaderRoute: typeof ApiPublicMetaWhatsappWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/onegate-webhook': {
+      id: '/api/public/onegate-webhook'
+      path: '/api/public/onegate-webhook'
+      fullPath: '/api/public/onegate-webhook'
+      preLoaderRoute: typeof ApiPublicOnegateWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/certificates/verify/$code': {
@@ -1674,9 +1674,9 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIndexRoute: ReviewIndexRoute,
   SchoolsIndexRoute: SchoolsIndexRoute,
   ApiFunctionsNameRoute: ApiFunctionsNameRoute,
-  ApiPublicKirisanWebhookRoute: ApiPublicKirisanWebhookRoute,
   ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,
   ApiPublicMetaWhatsappWebhookRoute: ApiPublicMetaWhatsappWebhookRoute,
+  ApiPublicOnegateWebhookRoute: ApiPublicOnegateWebhookRoute,
   CertificatesVerifyCodeRoute: CertificatesVerifyCodeRoute,
   EventsIdAssignRefereesRoute: EventsIdAssignRefereesRoute,
   EventsIdCertificatesRoute: EventsIdCertificatesRoute,

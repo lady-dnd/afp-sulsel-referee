@@ -26,7 +26,7 @@ describe("Phase 1 notification domain contract", () => {
     expect(migration).toContain("CHECK (email_status IN ('pending', 'sent', 'failed', 'skipped'))");
     expect(migration).toContain("CHECK (whatsapp_status IN ('pending', 'sent', 'failed', 'skipped'))");
     expect(migration).toContain("whatsapp_provider TEXT");
-    expect(migration).toContain("CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'kirisan'))");
+    expect(migration).toContain("CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'onegate'))");
     expect(migration).toContain("whatsapp_request_id BIGINT");
   });
 
@@ -42,7 +42,7 @@ describe("Phase 1 notification domain contract", () => {
     expect(migration).not.toContain("TO authenticated\n\s*USING \(true\)");
   });
 
-  it("keeps the Kirisan notification contract literal and avoids database kickoff_time columns", () => {
+  it("keeps the OneGate notification contract literal and avoids database kickoff_time columns", () => {
     const migration = read("src/test/fixtures/migrations/20260920110000_phase_notification_domain_contract_v1.sql");
 
     expect(migration).toContain("Hubungi Koordinator Wasit");

@@ -37,7 +37,7 @@ describe("safe settings validation", () => {
 
   it("validates WhatsApp providers and keeps secret settings outside the allowlist", () => {
     expect(validateSettingValue("whatsapp_provider", "meta")).toEqual({ ok: true, value: "meta" });
-    expect(validateSettingValue("whatsapp_provider", "kirisan")).toEqual({ ok: true, value: "kirisan" });
+    expect(validateSettingValue("whatsapp_provider", "onegate")).toEqual({ ok: true, value: "onegate" });
     expect(validateSettingValue("whatsapp_provider", "telegram").ok).toBe(false);
     expect(validateSettingValue("whatsapp_provider", "").ok).toBe(false);
     expect(validateSettingValue("whatsapp_provider", "unknown").ok).toBe(false);
@@ -63,15 +63,15 @@ describe("safe settings validation", () => {
 
   it("accepts one WhatsApp provider in bulk and rejects duplicate keys", () => {
     expect(validateBulkSettings([
-      { key: "whatsapp_provider", value: "kirisan" },
+      { key: "whatsapp_provider", value: "onegate" },
     ])).toEqual({
       ok: true,
-      normalized: [{ key: "whatsapp_provider", value: "kirisan" }],
+      normalized: [{ key: "whatsapp_provider", value: "onegate" }],
     });
 
     expect(validateBulkSettings([
       { key: "whatsapp_provider", value: "meta" },
-      { key: "whatsapp_provider", value: "kirisan" },
+      { key: "whatsapp_provider", value: "onegate" },
     ])).toEqual({ ok: false, error: "Duplicate setting key: whatsapp_provider" });
   });
 

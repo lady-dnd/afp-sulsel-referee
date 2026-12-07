@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  buildKirisanTemplateParameters,
+  buildOneGateTemplateParameters,
   normalizeWhatsAppNumber,
   parseAssignmentNotificationRequest,
 } from "@/lib/notificationOrchestrator";
@@ -40,8 +40,8 @@ describe("Phase 2 notification orchestrator", () => {
     expect(normalizeWhatsAppNumber("12345")).toBeNull();
   });
 
-  it("uses the exact Kirisan template parameter order for the assignment notification contract", () => {
-    expect(buildKirisanTemplateParameters(
+  it("uses the exact OneGate template parameter order for the assignment notification contract", () => {
+    expect(buildOneGateTemplateParameters(
       "Agus Wijaya",
       "UTAMA",
       "Liga Futsal Sulsel",
@@ -65,7 +65,7 @@ describe("Phase 2 notification orchestrator", () => {
 
     expect(source).toContain('name: "afp_sulsel_penugasan_wasit"');
     expect(source).toContain('language: "id"');
-    expect(source).toContain("buildKirisanTemplateParameters");
+    expect(source).toContain("buildOneGateTemplateParameters");
     expect(source).toContain('"kickoff_time"');
     expect(source).toContain("whatsapp_message_id");
     expect(source).toContain("messageId");
@@ -82,12 +82,12 @@ describe("Phase 2 notification orchestrator", () => {
     expect(source).toContain("sendWhatsAppTemplate");
     expect(source).toContain("getActiveWhatsAppProvider");
     expect(source).toContain("process.env.SUPABASE_SERVICE_ROLE_KEY");
-    expect(source).not.toContain("KIRISAN_API_TOKEN");
+    expect(source).not.toContain("ONEGATE_API_KEY");
     expect(source).not.toContain("WHATSAPP_ACCESS_TOKEN");
     expect(source).not.toContain("smtp_password");
     expect(source).not.toContain("Resend");
     expect(settingsPage).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
-    expect(settingsPage).not.toContain("KIRISAN_API_TOKEN");
+    expect(settingsPage).not.toContain("ONEGATE_API_KEY");
     expect(settingsPage).not.toContain("WHATSAPP_ACCESS_TOKEN");
   });
 
