@@ -133,7 +133,7 @@ export async function sendOneGateMessage(
 ): Promise<Response> {
   const validated = validateOneGateBaseUrl(baseUrl);
   if (!validated.ok || !onegateApiKey.trim()) {
-    return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 503);
+    return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 422);
   }
 
   const templateId = process.env.ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID?.trim();
@@ -141,17 +141,18 @@ export async function sendOneGateMessage(
     nama: request.template.parameters[0] ?? "",
     event: request.template.parameters[2] ?? "",
   };
+  const fallbackText = [
+    request.template.parameters[0] ?? "",
+    request.template.parameters[1] ?? "",
+    request.template.parameters[2] ?? "",
+    request.template.parameters[3] ?? "",
+    request.template.parameters[4] ?? "",
+    request.template.parameters[5] ?? "",
+    request.template.parameters[6] ?? "",
+  ].filter(Boolean).join(" - ") || "Pesan uji coba WhatsApp AFP Sulsel";
   const payload: Record<string, unknown> = templateId
     ? { to: request.to, templateId, variables }
-    : { to: request.to, text: [
-        request.template.parameters[0] ?? "",
-        request.template.parameters[1] ?? "",
-        request.template.parameters[2] ?? "",
-        request.template.parameters[3] ?? "",
-        request.template.parameters[4] ?? "",
-        request.template.parameters[5] ?? "",
-        request.template.parameters[6] ?? "",
-      ].filter(Boolean).join(" - ") };
+    : { to: request.to, text: fallbackText };
 
   let response: Response;
   try {
@@ -229,7 +230,7 @@ export const handler = async (req: Request): Promise<Response> => {
   try {
     activeProvider = await resolveActiveProvider(supabase);
   } catch (error) {
-    return jsonResponse({ success: false, error: error instanceof Error ? error.message : GENERIC_CONFIGURATION_ERROR }, 503);
+    return jsonResponse({ success: false, error: error instanceof Error ? error.message : GENERIC_CONFIGURATION_ERROR }, 422);
   }
 
   let body: unknown;
@@ -243,7 +244,7 @@ export const handler = async (req: Request): Promise<Response> => {
 
   if (activeProvider === "onegate") {
     const apiKey = (process.env.ONEGATE_API_KEY?.trim() || process.env.ONEGATE_DEVICE_KEY?.trim());
-    if (!apiKey) return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 503);
+    if (!apiKey) return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 422);
     const result = await sendOneGateMessage(parsed.request, caller.user.id, apiKey, process.env.ONEGATE_API_BASE_URL);
     if (result.status === 200) {
       const payload = await result.clone().json() as Record<string, unknown>;
@@ -253,14 +254,14 @@ export const handler = async (req: Request): Promise<Response> => {
   }
 
   if (activeProvider !== "meta") {
-    return jsonResponse({ success: false, error: "Provider WhatsApp tidak didukung" }, 503);
+    return jsonResponse({ success: false, error: "Provider WhatsApp tidak didukung" }, 422);
   }
 
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v23.0";
   if (!accessToken || !phoneNumberId || !validateMetaApiVersion(apiVersion)) {
-    return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 503);
+    return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 422);
   }
 
   try {
