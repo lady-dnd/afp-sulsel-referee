@@ -1,10 +1,27 @@
 import { Deno, createClient } from "@/server/edge-runtime";
 
 export type OneGateWebhookStatus = "sent" | "delivered" | "read" | "failed";
+export type OneGateWebhookEvent = "receipt" | "inbound_message" | "device_event" | "flat";
 
 export interface OneGateWebhookPersistenceAdapter {
   upsertLedger: (row: Record<string, unknown>) => Promise<void>;
   insertAudit: (row: Record<string, unknown>) => Promise<void>;
+}
+
+export interface ParsedOneGateWebhookEvent {
+  event: OneGateWebhookEvent;
+  messageId: string | null;
+  status: OneGateWebhookStatus | null;
+  normalizedStatus: "sent" | "failed" | "unknown" | null;
+  sender: string | null;
+  chatId: string | null;
+  timestamp: number | string | null;
+  logId: number | null;
+  text: string | null;
+  deviceId: string | null;
+  deviceName: string | null;
+  providerEvent: string | null;
+  payload: Record<string, unknown>;
 }
 
 let persistenceAdapterOverride: OneGateWebhookPersistenceAdapter | null = null;
@@ -17,12 +34,168 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status });
 }
 
-function normalizeStatus(value: unknown): OneGateWebhookStatus | null {
-  if (typeof value !== "string") return null;
-  const status = value.trim().toLowerCase();
-  return ["sent", "delivered", "read", "failed"].includes(status)
-    ? status as OneGateWebhookStatus
-    : null;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function cleanString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function normalizeOneGateStatus(value: unknown): OneGateWebhookStatus | null {
+  const status = cleanString(value)?.toLowerCase();
+  if (status === "sent") return "sent";
+  if (status === "delivered") return "delivered";
+  if (status === "read") return "read";
+  if (status === "failed") return "failed";
+  return null;
+}
+
+function normalizeLedgerStatus(status: OneGateWebhookStatus | null): "sent" | "failed" | "unknown" {
+  if (status === "failed") return "failed";
+  if (status === "sent" || status === "delivered" || status === "read") return "sent";
+  return "unknown";
+}
+
+export function generateOneGateRequestId(messageId: string, timestamp: number | string | null): number {
+  if (typeof timestamp === "number" && Number.isSafeInteger(timestamp) && timestamp > 0) return timestamp;
+  if (typeof timestamp === "string" && /^\d+$/.test(timestamp.trim())) {
+    const numeric = Number(timestamp);
+    if (Number.isSafeInteger(numeric) && numeric > 0) return numeric;
+  }
+
+  const seed = `${messageId}:${timestamp ?? "onegate"}`;
+  let hash = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash ^= seed.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2147483646 + 1;
+}
+
+export function parseOneGateWebhookPayload(body: Record<string, unknown>): ParsedOneGateWebhookEvent | null {
+  const payload = isRecord(body.payload) ? body.payload : null;
+  const payloadEvent = cleanString(payload?.event);
+  const nestedData = isRecord(payload?.data) ? payload.data : null;
+  const nestedInfo = isRecord(nestedData?.Info) ? nestedData.Info : null;
+  const nestedMessage = isRecord(nestedData?.Message) ? nestedData.Message : null;
+
+  const eventName = payloadEvent ?? null;
+  if (eventName === "Receipt") {
+    const state = normalizeOneGateStatus(payload?.state);
+    const messageId = cleanString(nestedInfo?.ID);
+    const timestamp = typeof nestedInfo?.Timestamp === "number"
+      ? nestedInfo.Timestamp
+      : typeof nestedInfo?.Timestamp === "string"
+        ? nestedInfo.Timestamp
+        : null;
+    const logIdValue = payload?.logId ?? body.logId;
+    const numericLogId = typeof logIdValue === "number" && Number.isSafeInteger(logIdValue) && logIdValue > 0
+      ? logIdValue
+      : typeof logIdValue === "string" && /^\d+$/.test(logIdValue.trim())
+        ? Number(logIdValue)
+        : null;
+
+    return {
+      event: "receipt",
+      messageId,
+      status: state,
+      normalizedStatus: normalizeLedgerStatus(state),
+      sender: cleanString(nestedInfo?.Sender),
+      chatId: cleanString(nestedInfo?.Chat),
+      timestamp,
+      logId: numericLogId && Number.isSafeInteger(numericLogId) && numericLogId > 0
+        ? numericLogId
+        : messageId
+          ? generateOneGateRequestId(messageId, timestamp)
+          : generateOneGateRequestId("receipt", timestamp),
+      text: null,
+      deviceId: cleanString(body.deviceId),
+      deviceName: cleanString(body.deviceName),
+      providerEvent: eventName,
+      payload: body,
+    };
+  }
+
+  if (eventName === "Message") {
+    const messageId = cleanString(nestedInfo?.ID);
+    const timestamp = typeof nestedInfo?.Timestamp === "number"
+      ? nestedInfo.Timestamp
+      : typeof nestedInfo?.Timestamp === "string"
+        ? nestedInfo.Timestamp
+        : null;
+    const text = cleanString(nestedMessage?.conversation)
+      ?? cleanString(nestedMessage?.text)
+      ?? cleanString(nestedMessage?.caption);
+
+    return {
+      event: "inbound_message",
+      messageId,
+      status: null,
+      normalizedStatus: null,
+      sender: cleanString(nestedInfo?.Sender),
+      chatId: cleanString(nestedInfo?.Chat),
+      timestamp,
+      logId: null,
+      text,
+      deviceId: cleanString(body.deviceId),
+      deviceName: cleanString(body.deviceName),
+      providerEvent: eventName,
+      payload: body,
+    };
+  }
+
+  if (eventName && ["Connected", "Disconnected", "LoggedOut"].includes(eventName)) {
+    return {
+      event: "device_event",
+      messageId: null,
+      status: null,
+      normalizedStatus: null,
+      sender: null,
+      chatId: null,
+      timestamp: null,
+      logId: null,
+      text: null,
+      deviceId: cleanString(body.deviceId),
+      deviceName: cleanString(body.deviceName),
+      providerEvent: eventName,
+      payload: body,
+    };
+  }
+
+  const flatMessageId = cleanString(body.messageId) ?? cleanString(body.message_id);
+  const flatStatus = normalizeOneGateStatus(body.status);
+  if (flatMessageId && flatStatus) {
+    const timestamp = typeof body.timestamp === "number" || typeof body.timestamp === "string"
+      ? body.timestamp
+      : null;
+    const logIdValue = body.logId;
+    let logId: number | null = null;
+    if (typeof logIdValue === "number" && Number.isSafeInteger(logIdValue) && logIdValue > 0) {
+      logId = logIdValue;
+    } else if (typeof logIdValue === "string" && /^\d+$/.test(logIdValue.trim())) {
+      const parsed = Number(logIdValue);
+      if (Number.isSafeInteger(parsed) && parsed > 0) logId = parsed;
+    }
+
+    return {
+      event: "flat",
+      messageId: flatMessageId,
+      status: flatStatus,
+      normalizedStatus: normalizeLedgerStatus(flatStatus),
+      sender: cleanString(body.sender),
+      chatId: cleanString(body.chatId),
+      timestamp,
+      logId: logId ?? generateOneGateRequestId(flatMessageId, timestamp),
+      text: cleanString(body.text),
+      deviceId: cleanString(body.deviceId),
+      deviceName: cleanString(body.deviceName),
+      providerEvent: "flat",
+      payload: body,
+    };
+  }
+
+  return null;
 }
 
 function createPersistenceAdapter(): OneGateWebhookPersistenceAdapter | null {
@@ -47,6 +220,11 @@ function createPersistenceAdapter(): OneGateWebhookPersistenceAdapter | null {
   };
 }
 
+async function payloadHash(payload: Record<string, unknown>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)));
+  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export const handler = async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return jsonResponse({ success: false, error: "Method not allowed" }, 405);
 
@@ -54,7 +232,11 @@ export const handler = async (req: Request): Promise<Response> => {
   const headerSecret = req.headers.get("X-Webhook-Secret")?.trim();
   const url = new URL(req.url);
   const querySecret = url.searchParams.get("secret")?.trim();
-  if (!configuredSecret || (!headerSecret && !querySecret) || (headerSecret !== configuredSecret && querySecret !== configuredSecret)) {
+  const secretMatches = Boolean(
+    configuredSecret
+    && ((querySecret && querySecret === configuredSecret) || (headerSecret && headerSecret === configuredSecret)),
+  );
+  if (!configuredSecret || !secretMatches) {
     return jsonResponse({ success: false, error: "Webhook secret invalid" }, 401);
   }
 
@@ -64,60 +246,101 @@ export const handler = async (req: Request): Promise<Response> => {
   } catch {
     return jsonResponse({ success: false, error: "Invalid JSON" }, 400);
   }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+  if (!isRecord(payload)) {
     return jsonResponse({ success: false, error: "Invalid payload" }, 400);
   }
 
-  const body = payload as Record<string, unknown>;
-  const data = body.data && typeof body.data === "object" ? body.data as Record<string, unknown> : body;
-  const messageId = typeof data.messageId === "string" ? data.messageId.trim() : typeof body.messageId === "string" ? body.messageId.trim() : "";
-  const status = normalizeStatus(data.status ?? body.status);
-  if (!messageId || !status) return jsonResponse({ success: false, error: "Invalid OneGate event" }, 400);
-
-  const timestamp = typeof data.timestamp === "string" ? data.timestamp : typeof body.timestamp === "string" ? body.timestamp : null;
-  const logIdValue = data.logId ?? body.logId;
-  const logId = typeof logIdValue === "number" && Number.isSafeInteger(logIdValue)
-    ? logIdValue
-    : typeof logIdValue === "string" && /^\d+$/.test(logIdValue.trim())
-      ? Number(logIdValue)
-      : 0;
-  const normalizedStatus = status === "failed" ? "failed" : "sent";
-  const idempotencyKey = `onegate:${messageId}:${status}:${timestamp ?? "unknown"}`;
+  const parsed = parseOneGateWebhookPayload(payload);
+  if (!parsed) {
+    return jsonResponse({ success: false, error: "Invalid OneGate event" }, 400);
+  }
 
   const adapter = persistenceAdapterOverride ?? createPersistenceAdapter();
   if (!adapter) return jsonResponse({ success: false, error: "Webhook persistence unavailable" }, 503);
 
   try {
-    await adapter.upsertLedger({
-      provider: "onegate",
-      environment: "production",
-      event_type: "send_status",
-      provider_request_id: logId,
-      provider_send_id: logId,
-      provider_message_id: messageId,
-      provider_status: status,
-      normalized_status: normalizedStatus,
-      payload_hash: await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(body)))
-        .then((value) => Array.from(new Uint8Array(value)).map((byte) => byte.toString(16).padStart(2, "0")).join("")),
-      idempotency_key: idempotencyKey,
-      production: true,
-      received_at: new Date().toISOString(),
-      metadata: body,
-    });
+    if (parsed.event === "receipt" || parsed.event === "flat") {
+      if (!parsed.messageId || !parsed.status || !parsed.normalizedStatus) {
+        return jsonResponse({ success: false, error: "Invalid OneGate event" }, 400);
+      }
+
+      const timestampKey = parsed.timestamp ?? "unknown";
+      await adapter.upsertLedger({
+        provider: "onegate",
+        environment: "production",
+        event_type: "send_status",
+        provider_request_id: parsed.logId!,
+        provider_send_id: parsed.logId!,
+        provider_message_id: parsed.messageId,
+        provider_status: parsed.status,
+        normalized_status: parsed.normalizedStatus,
+        payload_hash: await payloadHash(payload),
+        idempotency_key: `onegate:${parsed.messageId}:${parsed.status}:${timestampKey}`,
+        production: true,
+        received_at: new Date().toISOString(),
+        metadata: {
+          ...parsed.payload,
+          sender: parsed.sender,
+          chat_id: parsed.chatId,
+          device_id: parsed.deviceId,
+          device_name: parsed.deviceName,
+        },
+      });
+      await adapter.insertAudit({
+        action: "ONEGATE_DELIVERY_RECEIPT",
+        entity_type: "message_delivery_ledger",
+        entity_id: parsed.messageId,
+        metadata: {
+          message_id: parsed.messageId,
+          status: parsed.status,
+          normalized_status: parsed.normalizedStatus,
+          timestamp: parsed.timestamp,
+          log_id: parsed.logId,
+          sender: parsed.sender,
+          chat_id: parsed.chatId,
+        },
+        created_at: new Date().toISOString(),
+      });
+
+      return jsonResponse({ success: true, event: "receipt", status: parsed.normalizedStatus });
+    }
+
+    if (parsed.event === "inbound_message") {
+      await adapter.insertAudit({
+        action: "ONEGATE_INBOUND_MESSAGE",
+        entity_type: "whatsapp_message",
+        entity_id: parsed.messageId,
+        metadata: {
+          message_id: parsed.messageId,
+          sender: parsed.sender,
+          chat_id: parsed.chatId,
+          text: parsed.text,
+          timestamp: parsed.timestamp,
+          device_id: parsed.deviceId,
+          device_name: parsed.deviceName,
+        },
+        created_at: new Date().toISOString(),
+      });
+      return jsonResponse({ success: true, event: "inbound_message" });
+    }
+
     await adapter.insertAudit({
-      action: "ONEGATE_SEND_STATUS",
-      entity_type: "message_delivery_ledger",
-      entity_id: messageId,
-      metadata: { message_id: messageId, status, timestamp },
+      action: "ONEGATE_DEVICE_EVENT",
+      entity_type: "whatsapp_device",
+      entity_id: parsed.deviceId,
+      metadata: {
+        provider_event: parsed.providerEvent,
+        device_id: parsed.deviceId,
+        device_name: parsed.deviceName,
+      },
       created_at: new Date().toISOString(),
     });
+    return jsonResponse({ success: true, event: "device_event" });
   } catch (error) {
     console.error("onegate_webhook_persistence_failed", {
-      messageId,
+      event: parsed.event,
       error: error instanceof Error ? error.name : "unknown",
     });
     return jsonResponse({ success: false, error: "Webhook persistence failed" }, 500);
   }
-
-  return jsonResponse({ success: true });
 };
