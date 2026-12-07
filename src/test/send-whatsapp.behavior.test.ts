@@ -39,4 +39,38 @@ describe("send-whatsapp OneGate behavior", () => {
     expect(validateOneGateBaseUrl("https://127.0.0.1/onegate/v1/messages/send").ok).toBe(false);
     expect(validateOneGateBaseUrl("https://api.onegate.id.attacker.test/onegate/v1/messages/send").ok).toBe(false);
   });
+
+  it("returns 422 instead of 503 when OneGate credentials are missing", async () => {
+    const response = await sendOneGateMessage({
+      to: "6281234567890",
+      type: "template",
+      template: { name: "hello_world", language: "en_US", parameters: [] },
+    }, "user-1", "", "https://api.onegate.id/onegate/v1/messages/send");
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      error: "WhatsApp belum dikonfigurasi",
+    });
+  });
+
+  it("uses a non-empty fallback text for test messages without parameters", async () => {
+    vi.stubEnv("ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID", "");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      data: { logId: 88, messageId: "MSG88", to: "6281234567890" },
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await sendOneGateMessage({
+      to: "6281234567890",
+      type: "template",
+      template: { name: "hello_world", language: "en_US", parameters: [] },
+    }, "user-1", "og_dev_test", "https://api.onegate.id/onegate/v1/messages/send");
+
+    expect(response.status).toBe(200);
+    const [, init] = fetchMock.mock.calls[0];
+    const payload = JSON.parse(String(init.body));
+    expect(payload.text).toBe("Pesan uji coba WhatsApp AFP Sulsel");
+  });
 });
