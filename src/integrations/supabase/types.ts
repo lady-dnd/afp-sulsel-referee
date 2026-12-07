@@ -4139,6 +4139,52 @@ export type Database = {
           total_events: number
         }[]
       }
+      get_organization_competition_detail_rpc: {
+        Args: { p_event_id: string }
+        Returns: {
+          allowed_regency_ids: string[]
+          categories: Json
+          category: string
+          date: string
+          end_date: string
+          id: string
+          kabupaten_kota_id: string
+          kabupaten_kota_name: string
+          location: string
+          name: string
+          organization_region_id: string
+          organization_region_name: string
+          region_eligibility: string
+          region_eligibility_reason: string
+          requires_cross_region_letter: boolean
+          start_date: string
+          status: string
+          tournament_scope: string
+        }[]
+      }
+      get_organization_competitions_rpc: {
+        Args: { p_entity_id?: string; p_entity_type: string }
+        Returns: {
+          allowed_regency_ids: string[]
+          categories: Json
+          category: string
+          date: string
+          end_date: string
+          id: string
+          kabupaten_kota_id: string
+          kabupaten_kota_name: string
+          location: string
+          name: string
+          organization_region_id: string
+          organization_region_name: string
+          region_eligibility: string
+          region_eligibility_reason: string
+          requires_cross_region_letter: boolean
+          start_date: string
+          status: string
+          tournament_scope: string
+        }[]
+      }
       get_organization_verifications: {
         Args: {
           p_entity_type: string
