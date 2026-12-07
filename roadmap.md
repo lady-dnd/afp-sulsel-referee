@@ -1,5 +1,9 @@
 # Rencana tugas
 
+- [ ] Audit seluruh jalur WhatsApp terhadap dokumentasi resmi OneGate dan catat temuan.
+- [ ] Satukan pengiriman OneGate, perbaiki parameter template dan pesan uji, serta jalankan regresi.
+- [ ] Verifikasi pengiriman nyata setelah login; tertahan jika sesi atau nomor tujuan belum tersedia.
+
 - [x] Fix PostgreSQL UUID validation in event WhatsApp and honor handlers and consume retry promise errors.
 - [x] Run retry and UUID regressions: 35 tests passed; preview build clean and signed-out event redirects to login without runtime errors.
 - [ ] Verify event WhatsApp retry after login: blocked because a session cannot be supplied for this user-managed backend.
