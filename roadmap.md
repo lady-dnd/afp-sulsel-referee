@@ -1,7 +1,8 @@
 # Rencana tugas
 
-- [ ] Perbaiki penolakan provider OneGate pada pencatatan notifikasi dan finalisasi klaim; izin penerapan backend aktif telah diberikan.
-- [ ] Uji migrasi tanpa menghapus riwayat pesan dan verifikasi hasil perbaikan pada backend aktif.
+- [x] Perbaiki penolakan provider OneGate pada pencatatan notifikasi dan finalisasi klaim; diterapkan pada backend aktif dengan izin pengguna.
+- [x] Uji migrasi tanpa menghapus riwayat pesan: 21 tes lulus; verifikasi aturan dan finalisasi OneGate pada backend aktif berhasil.
+- [ ] Verifikasi pengiriman notifikasi OneGate dari event setelah login: sesi tidak dapat disediakan untuk backend yang dikelola pengguna; halaman tanpa sesi mengarah ke login tanpa error dan endpoint menolak akses tanpa login (401).
 
 - [ ] Audit dan batasi seluruh akses data wasit Admin Kab/Kota ke wilayahnya pada RPC, RLS, tampilan, statistik, dan ekspor; Admin Provinsi tetap mencakup Sulawesi Selatan.
 - [ ] Tambahkan serta jalankan tes aturan wilayah wasit dan verifikasi alur Admin Kab/Kota dengan akun nyata.
