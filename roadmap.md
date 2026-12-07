@@ -1,5 +1,9 @@
 # Rencana tugas
 
+- [x] Fix PostgreSQL UUID validation in event WhatsApp and honor handlers and consume retry promise errors.
+- [x] Run retry and UUID regressions: 35 tests passed; preview build clean and signed-out event redirects to login without runtime errors.
+- [ ] Verify event WhatsApp retry after login: blocked because a session cannot be supplied for this user-managed backend.
+
 - [x] Perbaiki penolakan provider OneGate pada pencatatan notifikasi dan finalisasi klaim; diterapkan pada backend aktif dengan izin pengguna.
 - [x] Uji migrasi tanpa menghapus riwayat pesan: 21 tes lulus; verifikasi aturan dan finalisasi OneGate pada backend aktif berhasil.
 - [ ] Verifikasi pengiriman notifikasi OneGate dari event setelah login: sesi tidak dapat disediakan untuk backend yang dikelola pengguna; halaman tanpa sesi mengarah ke login tanpa error dan endpoint menolak akses tanpa login (401).

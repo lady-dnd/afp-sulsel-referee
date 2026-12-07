@@ -1,4 +1,5 @@
 import { createClient } from "@/server/edge-runtime";
+import { POSTGRES_UUID_PATTERN as UUID_REGEX } from "@/lib/postgresUuid";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 import {
@@ -15,7 +16,6 @@ const corsHeaders = {
 
 const META_COMPLETION_TEMPLATE_NAME = "afp_sulsel_event_selesai_honor";
 const META_COMPLETION_TEMPLATE_LANGUAGE = "id";
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function jsonResponse(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), {

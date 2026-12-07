@@ -1,4 +1,5 @@
 import { Deno, createClient } from "@/server/edge-runtime";
+import { POSTGRES_UUID_PATTERN as UUID_REGEX } from "@/lib/postgresUuid";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 import { dispatchEventCompletionNotifications } from "./send-event-completion-notification";
 import { handler as notificationOrchestratorHandler } from "./notification-orchestrator";
@@ -13,8 +14,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function jsonResponse(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), {

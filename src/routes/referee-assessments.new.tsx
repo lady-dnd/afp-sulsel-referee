@@ -374,6 +374,14 @@ function RefereeAssessmentForm() {
 
 export const Route = createFileRoute("/referee-assessments/new")({
   ssr: false,
+  head: () => ({ meta: [
+    { title: "Evaluasi Teknis Wasit — AFP Sulsel" },
+    { name: "description", content: "Penilaian aspek teknis pertandingan dan umpan balik untuk wasit AFP Sulsel." },
+    { property: "og:title", content: "Evaluasi Teknis Wasit — AFP Sulsel" },
+    { property: "og:description", content: "Penilaian aspek teknis pertandingan dan umpan balik untuk wasit AFP Sulsel." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   validateSearch: (search: Record<string, unknown>) => ({
     matchId: typeof search.matchId === "string" ? search.matchId : undefined,
     refereeId: typeof search.refereeId === "string" ? search.refereeId : undefined,

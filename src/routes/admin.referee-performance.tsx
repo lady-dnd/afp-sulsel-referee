@@ -174,6 +174,14 @@ function RefereePerformanceLeaderboard() {
 
 export const Route = createFileRoute("/admin/referee-performance")({
   ssr: false,
+  head: () => ({ meta: [
+    { title: "Peringkat Kinerja Wasit — AFP Sulsel" },
+    { name: "description", content: "Peringkat evaluasi teknis wasit AFP Sulsel menurut wilayah dan musim." },
+    { property: "og:title", content: "Peringkat Kinerja Wasit — AFP Sulsel" },
+    { property: "og:description", content: "Peringkat evaluasi teknis wasit AFP Sulsel menurut wilayah dan musim." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: () => (
     <ProtectedRoute requireRole={["evaluator", "admin_provinsi"]} requireProfileComplete>
       <RefereePerformanceLeaderboard />

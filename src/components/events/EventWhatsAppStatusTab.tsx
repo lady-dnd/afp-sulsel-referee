@@ -47,6 +47,8 @@ export function EventWhatsAppStatusTab({ eventId, eventName, enabled }: EventWha
         assignmentId: item.assignmentId,
         refereeId: item.refereeId,
       });
+    } catch {
+      // The mutation's onError already displays a toast; consume its rejection.
     } finally {
       setRetryingId(null);
     }

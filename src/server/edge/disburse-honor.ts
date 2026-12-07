@@ -1,4 +1,5 @@
 import { Deno, createClient } from "@/server/edge-runtime";
+import { POSTGRES_UUID_PATTERN as UUID_PATTERN } from "@/lib/postgresUuid";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 import { dispatchHonorStatusNotifications } from "./_shared/honor-status-notifications";
 import {
@@ -8,7 +9,6 @@ import {
   isValidHonorTransition,
 } from "@/lib/honorWorkflow";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROOF_PATH_PATTERN = /^[0-9a-f-]{36}\/[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/i;
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

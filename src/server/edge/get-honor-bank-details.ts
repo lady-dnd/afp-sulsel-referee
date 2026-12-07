@@ -1,7 +1,7 @@
 import { Deno, createClient } from "@/server/edge-runtime";
+import { POSTGRES_UUID_PATTERN as UUID_PATTERN } from "@/lib/postgresUuid";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
