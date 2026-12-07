@@ -17,6 +17,7 @@
 - Never write destructive operations (`DROP TABLE`, `DROP COLUMN`, `TRUNCATE`) or in-place breaking type changes in automatic migrations without explicit pre-approval; why: safeguards live production data integrity.
 - All RPCs and triggers must enforce `SECURITY DEFINER` with explicit `SET search_path = public`, and adhere to core domain naming (e.g. `kabupaten_kota`, `date_part`); why: prevents search-path hijacking and maintains compatibility with existing application code.
 - WhatsApp gateway menggunakan Meta Cloud API ('meta') dan OneGate ('onegate') melalui /v1/messages/send; provider legacy dibersihkan; why: mendukung gateway multi-device lokal Indonesia dengan API key rotasi.
+- WhatsApp provider repairs must update both persistence constraints and the channel-finalization whitelist; preserve historical provider labels using unvalidated checks when necessary, which still enforce the active whitelist on new writes; why: prevents delivery success from failing during persistence without rewriting audit history.
 
 
 ## Project rules (AFP Sulsel)
