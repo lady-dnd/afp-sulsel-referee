@@ -12,8 +12,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useAddRegionalAdvisoryNote, useSearchEventOrganizers, useUpdateEvent } from "@/hooks/useEvents";
-import type { Event, EventApplicantContact, EventApproval, IssuedDocument } from "@/hooks/useEvents";
+import { useSearchEventOrganizers, useUpdateEvent } from "@/hooks/useEvents";
+import type { Event, EventApplicantContact, EventApproval } from "@/hooks/useEvents";
+import { useAddRegionalAdvisoryNote, type IssuedDocument } from "@/hooks/useEventApprovalActions";
 import type { EventCategory } from "@/hooks/useEventCategories";
 import type { BookedDateRange } from "@/lib/eventBooking";
 import { findRangeConflict } from "@/lib/eventBooking";

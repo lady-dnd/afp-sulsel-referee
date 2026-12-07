@@ -2,7 +2,6 @@ import { invokeServerTask } from "@/lib/server-tasks";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { computeDocumentHash } from "@/lib/officialDocument";
-import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 import { toast } from "sonner";
 import { createNotification } from "./useNotifications";
 import { format } from "date-fns";
@@ -10,6 +9,12 @@ import { logEventAccessChange, writeAuditLog } from "@/lib/authAudit";
 import { mapBookingErrorMessage, type BookedDateRange } from "@/lib/eventBooking";
 import { getEventNotificationRecipientIds } from "@/lib/eventNotification";
 export { useEventApplicantContact, type EventApplicantContact } from "./useEventApplicantContact";
+export {
+  useEventRecommendationDocument,
+  useReissueEventRecommendation,
+  useAddRegionalAdvisoryNote,
+  type IssuedDocument,
+} from "./useEventApprovalActions";
 
 export type EventStatus = "DIAJUKAN" | "DISETUJUI" | "DITOLAK" | "SELESAI";
 
@@ -91,19 +96,6 @@ export interface EventApproval {
     id: string;
     full_name: string;
   } | null;
-}
-
-export interface IssuedDocument {
-  id: string;
-  document_number: string;
-  verification_token: string;
-  document_type: string;
-  source_entity_type: string;
-  source_entity_id: string;
-  snapshot: Record<string, unknown>;
-  content_hash: string;
-  status: string;
-  issued_at: string;
 }
 
 export function useEvents(filters?: { status?: EventStatus; kabupatenKotaId?: string | null; includeDeleted?: boolean }) {
@@ -246,25 +238,6 @@ export function useEventApprovals(eventId: string) {
       })) as EventApproval[];
     },
     enabled: !!eventId,
-  });
-}
-
-export function useEventRecommendationDocument(eventId: string) {
-  return useQuery({
-    queryKey: ["event-recommendation-document", eventId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("issued_documents")
-        .select("*")
-        .eq("source_entity_type", "events")
-        .eq("source_entity_id", eventId)
-        .eq("document_type", "event_recommendation")
-        .maybeSingle();
-
-      if (error) throw error;
-      return data as IssuedDocument | null;
-    },
-    enabled: Boolean(eventId),
   });
 }
 
@@ -444,47 +417,6 @@ export function useIssueEventRecommendation() {
     },
     onError: (error) => {
       toast.error("Gagal menerbitkan surat rekomendasi: " + error.message);
-    },
-  });
-}
-
-export function useReissueEventRecommendation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ eventId, userId }: { eventId: string; userId: string }) => {
-      const document = await issueEventRecommendation(eventId, userId, false, true);
-      if (!document.content_hash || !document.issued_at) {
-        throw new Error("Metadata surat rekomendasi belum lengkap untuk membuat PDF.");
-      }
-      const verificationUrl = new URL(
-        `/verify/${encodeURIComponent(document.verification_token)}`,
-        window.location.origin,
-      ).toString();
-      const payload = buildRecommendationPdfPayload({
-        document_number: document.document_number,
-        issued_at: document.issued_at,
-        content_hash: document.content_hash,
-        snapshot: document.snapshot,
-      }, document.verification_token, verificationUrl);
-      await downloadEventRecommendationPdf(
-        payload,
-        `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`,
-      );
-      return document;
-    },
-    onSuccess: async () => {
-      toast.success("Surat rekomendasi berhasil diterbitkan ulang.");
-    },
-    onSettled: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["events"] }),
-        queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
-        queryClient.invalidateQueries({ queryKey: ["official-document-verify"] }),
-      ]);
-    },
-    onError: (error) => {
-      toast.error("Gagal menerbitkan ulang surat rekomendasi: " + error.message);
     },
   });
 }
@@ -910,30 +842,6 @@ export function useRejectEvent() {
         queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
         queryClient.invalidateQueries({ queryKey: ["kabupaten-booked-dates"] }),
       ]);
-    },
-  });
-}
-
-export function useAddRegionalAdvisoryNote() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ eventId, note }: { eventId: string; note: string }) => {
-      const { error } = await eventMutationRpcClient.rpc("add_regional_advisory_note_rpc", {
-        p_event_id: eventId,
-        p_note: note,
-      });
-      if (error) throw new Error(error.message);
-    },
-    onSuccess: async (_, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["event-approvals", variables.eventId] }),
-        queryClient.invalidateQueries({ queryKey: ["event-approvals"] }),
-      ]);
-      toast.success("Catatan masukan wilayah berhasil disimpan.");
-    },
-    onError: (error) => {
-      toast.error("Gagal menyimpan catatan masukan wilayah: " + error.message);
     },
   });
 }

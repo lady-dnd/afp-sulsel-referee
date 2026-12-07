@@ -35,11 +35,13 @@ import {
   useApproveEvent,
   useRejectEvent,
   useEventApprovals,
-  useEventRecommendationDocument,
-  useReissueEventRecommendation,
   useKabupatenBookedDates,
   type Event,
 } from "@/hooks/useEvents";
+import {
+  useEventRecommendationDocument,
+  useReissueEventRecommendation,
+} from "@/hooks/useEventApprovalActions";
 import { useEventApplicantContact } from "@/hooks/useEventApplicantContact";
 import { useEventCategories } from "@/hooks/useEventCategories";
 import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
