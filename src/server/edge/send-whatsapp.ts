@@ -142,6 +142,12 @@ function buildDeliveryRequest(request: SendWhatsappRequest): WhatsAppTemplateDel
   };
 }
 
+/** Positive ledger request id: OneGate's logId, or a time-based id when it is missing or zero. */
+export function toLedgerRequestId(requestId: string | null, now: () => number = Date.now): number {
+  const parsed = requestId && /^\d+$/.test(requestId) ? Number(requestId) : 0;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : now();
+}
+
 export async function sendOneGateMessage(request: SendWhatsappRequest): Promise<Response> {
   const result = await sendWhatsAppTemplate("onegate", buildDeliveryRequest(request));
   if (!result.ok) {
@@ -149,14 +155,14 @@ export async function sendOneGateMessage(request: SendWhatsappRequest): Promise<
     return jsonResponse({ success: false, error: result.errorCode }, status);
   }
 
-  const logId = Number(result.requestId);
+  const logId = toLedgerRequestId(result.requestId);
   return jsonResponse({
     success: true,
     status: "submitted",
     provider: "onegate",
     messageId: result.messageId,
     message_id: result.messageId,
-    logId: Number.isSafeInteger(logId) ? logId : 0,
+    logId,
   }, 200);
 }
 
@@ -221,13 +227,12 @@ export const handler = async (req: Request): Promise<Response> => {
   }
 
   if (activeProvider === "onegate" && result.messageId) {
-    const parsedLogId = Number(result.requestId);
     await persistOneGateSuccess(
       supabase,
       caller.user.id,
       parsed.request,
       result.messageId,
-      Number.isSafeInteger(parsedLogId) ? parsedLogId : 0,
+      toLedgerRequestId(result.requestId),
     );
   }
 

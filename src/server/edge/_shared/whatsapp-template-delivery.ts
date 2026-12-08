@@ -124,17 +124,63 @@ async function sendMetaTemplate(
   }
 }
 
+const ONEGATE_SEND_PATH = "/onegate/v1/messages/send";
+
 export function validateOneGateBaseUrl(rawUrl?: string): { ok: true; url: URL } | { ok: false } {
-  const candidate = (rawUrl ?? ONEGATE_API_URL).trim();
+  // Empty or whitespace-only values fall back to the official endpoint.
+  const candidate = rawUrl?.trim().replace(/^["']|["']$/g, "").trim() || ONEGATE_API_URL;
   try {
     const url = new URL(candidate);
     if (url.protocol !== "https:" || url.hostname !== ONEGATE_ALLOWED_HOST) return { ok: false };
-    if (url.pathname !== "/onegate/v1/messages/send") return { ok: false };
     if (url.port || url.username || url.password || url.search || url.hash) return { ok: false };
+    // Accept the API base ("/onegate" or "/onegate/v1") and complete it to the send endpoint.
+    const path = url.pathname.replace(/\/+$/, "");
+    if (path === "" || path === "/onegate" || path === "/onegate/v1") {
+      url.pathname = ONEGATE_SEND_PATH;
+    } else if (path !== ONEGATE_SEND_PATH) {
+      return { ok: false };
+    }
     return { ok: true, url };
   } catch {
     return { ok: false };
   }
+}
+
+function readField(source: unknown, keys: string[]): string | null {
+  if (!source || typeof source !== "object") return null;
+  const record = source as Record<string, unknown>;
+  for (const key of keys) {
+    const value = readProviderId(record[key]);
+    if (value) return value;
+  }
+  return null;
+}
+
+interface OneGateAttempt {
+  sent: boolean;
+  /** True when OneGate answered with a client error, so nothing was delivered. */
+  rejected: boolean;
+  messageId: string | null;
+  logId: string | null;
+}
+
+async function postOneGate(url: URL, apiKey: string, payload: Record<string, unknown>): Promise<OneGateAttempt> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "X-API-Key": apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  const data = record?.data;
+  const messageId = readField(data, ["messageId", "message_id", "id"]) ?? readField(record, ["messageId", "message_id"]);
+  const logId = readField(data, ["logId", "log_id"]) ?? readField(record, ["logId", "log_id"]);
+  const sent = response.ok && record?.success === true && Boolean(messageId);
+  const rejected = !sent && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403;
+  return { sent, rejected, messageId, logId };
 }
 
 async function sendOneGateTemplate(
@@ -147,41 +193,29 @@ async function sendOneGateTemplate(
     return { ok: false, provider: "onegate", errorCode: "WHATSAPP_NOT_CONFIGURED" };
   }
 
-  const payload: Record<string, unknown> = { to: request.phone };
-  if (request.onegateTemplateId?.trim()) {
-    payload.templateId = request.onegateTemplateId.trim();
-    payload.variables = request.onegateVariables ?? {};
-  } else {
-    payload.text = request.text?.trim() || "Pesan notifikasi dari AFP Sulsel OS";
-  }
+  const templateId = request.onegateTemplateId?.trim();
+  const fallbackText = request.text?.trim() || "Pesan notifikasi dari AFP Sulsel OS";
 
   try {
-    const response = await fetch(validatedUrl.url, {
-      method: "POST",
-      headers: {
-        "X-API-Key": apiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok || !body || typeof body !== "object") {
-      return { ok: false, provider: "onegate", errorCode: "WHATSAPP_DELIVERY_FAILED" };
+    let attempt: OneGateAttempt;
+    if (templateId) {
+      attempt = await postOneGate(validatedUrl.url, apiKey, {
+        to: request.phone,
+        templateId,
+        variables: request.onegateVariables ?? {},
+      });
+      // A rejected template (unknown ID, missing variables) delivered nothing, so send the text version once.
+      if (!attempt.sent && attempt.rejected && request.text?.trim()) {
+        attempt = await postOneGate(validatedUrl.url, apiKey, { to: request.phone, text: fallbackText });
+      }
+    } else {
+      attempt = await postOneGate(validatedUrl.url, apiKey, { to: request.phone, text: fallbackText });
     }
 
-    const responseBody = body as Record<string, unknown>;
-    const data = responseBody.data;
-    const messageId = data && typeof data === "object" && "messageId" in data
-      ? readProviderId(data.messageId)
-      : null;
-    if (responseBody.success !== true || !messageId) {
+    if (!attempt.sent || !attempt.messageId) {
       return { ok: false, provider: "onegate", errorCode: "WHATSAPP_DELIVERY_FAILED" };
     }
-
-    const logId = data && typeof data === "object" && "logId" in data
-      ? readProviderId(data.logId)
-      : null;
-    return { ok: true, provider: "onegate", messageId, requestId: logId };
+    return { ok: true, provider: "onegate", messageId: attempt.messageId, requestId: attempt.logId };
   } catch {
     return { ok: false, provider: "onegate", errorCode: "WHATSAPP_NETWORK_ERROR" };
   }

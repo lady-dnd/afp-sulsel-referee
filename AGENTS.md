@@ -18,6 +18,7 @@
 - All RPCs and triggers must enforce `SECURITY DEFINER` with explicit `SET search_path = public`, and adhere to core domain naming (e.g. `kabupaten_kota`, `date_part`); why: prevents search-path hijacking and maintains compatibility with existing application code.
 - WhatsApp gateway menggunakan Meta Cloud API ('meta') dan OneGate ('onegate') melalui /v1/messages/send; provider legacy dibersihkan; why: mendukung gateway multi-device lokal Indonesia dengan API key rotasi.
 - WhatsApp provider repairs must update both persistence constraints and the channel-finalization whitelist; preserve historical provider labels using unvalidated checks when necessary, which still enforce the active whitelist on new writes; why: prevents delivery success from failing during persistence without rewriting audit history.
+- OneGate sends retry once as plain text only when the template request is rejected with a 4xx other than 401/403, and every caller passes a readable `text` fallback; why: placeholder or mistyped template IDs must not silently drop referee notifications, while auth failures and network errors never double-send.
 - Event WhatsApp and honor handlers share the browser-safe PostgreSQL UUID format validator; why: seeded IDs are valid database identifiers even without RFC version/variant bits, while authorization remains separate.
 
 

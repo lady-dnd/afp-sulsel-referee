@@ -1,7 +1,7 @@
 # Rencana tugas
 
-- [ ] Audit seluruh jalur WhatsApp terhadap dokumentasi resmi OneGate dan catat temuan.
-- [ ] Satukan pengiriman OneGate, perbaiki parameter template dan pesan uji, serta jalankan regresi.
+- [x] Audit seluruh jalur WhatsApp terhadap dokumentasi resmi OneGate dan catat temuan.
+- [x] Satukan pengiriman OneGate, perbaiki parameter template dan pesan uji, serta jalankan regresi (cadangan teks bila template ditolak, ID template penugasan diperbaiki).
 - [ ] Verifikasi pengiriman nyata setelah login; tertahan jika sesi atau nomor tujuan belum tersedia.
 
 - [x] Fix PostgreSQL UUID validation in event WhatsApp and honor handlers and consume retry promise errors.

@@ -52,6 +52,7 @@ async function sendEventCompletionTemplate(
       event_name: eventName,
       role_label: roleLabel,
     },
+    text: `Halo ${refereeName}, event ${eventName} telah selesai. Terima kasih atas tugas Anda sebagai ${roleLabel}. Honor Anda akan segera diproses. AFP Sulsel`,
   });
 }
 

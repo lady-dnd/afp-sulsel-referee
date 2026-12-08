@@ -318,6 +318,17 @@ function buildWhatsAppTemplatePayload(
   };
 }
 
+export function buildAssignmentFallbackText(parameters: string[]): string {
+  const [name, role, competition, kickoff, date, venue, status] = parameters;
+  return [
+    `Halo ${name || "Wasit"}, Anda ditugaskan sebagai ${role || "wasit"} pada ${competition || "kompetisi"}.`,
+    `Jadwal: ${date || "-"}${kickoff ? `, pukul ${kickoff}` : ""}.`,
+    `Lokasi: ${venue || "-"}.`,
+    `Status: ${status || "-"}.`,
+    "AFP Sulsel",
+  ].join("\n");
+}
+
 async function invokeWhatsAppDelivery(
   supabase: any,
   assignment: any,
@@ -345,6 +356,7 @@ async function invokeWhatsAppDelivery(
       onegateVariables: Object.fromEntries(
         ASSIGNMENT_TEMPLATE_PARAMETERS.map((name, index) => [name, parameters[index] ?? ""]),
       ),
+      text: buildAssignmentFallbackText(parameters),
     });
 
     if (!result.ok) return createChannelOutcome("failed", result.errorCode, result.provider);
