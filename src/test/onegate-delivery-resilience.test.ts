@@ -66,3 +66,18 @@ describe("OneGate delivery resilience", () => {
     expect(text).toContain("GOR Sudiang");
   });
 });
+
+describe("recommendation approval text fallback", () => {
+  it("fills the approved recommendation message for text delivery", async () => {
+    const { buildEventRecommendationApprovalWhatsApp } = await import("@/lib/eventRecommendation");
+    const message = buildEventRecommendationApprovalWhatsApp({
+      applicantName: "SMA 1 Makassar",
+      eventName: "Piala Pelajar",
+      documentNumber: "001/AFP/2026",
+      verificationUrl: "https://contoh.id/verify/abc",
+    });
+    expect(message.text).toContain("Halo SMA 1 Makassar");
+    expect(message.text).toContain("001/AFP/2026");
+    expect(message.text).not.toContain("{{");
+  });
+});

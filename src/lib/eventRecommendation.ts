@@ -31,5 +31,9 @@ export function buildEventRecommendationApprovalWhatsApp(input: EventRecommendat
       document_number: input.documentNumber,
       verify_url: input.verificationUrl,
     },
+    text: values.reduce(
+      (message, value, index) => message.replace(`{{${index + 1}}}`, value),
+      EVENT_RECOMMENDATION_APPROVAL_MESSAGE,
+    ),
   };
 }
