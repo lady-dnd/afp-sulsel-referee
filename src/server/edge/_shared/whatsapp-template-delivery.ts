@@ -130,6 +130,7 @@ export function validateOneGateBaseUrl(rawUrl?: string): { ok: true; url: URL } 
     const url = new URL(candidate);
     if (url.protocol !== "https:" || url.hostname !== ONEGATE_ALLOWED_HOST) return { ok: false };
     if (url.pathname !== "/onegate/v1/messages/send") return { ok: false };
+    if (url.port || url.username || url.password || url.search || url.hash) return { ok: false };
     return { ok: true, url };
   } catch {
     return { ok: false };

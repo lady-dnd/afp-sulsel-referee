@@ -449,7 +449,10 @@ const handler = async (req: Request): Promise<Response> => {
             eventName: event.name,
             documentNumber,
             verificationUrl,
-            onegateTemplateId: Deno.env.get("ONEGATE_EVENT_APPROVAL_TEMPLATE_ID")?.trim() || undefined,
+            onegateTemplateId:
+              Deno.env.get("ONEGATE_RECOMMENDATION_TEMPLATE_ID")?.trim() ||
+              Deno.env.get("ONEGATE_EVENT_APPROVAL_TEMPLATE_ID")?.trim() ||
+              undefined,
           });
           const result = await sendWhatsAppTemplate(provider, {
             phone: normalizedPhone,

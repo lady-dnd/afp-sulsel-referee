@@ -140,7 +140,11 @@ function Settings() {
         body: {
           to: recipient,
           type: "template",
-          template: { name: "hello_world", language: "en_US", parameters: [] },
+          template: {
+            name: "hello_world",
+            language: "id",
+            parameters: ["Administrator", "Uji Coba Sistem AFP Sulsel"],
+          },
         },
       });
 

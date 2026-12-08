@@ -4,6 +4,7 @@ import path from "node:path";
 import { validateOneGateBaseUrl } from "@/server/edge/send-whatsapp";
 
 const source = fs.readFileSync(path.join(process.cwd(), "src/server/edge/send-whatsapp.ts"), "utf8");
+const sharedDeliverySource = fs.readFileSync(path.join(process.cwd(), "src/server/edge/_shared/whatsapp-template-delivery.ts"), "utf8");
 
 describe("send-whatsapp security", () => {
   it("accepts only the exact OneGate send endpoint", () => {
@@ -13,9 +14,11 @@ describe("send-whatsapp security", () => {
   });
 
   it("uses the OneGate API key header and server environment", () => {
-    expect(source).toContain('"X-API-Key": onegateApiKey');
-    expect(source).toContain("ONEGATE_API_KEY");
-    expect(source).toContain("ONEGATE_DEVICE_KEY");
+    expect(source).toContain("sendWhatsAppTemplate");
+    expect(source).not.toContain("fetch(");
+    expect(sharedDeliverySource).toContain('"X-API-Key": apiKey');
+    expect(sharedDeliverySource).toContain("process.env.ONEGATE_API_KEY");
+    expect(sharedDeliverySource).toContain("process.env.ONEGATE_DEVICE_KEY");
   });
 
   it("fails closed for unsupported providers", () => {

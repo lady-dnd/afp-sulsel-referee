@@ -1,6 +1,12 @@
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import { isWhatsAppProvider, type WhatsAppProvider } from "@/lib/whatsappProvider.ts";
+import {
+  sendWhatsAppTemplate,
+  type WhatsAppTemplateDeliveryRequest,
+} from "./_shared/whatsapp-template-delivery";
+
+export { ONEGATE_ALLOWED_HOST, ONEGATE_API_URL, validateOneGateBaseUrl } from "./_shared/whatsapp-template-delivery";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,12 +14,10 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-export const ONEGATE_ALLOWED_HOST = "api.onegate.id";
-export const ONEGATE_API_URL = "https://api.onegate.id/onegate/v1/messages/send";
 const GENERIC_CONFIGURATION_ERROR = "WhatsApp belum dikonfigurasi";
-const GENERIC_SEND_ERROR = "Pesan WhatsApp gagal dikirim";
 const META_TEMPLATE_NAME = "afp_sulsel_penugasan_wasit";
 const META_TEMPLATE_LANGUAGE = "id";
+const ONEGATE_TEST_MESSAGE = "Uji coba koneksi WhatsApp Gateway AFP Sulsel berhasil terhubung.";
 
 interface TemplateRequest {
   name: string;
@@ -90,18 +94,6 @@ export function buildGraphPayload(request: SendWhatsappRequest): Record<string, 
   };
 }
 
-export function validateOneGateBaseUrl(rawUrl?: string): { ok: true; url: URL } | { ok: false } {
-  const candidate = (rawUrl ?? ONEGATE_API_URL).trim();
-  try {
-    const url = new URL(candidate);
-    if (url.protocol !== "https:" || url.hostname !== ONEGATE_ALLOWED_HOST) return { ok: false };
-    if (url.pathname !== "/onegate/v1/messages/send") return { ok: false };
-    return { ok: true, url };
-  } catch {
-    return { ok: false };
-  }
-}
-
 type ProviderSettingsClient = {
   from: (table: string) => {
     select: (columns: string) => {
@@ -125,70 +117,46 @@ async function resolveActiveProvider(supabase: unknown): Promise<WhatsAppProvide
   return data.value;
 }
 
-export async function sendOneGateMessage(
-  request: SendWhatsappRequest,
-  callerUserId: string,
-  onegateApiKey: string,
-  baseUrl?: string,
-): Promise<Response> {
-  const validated = validateOneGateBaseUrl(baseUrl);
-  if (!validated.ok || !onegateApiKey.trim()) {
-    return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 422);
-  }
-
-  const templateId = process.env.ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID?.trim();
+function buildDeliveryRequest(request: SendWhatsappRequest): WhatsAppTemplateDeliveryRequest {
+  const parameters = Array.from({ length: 7 }, (_, index) => request.template.parameters[index] ?? "");
+  const isTestMessage = request.template.name === "hello_world" || !parameters.some((value) => value.trim());
   const variables: Record<string, string> = {
-    nama: request.template.parameters[0] ?? "",
-    event: request.template.parameters[2] ?? "",
+    referee_name: parameters[0],
+    assignment_role: parameters[1],
+    competition_name: parameters[2],
+    kickoff_time: parameters[3],
+    match_date: parameters[4],
+    venue: parameters[5],
+    assignment_status: parameters[6],
   };
-  const fallbackText = [
-    request.template.parameters[0] ?? "",
-    request.template.parameters[1] ?? "",
-    request.template.parameters[2] ?? "",
-    request.template.parameters[3] ?? "",
-    request.template.parameters[4] ?? "",
-    request.template.parameters[5] ?? "",
-    request.template.parameters[6] ?? "",
-  ].filter(Boolean).join(" - ") || "Pesan uji coba WhatsApp AFP Sulsel";
-  const payload: Record<string, unknown> = templateId
-    ? { to: request.to, templateId, variables }
-    : { to: request.to, text: fallbackText };
+  return {
+    phone: request.to,
+    metaTemplateName: META_TEMPLATE_NAME,
+    metaTemplateLanguage: META_TEMPLATE_LANGUAGE,
+    metaParameters: parameters.map((text) => ({ text })),
+    onegateTemplateId: isTestMessage ? undefined : process.env.ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID?.trim() || undefined,
+    onegateVariables: variables,
+    text: isTestMessage
+      ? ONEGATE_TEST_MESSAGE
+      : parameters.filter(Boolean).join(" - ") || "Pesan notifikasi dari AFP Sulsel OS",
+  };
+}
 
-  let response: Response;
-  try {
-    response = await fetch(validated.url, {
-      method: "POST",
-      headers: {
-        "X-API-Key": onegateApiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
+export async function sendOneGateMessage(request: SendWhatsappRequest): Promise<Response> {
+  const result = await sendWhatsAppTemplate("onegate", buildDeliveryRequest(request));
+  if (!result.ok) {
+    const status = result.errorCode === "WHATSAPP_NOT_CONFIGURED" ? 422 : 502;
+    return jsonResponse({ success: false, error: result.errorCode }, status);
   }
 
-  const body = await response.json().catch(() => null) as Record<string, unknown> | null;
-  const data = body?.data && typeof body.data === "object" ? body.data as Record<string, unknown> : null;
-  const messageId = typeof data?.messageId === "string" ? data.messageId.trim() : "";
-  const logIdValue = data?.logId;
-  const logId = typeof logIdValue === "number" && Number.isSafeInteger(logIdValue)
-    ? logIdValue
-    : typeof logIdValue === "string" && /^\d+$/.test(logIdValue.trim())
-      ? Number(logIdValue)
-      : 0;
-
-  if (!response.ok || body?.success !== true || !messageId) {
-    return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
-  }
-
+  const logId = Number(result.requestId);
   return jsonResponse({
     success: true,
     status: "submitted",
     provider: "onegate",
-    messageId,
-    message_id: messageId,
-    logId,
+    messageId: result.messageId,
+    message_id: result.messageId,
+    logId: Number.isSafeInteger(logId) ? logId : 0,
   }, 200);
 }
 
@@ -242,41 +210,34 @@ export const handler = async (req: Request): Promise<Response> => {
   const parsed = parseRequest(body);
   if (!parsed.ok) return jsonResponse({ success: false, error: "Invalid WhatsApp template request" }, 400);
 
-  if (activeProvider === "onegate") {
-    const apiKey = (process.env.ONEGATE_API_KEY?.trim() || process.env.ONEGATE_DEVICE_KEY?.trim());
-    if (!apiKey) return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 422);
-    const result = await sendOneGateMessage(parsed.request, caller.user.id, apiKey, process.env.ONEGATE_API_BASE_URL);
-    if (result.status === 200) {
-      const payload = await result.clone().json() as Record<string, unknown>;
-      await persistOneGateSuccess(supabase, caller.user.id, parsed.request, String(payload.messageId), Number(payload.logId ?? 0));
-    }
-    return result;
-  }
-
-  if (activeProvider !== "meta") {
+  if (activeProvider !== "meta" && activeProvider !== "onegate") {
     return jsonResponse({ success: false, error: "Provider WhatsApp tidak didukung" }, 422);
   }
 
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const apiVersion = process.env.WHATSAPP_API_VERSION?.trim() || "v23.0";
-  if (!accessToken || !phoneNumberId || !validateMetaApiVersion(apiVersion)) {
-    return jsonResponse({ success: false, error: GENERIC_CONFIGURATION_ERROR }, 422);
+  const result = await sendWhatsAppTemplate(activeProvider, buildDeliveryRequest(parsed.request));
+  if (!result.ok) {
+    const status = result.errorCode === "WHATSAPP_NOT_CONFIGURED" ? 422 : 502;
+    return jsonResponse({ success: false, error: result.errorCode }, status);
   }
 
-  try {
-    const graphResponse = await fetch(`https://graph.facebook.com/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify(buildGraphPayload(parsed.request)),
-    });
-    const providerBody = await graphResponse.json().catch(() => null) as { messages?: Array<{ id?: string }> } | null;
-    const messageId = providerBody?.messages?.[0]?.id;
-    if (!graphResponse.ok || !messageId) return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
-    return jsonResponse({ success: true, messageId, message_id: messageId, provider: "meta", status: "submitted" }, 200);
-  } catch {
-    return jsonResponse({ success: false, error: GENERIC_SEND_ERROR }, 502);
+  if (activeProvider === "onegate" && result.messageId) {
+    const parsedLogId = Number(result.requestId);
+    await persistOneGateSuccess(
+      supabase,
+      caller.user.id,
+      parsed.request,
+      result.messageId,
+      Number.isSafeInteger(parsedLogId) ? parsedLogId : 0,
+    );
   }
+
+  return jsonResponse({
+    success: true,
+    status: "submitted",
+    messageId: result.messageId,
+    message_id: result.messageId,
+    provider: activeProvider,
+  }, 200);
 };
 
 export default handler;
