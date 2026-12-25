@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { invokeServerTask } from "@/lib/server-tasks";
+import { getAvatarExtension } from "@/lib/profileImage";
 
 export interface Profile {
   id: string;
@@ -102,12 +103,15 @@ export function useUpdateBankAccount() {
     mutationFn: async (details: BankAccountDetails) => {
       if (!user) throw new Error("User not authenticated");
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .update(details as never)
-        .eq("id", user.id);
+        .eq("id", user.id)
+        .select("id")
+        .single();
 
       if (error) throw error;
+      if (!data?.id) throw new Error("Profil rekening tidak ditemukan.");
       return details;
     },
     onSuccess: () => {
@@ -127,12 +131,15 @@ export async function uploadProfileImage(
   bucket: "avatars" | "documents",
   type: "profile" | "license" | "ktp"
 ): Promise<string> {
-  const fileExt = file.name.split(".").pop();
+  const fileExt = bucket === "avatars"
+    ? getAvatarExtension(file.type)
+    : file.name.split(".").pop();
+  if (!fileExt) throw new Error("Format foto profil harus PNG, JPG, WebP, atau GIF.");
   const fileName = `${userId}/${type}-${Date.now()}.${fileExt}`;
 
   const { error: uploadError } = await supabase.storage
     .from(bucket)
-    .upload(fileName, file, { upsert: true });
+    .upload(fileName, file, { upsert: false });
 
   if (uploadError) throw uploadError;
 

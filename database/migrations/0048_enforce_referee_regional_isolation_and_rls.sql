@@ -67,6 +67,10 @@ BEGIN
   v_is_admin_kab_kota := v_actor_id IS NOT NULL
     AND public.has_role(v_actor_id, 'admin_kab_kota'::public.app_role);
 
+  IF NOT v_is_admin_provinsi AND NOT v_is_admin_kab_kota THEN
+    RETURN;
+  END IF;
+
   IF v_is_admin_kab_kota AND NOT v_is_admin_provinsi THEN
     v_effective_region := public.get_user_kabupaten_kota(v_actor_id);
     IF v_effective_region IS NULL
@@ -136,6 +140,10 @@ BEGIN
   v_is_admin_kab_kota := v_actor_id IS NOT NULL
     AND public.has_role(v_actor_id, 'admin_kab_kota'::public.app_role);
 
+  IF NOT v_is_admin_provinsi AND NOT v_is_admin_kab_kota THEN
+    RETURN 0;
+  END IF;
+
   IF v_is_admin_kab_kota AND NOT v_is_admin_provinsi THEN
     v_effective_region := public.get_user_kabupaten_kota(v_actor_id);
     IF v_effective_region IS NULL
@@ -168,10 +176,10 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.get_referees(text, boolean, uuid, text, integer, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_referees(text, boolean, uuid, text, integer, integer) TO anon, authenticated, service_role;
-REVOKE EXECUTE ON FUNCTION public.count_referees(text, boolean, uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.count_referees(text, boolean, uuid, text) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_referees(text, boolean, uuid, text, integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_referees(text, boolean, uuid, text, integer, integer) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.count_referees(text, boolean, uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.count_referees(text, boolean, uuid, text) TO authenticated, service_role;
 
 DROP POLICY IF EXISTS "Admins can view all profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Admins can update all profiles" ON public.profiles;

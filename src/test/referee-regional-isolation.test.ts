@@ -22,7 +22,14 @@ describe("referee regional isolation migration contract", () => {
     expect(migration).toMatch(/OR p\.kabupaten_kota_id = v_effective_region/);
   });
 
-  it("allows province admins to choose any region and limits public results to active referees", () => {
+  it("limits directory RPC access to regional and provincial admins", () => {
+    expect(migration).toMatch(/IF NOT v_is_admin_provinsi AND NOT v_is_admin_kab_kota THEN\s+RETURN;\s+END IF;/);
+    expect(migration).toMatch(/IF NOT v_is_admin_provinsi AND NOT v_is_admin_kab_kota THEN\s+RETURN 0;\s+END IF;/);
+    expect(migration).toContain("FROM PUBLIC, anon");
+    expect(migration).not.toMatch(/GRANT EXECUTE ON FUNCTION public\.(get_referees|count_referees)[^;]* TO anon/);
+  });
+
+  it("allows province admins to choose any region and keeps public data on the safe RPC", () => {
     expect(migration).toMatch(/ELSIF v_is_admin_provinsi THEN\s+v_effective_region := _kabupaten_kota_id/);
     expect(migration).toMatch(/OR v_is_admin_kab_kota OR p\.is_active IS TRUE/);
     expect(migration).toContain("p.deleted_at IS NULL");

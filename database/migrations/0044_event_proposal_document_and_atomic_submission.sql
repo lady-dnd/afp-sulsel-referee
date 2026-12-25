@@ -87,6 +87,9 @@ BEGIN
   IF v_caller IS NULL THEN
     RAISE EXCEPTION 'Not authenticated';
   END IF;
+  IF p_kabupaten_kota_id IS NULL THEN
+    RAISE EXCEPTION 'Wilayah event wajib dipilih';
+  END IF;
 
   v_is_prov_admin := public.is_admin_provinsi(v_caller);
 

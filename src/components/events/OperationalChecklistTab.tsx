@@ -76,7 +76,7 @@ export function OperationalChecklistTab({ event }: Props) {
     setLoading(true);
     const { data: responseData, error } = await invokeServerTask<{ success: boolean; data: ChecklistData }>("generate-operational-checklist", {
       body: {
-        eventName: event.name,
+        eventId: event.id,
         category: form.category,
         teamCountEstimate: Number(form.teamCountEstimate) || 16,
         startDate: form.startDate,

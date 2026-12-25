@@ -21,9 +21,20 @@ export const Route = createFileRoute("/api/public/avatars/$")({
           .eq("profile_photo_url", expectedUrl)
           .is("deleted_at", null)
           .maybeSingle();
-        if (profileError || !profile) return new Response("Not found", { status: 404 });
+        if (profileError || !profile) {
+          console.warn("[avatar] profile reference unavailable", {
+            queryFailed: Boolean(profileError),
+            code: profileError?.code,
+          });
+          return new Response("Not found", { status: 404 });
+        }
         const { data, error } = await supabaseAdmin.storage.from("avatars").download(path);
-        if (error || !data) return new Response("Not found", { status: 404 });
+        if (error || !data) {
+          console.warn("[avatar] storage object unavailable", {
+            downloadFailed: Boolean(error),
+          });
+          return new Response("Not found", { status: 404 });
+        }
         return new Response(data, {
           headers: {
             "Content-Type": data.type || "image/jpeg",

@@ -18,6 +18,7 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { uploadProfileImage, useProfile, useUpdateProfile } from "@/hooks/useProfile";
 import { useRefereeContact, useUpsertRefereeContact } from "@/hooks/useRefereeContact";
 import { ROLE_LABELS } from "@/lib/roleLabels";
+import { getAvatarExtension } from "@/lib/profileImage";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -59,8 +60,8 @@ export function ProfileHeaderCard() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !user) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Pilih berkas gambar yang valid.");
+    if (!getAvatarExtension(file.type)) {
+      toast.error("Format foto harus PNG, JPG, WebP, atau GIF.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {

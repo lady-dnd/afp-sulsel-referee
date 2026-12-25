@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { Camera, X, Upload, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getAvatarExtension } from "@/lib/profileImage";
 
 interface ImageUploadProps {
   value?: string;
@@ -32,7 +33,11 @@ export function ImageUpload({
       if (!file) return;
 
       // Validate file type
-      if (!file.type.startsWith("image/")) {
+      if (variant === "avatar" && !getAvatarExtension(file.type)) {
+        setError("Foto harus berformat PNG, JPG, WebP, atau GIF");
+        return;
+      }
+      if (variant !== "avatar" && !file.type.startsWith("image/")) {
         setError("File harus berupa gambar");
         return;
       }
@@ -144,7 +149,7 @@ export function ImageUpload({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/webp,image/gif"
           onChange={handleInputChange}
           className="hidden"
           disabled={disabled}
@@ -213,7 +218,7 @@ export function ImageUpload({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={variant === "avatar" ? "image/png,image/jpeg,image/webp,image/gif" : "image/*"}
         onChange={handleInputChange}
         className="hidden"
         disabled={disabled}

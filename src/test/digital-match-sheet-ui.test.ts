@@ -25,7 +25,10 @@ describe("digital match sheet operator and print contracts", () => {
     expect(route).toContain("const canFinalize = isLeadReferee || isEventAdmin;");
     expect(route).toContain("window.confirm(\"Finalisasi akan mengunci skor dan log kejadian. Lanjutkan?\")");
     expect(finalizer).toContain("if (!isLeadReferee && !isProvincialAdmin && !isRegionalAdmin)");
-    expect(finalizer).toContain('supabase.rpc(\n    "finalize_digital_match_sheet"');
+    expect(finalizer).toContain('"finalize_digital_match_sheet"');
+    expect(finalizer).toContain("_match_id: matchId");
+    expect(finalizer).toContain("_actor_id: caller.user.id");
+    expect(finalizer).toContain("_notes: notes || null");
   });
 
   it("keeps quick incident actions touch-sized and supports inline team/player selection", () => {

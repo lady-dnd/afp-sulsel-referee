@@ -36,4 +36,9 @@ describe("atomic event submission and proposal drafts", () => {
     expect(atomicMigration).toContain("INSERT INTO public.event_approvals");
     expect(atomicMigration).toContain("ALTER TABLE public.events ADD COLUMN IF NOT EXISTS document_path text");
   });
+
+  it("rejects submissions without a booking region", () => {
+    expect(atomicMigration).toContain("IF p_kabupaten_kota_id IS NULL THEN");
+    expect(atomicMigration).toContain("RAISE EXCEPTION 'Wilayah event wajib dipilih'");
+  });
 });

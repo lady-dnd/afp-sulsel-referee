@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { OperationalChecklistTab } from "@/components/events/OperationalChecklistTab";
+import { canGenerateChecklist, parseChecklistInput } from "@/server/edge/_shared/operational-checklist";
 
 const auditHookSource = readFileSync(`${process.cwd()}/src/hooks/useAuditLogs.ts`, "utf8");
 const authAuditSource = readFileSync(`${process.cwd()}/src/lib/authAudit.ts`, "utf8");
@@ -14,6 +15,32 @@ vi.mock("@/lib/server-tasks", () => ({
 }));
 
 describe("event access audit and operational checklist", () => {
+  it("limits checklist generation to authorized event roles and owners", () => {
+    const event = {
+      created_by: "panitia-1",
+      organizer_user_id: "panitia-2",
+      kabupaten_kota_id: "region-1",
+    };
+    const caller = (id: string, roles: string[], region: string | null = null) => ({
+      user: { id }, roles, kabupatenKotaId: region,
+    });
+
+    expect(canGenerateChecklist(caller("admin-1", ["admin_provinsi"]), event)).toBe(true);
+    expect(canGenerateChecklist(caller("afk-1", ["admin_kab_kota"], "region-1"), event)).toBe(true);
+    expect(canGenerateChecklist(caller("afk-2", ["admin_kab_kota"], "region-2"), event)).toBe(false);
+    expect(canGenerateChecklist(caller("panitia-2", ["panitia"]), event)).toBe(true);
+    expect(canGenerateChecklist(caller("panitia-3", ["panitia"]), event)).toBe(false);
+    expect(canGenerateChecklist(caller("wasit-1", ["wasit"]), event)).toBe(false);
+  });
+
+  it("rejects invalid or oversized checklist inputs", () => {
+    const eventId = "96bbb85b-f348-4a4c-8ecf-f5866b7f2a35";
+    expect(parseChecklistInput({ eventId, teamCountEstimate: 16 })).toMatchObject({ eventId });
+    expect(parseChecklistInput({ eventId: "not-a-uuid" })).toBeNull();
+    expect(parseChecklistInput({ eventId, teamCountEstimate: 1000 })).toBeNull();
+    expect(parseChecklistInput({ eventId, notes: "x".repeat(2001) })).toBeNull();
+  });
+
   it("supports EVENT_ACCESS_CHANGED and Indonesian action label", () => {
     expect(auditHookSource).toContain("| 'EVENT_ACCESS_CHANGED'");
     expect(auditHookSource).toContain("'EVENT_ACCESS_CHANGED': 'Perubahan Akses Event'");
