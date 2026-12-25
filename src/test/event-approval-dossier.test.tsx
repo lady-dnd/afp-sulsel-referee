@@ -210,9 +210,23 @@ describe("event approval dossier", () => {
       start_date: "2026-12-11",
       end_date: "2026-12-13",
       status: "DISETUJUI",
+      category: "Pelajar",
     }]);
     expect(screen.getByText("Peringatan Bentrok Jadwal!")).toBeTruthy();
     expect(screen.getByText(/Liga Gowa/)).toBeTruthy();
+  });
+
+  it("does not report overlapping events in a different category", () => {
+    renderDossier([{
+      event_id: "event-2",
+      event_name: "Liga Gowa",
+      start_date: "2026-12-11",
+      end_date: "2026-12-13",
+      status: "DISETUJUI",
+      category: "Liga",
+    }]);
+    expect(screen.getByText("Jadwal Aman.")).toBeTruthy();
+    expect(screen.queryByText("Peringatan Bentrok Jadwal!")).toBeNull();
   });
 
   it("renders cross-region scope and invited regency names", () => {

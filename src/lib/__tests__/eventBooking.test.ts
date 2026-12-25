@@ -8,6 +8,7 @@ const bookedRanges: BookedDateRange[] = [
     start_date: "2026-12-10",
     end_date: "2026-12-12",
     status: "DISETUJUI",
+    category: "turnamen",
   },
   {
     event_id: "ev-2",
@@ -15,6 +16,7 @@ const bookedRanges: BookedDateRange[] = [
     start_date: "2026-12-20",
     end_date: "2026-12-20",
     status: "DIAJUKAN",
+    category: "pelajar",
   },
 ];
 
@@ -36,6 +38,49 @@ describe("eventBooking regional date lock", () => {
 
     const openRange = findRangeConflict(new Date(2026, 11, 14), new Date(2026, 11, 19), bookedRanges);
     expect(openRange).toBeNull();
+  });
+
+  it("only conflicts with overlapping events in the same normalized category", () => {
+    const sameCategory = findRangeConflict(
+      new Date(2026, 11, 11),
+      new Date(2026, 11, 13),
+      bookedRanges,
+      " Turnamen ",
+    );
+    const differentCategory = findRangeConflict(
+      new Date(2026, 11, 11),
+      new Date(2026, 11, 13),
+      bookedRanges,
+      "liga",
+    );
+
+    expect(sameCategory?.event_id).toBe("ev-1");
+    expect(differentCategory).toBeNull();
+    expect(isDateBooked(new Date(2026, 11, 11), bookedRanges, "liga")).toBeNull();
+  });
+
+  it("treats an empty category as its own booking group", () => {
+    const uncategorizedRange = {
+      ...bookedRanges[0],
+      category: null,
+    };
+
+    expect(
+      findRangeConflict(
+        new Date(2026, 11, 11),
+        new Date(2026, 11, 12),
+        [uncategorizedRange],
+        "",
+      )?.event_id,
+    ).toBe("ev-1");
+    expect(
+      findRangeConflict(
+        new Date(2026, 11, 11),
+        new Date(2026, 11, 12),
+        [uncategorizedRange],
+        "umum",
+      ),
+    ).toBeNull();
   });
 
   it("maps database overlap errors to user-friendly Indonesian messages", () => {

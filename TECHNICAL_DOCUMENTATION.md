@@ -46,7 +46,7 @@ Aplikasi mengelola aktivitas wasit futsal dan penyelenggaraan event di Sulawesi 
 ### 1.1 Hasil yang ingin dicapai
 
 - Calon penyelenggara dapat melihat kalender publik sebelum mengajukan event.
-- Hanya satu booking event aktif diperbolehkan dalam kabupaten/kota yang sama pada tanggal yang bertumpang tindih.
+- Event aktif dalam kategori event yang sama tidak boleh memiliki tanggal bertumpang tindih di kabupaten/kota yang sama; kategori berbeda boleh berjalan bersamaan.
 - Panitia mengajukan event, tetapi tidak menjalankan kewenangan admin.
 - Admin Provinsi mengelola pengajuan dan penugasan lintas kabupaten/kota di wilayah operasional proyek.
 - Admin Kabupaten/Kota hanya menjalankan kewenangan event di wilayahnya sendiri.
@@ -70,8 +70,8 @@ Aplikasi mengelola aktivitas wasit futsal dan penyelenggaraan event di Sulawesi 
 | Penugasan wasit | Hanya admin yang berwenang terhadap wilayah event, pada status yang memperbolehkan penugasan. |
 | Pembuatan oleh provinsi | Admin Provinsi dapat memilih seluruh kabupaten/kota yang didukung aplikasi; status awal `DISETUJUI`. |
 | Pengajuan non-provinsi | Status awal `DIAJUKAN`; tidak boleh memperoleh persetujuan otomatis hanya melalui manipulasi payload. |
-| Reservasi tanggal | `DIAJUKAN` dan `DISETUJUI` sama-sama memesan tanggal. |
-| Bentrok tanggal | Tanggal batas bersifat inklusif; dua event yang berbagi satu tanggal tetap bentrok. |
+| Reservasi tanggal | `DIAJUKAN` dan `DISETUJUI` memesan tanggal untuk kategori event yang sama. |
+| Bentrok tanggal | Kategori sama dan tanggal batas inklusif tetap bentrok; kategori berbeda boleh berbagi tanggal. Nilai kategori kosong dianggap satu kelompok. |
 | Honor | Draft otomatis bernominal 0 adalah tempat pengisian, bukan bukti honor telah diterima atau dibayar. |
 | Privasi | Kalender publik tidak boleh berubah menjadi akses publik terhadap kontak pribadi, honor, atau kredensial provider. |
 
@@ -247,7 +247,7 @@ Sumber SQL: `drizzle/migrations/0009_add_event_region_booking_lock.sql`.
 
 - Fungsi: `public.prevent_event_region_date_overlap()`.
 - Trigger: `trg_prevent_event_region_date_overlap`.
-- Waktu: sebelum INSERT atau UPDATE kolom wilayah, tanggal, status, dan `deleted_at`.
+- Waktu: sebelum INSERT atau UPDATE kolom wilayah, tanggal, kategori, status, dan `deleted_at`.
 - Fungsi menggunakan `SECURITY DEFINER` dengan `search_path = public`.
 
 Rentang efektif:
@@ -272,6 +272,7 @@ Konflik terjadi apabila:
 ```text
 wilayah sama
 AND event aktif dan tidak deleted
+AND kategori event sama setelah trim dan case-folding (nilai kosong dianggap sama)
 AND event lain bukan dirinya sendiri
 AND start_baru <= end_lama
 AND end_baru >= start_lama
@@ -288,15 +289,17 @@ AND end_baru >= start_lama
 
 ### 6.4 RPC ketersediaan
 
-- `check_event_schedule_conflict(p_kabupaten_kota_id, p_start_date, p_end_date, p_exclude_event_id)` untuk pemeriksaan rentang; diberikan kepada pengguna authenticated dan service role.
+- `check_event_schedule_conflict_by_category(p_kabupaten_kota_id, p_start_date, p_end_date, p_category, p_exclude_event_id)` untuk pemeriksaan rentang per kategori; diberikan kepada pengguna authenticated dan service role.
 - `get_booked_event_dates(p_kabupaten_kota_id, p_exclude_event_id)` untuk kalender; diberikan kepada anon, authenticated, dan service role.
+- `get_booked_event_dates_by_category(p_kabupaten_kota_id, p_exclude_event_id)` mengembalikan kategori dan mempertahankan RPC lama untuk kompatibilitas.
 - `p_exclude_event_id` diperlukan saat edit agar event tidak berbenturan dengan dirinya sendiri.
 
 ### 6.5 Konsekuensi aturan saat ini
 
 - `SELESAI` tidak lagi mengunci tanggal; kalender masih dapat menampilkan riwayat event selesai.
 - Tidak ada pengecualian booking khusus Admin Provinsi dalam trigger tersebut.
-- Tanggal terakhir event A tidak boleh menjadi tanggal pertama event B jika wilayahnya sama.
+- Tanggal terakhir event A tidak boleh menjadi tanggal pertama event B jika wilayah dan kategori event-nya sama.
+- Event pada tanggal yang sama di wilayah sama dapat berlangsung bersamaan jika kategori event berbeda.
 - Event di wilayah berbeda dapat memakai tanggal yang sama.
 - Trigger baru tidak otomatis membersihkan konflik historis yang sudah tersimpan.
 - Dua submit bersamaan harus diuji pada database nyata, bukan hanya tes helper JavaScript.
@@ -796,11 +799,11 @@ Dokumentasi ini bukan paket migrasi lengkap atau jaminan ekspor seluruh komponen
 
 ### 17.1 Baseline terukur
 
-Pada 27 November 2026, `bunx vitest run` menghasilkan:
+Pada 25 Desember 2026, `bun run test` menghasilkan:
 
 ```text
-Test Files: 36 passed
-Tests:      150 passed
+Test Files: 96 passed, 1 skipped
+Tests:      481 passed, 5 skipped
 ```
 
 Tes mencakup auth repositories, izin event, booking helper, kalender publik, WhatsApp sender/security/status, kontrak penyelesaian event, dokumen, kartu, dan sejumlah kontrak halaman.
@@ -814,9 +817,10 @@ Sebagian tes kontrak memeriksa source atau pola implementasi. Lulus unit test ti
 | Panitia membuka approval/assignment atau memanggil API langsung | Ditolak |
 | Admin Kabupaten A approve/assign event Kabupaten B | Ditolak oleh server/database |
 | Admin Provinsi buat event | Dapat memilih wilayah operasional, status awal disetujui |
-| Dua event aktif sama wilayah dan tanggal | Event kedua ditolak |
+| Dua event aktif sama wilayah, kategori, dan tanggal | Event kedua ditolak |
+| Dua event beda kategori pada wilayah dan tanggal sama | Keduanya dapat dibuat |
 | Dua event berbeda wilayah tanggal sama | Tidak konflik booking |
-| Rentang A 1–3 dan B 3–5 | Konflik pada tanggal 3 |
+| Rentang A 1–3 dan B 3–5 dalam kategori sama | Konflik pada tanggal 3 |
 | Edit tanpa perubahan rentang | Tidak konflik dengan dirinya sendiri |
 | Dua transaksi booking simultan satu wilayah | Maksimal satu booking berhasil |
 | Event selesai dengan assignment confirmed | Draft honor dibuat bila belum ada |
@@ -877,7 +881,7 @@ Pertahankan TanStack Start, TanStack Router, React, serta aturan wilayah.
 Panitia tidak mempunyai hak approval atau penugasan wasit.
 Admin Kabupaten/Kota hanya bertindak pada event di wilayahnya sendiri.
 Admin Provinsi mempunyai kewenangan lintas wilayah operasional aplikasi.
-Booking DIAJUKAN dan DISETUJUI menggunakan tanggal inklusif per wilayah.
+Booking DIAJUKAN dan DISETUJUI menggunakan tanggal inklusif per wilayah dan kategori event.
 Status event uppercase; honor lowercase; assignment mengikuti state machine aktual.
 Jangan menambahkan bypass RLS, kredensial dalam source, atau bucket publik luas.
 Jangan mengedit generated files dan sejarah migrasi yang sudah diterapkan.

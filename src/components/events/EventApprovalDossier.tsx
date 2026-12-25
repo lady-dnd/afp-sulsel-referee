@@ -84,7 +84,12 @@ export function EventApprovalDossier({
 }: EventApprovalDossierProps) {
   const startDate = event.start_date ? new Date(`${event.start_date}T00:00:00`) : undefined;
   const endDate = event.end_date ? new Date(`${event.end_date}T00:00:00`) : startDate;
-  const conflict = findRangeConflict(startDate, endDate, bookedRanges.filter((range) => range.event_id !== event.id));
+  const conflict = findRangeConflict(
+    startDate,
+    endDate,
+    bookedRanges.filter((range) => range.event_id !== event.id),
+    event.category,
+  );
   const duration = startDate && endDate ? Math.max(1, differenceInCalendarDays(endDate, startDate) + 1) : 0;
   const invitedNames = event.allowed_regency_ids?.map((id) =>
     kabupatenKotaList?.find((region) => region.id === id)?.name,

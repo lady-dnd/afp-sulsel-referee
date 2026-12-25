@@ -60,7 +60,7 @@ const EventEdit = () => {
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const isHistoricalEvent = Boolean(event?.start_date && event.start_date < format(today, "yyyy-MM-dd"));
   const { data: bookedRanges = [] } = useKabupatenBookedDates(formData.kabupatenKotaId || null, eventId || null);
-  const rangeConflict = findRangeConflict(startDate, endDate, bookedRanges);
+  const rangeConflict = findRangeConflict(startDate, endDate, bookedRanges, formData.category);
 
   // Load event data when available
   useEffect(() => {
@@ -342,7 +342,7 @@ const EventEdit = () => {
                         }}
                         disabled={(date) =>
                           (!canCreateHistoricalEvent && date < today) ||
-                          Boolean(isDateBooked(date, bookedRanges))
+                          Boolean(isDateBooked(date, bookedRanges, formData.category))
                         }
                         classNames={{
                           disabled:
@@ -382,7 +382,7 @@ const EventEdit = () => {
                         disabled={(date) =>
                           (!canCreateHistoricalEvent && date < today) ||
                           (startDate ? date < startDate : false) ||
-                          Boolean(isDateBooked(date, bookedRanges))
+                          Boolean(isDateBooked(date, bookedRanges, formData.category))
                         }
                         classNames={{
                           disabled:

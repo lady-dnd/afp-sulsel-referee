@@ -92,6 +92,13 @@
       "when": 1796133137272,
       "tag": "0012_restore_profiles_column_select_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798204773678,
+      "tag": "0013_category_scoped_event_booking",
+      "breakpoints": true
     }
   ]
 }

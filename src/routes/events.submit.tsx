@@ -98,7 +98,7 @@ const EventSubmission = () => {
   const canCreateHistoricalEvent = isAdminProvinsi();
   const isHistoricalEvent = Boolean(startDate && startDate < today);
   const { data: bookedRanges = [] } = useKabupatenBookedDates(formData.kabupatenKotaId || null);
-  const rangeConflict = findRangeConflict(startDate, endDate, bookedRanges);
+  const rangeConflict = findRangeConflict(startDate, endDate, bookedRanges, formData.category);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -542,7 +542,7 @@ const EventSubmission = () => {
                         }}
                         disabled={(date) =>
                           (!canCreateHistoricalEvent && date < today) ||
-                          Boolean(isDateBooked(date, bookedRanges))
+                          Boolean(isDateBooked(date, bookedRanges, formData.category))
                         }
                         classNames={{
                           disabled:
@@ -582,7 +582,7 @@ const EventSubmission = () => {
                         disabled={(date) =>
                           (!canCreateHistoricalEvent && date < today) ||
                           (startDate ? date < startDate : false) ||
-                          Boolean(isDateBooked(date, bookedRanges))
+                          Boolean(isDateBooked(date, bookedRanges, formData.category))
                         }
                         classNames={{
                           disabled:
@@ -605,9 +605,9 @@ const EventSubmission = () => {
                 </div>
               )}
 
-              {formData.kabupatenKotaId && bookedRanges.length > 0 && !rangeConflict && (
+              {formData.kabupatenKotaId && !rangeConflict && (
                 <p className="text-xs text-muted-foreground">
-                  Tanggal yang sudah dipesan pada Kabupaten/Kota ini otomatis dinonaktifkan di kalender ({bookedRanges.length} jadwal aktif).
+                  Jadwal dalam kategori yang sama pada Kabupaten/Kota ini akan dinonaktifkan di kalender.
                 </p>
               )}
               

@@ -83,6 +83,15 @@ interface EventMutationRpcClient {
 
 const eventMutationRpcClient = supabase as unknown as EventMutationRpcClient;
 
+interface EventBookingRpcClient {
+  rpc(name: string, args: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { message: string } | null;
+  }>;
+}
+
+const eventBookingRpcClient = supabase as unknown as EventBookingRpcClient;
+
 export interface EventApproval {
   id: string;
   event_id: string;
@@ -249,7 +258,7 @@ export function useKabupatenBookedDates(
     queryKey: ["kabupaten-booked-dates", kabupatenKotaId ?? null, excludeEventId ?? null],
     queryFn: async () => {
       if (!kabupatenKotaId) return [] as BookedDateRange[];
-      const { data, error } = await supabase.rpc("get_booked_event_dates", {
+      const { data, error } = await eventBookingRpcClient.rpc("get_booked_event_dates_by_category", {
         p_kabupaten_kota_id: kabupatenKotaId,
         ...(excludeEventId ? { p_exclude_event_id: excludeEventId } : {}),
       });
