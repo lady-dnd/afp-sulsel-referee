@@ -12,6 +12,14 @@ const migrationSql = readFileSync(
   `${process.cwd()}/database/migrations/0041_tournament_draw_schedule_and_dsp_lineup.sql`,
   "utf8",
 );
+const persistentDrawMigration = readFileSync(
+  `${process.cwd()}/database/migrations/20261227020000_persistent_tournament_groups_and_schedule_officials.sql`,
+  "utf8",
+);
+const persistentDrawMigrationMirror = readFileSync(
+  `${process.cwd()}/supabase/migrations/20261227020000_persistent_tournament_groups_and_schedule_officials.sql`,
+  "utf8",
+);
 
 describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
   it("extends schedule previews across all required days", () => {
@@ -111,5 +119,17 @@ describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
     expect(migrationSql).toContain("SET search_path = ''");
     expect(migrationSql).not.toContain("public.regencies");
     expect(migrationSql).not.toContain("pg_catalog.extract");
+  });
+
+  it("keeps persistent draw migrations mirrored and protects schedule/official RPCs", () => {
+    expect(persistentDrawMigrationMirror).toBe(persistentDrawMigration);
+    expect(persistentDrawMigration).toContain("save_tournament_groups_rpc");
+    expect(persistentDrawMigration).toContain("generate_tournament_schedule_from_groups_rpc");
+    expect(persistentDrawMigration).toContain("SELECT public.generate_tournament_schedule_from_groups_rpc(");
+    expect(persistentDrawMigration).toContain("p_end_time time");
+    expect(persistentDrawMigration).toContain("cancel_tournament_schedule_rpc");
+    expect(persistentDrawMigration).toContain("assign_match_officials_rpc");
+    expect(persistentDrawMigration).toContain("NOT public.has_role(v_actor, 'panitia'::public.app_role)");
+    expect(persistentDrawMigration).toContain("status_code = 'cancelled'::public.match_status");
   });
 });

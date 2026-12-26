@@ -157,6 +157,7 @@ export interface TournamentTeam {
   school_id: string | null;
   club_id: string | null;
   afk_regency_id: string | null;
+  group_name?: string | null;
   origin_regency_id?: string | null;
   team_name: string;
   manager_user_id: string;
@@ -654,6 +655,31 @@ export function useTournamentTeams(eventId: string) {
       return (result.data ?? []) as TournamentTeam[];
     },
     enabled: Boolean(eventId),
+  });
+}
+
+export function useSaveTournamentGroups() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      eventId: string;
+      categoryId: string;
+      groupCount: number;
+      assignments: Array<{ team_id: string; group_name: string }>;
+    }) => {
+      const result = await tournamentClient.rpc("save_tournament_groups_rpc", {
+        p_event_id: input.eventId,
+        p_category_id: input.categoryId,
+        p_group_count: input.groupCount,
+        p_assignments: input.assignments,
+      });
+      if (result.error) throw new Error(result.error.message);
+      if (!result.data || typeof result.data !== "object") throw new Error("Pembagian grup gagal disimpan.");
+      return result.data as Record<string, unknown>;
+    },
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["tournament-teams", input.eventId] });
+    },
   });
 }
 

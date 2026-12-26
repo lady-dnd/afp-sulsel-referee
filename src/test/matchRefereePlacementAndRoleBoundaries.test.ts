@@ -7,6 +7,8 @@ import {
 
 const eventRouteSource = readFileSync(`${process.cwd()}/src/routes/events.$id.index.tsx`, "utf8");
 const matchesSource = readFileSync(`${process.cwd()}/src/components/events/EventMatchesTab.tsx`, "utf8");
+const drawRouteSource = readFileSync(`${process.cwd()}/src/routes/events.$id.tournament-draw.tsx`, "utf8");
+const matchSheetSource = readFileSync(`${process.cwd()}/src/hooks/useMatchSheet.ts`, "utf8");
 
 describe("match referee placement and role boundaries", () => {
   it("ensures Admin AFP/AFK cannot see team registration CTA", () => {
@@ -37,5 +39,12 @@ describe("match referee placement and role boundaries", () => {
 
     const validIds = ["wasit-1", "wasit-2", "wasit-3", "timekeeper-1", "pp-1"];
     expect(new Set(validIds).size === validIds.length).toBe(true);
+  });
+
+  it("uses confirmed event officials and keeps Panitia assignment read-only", () => {
+    expect(drawRouteSource).toContain('assignment.status === "confirmed" && assignment.referee');
+    expect(drawRouteSource).toContain("officialsReadOnly");
+    expect(drawRouteSource).toContain("saveMatchOfficials");
+    expect(matchSheetSource).toContain('rpc("assign_match_officials_rpc"');
   });
 });

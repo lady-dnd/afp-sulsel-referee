@@ -11,6 +11,7 @@ export type MatchStatus =
 type EventMatchRow = {
   id: string;
   event_id: string;
+  category_id?: string | null;
   match_number: number;
   stage_round: string | null;
   match_date: string;
@@ -138,6 +139,12 @@ type MatchSheetDatabase = Omit<Database, "public"> & {
 };
 
 const matchSupabase = supabase as unknown as SupabaseClient<MatchSheetDatabase>;
+const matchOfficialsRpcClient = supabase as unknown as {
+  rpc(name: string, args: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { message: string } | null;
+  }>;
+};
 
 export interface MatchOfficial {
   id: string;
@@ -250,14 +257,16 @@ async function loadMatchSheet(matchId: string): Promise<MatchSheet | null> {
   };
 }
 
-export function useEventMatches(eventId: string) {
+export function useEventMatches(eventId: string, categoryId?: string) {
   return useQuery({
-    queryKey: ["event-matches", eventId],
+    queryKey: ["event-matches", eventId, categoryId ?? null],
     queryFn: async () => {
-      const { data, error } = await matchSupabase
+      let query = matchSupabase
         .from("event_matches")
         .select("*")
-        .eq("event_id", eventId)
+        .eq("event_id", eventId);
+      if (categoryId) query = query.eq("category_id", categoryId);
+      const { data, error } = await query
         .order("match_date", { ascending: true })
         .order("kickoff_time", { ascending: true })
         .order("match_number", { ascending: true });
@@ -351,21 +360,15 @@ export function useUpdateMatchOfficials() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpdateMatchOfficialsInput) => {
-      const payload: Pick<EventMatchTable["Update"], "referee_1_id" | "referee_2_id" | "referee_3_id" | "timekeeper_id" | "match_commissioner_id"> = {};
-      if (input.referee1Id !== undefined) payload.referee_1_id = input.referee1Id;
-      if (input.referee2Id !== undefined) payload.referee_2_id = input.referee2Id;
-      if (input.referee3Id !== undefined) payload.referee_3_id = input.referee3Id;
-      if (input.timekeeperId !== undefined) payload.timekeeper_id = input.timekeeperId;
-      if (input.matchCommissionerId !== undefined) payload.match_commissioner_id = input.matchCommissionerId;
-
-      const { data, error } = await matchSupabase
-        .from("event_matches")
-        .update(payload)
-        .eq("id", input.matchId)
-        .select()
-        .single();
-
-      if (error) throw error;
+      const { data, error } = await matchOfficialsRpcClient.rpc("assign_match_officials_rpc", {
+        p_match_id: input.matchId,
+        p_referee_1_id: input.referee1Id ?? null,
+        p_referee_2_id: input.referee2Id ?? null,
+        p_referee_3_id: input.referee3Id ?? null,
+        p_timekeeper_id: input.timekeeperId ?? null,
+        p_match_commissioner_id: input.matchCommissionerId ?? null,
+      });
+      if (error) throw new Error(error.message);
       return data;
     },
     onSuccess: (_data, input) => {

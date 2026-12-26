@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   calculateTimeSlots,
   distributeTeamsToGroups,
+  getGroupOriginConflicts,
   generateKnockoutBracket,
   generateRoundRobinPairings,
+  validateGroupAssignments,
   type TournamentTeam,
 } from "@/lib/tournamentScheduler";
 
@@ -29,10 +31,10 @@ describe("tournament draw and scheduler", () => {
 
   it("places teams from the same school in different groups when possible", () => {
     const groups = distributeTeamsToGroups(teams, 2, true);
-    expect(groups.A.some((team) => team.id === "a")).toBe(true);
-    expect(groups.B.some((team) => team.id === "b")).toBe(true);
-    expect(groups.A.some((team) => team.id === "b")).toBe(false);
-    expect(groups.B.some((team) => team.id === "a")).toBe(false);
+    expect(groups.G1.some((team) => team.id === "a")).toBe(true);
+    expect(groups.G2.some((team) => team.id === "b")).toBe(true);
+    expect(groups.G1.some((team) => team.id === "b")).toBe(false);
+    expect(groups.G2.some((team) => team.id === "a")).toBe(false);
   });
 
   it("does not generate overlapping court slots", () => {
@@ -70,6 +72,14 @@ describe("tournament draw and scheduler", () => {
       homePlaceholder: "Juara Grup B",
       awayPlaceholder: "Runner-up Grup A",
     });
+  });
+
+  it("validates complete manual groups and warns about shared origins", () => {
+    const groups = { G1: [teams[0], teams[2]], G2: [teams[1], teams[3]] };
+    expect(validateGroupAssignments(groups, teams.map((team) => team.id), 2)).toBeNull();
+    expect(validateGroupAssignments({ G1: [teams[0], teams[1], teams[2]], G2: [teams[3]] }, teams.map((team) => team.id), 2))
+      .toContain("minimal dua tim");
+    expect(getGroupOriginConflicts({ G1: [teams[0], teams[1]] })).toEqual(["G1"]);
   });
 
   it("includes a minimum rest step between consecutive court times", () => {

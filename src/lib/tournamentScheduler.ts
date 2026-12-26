@@ -1,6 +1,7 @@
 export interface TournamentTeam {
   id: string;
   teamName: string;
+  group_name?: string | null;
   schoolId: string | null;
   clubId: string | null;
   afkRegencyId: string | null;
@@ -33,13 +34,13 @@ export interface ScheduleSlot {
 }
 
 export interface KnockoutSlot {
-  stageType: "QUARTER_FINAL" | "SEMI_FINAL" | "THIRD_PLACE" | "FINAL";
+  stageType: "ROUND_OF_32" | "ROUND_OF_16" | "QUARTER_FINAL" | "SEMI_FINAL" | "THIRD_PLACE" | "FINAL";
   homePlaceholder: string;
   awayPlaceholder: string;
 }
 
 function teamOrigin(team: TournamentTeam): string | null {
-  return team.schoolId ?? team.originRegencyId ?? team.afkRegencyId ?? team.clubId;
+  return team.schoolId ?? team.clubId ?? team.afkRegencyId;
 }
 
 export function generateRoundRobinPairings(teams: TournamentTeam[]): RoundRobinPairing[] {
@@ -95,7 +96,7 @@ export function distributeTeamsToGroups(
 
   const groups: Record<string, TournamentTeam[]> = {};
   for (let index = 0; index < groupCount; index += 1) {
-    groups[String.fromCharCode(65 + index)] = [];
+    groups[`G${index + 1}`] = [];
   }
 
   for (const team of sorted) {
@@ -124,24 +125,67 @@ export function generateKnockoutBracket(
 
   if (groupNames.length < 2) return [];
   const slots: KnockoutSlot[] = [];
+  const qualifierCount = groupNames.length * advanceCount;
+  const stageType: KnockoutSlot["stageType"] = qualifierCount >= 32
+    ? "ROUND_OF_32"
+    : qualifierCount >= 16
+      ? "ROUND_OF_16"
+      : qualifierCount >= 8
+        ? "QUARTER_FINAL"
+        : "SEMI_FINAL";
 
   for (let index = 0; index < groupNames.length; index += 2) {
     const first = groupNames[index];
     const second = groupNames[index + 1];
     if (!second) break;
     slots.push({
-      stageType: "QUARTER_FINAL",
+      stageType,
       homePlaceholder: `Juara Grup ${first}`,
       awayPlaceholder: `Runner-up Grup ${second}`,
     });
     slots.push({
-      stageType: "QUARTER_FINAL",
+      stageType,
       homePlaceholder: `Juara Grup ${second}`,
       awayPlaceholder: `Runner-up Grup ${first}`,
     });
   }
 
   return slots;
+}
+
+export function getGroupOriginConflicts(groups: Record<string, TournamentTeam[]>): string[] {
+  return Object.entries(groups)
+    .filter(([, members]) => {
+      const origins = members.map(teamOrigin).filter((origin): origin is string => origin !== null);
+      return new Set(origins).size !== origins.length;
+    })
+    .map(([groupName]) => groupName);
+}
+
+export function validateGroupAssignments(
+  groups: Record<string, TournamentTeam[]>,
+  eligibleTeamIds: readonly string[],
+  groupCount: number,
+): string | null {
+  const expectedNames = Array.from({ length: groupCount }, (_, index) => `G${index + 1}`);
+  if (Object.keys(groups).length !== groupCount || expectedNames.some((name) => !(name in groups))) {
+    return "Pastikan semua grup yang dipilih tersedia.";
+  }
+
+  const members = Object.values(groups).flat();
+  const memberIds = members.map((team) => team.id);
+  if (memberIds.length !== eligibleTeamIds.length
+    || new Set(memberIds).size !== memberIds.length
+    || eligibleTeamIds.some((teamId) => !memberIds.includes(teamId))) {
+    return "Tempatkan setiap tim resmi tepat satu kali.";
+  }
+  if (Object.values(groups).some((group) => group.length < 2)) {
+    return "Setiap grup harus memiliki minimal dua tim.";
+  }
+  if (getGroupOriginConflicts(groups).length) {
+    return "Tim dari sekolah, klub, atau AFK yang sama harus berada di grup berbeda.";
+  }
+  return null;
 }
 
 function timeToMinutes(time: string): number {

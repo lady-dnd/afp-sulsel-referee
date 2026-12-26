@@ -50,9 +50,9 @@ describe("cross-region school tournaments", () => {
     ];
 
     const groups = distributeTeamsToGroups(teams, 2, true);
-    expect(groups.A.filter((team) => team.originRegencyId === GOWA)).toHaveLength(1);
-    expect(groups.A.filter((team) => team.originRegencyId === MAKASSAR)).toHaveLength(1);
-    expect(groups.B.filter((team) => team.originRegencyId === GOWA)).toHaveLength(1);
-    expect(groups.B.filter((team) => team.originRegencyId === MAKASSAR)).toHaveLength(1);
+    expect(groups.G1.filter((team) => team.originRegencyId === GOWA)).toHaveLength(1);
+    expect(groups.G1.filter((team) => team.originRegencyId === MAKASSAR)).toHaveLength(1);
+    expect(groups.G2.filter((team) => team.originRegencyId === GOWA)).toHaveLength(1);
+    expect(groups.G2.filter((team) => team.originRegencyId === MAKASSAR)).toHaveLength(1);
   });
 });
