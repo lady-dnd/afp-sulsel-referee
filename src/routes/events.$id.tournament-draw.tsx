@@ -23,6 +23,7 @@ import {
   expandTimeSlots,
   getGroupOriginConflicts,
   generateKnockoutBracket,
+  generateSingleEliminationPairings,
   validateGroupAssignments,
   type SchedulerConfig,
   type TournamentTeam,
@@ -96,6 +97,7 @@ function TournamentDrawStudio() {
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [schedulePreview, setSchedulePreview] = useState<SchedulePreviewRow[]>([]);
+  const [previewByeTeams, setPreviewByeTeams] = useState<string[]>([]);
   const [officialsByMatch, setOfficialsByMatch] = useState<Record<string, MatchOfficialAssignments>>({});
   const scheduleStartDate = startDate || event?.start_date || event?.date || "";
 
@@ -106,6 +108,7 @@ function TournamentDrawStudio() {
   const tournamentTeams = useMemo<TournamentTeam[]>(() => approvedTeams.map((team) => ({
     id: team.id,
     teamName: team.team_name,
+    createdAt: team.created_at,
     schoolId: team.school_id,
     clubId: team.club_id,
     afkRegencyId: team.afk_regency_id,
@@ -144,6 +147,7 @@ function TournamentDrawStudio() {
   }, [categoryId, tournamentTeams]);
 
   const groupValidationError = validateGroupAssignments(groups, tournamentTeams.map((team) => team.id), groupCount);
+  const selectedCategory = (categories.data ?? []).find((category) => category.id === categoryId);
   const groupOriginConflicts = getGroupOriginConflicts(groups);
   const confirmedOfficials = assignments.filter(
     (assignment) => assignment.status === "confirmed" && assignment.referee,
@@ -169,8 +173,15 @@ function TournamentDrawStudio() {
     setCategoryId(nextCategoryId);
     setGroupCount(2);
     setSchedulePreview([]);
+    setPreviewByeTeams([]);
     setOfficialsByMatch({});
   };
+
+  useEffect(() => {
+    if (!selectedCategory) return;
+    setDuration(selectedCategory.match_duration_minutes);
+    setBreakMinutes(selectedCategory.break_duration_minutes);
+  }, [selectedCategory]);
 
   const moveTeamToGroup = (teamId: string, groupName: string) => {
     setGroups((current) => {
@@ -243,20 +254,25 @@ function TournamentDrawStudio() {
     };
 
     const pairings: Array<{ home: TournamentTeam; away: TournamentTeam; stage: string }> = [];
+    let byeTeams: TournamentTeam[] = [];
+    const appendPairwise = (members: TournamentTeam[], stage: string) => {
+      const orderedMembers = [...members].sort((left, right) => left.teamName.localeCompare(right.teamName) || left.id.localeCompare(right.id));
+      for (let left = 0; left < orderedMembers.length; left += 1) {
+        for (let right = left + 1; right < orderedMembers.length; right += 1) {
+          pairings.push({ home: orderedMembers[left], away: orderedMembers[right], stage });
+        }
+      }
+    };
     if (format === "GROUP_AND_KNOCKOUT" && Object.keys(groups).length > 0) {
-      for (const [groupName, members] of Object.entries(groups)) {
-        for (let left = 0; left < members.length; left += 1) {
-          for (let right = left + 1; right < members.length; right += 1) {
-            pairings.push({ home: members[left], away: members[right], stage: `Penyisihan ${groupName}` });
-          }
-        }
+      for (const [groupName, members] of Object.entries(groups).sort(([left], [right]) => left.localeCompare(right))) {
+        appendPairwise(members, `Penyisihan ${groupName}`);
       }
+    } else if (format === "ROUND_ROBIN") {
+      appendPairwise(tournamentTeams, "Round Robin");
     } else {
-      for (let left = 0; left < tournamentTeams.length; left += 1) {
-        for (let right = left + 1; right < tournamentTeams.length; right += 1) {
-          pairings.push({ home: tournamentTeams[left], away: tournamentTeams[right], stage: format === "ROUND_ROBIN" ? "Round Robin" : "Babak Gugur" });
-        }
-      }
+      const knockout = generateSingleEliminationPairings(tournamentTeams);
+      byeTeams = knockout.byeTeams;
+      pairings.push(...knockout.pairings.map((pairing) => ({ ...pairing, stage: "Babak Gugur" })));
     }
 
     if (!config.startDate) {
@@ -289,6 +305,11 @@ function TournamentDrawStudio() {
       };
     });
     setSchedulePreview(preview);
+    setPreviewByeTeams(byeTeams.map((team) => team.teamName));
+    const eventEndDate = event?.end_date;
+    if (eventEndDate && preview.some((row) => row.date > eventEndDate)) {
+      toast.warning(`Jadwal melampaui tanggal selesai event (${eventEndDate}).`);
+    }
   };
 
   const saveGroupAssignments = async () => {
@@ -361,6 +382,7 @@ function TournamentDrawStudio() {
         away: match.team_b_name,
         stage: match.stage_round,
       })));
+      setPreviewByeTeams((result.bye_teams ?? []).map((team) => team.team_name));
       await eventMatches.refetch();
       if (result.bye_teams?.length) {
         toast.info(`Bye putaran pertama: ${result.bye_teams.map((team) => team.team_name).join(", ")}.`);
@@ -514,7 +536,7 @@ function TournamentDrawStudio() {
             <div className="flex flex-wrap gap-2"><Button onClick={generatePreview} disabled={!categoryId}><CalendarRange className="mr-2 h-4 w-4" />Hasilkan Jadwal Otomatis</Button><Button variant="outline" onClick={printSchedule} disabled={!scheduleRows.length}><Printer className="mr-2 h-4 w-4" />Cetak Jadwal Resmi</Button><Button onClick={() => void saveAndPublish()} disabled={!categoryId || isSaving || activeMatches.length > 0}><ShieldCheck className="mr-2 h-4 w-4" />{isSaving ? "Menyimpan..." : "Simpan & Publikasikan"}</Button>{activeMatches.length > 0 && activeMatches.every((match) => ["scheduled", "postponed"].includes(match.status_code)) && <Button variant="destructive" onClick={() => void resetSchedule()} disabled={isResetting}><RotateCcw className="mr-2 h-4 w-4" />{isResetting ? "Membatalkan..." : "Reset Jadwal"}</Button>}</div>
             {eventMatches.isLoading && <p role="status" className="text-sm text-muted-foreground">Memuat jadwal tersimpan...</p>}
             {eventMatches.isError && <p role="alert" className="text-sm text-destructive">Jadwal tersimpan gagal dimuat.</p>}
-            <Card><CardContent className="pt-6"><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">Match</th><th className="p-2">Waktu</th><th className="p-2">Lapangan</th><th className="p-2">Pertandingan</th><th className="p-2">Babak</th></tr></thead><tbody>{scheduleRows.map((row) => <tr key={row.matchId ?? `preview-${row.matchNumber}`} className="border-b"><td className="p-2">{row.matchNumber}</td><td className="p-2">{row.date} · {row.kickoffTime}</td><td className="p-2">{row.court}</td><td className="p-2">{row.home} vs {row.away}</td><td className="p-2">{row.stage}</td></tr>)}</tbody></table>{!scheduleRows.length && <p className="p-4 text-center text-sm text-muted-foreground">Belum ada jadwal atau pratinjau.</p>}</div></CardContent></Card>
+            <Card><CardContent className="pt-6"><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">Match</th><th className="p-2">Waktu</th><th className="p-2">Lapangan</th><th className="p-2">Pertandingan</th><th className="p-2">Babak</th></tr></thead><tbody>{scheduleRows.map((row) => <tr key={row.matchId ?? `preview-${row.matchNumber}`} className="border-b"><td className="p-2">{row.matchNumber}</td><td className="p-2">{row.date} · {row.kickoffTime}</td><td className="p-2">{row.court}</td><td className="p-2">{row.home} vs {row.away}</td><td className="p-2">{row.stage}</td></tr>)}</tbody></table>{!scheduleRows.length && <p className="p-4 text-center text-sm text-muted-foreground">Belum ada jadwal atau pratinjau.</p>}</div>{previewByeTeams.length > 0 && <p className="mt-3 text-sm text-muted-foreground">BYE putaran pertama: {previewByeTeams.join(", ")}</p>}</CardContent></Card>
           </TabsContent>
 
           <TabsContent value="officials" className="mt-4">

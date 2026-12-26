@@ -1,6 +1,7 @@
 export interface TournamentTeam {
   id: string;
   teamName: string;
+  createdAt?: string;
   group_name?: string | null;
   schoolId: string | null;
   clubId: string | null;
@@ -14,6 +15,11 @@ export interface RoundRobinPairing {
   home: TournamentTeam;
   away: TournamentTeam;
   round: number;
+}
+
+export interface SingleEliminationPairings {
+  pairings: Array<{ home: TournamentTeam; away: TournamentTeam }>;
+  byeTeams: TournamentTeam[];
 }
 
 export interface SchedulerConfig {
@@ -79,6 +85,24 @@ export function generateRoundRobinPairings(teams: TournamentTeam[]): RoundRobinP
   }
 
   return pairings;
+}
+
+export function generateSingleEliminationPairings(teams: TournamentTeam[]): SingleEliminationPairings {
+  const orderedTeams = [...teams].sort((left, right) => {
+    const createdAtOrder = (left.createdAt ?? "").localeCompare(right.createdAt ?? "");
+    return createdAtOrder || left.id.localeCompare(right.id);
+  });
+  const pairings: SingleEliminationPairings["pairings"] = [];
+  const byeTeams: TournamentTeam[] = [];
+
+  for (let index = 0; index < orderedTeams.length; index += 2) {
+    const home = orderedTeams[index];
+    const away = orderedTeams[index + 1];
+    if (away) pairings.push({ home, away });
+    else byeTeams.push(home);
+  }
+
+  return { pairings, byeTeams };
 }
 
 export function distributeTeamsToGroups(

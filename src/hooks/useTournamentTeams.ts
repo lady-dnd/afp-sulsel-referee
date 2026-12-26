@@ -183,6 +183,7 @@ export interface TournamentTeam {
   registration_deadline_snapshot?: string | null;
   deposit_amount_due?: number;
   deposit_due_at?: string | null;
+  created_at?: string;
   deposit_status?: "NOT_REQUIRED" | "UNPAID" | "PENDING_VERIFICATION" | "VERIFIED" | "REJECTED";
   deposit_proof_path?: string | null;
   cross_region_permit_url?: string | null;

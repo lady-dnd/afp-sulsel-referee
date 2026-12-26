@@ -5,6 +5,7 @@ import {
   getGroupOriginConflicts,
   generateKnockoutBracket,
   generateRoundRobinPairings,
+  generateSingleEliminationPairings,
   validateGroupAssignments,
   type TournamentTeam,
 } from "@/lib/tournamentScheduler";
@@ -21,12 +22,36 @@ describe("tournament draw and scheduler", () => {
     const pairings = generateRoundRobinPairings(teams);
     expect(pairings).toHaveLength(6);
 
+    for (const round of new Set(pairings.map((pairing) => pairing.round))) {
+      const roundTeams = pairings
+        .filter((pairing) => pairing.round === round)
+        .flatMap((pairing) => [pairing.home.id, pairing.away.id]);
+      expect(new Set(roundTeams).size).toBe(roundTeams.length);
+    }
+
     const appearances = new Map<string, number>();
     for (const pairing of pairings) {
       appearances.set(pairing.home.id, (appearances.get(pairing.home.id) ?? 0) + 1);
       appearances.set(pairing.away.id, (appearances.get(pairing.away.id) ?? 0) + 1);
     }
     expect([...appearances.values()]).toEqual([3, 3, 3, 3]);
+  });
+
+  it("pairs single-elimination teams in server order and reports the bye", () => {
+    const seededTeams = [
+      { ...teams[3], createdAt: "2026-01-04" },
+      { ...teams[1], createdAt: "2026-01-02" },
+      { ...teams[0], createdAt: "2026-01-01" },
+      { ...teams[2], createdAt: "2026-01-03" },
+      { ...teams[0], id: "e", teamName: "E", createdAt: "2026-01-05" },
+    ];
+    const result = generateSingleEliminationPairings(seededTeams);
+
+    expect(result.pairings.map(({ home, away }) => [home.id, away.id])).toEqual([
+      ["a", "b"],
+      ["c", "d"],
+    ]);
+    expect(result.byeTeams.map((team) => team.id)).toEqual(["e"]);
   });
 
   it("places teams from the same school in different groups when possible", () => {
