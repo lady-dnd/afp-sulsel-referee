@@ -4260,6 +4260,17 @@ export type Database = {
         Args: { _role: string; _user_id: string }
         Returns: undefined
       }
+      assign_match_officials_rpc: {
+        Args: {
+          p_match_commissioner_id?: string
+          p_match_id: string
+          p_referee_1_id?: string
+          p_referee_2_id?: string
+          p_referee_3_id?: string
+          p_timekeeper_id?: string
+        }
+        Returns: Json
+      }
       auto_mark_expired_cards: {
         Args: Record<PropertyKey, never>
         Returns: Json
