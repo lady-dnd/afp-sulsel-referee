@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { logAuthAudit, logAuthEvent } from "@/lib/authAudit";
@@ -52,6 +53,7 @@ const emptyProfile: ProfileResolution = { status: "idle" };
 const emptyRoles: RoleResolution = { status: "idle" };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const request = ++requestId.current;
     const nextUserId = nextSession?.user?.id ?? null;
     if (activeRoleUserId.current !== nextUserId) {
+      queryClient.clear();
       activeRoleUserId.current = nextUserId;
       setActiveRoleOverride(null);
     }
@@ -116,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoleResolution({ status: "error", message: "Role tidak dapat dimuat." });
       setIsLoading(false);
     }
-  }, [clearResolvedState, resolveUser]);
+  }, [clearResolvedState, queryClient, resolveUser]);
 
   useEffect(() => {
     let active = true;

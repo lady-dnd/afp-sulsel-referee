@@ -116,7 +116,9 @@ describe("organization dashboard and manager roles", () => {
 
     expect(organizationsHook).toContain("get_organization_verifications");
     expect(playersHook).toContain("get_pending_player_verifications");
-    expect(playerTable).toContain("verificationQueue: true");
+    expect(playersHook).toContain("get_player_admin_directory_rpc");
+    expect(playerTable).toContain("usePlayerAdminDirectory({");
+    expect(playerTable).toContain('<SelectItem value="all">Semua status</SelectItem>');
     expect(pendingVerificationRegionRpc).toContain("p_entity_type text");
     expect(pendingVerificationRegionRpc).toContain("p_status text DEFAULT 'pending'");
     expect(pendingVerificationRegionRpc).toContain("Admin Kab/Kota may only read its own region");

@@ -16,6 +16,8 @@ const organizationDashboard = readFileSync(
 );
 const schoolsRoute = readFileSync(`${root}/src/routes/schools.index.tsx`, "utf8");
 const clubsRoute = readFileSync(`${root}/src/routes/clubs.index.tsx`, "utf8");
+const organizationDirectory = readFileSync(`${root}/src/components/organization/OrganizationDirectoryTable.tsx`, "utf8");
+const organizationsHook = readFileSync(`${root}/src/hooks/useOrganizations.ts`, "utf8");
 
 const regions = [
   { id: "makassar-id", name: "Kota Makassar" },
@@ -133,5 +135,17 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(clubsRoute).not.toContain('TabsTrigger value="register"');
     expect(clubsRoute).not.toContain("ProtectedRoute");
     expect(clubsRoute).not.toContain("Pendaftaran Klub Baru");
+  });
+
+  it("shows interactive school and club directories with safe query projections", () => {
+    expect(schoolsRoute).toContain("<OrganizationDirectoryTable");
+    expect(clubsRoute).toContain("<OrganizationDirectoryTable");
+    expect(organizationDirectory).toContain("Lihat detail");
+    expect(organizationDirectory).toContain("Detail {entityLabel}");
+    expect(organizationDirectory).toContain("Kabupaten/Kota");
+    expect(organizationDirectory).toContain("role=\"status\"");
+    expect(organizationDirectory).toContain("role=\"alert\"");
+    expect(organizationsHook).toContain("id,name,npsn,kabupaten_kota_id,address,phone,email,created_at");
+    expect(organizationsHook).toContain("id,name,code,kabupaten_kota_id,address,phone,email,created_at");
   });
 });

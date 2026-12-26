@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BadgeCheck, CreditCard, FileText, LockKeyhole, Printer, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CreditCard, FileText, LockKeyhole, Printer, QrCode, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { TournamentPlayerScanPanel } from "@/components/player/TournamentPlayerScanPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Link } from "@/lib/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 import { useEventCategories, type EventCategory } from "@/hooks/useEventCategories";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { useTournamentOfficials } from "@/hooks/useTournamentOfficials";
@@ -99,14 +101,18 @@ function PlayerPhoto({ row }: { row: TournamentRosterRow }) {
 }
 
 function TeamInspection({
+  eventId,
   team,
   category,
 }: {
+  eventId: string;
   team: TournamentTeam;
   category?: Pick<EventCategory, "registration_fee" | "min_birth_date" | "max_birth_date" | "name">;
 }) {
-  const rosters = useTournamentRosters(team.id);
-  const officials = useTournamentOfficials(team.id);
+  const { role } = useAuth();
+  const isPanitia = role === "panitia";
+  const rosters = useTournamentRosters(team.id, !isPanitia);
+  const officials = useTournamentOfficials(team.id, !isPanitia);
   const verifyPayment = useVerifyTeamPayment();
   const depositSubmissions = useTournamentDepositSubmissions(team.id);
   const reviewDeposit = useReviewTeamDeposit();
@@ -125,7 +131,8 @@ function TeamInspection({
     setPaymentNotes(team.payment_notes ?? "");
     setScreeningNotes(team.screening_notes ?? "");
     setVerdicts({});
-  }, [team.id, team.payment_notes, team.screening_notes]);
+    setActiveTab(isPanitia ? "scan" : "payment");
+  }, [team.id, team.payment_notes, team.screening_notes, isPanitia]);
 
   const finalRosterErrors = useMemo(() => validateFinalRoster((rosters.data ?? []).map((row) => ({
     jersey_number: row.jersey_number,
@@ -214,19 +221,25 @@ function TeamInspection({
           <CardTitle>{team.team_name}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">{team.status.replaceAll("_", " ")} · Pembayaran {team.payment_status.replaceAll("_", " ")}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {!isPanitia && <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => printDocument("BAK")}><FileText className="mr-2 h-4 w-4" />Cetak BAK</Button>
           <Button variant="outline" size="sm" onClick={() => printDocument("DSP")}><Printer className="mr-2 h-4 w-4" />Cetak DSP</Button>
-        </div>
+        </div>}
       </div>
     </CardHeader>
     <CardContent className="pt-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList scrollable>
           <TabsTrigger value="payment"><CreditCard className="mr-2 h-4 w-4" />Pembayaran</TabsTrigger>
-          <TabsTrigger value="roster"><Users className="mr-2 h-4 w-4" />Skuad Atlet</TabsTrigger>
-          <TabsTrigger value="officials"><ShieldCheck className="mr-2 h-4 w-4" />Ofisial</TabsTrigger>
-          <TabsTrigger value="decision"><LockKeyhole className="mr-2 h-4 w-4" />Keputusan & Freeze</TabsTrigger>
+            {isPanitia ? (
+              <TabsTrigger value="scan"><QrCode className="mr-2 h-4 w-4" />Scan pemain</TabsTrigger>
+            ) : (
+              <>
+                <TabsTrigger value="roster"><Users className="mr-2 h-4 w-4" />Skuad Atlet</TabsTrigger>
+                <TabsTrigger value="officials"><ShieldCheck className="mr-2 h-4 w-4" />Ofisial</TabsTrigger>
+                <TabsTrigger value="decision"><LockKeyhole className="mr-2 h-4 w-4" />Keputusan & Freeze</TabsTrigger>
+              </>
+            )}
         </TabsList>
 
         <TabsContent value="payment" className="space-y-4 pt-4">
@@ -308,7 +321,11 @@ function TeamInspection({
           </div>
         </TabsContent>
 
-        <TabsContent value="roster" className="space-y-4 pt-4">
+        {isPanitia && <TabsContent value="scan" className="space-y-4 pt-4">
+          <TournamentPlayerScanPanel eventId={eventId} />
+        </TabsContent>}
+
+        {!isPanitia && <TabsContent value="roster" className="space-y-4 pt-4">
           {rosters.isLoading && <p className="text-sm text-muted-foreground">Memuat roster...</p>}
           {rosters.error && <p className="text-sm text-destructive">Data roster tidak dapat dimuat.</p>}
           <div className="space-y-3 md:hidden">
@@ -357,9 +374,9 @@ function TeamInspection({
             <span>{(rosters.data ?? []).length} pemain · {(rosters.data ?? []).filter((row) => row.position === "GK").length} kiper · {(rosters.data ?? []).filter((row) => row.is_captain).length} kapten</span>
             {finalRosterErrors.length > 0 && <span className="text-destructive">{finalRosterErrors[0]}</span>}
           </div>
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="officials" className="space-y-3 pt-4">
+        {!isPanitia && <TabsContent value="officials" className="space-y-3 pt-4">
           {officials.isLoading && <p className="text-sm text-muted-foreground">Memuat ofisial...</p>}
           {(officials.data ?? []).map((official) => <div key={official.id} className="grid gap-2 border-b pb-3 text-sm md:grid-cols-[1fr_1fr_1fr]">
             <div><p className="font-medium">{officialLabels[official.role] ?? official.role}</p><p>{official.full_name}</p></div>
@@ -367,9 +384,9 @@ function TeamInspection({
             <div><p className="text-muted-foreground">Lisensi</p><p>{official.license_type ?? "Tidak ada lisensi tercatat"}</p><p className="text-xs">{official.license_number ?? "-"}</p></div>
           </div>)}
           {!officials.isLoading && officials.data?.length === 0 && <p className="text-sm text-muted-foreground">Belum ada data ofisial.</p>}
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="decision" className="space-y-4 pt-4">
+        {!isPanitia && <TabsContent value="decision" className="space-y-4 pt-4">
           <div className="grid gap-3 text-sm md:grid-cols-3">
             <p>Pembayaran: <strong>{team.payment_status}</strong></p>
             <p>Keabsahan: <strong>{team.status}</strong></p>
@@ -388,7 +405,7 @@ function TeamInspection({
               : <Button onClick={() => setFreezeDialogOpen(true)} disabled={!canFreezeRoster(team) || lockRoster.isPending}><LockKeyhole className="mr-2 h-4 w-4" />Kunci Skuad (Roster Freeze TM)</Button>}
           </div>
           {team.roster_locked_at && <p className="text-xs text-muted-foreground">Dikunci {new Date(team.roster_locked_at).toLocaleString("id-ID")}</p>}
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
     </CardContent>
     <AlertDialog open={freezeDialogOpen} onOpenChange={setFreezeDialogOpen}>
@@ -474,7 +491,7 @@ function ScreeningPanel() {
         </section>
         <section className="min-w-0">
           {selectedTeam
-            ? <TeamInspection key={selectedTeam.id} team={selectedTeam} category={selectedCategory} />
+            ? <TeamInspection key={selectedTeam.id} eventId={eventId} team={selectedTeam} category={selectedCategory} />
             : <div className="border p-8 text-center text-sm text-muted-foreground">Pilih pendaftar untuk memulai pemeriksaan.</div>}
         </section>
       </div>

@@ -40,6 +40,10 @@ import { useUpdateOrganizationProfile } from "@/hooks/useOrganizationProfile";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
 import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
 import {
+  useOrganizationOfficials,
+  useUpsertOrganizationOfficial,
+} from "@/hooks/useOrganizationOfficials";
+import {
   useMyTournamentRegistrationCandidates,
   useMyTournamentRegistrationTeams,
   useRespondToTournamentRegistrationCandidate,
@@ -55,6 +59,7 @@ import {
   searchSchoolsSulsel,
   type KemdikbudSchoolItem,
 } from "@/lib/npsnService";
+import { coachLicenseLevels, type TournamentOfficialRole } from "@/lib/tournamentRegistration";
 import { useNavigate } from "@/lib/navigation";
 import { toast } from "sonner";
 
@@ -71,6 +76,8 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
   const squad = useOrganizationSquad(entityType, entity?.entity_id);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
+  const organizationOfficials = useOrganizationOfficials(entityType, entity?.entity_id);
+  const upsertOfficial = useUpsertOrganizationOfficial();
   const tournamentCandidates = useMyTournamentRegistrationCandidates(entityType, entity?.entity_id);
   const tournamentTeams = useMyTournamentRegistrationTeams(entityType, entity?.entity_id);
   const respondToCandidate = useRespondToTournamentRegistrationCandidate();
@@ -120,6 +127,12 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [candidatePermitFile, setCandidatePermitFile] = useState<File | null>(null);
   const [confirmManagerName, setConfirmManagerName] = useState(profile?.full_name ?? "");
   const [confirmManagerPhone, setConfirmManagerPhone] = useState("");
+  const [officialNik, setOfficialNik] = useState("");
+  const [officialName, setOfficialName] = useState("");
+  const [officialPhone, setOfficialPhone] = useState("");
+  const [officialRole, setOfficialRole] = useState<TournamentOfficialRole>("HEAD_COACH");
+  const [officialLicenseType, setOfficialLicenseType] = useState("");
+  const [officialLicenseNumber, setOfficialLicenseNumber] = useState("");
 
   const selectSchool = (school: KemdikbudSchoolItem) => {
     const fields = getSchoolRegistrationFields(school, regions);
@@ -173,6 +186,54 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
     // Effect Events are intentionally omitted from the dependency list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSchool, schoolSearch, summary.data]);
+
+  const saveOrganizationOfficial = async () => {
+    if (!entity?.entity_id) {
+      toast.error(`Daftarkan ${isSchool ? "sekolah" : "klub"} terlebih dahulu.`);
+      return;
+    }
+    if (!/^\d{16}$/.test(officialNik)) {
+      toast.error("NIK harus terdiri dari 16 digit.");
+      return;
+    }
+    if (!officialName.trim() || !officialPhone.trim()) {
+      toast.error("Nama lengkap dan nomor telepon ofisial wajib diisi.");
+      return;
+    }
+    if (
+      officialRole === "HEAD_COACH"
+      && (!officialLicenseType
+        || (officialLicenseType !== "Belum Berlisensi" && !officialLicenseNumber.trim()))
+    ) {
+      toast.error("Lengkapi jenis dan nomor lisensi Pelatih Kepala.");
+      return;
+    }
+
+    try {
+      await upsertOfficial.mutateAsync({
+        entityType,
+        entityId: entity.entity_id,
+        nik: officialNik,
+        fullName: officialName,
+        phone: officialPhone,
+        roles: [officialRole],
+        licenseType: officialRole === "HEAD_COACH" ? officialLicenseType : undefined,
+        licenseNumber:
+          officialRole === "HEAD_COACH" && officialLicenseType !== "Belum Berlisensi"
+            ? officialLicenseNumber
+            : undefined,
+      });
+      setOfficialNik("");
+      setOfficialName("");
+      setOfficialPhone("");
+      setOfficialRole("HEAD_COACH");
+      setOfficialLicenseType("");
+      setOfficialLicenseNumber("");
+      toast.success("Data ofisial organisasi disimpan.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Data ofisial tidak dapat disimpan.");
+    }
+  };
 
   const registerEntity = async () => {
     if (summary.isLoading || summary.isError || summary.data) {
@@ -631,13 +692,14 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
             </Card>
 
             <Tabs defaultValue="squad">
-              <TabsList className="grid h-auto w-full grid-cols-3">
+              <TabsList className="grid h-auto w-full grid-cols-4">
                 <TabsTrigger value="squad">
                   {isSchool ? "Siswa-Atlet Binaan" : "Skuad Pemain Klub"}
                 </TabsTrigger>
                 <TabsTrigger value="tournaments">
                   {isSchool ? "Turnamen Pelajar" : "Turnamen & Liga Klub"}
                 </TabsTrigger>
+                <TabsTrigger value="officials">Ofisial Tim</TabsTrigger>
                 <TabsTrigger value="legal">
                   {isSchool ? "Profil Sekolah" : "Legalitas & Berkas"}
                 </TabsTrigger>
@@ -704,6 +766,117 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                         <p className="p-6 text-sm text-muted-foreground">
                           Belum ada pemain binaan terdaftar.
                         </p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              <TabsContent value="officials" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Daftar Ofisial {isSchool ? "Sekolah" : "Klub"}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="official-nik">NIK</Label>
+                        <Input
+                          id="official-nik"
+                          value={officialNik}
+                          inputMode="numeric"
+                          maxLength={16}
+                          onChange={(event) => setOfficialNik(event.target.value.replace(/\D/g, "").slice(0, 16))}
+                          placeholder="16 digit NIK"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="official-name">Nama Lengkap</Label>
+                        <Input id="official-name" value={officialName} onChange={(event) => setOfficialName(event.target.value)} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="official-phone">No. Telepon</Label>
+                        <Input id="official-phone" value={officialPhone} onChange={(event) => setOfficialPhone(event.target.value)} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Jabatan</Label>
+                        <Select value={officialRole} onValueChange={(value) => setOfficialRole(value as TournamentOfficialRole)}>
+                          <SelectTrigger aria-label="Jabatan ofisial"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="HEAD_COACH">Pelatih Kepala</SelectItem>
+                            <SelectItem value="ASSISTANT_COACH">Asisten Pelatih</SelectItem>
+                            <SelectItem value="TEAM_MANAGER">Manajer Tim</SelectItem>
+                            <SelectItem value="MEDIC">Medis</SelectItem>
+                            <SelectItem value="KITMAN">Kitman</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {officialRole === "HEAD_COACH" && (
+                        <>
+                          <div className="space-y-2">
+                            <Label>Jenis Lisensi Pelatih</Label>
+                            <Select
+                              value={officialLicenseType}
+                              onValueChange={(value) => {
+                                setOfficialLicenseType(value);
+                                if (value === "Belum Berlisensi") setOfficialLicenseNumber("");
+                              }}
+                            >
+                              <SelectTrigger aria-label="Jenis lisensi pelatih"><SelectValue placeholder="Pilih lisensi" /></SelectTrigger>
+                              <SelectContent>
+                                {coachLicenseLevels.map((level) => (
+                                  <SelectItem key={level.value} value={level.value}>{level.value}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          {officialLicenseType !== "Belum Berlisensi" && (
+                            <div className="space-y-2">
+                              <Label>No. Lisensi</Label>
+                              <Input value={officialLicenseNumber} onChange={(event) => setOfficialLicenseNumber(event.target.value)} />
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <div className="flex justify-end">
+                      <Button onClick={() => void saveOrganizationOfficial()} disabled={upsertOfficial.isPending}>
+                        {upsertOfficial.isPending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+                        Simpan Ofisial
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Ofisial Tersimpan</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {organizationOfficials.isLoading && <p className="text-sm text-muted-foreground">Memuat daftar ofisial...</p>}
+                    {organizationOfficials.isError && <p role="alert" className="text-sm text-destructive">Daftar ofisial tidak dapat dimuat.</p>}
+                    <div className="divide-y divide-border">
+                      {(organizationOfficials.data ?? []).map((official) => (
+                        <div key={official.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_auto]">
+                          <div>
+                            <p className="font-medium">{official.full_name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              NIK {official.nik.replace(/\d(?=\d{4})/g, "*")} · {official.phone}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {(official.roles ?? []).map((role) => ({
+                                HEAD_COACH: "Pelatih Kepala",
+                                ASSISTANT_COACH: "Asisten Pelatih",
+                                TEAM_MANAGER: "Manajer Tim",
+                                MEDIC: "Medis",
+                                KITMAN: "Kitman",
+                              })[role]).join(", ")}
+                            </p>
+                          </div>
+                          <Badge variant={official.is_active ? "default" : "secondary"}>{official.is_active ? "Aktif" : "Tidak aktif"}</Badge>
+                        </div>
+                      ))}
+                      {!organizationOfficials.isLoading && !organizationOfficials.data?.length && (
+                        <p className="py-4 text-sm text-muted-foreground">Belum ada ofisial tersimpan.</p>
                       )}
                     </div>
                   </CardContent>

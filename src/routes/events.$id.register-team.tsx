@@ -28,7 +28,9 @@ import {
 } from "@/hooks/useOrganizationCompetitions";
 import { DocumentUpload } from "@/components/ui/document-upload";
 import { supabase } from "@/integrations/supabase/client";
+import { useOrganizationOfficials } from "@/hooks/useOrganizationOfficials";
 import {
+  coachLicenseLevels,
   hasUniqueRequiredOfficials,
   calculateTournamentDepositAmount,
   isPlayerWithinBirthCutoff,
@@ -145,6 +147,9 @@ function RegisterTeam() {
   const clubOptions = availableEntities
     .filter((entity) => entity.entity_type === "club" && entity.is_verified)
     .map((entity) => ({ id: entity.entity_id, name: entity.name }));
+  const organizationType = isSchoolCategory ? "school" : isClubCategory ? "club" : undefined;
+  const organizationId = isSchoolCategory ? schoolId || undefined : isClubCategory ? clubId || undefined : undefined;
+  const organizationOfficials = useOrganizationOfficials(organizationType ?? "school", organizationId);
   const squad = useOrganizationSquad(isSchoolCategory ? "school" : isClubCategory ? "club" : isAfkCategory ? "region" : undefined,
     isSchoolCategory ? schoolId || undefined : isClubCategory ? clubId || undefined : isAfkCategory ? profile?.kabupaten_kota_id ?? undefined : undefined);
   const organizerRoster = useTournamentRegistrationRoster(
@@ -218,6 +223,21 @@ function RegisterTeam() {
     });
   };
 
+  const selectOrganizationOfficial = (role: TournamentOfficialRole, officialId: string) => {
+    const official = organizationOfficials.data?.find((item) => item.id === officialId);
+    if (!official) return;
+    setOfficials((current) => ({
+      ...current,
+      [role]: {
+        fullName: official.full_name,
+        phone: official.phone,
+        idCardNumber: official.nik,
+        licenseType: official.license_type ?? "",
+        licenseNumber: official.license_number ?? "",
+      },
+    }));
+  };
+
   const updateOfficial = (role: TournamentOfficialRole, field: keyof OfficialForm, value: string) => {
     setOfficials((current) => ({ ...current, [role]: { ...current[role], [field]: value } }));
   };
@@ -268,7 +288,8 @@ function RegisterTeam() {
         || submittedOfficials.some((official) => !official.fullName || !official.phone)
         || !officials.HEAD_COACH.idCardNumber.trim()
         || !officials.HEAD_COACH.licenseType.trim()
-        || !officials.HEAD_COACH.licenseNumber.trim()) {
+        || (officials.HEAD_COACH.licenseType !== "Belum Berlisensi"
+          && !officials.HEAD_COACH.licenseNumber.trim())) {
         toast.error("Lengkapi data wajib Pelatih Kepala berlisensi dan Manajer Tim.");
         return false;
       }
@@ -549,14 +570,31 @@ function RegisterTeam() {
           <CardContent className="space-y-6">
             {(["HEAD_COACH", "TEAM_MANAGER"] as const).map((officialRole) => <section key={officialRole} className="space-y-3 border-b pb-5">
               <h2 className="font-medium">{officialRoleLabels[officialRole]} <span className="text-destructive">*</span></h2>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-2"><Label>Nama Lengkap</Label><Input value={officials[officialRole].fullName} onChange={(event) => updateOfficial(officialRole, "fullName", event.target.value)} /></div>
-                <div className="space-y-2"><Label>No. Telepon</Label><Input value={officials[officialRole].phone} onChange={(event) => updateOfficial(officialRole, "phone", event.target.value)} /></div>
-                {officialRole === "HEAD_COACH" && <>
-                  <div className="space-y-2"><Label>No. KTP</Label><Input value={officials.HEAD_COACH.idCardNumber} onChange={(event) => updateOfficial("HEAD_COACH", "idCardNumber", event.target.value)} /></div>
-                  <div className="space-y-2"><Label>Jenis Lisensi (FFI / AFC / D)</Label><Input value={officials.HEAD_COACH.licenseType} onChange={(event) => updateOfficial("HEAD_COACH", "licenseType", event.target.value)} /></div>
-                  <div className="space-y-2 md:col-span-2"><Label>Nomor Lisensi</Label><Input value={officials.HEAD_COACH.licenseNumber} onChange={(event) => updateOfficial("HEAD_COACH", "licenseNumber", event.target.value)} /></div>
-                </>}
+              <div className="space-y-3">
+                <Select
+                  onValueChange={(officialId) => selectOrganizationOfficial(officialRole, officialId)}
+                >
+                  <SelectTrigger aria-label={officialRoleLabels[officialRole]}>
+                    <SelectValue placeholder={`Pilih ${officialRoleLabels[officialRole]} dari daftar organisasi`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(organizationOfficials.data ?? []).filter((official) =>
+                      official.is_active && official.roles.includes(officialRole)
+                    ).map((official) => (
+                      <SelectItem key={official.id} value={official.id}>
+                        {official.full_name} · NIK {official.nik.replace(/\d(?=\d{4})/g, "*")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {officials[officialRole].fullName && (
+                  <p className="text-sm text-muted-foreground">
+                    {officials[officialRole].fullName} · {officials[officialRole].phone}
+                    {officialRole === "HEAD_COACH" && officials.HEAD_COACH.licenseType
+                      ? ` · ${officials.HEAD_COACH.licenseType}${officials.HEAD_COACH.licenseNumber ? ` · ${officials.HEAD_COACH.licenseNumber}` : ""}`
+                      : ""}
+                  </p>
+                )}
               </div>
             </section>)}
             <section className="space-y-3">
@@ -565,9 +603,24 @@ function RegisterTeam() {
                 const enabled = enabledOptionalOfficials.includes(officialRole);
                 return <div key={officialRole} className="space-y-3 border-b pb-4">
                   <label className="flex items-center gap-2 text-sm"><Checkbox checked={enabled} onCheckedChange={(checked) => setEnabledOptionalOfficials((current) => checked === true ? [...current, officialRole] : current.filter((entry) => entry !== officialRole))} />{officialRoleLabels[officialRole]}</label>
-                  {enabled && <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-2"><Label>Nama Lengkap</Label><Input value={officials[officialRole].fullName} onChange={(event) => updateOfficial(officialRole, "fullName", event.target.value)} /></div>
-                    <div className="space-y-2"><Label>No. Telepon</Label><Input value={officials[officialRole].phone} onChange={(event) => updateOfficial(officialRole, "phone", event.target.value)} /></div>
+                  {enabled && <div className="space-y-3">
+                    <Select onValueChange={(officialId) => selectOrganizationOfficial(officialRole, officialId)}>
+                      <SelectTrigger aria-label={officialRoleLabels[officialRole]}>
+                        <SelectValue placeholder={`Pilih ${officialRoleLabels[officialRole]} dari daftar organisasi`} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(organizationOfficials.data ?? []).filter((official) =>
+                          official.is_active && official.roles.includes(officialRole)
+                        ).map((official) => (
+                          <SelectItem key={official.id} value={official.id}>
+                            {official.full_name} · NIK {official.nik.replace(/\d(?=\d{4})/g, "*")}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {officials[officialRole].fullName && (
+                      <p className="text-sm text-muted-foreground">{officials[officialRole].fullName} · {officials[officialRole].phone}</p>
+                    )}
                   </div>}
                 </div>;
               })}

@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Building2, Eye, Search } from "lucide-react";
+import { Eye, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useOrganizationVerifications, useVerifiedClubs, useVerifyEntity, type OrganizationVerificationQueueStatus, type OrganizationVerificationStatus } from "@/hooks/useOrganizations";
 import { OrganizationVerificationDetailsDialog } from "@/components/organization/OrganizationVerificationDetailsDialog";
+import { OrganizationDirectoryTable, type OrganizationDirectoryItem } from "@/components/organization/OrganizationDirectoryTable";
 import type { OrganizationVerificationItem } from "@/hooks/useOrganizations";
 
 function ClubsPage() {
@@ -40,7 +40,19 @@ function ClubsPage() {
     }
   };
 
-  const filtered = (clubs.data ?? []).filter((club) => club.name.toLowerCase().includes(search.toLowerCase()) || (club.code ?? "").toLowerCase().includes(search.toLowerCase()));
+  const normalizedSearch = search.trim().toLowerCase();
+  const filtered = (clubs.data ?? []).filter((club) => club.name.toLowerCase().includes(normalizedSearch) || (club.code ?? "").toLowerCase().includes(normalizedSearch));
+  const directoryItems: OrganizationDirectoryItem[] = filtered.map((club) => ({
+    id: club.id,
+    name: club.name,
+    identifier: club.code,
+    regionId: club.kabupaten_kota_id,
+    address: club.address,
+    phone: club.phone,
+    email: club.email,
+    createdAt: club.created_at,
+  }));
+  const regionNames = new Map(regions.map((region) => [region.id, region.name]));
 
   return (
     <AppLayout title="Klub & Sekolah">
@@ -59,10 +71,15 @@ function ClubsPage() {
               <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau kode klub" /></div>
               <Select value={role === "admin_kab_kota" ? (kabupatenKotaId ?? "") : regionFilter} onValueChange={setRegionFilter} disabled={role === "admin_kab_kota"}><SelectTrigger><SelectValue placeholder="Semua kabupaten/kota" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select>
             </div>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((club) => <Card key={club.id}><CardHeader><CardTitle className="flex items-center gap-2 text-base"><Building2 className="h-5 w-5 text-primary" />{club.name}</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between gap-2"><Badge variant="secondary">{club.code ?? "Tanpa kode"}</Badge><Badge>Terverifikasi</Badge></div>{club.address && <p className="mt-3 text-sm text-muted-foreground">{club.address}</p>}</CardContent></Card>)}
-              {!filtered.length && <p className="text-sm text-muted-foreground">Belum ada klub terverifikasi.</p>}
-            </div>
+            <OrganizationDirectoryTable
+              entityLabel="Klub"
+              identifierLabel="Kode klub"
+              items={directoryItems}
+              regionNames={regionNames}
+              isLoading={clubs.isLoading}
+              isError={clubs.isError}
+              emptyMessage={normalizedSearch ? "Tidak ada klub yang sesuai dengan pencarian." : "Belum ada klub terverifikasi di wilayah ini."}
+            />
           </TabsContent>
           {isAdmin && <TabsContent value="verify" className="space-y-3">
             <Tabs value={verificationStatus} onValueChange={(value) => setVerificationStatus(value as OrganizationVerificationQueueStatus)}>

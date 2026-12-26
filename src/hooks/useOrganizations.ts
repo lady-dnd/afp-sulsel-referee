@@ -37,6 +37,14 @@ export interface ClubRow {
   updated_at: string;
 }
 
+export type VerifiedSchoolRow = Pick<SchoolRow,
+  "id" | "name" | "npsn" | "kabupaten_kota_id" | "address" | "phone" | "email" | "created_at"
+>;
+
+export type VerifiedClubRow = Pick<ClubRow,
+  "id" | "name" | "code" | "kabupaten_kota_id" | "address" | "phone" | "email" | "created_at"
+>;
+
 export interface SchoolManagerRow {
   school_id: string;
   user_id: string;
@@ -109,12 +117,12 @@ function organizationTable(table: string): OrganizationQueryBuilder {
 export function useVerifiedSchools(kabupatenKotaId?: string) {
   return useQuery({
     queryKey: ["verified-schools", kabupatenKotaId],
-    queryFn: async (): Promise<SchoolRow[]> => {
-      let query = organizationTable("schools").select("*").eq("is_verified", true).order("name", { ascending: true });
+    queryFn: async (): Promise<VerifiedSchoolRow[]> => {
+      let query = organizationTable("schools").select("id,name,npsn,kabupaten_kota_id,address,phone,email,created_at").eq("is_verified", true).order("name", { ascending: true });
       if (kabupatenKotaId) query = query.eq("kabupaten_kota_id", kabupatenKotaId);
       const result = await query;
       if (result.error) throw new Error(result.error.message);
-      return (result.data ?? []) as SchoolRow[];
+      return (result.data ?? []) as VerifiedSchoolRow[];
     },
   });
 }
@@ -122,12 +130,12 @@ export function useVerifiedSchools(kabupatenKotaId?: string) {
 export function useVerifiedClubs(kabupatenKotaId?: string) {
   return useQuery({
     queryKey: ["verified-clubs", kabupatenKotaId],
-    queryFn: async (): Promise<ClubRow[]> => {
-      let query = organizationTable("clubs").select("*").eq("is_verified", true).order("name", { ascending: true });
+    queryFn: async (): Promise<VerifiedClubRow[]> => {
+      let query = organizationTable("clubs").select("id,name,code,kabupaten_kota_id,address,phone,email,created_at").eq("is_verified", true).order("name", { ascending: true });
       if (kabupatenKotaId) query = query.eq("kabupaten_kota_id", kabupatenKotaId);
       const result = await query;
       if (result.error) throw new Error(result.error.message);
-      return (result.data ?? []) as ClubRow[];
+      return (result.data ?? []) as VerifiedClubRow[];
     },
   });
 }

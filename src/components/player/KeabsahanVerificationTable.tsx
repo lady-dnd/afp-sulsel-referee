@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   Loader2,
@@ -14,7 +16,7 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import {
   createPlayerDocumentSignedUrl,
   usePlayerDetails,
-  usePlayers,
+  usePlayerAdminDirectory,
   useReviewPlayer,
   useReviewPlayerDocument,
 } from "@/hooks/usePlayers";
@@ -393,33 +395,26 @@ function PlayerReviewDialog({
 export function KeabsahanVerificationTable() {
   const { role, kabupatenKotaId } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
-  const [status, setStatus] = useState<PlayerVerificationStatus>("pending");
+  const [status, setStatus] = useState<PlayerVerificationStatus | "all">("all");
   const [regionId, setRegionId] = useState(
     role === "admin_provinsi" ? "all" : kabupatenKotaId ?? "all",
   );
   const [tier, setTier] = useState<PlayerAcademicTier | "all">("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
   const isProvinceAdmin = role === "admin_provinsi";
-  const {
-    data: players = [],
-    isLoading,
-    isError,
-  } = usePlayers({
+  const { data: directory, isLoading, isError } = usePlayerAdminDirectory({
     status,
     regionId: regionId === "all" ? undefined : regionId,
     tier: tier === "all" ? undefined : tier,
-    verificationQueue: true,
+    search,
+    page,
+    pageSize: 50,
   });
-  const filteredPlayers = players.filter((player) => {
-    const needle = search.trim().toLowerCase();
-    return (
-      !needle ||
-      player.full_name.toLowerCase().includes(needle) ||
-      player.player_id_number.toLowerCase().includes(needle) ||
-      player.nik.includes(needle)
-    );
-  });
+  const players = directory?.items ?? [];
+  const totalPlayers = directory?.total ?? 0;
+  const pageCount = Math.ceil(totalPlayers / 50);
   const regionNames = useMemo(
     () => new Map(regions.map((region) => [region.id, region.name])),
     [regions],
@@ -431,9 +426,9 @@ export function KeabsahanVerificationTable() {
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <CardTitle>Verifikasi keabsahan pemain</CardTitle>
+              <CardTitle>Direktori pemain</CardTitle>
               <CardDescription className="mt-1">
-                Validasi data identitas dan dokumen sumber sebelum mengunci tanggal lahir.
+                Telusuri seluruh status pemain dan periksa dokumen untuk verifikasi AFP/AFK.
               </CardDescription>
             </div>
             <span className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs text-muted-foreground">
@@ -448,16 +443,16 @@ export function KeabsahanVerificationTable() {
               <Label htmlFor="player-status-filter">Status</Label>
               <Select
                 value={status}
-                onValueChange={(value) => setStatus(value as PlayerVerificationStatus)}
+                onValueChange={(value) => {
+                  setStatus(value as PlayerVerificationStatus | "all");
+                  setPage(0);
+                }}
               >
-                <SelectTrigger id="player-status-filter">
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger id="player-status-filter"><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">Semua status</SelectItem>
                   {Object.entries(statusLabels).map(([key, label]) => (
-                    <SelectItem key={key} value={key}>
-                      {label}
-                    </SelectItem>
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -466,11 +461,12 @@ export function KeabsahanVerificationTable() {
               <Label htmlFor="player-tier-filter">Jenjang</Label>
               <Select
                 value={tier}
-                onValueChange={(value) => setTier(value as PlayerAcademicTier | "all")}
+                onValueChange={(value) => {
+                  setTier(value as PlayerAcademicTier | "all");
+                  setPage(0);
+                }}
               >
-                <SelectTrigger id="player-tier-filter">
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger id="player-tier-filter"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua jenjang</SelectItem>
                   <SelectItem value="SD">SD</SelectItem>
@@ -484,18 +480,17 @@ export function KeabsahanVerificationTable() {
               <Label htmlFor="player-region-filter">Wilayah</Label>
               <Select
                 value={isProvinceAdmin ? regionId : (kabupatenKotaId ?? "all")}
-                onValueChange={setRegionId}
+                onValueChange={(value) => {
+                  setRegionId(value);
+                  setPage(0);
+                }}
                 disabled={!isProvinceAdmin}
               >
-                <SelectTrigger id="player-region-filter">
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger id="player-region-filter"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua wilayah</SelectItem>
                   {regions.map((region) => (
-                    <SelectItem key={region.id} value={region.id}>
-                      {region.name}
-                    </SelectItem>
+                    <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -508,7 +503,11 @@ export function KeabsahanVerificationTable() {
                   id="player-search"
                   className="pl-9"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Nama, nomor pemain, atau NIK"
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(0);
+                  }}
                 />
               </div>
             </div>
@@ -526,61 +525,44 @@ export function KeabsahanVerificationTable() {
               </thead>
               <tbody className="divide-y divide-border">
                 {isLoading ? (
-                  <tr>
-                    <td colSpan={5} className="p-4">
-                      <Skeleton className="h-9 w-full" />
-                    </td>
-                  </tr>
+                  <tr><td colSpan={5} className="p-4"><Skeleton className="h-9 w-full" /></td></tr>
                 ) : isError ? (
-                  <tr>
-                    <td colSpan={5} className="p-5 text-center text-destructive">
-                      Data pemain gagal dimuat.
+                  <tr><td colSpan={5} className="p-5 text-center text-destructive">Data pemain gagal dimuat.</td></tr>
+                ) : players.length ? players.map((player) => (
+                  <tr key={player.id}>
+                    <td className="px-3 py-3 font-mono text-xs">{player.player_id_number}</td>
+                    <td className="px-3 py-3">
+                      <p className="font-medium">{player.full_name}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">NIK {player.nik} · Lahir {player.date_of_birth}</p>
+                    </td>
+                    <td className="px-3 py-3">{regionNames.get(player.kabupaten_kota_id) ?? "-"}</td>
+                    <td className="px-3 py-3">
+                      <span className="rounded-sm border border-border px-2 py-1 text-xs">{statusLabels[player.verification_status]}</span>
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <Button size="sm" variant="outline" onClick={() => setSelectedPlayer(player)}>Periksa berkas</Button>
                     </td>
                   </tr>
-                ) : (
-                  filteredPlayers.map((player) => (
-                    <tr key={player.id}>
-                      <td className="px-3 py-3 font-mono text-xs">{player.player_id_number}</td>
-                      <td className="px-3 py-3">
-                        <p className="font-medium">{player.full_name}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          NIK {player.nik} · Lahir {player.date_of_birth}
-                        </p>
-                      </td>
-                      <td className="px-3 py-3">
-                        {regionNames.get(player.kabupaten_kota_id) ?? "-"}
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="rounded-sm border border-border px-2 py-1 text-xs">
-                          {statusLabels[player.verification_status]}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setSelectedPlayer(player)}
-                        >
-                          Periksa berkas
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-                {!isLoading && !isError && filteredPlayers.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      Tidak ada pendaftaran untuk filter ini.
-                    </td>
-                  </tr>
+                )) : (
+                  <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">Tidak ada pemain untuk filter ini.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Menampilkan {filteredPlayers.length} pemain. Foto dan dokumen dibuka melalui URL
-            bertanda tangan berumur 5 menit.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p className="text-xs text-muted-foreground">
+              {totalPlayers === 0 ? "Tidak ada pemain" : `Menampilkan ${page * 50 + 1}–${Math.min((page + 1) * 50, totalPlayers)} dari ${totalPlayers} pemain`}. Dokumen dibuka melalui URL bertanda tangan berumur 5 menit.
+            </p>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="icon" variant="outline" aria-label="Halaman sebelumnya" title="Halaman sebelumnya" disabled={page === 0 || isLoading} onClick={() => setPage((current) => Math.max(0, current - 1))}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span className="tabular-nums text-xs text-muted-foreground">{pageCount === 0 ? 0 : page + 1} / {pageCount}</span>
+              <Button type="button" size="icon" variant="outline" aria-label="Halaman berikutnya" title="Halaman berikutnya" disabled={page + 1 >= pageCount || isLoading} onClick={() => setPage((current) => current + 1)}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
       <PlayerReviewDialog player={selectedPlayer} onClose={() => setSelectedPlayer(null)} />

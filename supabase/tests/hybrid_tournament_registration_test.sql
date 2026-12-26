@@ -1,5 +1,5 @@
--- pgTAP role-matrix test for database/migrations/0055_hybrid_tournament_team_registration.sql.
--- Run only on an isolated test database after the 0055 draft is applied.
+-- pgTAP role-matrix test for the hybrid tournament and player workflow migrations.
+-- Run only on an isolated test database after drafts 0055, 0056, and 0059 are applied.
 -- All synthetic auth, event, school, player, and team rows roll back at the end.
 
 BEGIN;
@@ -26,6 +26,7 @@ DECLARE
   v_organizer_id uuid;
   v_other_panitia_id uuid;
   v_province_admin_id uuid;
+  v_region_admin_id uuid;
   v_school_manager_id uuid;
   v_player_id uuid;
   v_player_nik text;
@@ -55,6 +56,7 @@ BEGIN
       ('organizer', 'panitia'::public.app_role),
       ('other_panitia', 'panitia'::public.app_role),
       ('province_admin', 'admin_provinsi'::public.app_role),
+      ('region_admin', 'admin_kab_kota'::public.app_role),
       ('school_manager', 'official_sekolah'::public.app_role)
     ) AS actor_data(actor_key, actor_role)
   LOOP
@@ -78,6 +80,7 @@ BEGIN
   v_organizer_id := current_setting('hybrid_fixture.organizer_id')::uuid;
   v_other_panitia_id := current_setting('hybrid_fixture.other_panitia_id')::uuid;
   v_province_admin_id := current_setting('hybrid_fixture.province_admin_id')::uuid;
+  v_region_admin_id := current_setting('hybrid_fixture.region_admin_id')::uuid;
   v_school_manager_id := current_setting('hybrid_fixture.school_manager_id')::uuid;
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_province_admin_id::text, true);
@@ -86,7 +89,7 @@ BEGIN
       approved_at = pg_catalog.now(),
       approved_by = v_province_admin_id,
       is_active = true
-  WHERE id IN (v_organizer_id, v_other_panitia_id, v_province_admin_id, v_school_manager_id);
+  WHERE id IN (v_organizer_id, v_other_panitia_id, v_province_admin_id, v_region_admin_id, v_school_manager_id);
 
   INSERT INTO public.schools (id, name, npsn, kabupaten_kota_id, owner_user_id, is_verified)
   VALUES
@@ -176,6 +179,13 @@ BEGIN
   FROM unnest(v_player_ids) WITH ORDINALITY AS player_data(player_id, player_index);
 
   PERFORM pg_catalog.set_config('hybrid_fixture.event_id', v_event_id::text, true);
+  PERFORM pg_catalog.set_config('hybrid_fixture.local_region_id', v_region_id::text, true);
+  PERFORM pg_catalog.set_config('hybrid_fixture.remote_region_id', v_other_region_id::text, true);
+  PERFORM pg_catalog.set_config(
+    'hybrid_fixture.first_barcode',
+    (SELECT barcode_value FROM public.players WHERE id = v_player_ids[1]),
+    true
+  );
   PERFORM pg_catalog.set_config('hybrid_fixture.organizer_category_id', v_organizer_category_id::text, true);
   PERFORM pg_catalog.set_config('hybrid_fixture.manager_category_id', v_manager_category_id::text, true);
   PERFORM pg_catalog.set_config('hybrid_fixture.local_school_id', v_local_school_id::text, true);
@@ -186,7 +196,7 @@ BEGIN
 END;
 $fixture$;
 
-SELECT extensions.plan(16);
+SELECT extensions.plan(33);
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('hybrid_fixture.organizer_id'), true);
 SET LOCAL ROLE authenticated;
@@ -269,12 +279,133 @@ SELECT extensions.is(
   current_setting('hybrid_fixture.organizer_id'),
   'submission result records the organizer as registrar'
 );
+SELECT extensions.throws_ok(
+  $sql$SELECT public.get_team_screening_details_rpc(
+    (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid
+  )$sql$,
+  'P0001',
+  NULL::text,
+  'panitia cannot read detailed player screening records'
+);
+SELECT extensions.throws_ok(
+  $sql$SELECT public.verify_team_screening_rpc(
+    (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid,
+    'NEEDS_REVISION', 'Panitia cannot decide player eligibility', '[]'::jsonb
+  )$sql$,
+  'P0001',
+  NULL::text,
+  'panitia cannot mutate team screening decisions'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('hybrid_fixture.province_admin_id'), true);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  public.verify_team_screening_rpc(
+    (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid,
+    'OFFICIALLY_APPROVED',
+    'Synthetic AFP verification',
+    (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+      'roster_id', roster_row.id,
+      'screening_status', 'ELIGIBLE',
+      'screening_reason', NULL
+    )) FROM public.event_team_rosters AS roster_row
+     WHERE roster_row.team_id = (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid)
+  )->>'status',
+  'OFFICIALLY_APPROVED',
+  'AFP can approve the competition roster'
+);
+SELECT extensions.is(
+  public.verify_team_payment_rpc(
+    (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid,
+    'WAIVED',
+    'Synthetic test payment waiver'
+  )->>'payment_status',
+  'WAIVED',
+  'AFP can complete the payment prerequisite'
+);
+SELECT extensions.is(
+  public.lock_team_roster_rpc(
+    (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid,
+    true
+  )->>'roster_locked',
+  'true',
+  'AFP can lock the approved roster'
+);
+SELECT extensions.is(
+  public.get_player_admin_directory_rpc(
+    'verified', current_setting('hybrid_fixture.local_region_id')::uuid, NULL, NULL, 2, 0
+  )->>'total',
+  '10',
+  'AFP directory filters verified players by region and reports total rows'
+);
+SELECT extensions.is(
+  pg_catalog.jsonb_array_length(public.get_player_admin_directory_rpc(
+    'verified', current_setting('hybrid_fixture.local_region_id')::uuid, NULL, NULL, 2, 0
+  )->'items'),
+  2,
+  'AFP directory applies server-side pagination'
+);
 SELECT extensions.is(
   pg_catalog.jsonb_array_length(public.get_team_screening_details_rpc(
     (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid
   )->'roster'),
   10,
-  'event organizer can inspect the submitted team screening projection'
+  'AFP can inspect the detailed player screening records'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('hybrid_fixture.region_admin_id'), true);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (public.get_player_admin_directory_rpc(
+    'verified', NULL, NULL, NULL, 50, 0
+  )->>'total')::integer,
+  10,
+  'AFK directory is scoped to the administrator profile region'
+);
+SELECT extensions.throws_ok(
+  $sql$SELECT public.get_player_admin_directory_rpc(
+    'all', current_setting('hybrid_fixture.remote_region_id')::uuid, NULL, NULL, 50, 0
+  )$sql$,
+  'P0001',
+  NULL::text,
+  'AFK cannot request another region directory'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('hybrid_fixture.organizer_id'), true);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  public.screen_event_player_barcode_rpc(
+    current_setting('hybrid_fixture.event_id')::uuid,
+    current_setting('hybrid_fixture.first_barcode')
+  )->>'is_valid',
+  'true',
+  'authorized event panitia can scan an AFP/AFK-verified player on the locked roster'
+);
+SELECT extensions.is(
+  public.screen_event_player_barcode_rpc(
+    current_setting('hybrid_fixture.event_id')::uuid,
+    current_setting('hybrid_fixture.first_barcode')
+  )->>'player_name',
+  'PGTAP Hybrid Player 01',
+  'valid scan returns the minimum player identity needed at the desk'
+);
+SELECT extensions.is(
+  public.screen_event_player_barcode_rpc(
+    current_setting('hybrid_fixture.event_id')::uuid,
+    'AFP-PL-2026-99999'
+  )->>'is_valid',
+  'false',
+  'barcode outside this competition roster is not accepted'
+);
+SELECT extensions.ok(
+  NOT (public.screen_event_player_barcode_rpc(
+    current_setting('hybrid_fixture.event_id')::uuid,
+    'AFP-PL-2026-99999'
+  ) ? 'player_name'),
+  'invalid scan does not reveal player existence or details'
 );
 RESET ROLE;
 
@@ -323,6 +454,24 @@ SELECT extensions.throws_ok(
   NULL::text,
   'unrelated panitia cannot submit a participant team'
 );
+SELECT extensions.throws_ok(
+  $sql$SELECT public.screen_event_player_barcode_rpc(
+    current_setting('hybrid_fixture.event_id')::uuid,
+    current_setting('hybrid_fixture.first_barcode')
+  )$sql$,
+  'P0001',
+  NULL::text,
+  'unrelated panitia cannot screen another event'
+);
+SELECT extensions.throws_ok(
+  $sql$SELECT public.lock_team_roster_rpc(
+    (current_setting('hybrid_fixture.organizer_submission')::jsonb->>'team_id')::uuid,
+    false
+  )$sql$,
+  'P0001',
+  NULL::text,
+  'unrelated panitia cannot unlock a locked tournament roster'
+);
 RESET ROLE;
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('hybrid_fixture.school_manager_id'), true);
@@ -353,6 +502,25 @@ SELECT extensions.is(
   (current_setting('hybrid_fixture.manager_submission')::jsonb->>'manager_user_id')::uuid,
   current_setting('hybrid_fixture.school_manager_id')::uuid,
   'self-registration keeps the manager as team owner'
+);
+SELECT extensions.results_eq(
+  $sql$INSERT INTO public.players (
+    nik, full_name, gender, birth_place, date_of_birth, kabupaten_kota_id, created_by
+  ) VALUES (
+    '7999999999999999', 'PGTAP Manager Pending Player', 'M', 'Makassar',
+    CURRENT_DATE - INTERVAL '15 years',
+    current_setting('hybrid_fixture.local_region_id')::uuid,
+    current_setting('hybrid_fixture.school_manager_id')::uuid
+  ) RETURNING verification_status::text$sql$,
+  ARRAY['pending']::text[],
+  'active school manager can register a pending player'
+);
+SELECT extensions.throws_ok(
+  $sql$UPDATE public.players SET verification_status = 'verified'::public.player_verification_status
+    WHERE nik = '7999999999999999'$sql$,
+  '42501',
+  NULL::text,
+  'organization manager cannot self-verify a player'
 );
 SELECT extensions.is(
   (SELECT count(*)::integer FROM public.event_teams

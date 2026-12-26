@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, School, Search } from "lucide-react";
+import { Eye, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useOrganizationVerifications, useVerifiedSchools, useVerifyEntity, type OrganizationVerificationQueueStatus, type OrganizationVerificationStatus } from "@/hooks/useOrganizations";
 import { OrganizationVerificationDetailsDialog } from "@/components/organization/OrganizationVerificationDetailsDialog";
+import { OrganizationDirectoryTable, type OrganizationDirectoryItem } from "@/components/organization/OrganizationDirectoryTable";
 import type { OrganizationVerificationItem } from "@/hooks/useOrganizations";
 
 function SchoolsPage() {
@@ -40,7 +40,19 @@ function SchoolsPage() {
     }
   };
 
-  const filtered = (schools.data ?? []).filter((school) => school.name.toLowerCase().includes(search.toLowerCase()) || (school.npsn ?? "").includes(search));
+  const normalizedSearch = search.trim().toLowerCase();
+  const filtered = (schools.data ?? []).filter((school) => school.name.toLowerCase().includes(normalizedSearch) || (school.npsn ?? "").toLowerCase().includes(normalizedSearch));
+  const directoryItems: OrganizationDirectoryItem[] = filtered.map((school) => ({
+    id: school.id,
+    name: school.name,
+    identifier: school.npsn,
+    regionId: school.kabupaten_kota_id,
+    address: school.address,
+    phone: school.phone,
+    email: school.email,
+    createdAt: school.created_at,
+  }));
+  const regionNames = new Map(regions.map((region) => [region.id, region.name]));
 
   return (
     <AppLayout title="Sekolah & Akademi">
@@ -54,7 +66,15 @@ function SchoolsPage() {
               {role === "official_sekolah" ? <Link to="/school-dashboard"><Button variant="outline">Dashboard Sekolah</Button></Link> : <Link to="/login"><Button variant="outline">Masuk atau daftar</Button></Link>}
             </CardContent></Card>
             <div className="grid gap-3 md:grid-cols-[1fr_240px]"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama atau NPSN" /></div><Select value={role === "admin_kab_kota" ? (kabupatenKotaId ?? "") : regionFilter} onValueChange={setRegionFilter} disabled={role === "admin_kab_kota"}><SelectTrigger><SelectValue placeholder="Semua kabupaten/kota" /></SelectTrigger><SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent></Select></div>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{filtered.map((school) => <Card key={school.id}><CardHeader><CardTitle className="flex items-center gap-2 text-base"><School className="h-5 w-5 text-primary" />{school.name}</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between gap-2"><Badge variant="secondary">NPSN {school.npsn ?? "-"}</Badge><Badge>Terverifikasi</Badge></div>{school.address && <p className="mt-3 text-sm text-muted-foreground">{school.address}</p>}</CardContent></Card>)}</div>
+            <OrganizationDirectoryTable
+              entityLabel="Sekolah"
+              identifierLabel="NPSN"
+              items={directoryItems}
+              regionNames={regionNames}
+              isLoading={schools.isLoading}
+              isError={schools.isError}
+              emptyMessage={normalizedSearch ? "Tidak ada sekolah yang sesuai dengan pencarian." : "Belum ada sekolah terverifikasi di wilayah ini."}
+            />
           </TabsContent>
           {isAdmin && <TabsContent value="verify" className="space-y-3">
             <Tabs value={verificationStatus} onValueChange={(value) => setVerificationStatus(value as OrganizationVerificationQueueStatus)}>

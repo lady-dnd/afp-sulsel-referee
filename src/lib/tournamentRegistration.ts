@@ -1,5 +1,32 @@
 export type FutsalPosition = "GK" | "ANKER" | "FLANK" | "PIVOT" | "ALL_ROUND";
 export type TournamentOfficialRole = "HEAD_COACH" | "ASSISTANT_COACH" | "TEAM_MANAGER" | "MEDIC" | "KITMAN";
+export const coachLicenseLevels = [
+  {
+    value: "Level 1 Nasional",
+    scope: "Sekolah, akademi, & klub amatir",
+    prerequisite: "Umum / Rekomendasi klub/akademi",
+  },
+  {
+    value: "AFC Futsal Level 1",
+    scope: "Akademi lanjutan & asisten pelatih liga pro",
+    prerequisite: "Memiliki Lisensi Level 1 Nasional",
+  },
+  {
+    value: "AFC Futsal Level 2",
+    scope: "Pelatih kepala klub profesional (PFL)",
+    prerequisite: "Memiliki AFC Level 1 + jam terbang",
+  },
+  {
+    value: "AFC Futsal Level 3",
+    scope: "Tim Nasional & instruktur pelatih",
+    prerequisite: "Memiliki AFC Level 2 + jam terbang tinggi",
+  },
+  {
+    value: "Belum Berlisensi",
+    scope: "Belum memenuhi kompetisi yang mensyaratkan lisensi pelatih",
+    prerequisite: "Belum memiliki lisensi; nomor lisensi tidak diperlukan",
+  },
+] as const;
 
 export interface RegistrationRosterEntry {
   playerId: string;

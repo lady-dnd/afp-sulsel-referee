@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@supabase/supabase-js";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -50,7 +51,14 @@ function AuthProbe() {
 }
 
 function renderAuthProvider() {
-  return render(createElement(AuthProvider, null, createElement(AuthProbe)));
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(AuthProvider, null, createElement(AuthProbe)),
+    ),
+  );
 }
 
 describe("multi-role authentication state", () => {

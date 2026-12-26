@@ -97,6 +97,8 @@ export interface ManagerTournamentTeam {
   deposit_proof_path: string | null;
   screening_notes: string | null;
   roster_locked: boolean;
+  school_id: string | null;
+  club_id: string | null;
 }
 
 export interface ManagerTournamentRosterPlayer {
@@ -411,6 +413,29 @@ export function useSaveManagerTournamentRoster() {
   });
 }
 
+export function useSaveManagerTournamentOfficialAssignments() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      teamId: string;
+      officials: readonly { role: TournamentOfficialRole; officialId: string }[];
+    }): Promise<unknown> => {
+      const result = await tournamentClient.rpc("save_manager_tournament_official_assignments_rpc", {
+        p_team_id: input.teamId,
+        p_officials: input.officials.map((official) => ({
+          role: official.role,
+          official_id: official.officialId,
+        })),
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["tournament-officials", input.teamId] });
+    },
+  });
+}
+
 export function useSaveManagerTournamentOfficials() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -711,7 +736,7 @@ export interface RosterInput {
 
 export type TournamentRosterSelection = RegistrationRosterEntry;
 
-export function useTournamentRosters(teamId: string) {
+export function useTournamentRosters(teamId: string, enabled = true) {
   return useQuery({
     queryKey: ["tournament-rosters", teamId],
     queryFn: async (): Promise<TournamentRosterRow[]> => {
@@ -720,7 +745,41 @@ export function useTournamentRosters(teamId: string) {
       const data = result.data as { roster?: TournamentRosterRow[] } | null;
       return data?.roster ?? [];
     },
-    enabled: Boolean(teamId),
+    enabled: Boolean(teamId && enabled),
+  });
+}
+
+export interface EventPlayerBarcodeScreenResult {
+  is_valid: boolean;
+  message: string;
+  player_name?: string;
+  team_name?: string;
+  jersey_number?: number;
+}
+
+export function useScreenEventPlayerBarcode(eventId: string) {
+  return useMutation({
+    mutationFn: async (barcode: string): Promise<EventPlayerBarcodeScreenResult> => {
+      const result = await tournamentClient.rpc("screen_event_player_barcode_rpc", {
+        p_event_id: eventId,
+        p_barcode: barcode,
+      });
+      if (result.error) throw new Error(result.error.message);
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("Respons screening barcode tidak valid.");
+      }
+      const payload = result.data as Record<string, unknown>;
+      if (typeof payload.is_valid !== "boolean" || typeof payload.message !== "string") {
+        throw new Error("Respons screening barcode tidak valid.");
+      }
+      return {
+        is_valid: payload.is_valid,
+        message: payload.message,
+        ...(typeof payload.player_name === "string" ? { player_name: payload.player_name } : {}),
+        ...(typeof payload.team_name === "string" ? { team_name: payload.team_name } : {}),
+        ...(typeof payload.jersey_number === "number" ? { jersey_number: payload.jersey_number } : {}),
+      };
+    },
   });
 }
 

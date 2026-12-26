@@ -19,6 +19,12 @@ const playerSupabase = withPlayerTypes(supabase);
 const playerRpcClient = supabase as unknown as {
   rpc(name: string, args: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
 };
+const playerDirectoryClient = supabase as unknown as {
+  rpc(name: string, args: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { message: string } | null;
+  }>;
+};
 
 export interface PlayerRegistrationInput {
   nik: string;
@@ -82,12 +88,12 @@ export function usePlayers(filters?: {
   tier?: PlayerAcademicTier;
   verificationQueue?: boolean;
 }) {
-  const { role, kabupatenKotaId } = useAuth();
+  const { user, role, kabupatenKotaId } = useAuth();
   const effectiveRegion =
     role === "admin_kab_kota" ? (kabupatenKotaId ?? undefined) : filters?.regionId || undefined;
 
   return useQuery({
-    queryKey: ["players", filters, effectiveRegion],
+    queryKey: ["players", user?.id, filters, effectiveRegion],
     queryFn: async (): Promise<PlayerRow[]> => {
       if (filters?.verificationQueue) {
         const { data, error } = await supabase.rpc("get_pending_player_verifications", {
@@ -122,9 +128,63 @@ export function usePlayers(filters?: {
   });
 }
 
-export function usePlayerDetails(playerId: string) {
+export interface PlayerAdminDirectoryPage {
+  items: PlayerRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export function usePlayerAdminDirectory(filters: {
+  status: PlayerVerificationStatus | "all";
+  regionId?: string;
+  tier?: PlayerAcademicTier;
+  search: string;
+  page: number;
+  pageSize?: number;
+}) {
+  const { user, role, kabupatenKotaId } = useAuth();
+  const effectiveRegion = role === "admin_kab_kota"
+    ? kabupatenKotaId ?? undefined
+    : filters.regionId;
+
   return useQuery({
-    queryKey: ["player-details", playerId],
+    queryKey: ["player-admin-directory", user?.id, filters, effectiveRegion],
+    enabled: Boolean(user && (role === "admin_provinsi" || role === "admin_kab_kota")),
+    queryFn: async (): Promise<PlayerAdminDirectoryPage> => {
+      const limit = filters.pageSize ?? 50;
+      const offset = filters.page * limit;
+      const { data, error } = await playerDirectoryClient.rpc("get_player_admin_directory_rpc", {
+        p_status: filters.status,
+        p_region_id: effectiveRegion ?? null,
+        p_tier: filters.tier ?? null,
+        p_search: filters.search.trim() || null,
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (error) throw new Error(error.message);
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Data direktori pemain tidak valid.");
+      }
+      const page = data as Record<string, unknown>;
+      if (!Array.isArray(page.items) || typeof page.total !== "number") {
+        throw new Error("Data direktori pemain tidak valid.");
+      }
+      return {
+        items: page.items as PlayerRow[],
+        total: page.total,
+        limit: typeof page.limit === "number" ? page.limit : limit,
+        offset: typeof page.offset === "number" ? page.offset : offset,
+      };
+    },
+  });
+}
+
+export function usePlayerDetails(playerId: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["player-details", user?.id, playerId],
+    enabled: Boolean(user && playerId),
     queryFn: async () => {
       const [playerResult, academicResult, documentsResult, clubAffiliationResult] =
         await Promise.all([

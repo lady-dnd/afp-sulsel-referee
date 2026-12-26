@@ -31,13 +31,14 @@ import {
   useManagerTeamRosterCandidates,
   useManagerTournamentRoster,
   useManagerTournamentTeam,
-  useSaveManagerTournamentOfficials,
+  useSaveManagerTournamentOfficialAssignments,
   useSaveManagerTournamentRoster,
   useSubmitTeamDepositProof,
   useWithdrawTournamentTeam,
   type TournamentOfficial,
 } from "@/hooks/useTournamentTeams";
 import { useTournamentOfficials } from "@/hooks/useTournamentOfficials";
+import { useOrganizationOfficials } from "@/hooks/useOrganizationOfficials";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -79,10 +80,13 @@ function ManagerTournamentTeamPage() {
   );
   const currentRoster = useManagerTournamentRoster(teamId);
   const officials = useTournamentOfficials(teamId);
+  const organizationType = team.data?.school_id ? "school" : "club";
+  const organizationId = team.data?.school_id ?? team.data?.club_id ?? undefined;
+  const organizationOfficials = useOrganizationOfficials(organizationType, organizationId);
   const [search, setSearch] = useState("");
   const playerCandidates = useManagerTeamRosterCandidates(teamId, search, canEdit);
   const saveRoster = useSaveManagerTournamentRoster();
-  const saveOfficials = useSaveManagerTournamentOfficials();
+  const saveOfficials = useSaveManagerTournamentOfficialAssignments();
   const submitDeposit = useSubmitTeamDepositProof();
   const withdrawTeam = useWithdrawTournamentTeam();
   const [selected, setSelected] = useState<Record<string, RegistrationRosterEntry>>({});
@@ -95,6 +99,13 @@ function ManagerTournamentTeamPage() {
   });
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [withdrawalReason, setWithdrawalReason] = useState("");
+  const [assignedOfficialIds, setAssignedOfficialIds] = useState<Record<TournamentOfficialRole, string>>({
+    HEAD_COACH: "",
+    TEAM_MANAGER: "",
+    ASSISTANT_COACH: "",
+    MEDIC: "",
+    KITMAN: "",
+  });
   const roster = useMemo(() => Object.values(selected), [selected]);
   const composition = useMemo(
     () => validateFutsalRoster(roster, team.data?.min_players ?? 10, team.data?.max_players ?? 14),
@@ -122,16 +133,10 @@ function ManagerTournamentTeamPage() {
 
   useEffect(() => {
     if (!officials.data) return;
-    setOfficialForms((current) => {
+    setAssignedOfficialIds((current) => {
       const next = { ...current };
       for (const official of officials.data ?? []) {
-        next[official.role] = {
-          fullName: official.full_name,
-          phone: official.phone,
-          idCardNumber: official.id_card_number ?? "",
-          licenseType: official.license_type ?? "",
-          licenseNumber: official.license_number ?? "",
-        };
+        if (official.official_id) next[official.role] = official.official_id;
       }
       return next;
     });
@@ -172,30 +177,13 @@ function ManagerTournamentTeamPage() {
   };
 
   const saveTeamOfficials = async () => {
-    const headCoach = officialForms.HEAD_COACH;
-    const manager = officialForms.TEAM_MANAGER;
-    if (
-      [
-        headCoach.fullName,
-        headCoach.phone,
-        headCoach.idCardNumber,
-        headCoach.licenseType,
-        headCoach.licenseNumber,
-        manager.fullName,
-        manager.phone,
-      ].some((value) => !value.trim())
-    ) {
-      toast.error("Lengkapi pelatih kepala berlisensi dan manajer tim.");
+    if (!assignedOfficialIds.HEAD_COACH || !assignedOfficialIds.TEAM_MANAGER) {
+      toast.error("Pelatih Kepala dan Manajer Tim wajib dipilih.");
       return;
     }
-    const payload: TournamentOfficial[] = requiredOfficialRoles.map((officialRole) => ({
-      role: officialRole,
-      fullName: officialForms[officialRole].fullName.trim(),
-      phone: officialForms[officialRole].phone.trim(),
-      idCardNumber: officialForms[officialRole].idCardNumber.trim() || undefined,
-      licenseType: officialForms[officialRole].licenseType.trim() || undefined,
-      licenseNumber: officialForms[officialRole].licenseNumber.trim() || undefined,
-    }));
+    const payload = (["HEAD_COACH", "TEAM_MANAGER", "ASSISTANT_COACH", "MEDIC", "KITMAN"] as TournamentOfficialRole[])
+      .filter((role) => Boolean(assignedOfficialIds[role]))
+      .map((role) => ({ role, officialId: assignedOfficialIds[role] }));
     try {
       await saveOfficials.mutateAsync({ teamId, officials: payload });
       toast.success("Data ofisial disimpan.");
@@ -438,62 +426,51 @@ function ManagerTournamentTeamPage() {
               Pelatih kepala berlisensi dan manajer tim wajib diisi.
             </p>
           </div>
-          {requiredOfficialRoles.map((officialRole) => (
+          {(["HEAD_COACH", "TEAM_MANAGER", "ASSISTANT_COACH", "MEDIC", "KITMAN"] as TournamentOfficialRole[]).map((officialRole) => (
             <fieldset
               key={officialRole}
               disabled={!canEdit || saveOfficials.isPending}
               className="grid gap-3 border-b pb-4 md:grid-cols-2"
             >
               <legend className="pb-2 font-medium">
-                {officialRole === "HEAD_COACH" ? "Pelatih Kepala" : "Manajer Tim"}
+                {{
+                  HEAD_COACH: "Pelatih Kepala",
+                  TEAM_MANAGER: "Manajer Tim",
+                  ASSISTANT_COACH: "Asisten Pelatih",
+                  MEDIC: "Medis",
+                  KITMAN: "Kitman",
+                }[officialRole]}{(officialRole === "HEAD_COACH" || officialRole === "TEAM_MANAGER") && <span className="text-destructive"> *</span>}
               </legend>
               <div className="space-y-2">
-                <Label>Nama lengkap</Label>
-                <Input
-                  value={officialForms[officialRole].fullName}
-                  onChange={(event) =>
-                    setOfficialField(officialRole, "fullName", event.target.value)
+                <Label>Pilih dari daftar ofisial organisasi</Label>
+                <Select
+                  value={assignedOfficialIds[officialRole] || undefined}
+                  onValueChange={(officialId) =>
+                    setAssignedOfficialIds((current) => ({ ...current, [officialRole]: officialId }))
                   }
-                />
+                >
+                  <SelectTrigger aria-label={{
+                    HEAD_COACH: "Pelatih Kepala",
+                    TEAM_MANAGER: "Manajer Tim",
+                    ASSISTANT_COACH: "Asisten Pelatih",
+                    MEDIC: "Medis",
+                    KITMAN: "Kitman",
+                  }[officialRole]}>
+                    <SelectValue placeholder={(organizationOfficials.data ?? []).some((official) => official.roles.includes(officialRole))
+                      ? `Pilih jabatan`
+                      : `Belum ada ofisial dengan jabatan ini`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(organizationOfficials.data ?? []).filter((official) =>
+                      official.is_active && official.roles.includes(officialRole)
+                    ).map((official) => (
+                      <SelectItem key={official.id} value={official.id}>
+                        {official.full_name} · NIK {official.nik.replace(/\d(?=\d{4})/g, "*")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Telepon</Label>
-                <Input
-                  value={officialForms[officialRole].phone}
-                  onChange={(event) => setOfficialField(officialRole, "phone", event.target.value)}
-                />
-              </div>
-              {officialRole === "HEAD_COACH" && (
-                <>
-                  <div className="space-y-2">
-                    <Label>No. identitas</Label>
-                    <Input
-                      value={officialForms.HEAD_COACH.idCardNumber}
-                      onChange={(event) =>
-                        setOfficialField("HEAD_COACH", "idCardNumber", event.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Jenis lisensi</Label>
-                    <Input
-                      value={officialForms.HEAD_COACH.licenseType}
-                      onChange={(event) =>
-                        setOfficialField("HEAD_COACH", "licenseType", event.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label>Nomor lisensi</Label>
-                    <Input
-                      value={officialForms.HEAD_COACH.licenseNumber}
-                      onChange={(event) =>
-                        setOfficialField("HEAD_COACH", "licenseNumber", event.target.value)
-                      }
-                    />
-                  </div>
-                </>
-              )}
             </fieldset>
           ))}
           <div className="flex justify-end">
