@@ -20,6 +20,10 @@ const persistentDrawMigrationMirror = readFileSync(
   `${process.cwd()}/supabase/migrations/20261227020000_persistent_tournament_groups_and_schedule_officials.sql`,
   "utf8",
 );
+const constraintScheduleMigration = readFileSync(
+  `${process.cwd()}/database/migrations/20261227120000_multi_field_constraint_schedule.sql`,
+  "utf8",
+);
 
 describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
   it("extends schedule previews across all required days", () => {
@@ -131,5 +135,16 @@ describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
     expect(persistentDrawMigration).toContain("assign_match_officials_rpc");
     expect(persistentDrawMigration).toContain("NOT public.has_role(v_actor, 'panitia'::public.app_role)");
     expect(persistentDrawMigration).toContain("status_code = 'cancelled'::public.match_status");
+  });
+
+  it("validates constraint-engine fixtures and conflicts before schedule persistence", () => {
+    expect(constraintScheduleMigration).toContain("generate_tournament_schedule_with_constraints_rpc");
+    expect(constraintScheduleMigration).toContain("p_minimum_rest_minutes integer");
+    expect(constraintScheduleMigration).toContain("FROM public.events WHERE id = p_event_id FOR UPDATE");
+    expect(constraintScheduleMigration).toContain("Lapangan sudah digunakan pada interval tersebut");
+    expect(constraintScheduleMigration).toContain("Waktu istirahat minimum tim tidak terpenuhi");
+    expect(constraintScheduleMigration).toContain("existing_category.match_duration_minutes");
+    expect(constraintScheduleMigration).toContain("FROM PUBLIC, anon, authenticated");
+    expect(constraintScheduleMigration).toContain("TO authenticated");
   });
 });

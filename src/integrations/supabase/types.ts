@@ -4473,6 +4473,23 @@ export type Database = {
         }
         Returns: Json
       }
+      generate_tournament_schedule_with_constraints_rpc: {
+        Args: {
+          p_category_id: string
+          p_courts: string[]
+          p_daily_start_time: string
+          p_end_time: string
+          p_event_id: string
+          p_format: string
+          p_group_count: number
+          p_match_duration_minutes: number
+          p_matches_per_day_limit: number
+          p_minimum_rest_minutes: number
+          p_schedule: Json
+          p_start_date: string
+        }
+        Returns: Json
+      }
       get_accessible_regions: { Args: { _user_id: string }; Returns: string[] }
       get_admin_coach_directory_rpc: {
         Args: {

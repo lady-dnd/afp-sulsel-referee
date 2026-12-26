@@ -39,6 +39,37 @@ export interface ScheduleSlot {
   slotMinutes: number;
 }
 
+export interface SchedulingFixture {
+  id: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  durationMinutes?: number;
+}
+
+export interface ScheduledFixture extends ScheduleSlot {
+  matchId: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  durationMinutes: number;
+}
+
+export interface ExistingScheduleMatch {
+  date: string;
+  kickoffTime: string;
+  court: string;
+  durationMinutes: number;
+  homeTeamId: string | null;
+  awayTeamId: string | null;
+}
+
+export interface MultiFieldSchedulerOptions {
+  endDate?: string | null;
+  minimumRestMinutes?: number;
+  timeStepMinutes?: number;
+  maxSearchNodes?: number;
+  existingMatches?: readonly ExistingScheduleMatch[];
+}
+
 export interface KnockoutSlot {
   stageType: "ROUND_OF_32" | "ROUND_OF_16" | "QUARTER_FINAL" | "SEMI_FINAL" | "THIRD_PLACE" | "FINAL";
   homePlaceholder: string;
@@ -214,7 +245,10 @@ export function validateGroupAssignments(
 
 function timeToMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) throw new Error("Format waktu tidak valid.");
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)
+    || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    throw new Error("Format waktu tidak valid.");
+  }
   return hours * 60 + minutes;
 }
 
@@ -265,4 +299,249 @@ export function expandTimeSlots(config: SchedulerConfig, matchCount: number): Sc
     date.setUTCDate(date.getUTCDate() + dayOffset);
     return { ...slot, date: date.toISOString().slice(0, 10) };
   });
+}
+
+interface SearchSlot {
+  date: string;
+  court: string;
+  kickoffTime: string;
+  start: number;
+  end: number;
+  slotMinutes: number;
+  durationMinutes: number;
+}
+
+function dateOrdinal(date: string): number {
+  const timestamp = Date.parse(`${date}T00:00:00Z`);
+  if (!Number.isFinite(timestamp)) throw new Error("Tanggal jadwal tidak valid.");
+  return Math.floor(timestamp / 60_000);
+}
+
+function ordinalDate(ordinal: number): string {
+  return new Date(Math.floor(ordinal / 1440) * 86_400_000).toISOString().slice(0, 10);
+}
+
+function absoluteTime(date: string, time: string): number {
+  return dateOrdinal(date) + timeToMinutes(time);
+}
+
+function searchSlotConflicts(
+  slot: SearchSlot,
+  fixture: SchedulingFixture,
+  assigned: readonly ScheduledFixture[],
+  existing: readonly ExistingScheduleMatch[],
+  minimumRestMinutes: number,
+): boolean {
+  const teams = new Set([fixture.homeTeamId, fixture.awayTeamId]);
+  const overlaps = (start: number, end: number) => slot.start < end && slot.end > start;
+
+  if (assigned.some((match) => match.court === slot.court
+    && overlaps(absoluteTime(match.date, match.kickoffTime), absoluteTime(match.date, match.kickoffTime) + match.durationMinutes))) {
+    return true;
+  }
+  if (existing.some((match) => match.court === slot.court
+    && overlaps(absoluteTime(match.date, match.kickoffTime), absoluteTime(match.date, match.kickoffTime) + match.durationMinutes))) {
+    return true;
+  }
+
+  const restConflicts = (start: number, end: number, homeTeamId: string | null, awayTeamId: string | null) => {
+    if (!teams.has(homeTeamId ?? "") && !teams.has(awayTeamId ?? "")) return false;
+    return slot.start < end + minimumRestMinutes && slot.end + minimumRestMinutes > start;
+  };
+
+  return assigned.some((match) => restConflicts(
+    absoluteTime(match.date, match.kickoffTime),
+    absoluteTime(match.date, match.kickoffTime) + match.durationMinutes,
+    match.homeTeamId,
+    match.awayTeamId,
+  )) || existing.some((match) => restConflicts(
+    absoluteTime(match.date, match.kickoffTime),
+    absoluteTime(match.date, match.kickoffTime) + match.durationMinutes,
+    match.homeTeamId,
+    match.awayTeamId,
+  ));
+}
+
+export function validateMultiFieldSchedule(
+  fixtures: readonly SchedulingFixture[],
+  schedule: readonly ScheduledFixture[],
+  minimumRestMinutes: number,
+  existingMatches: readonly ExistingScheduleMatch[] = [],
+): string[] {
+  const errors: string[] = [];
+  const fixtureById = new Map(fixtures.map((fixture) => [fixture.id, fixture]));
+  const scheduledIds = schedule.map((match) => match.matchId);
+  if (schedule.length !== fixtures.length || new Set(scheduledIds).size !== scheduledIds.length
+    || fixtures.some((fixture) => !scheduledIds.includes(fixture.id))) {
+    errors.push("Setiap pertandingan harus dijadwalkan tepat satu kali.");
+  }
+
+  for (const [index, match] of schedule.entries()) {
+    const fixture = fixtureById.get(match.matchId);
+    if (!fixture || fixture.homeTeamId !== match.homeTeamId || fixture.awayTeamId !== match.awayTeamId
+      || match.durationMinutes !== (fixture.durationMinutes ?? match.durationMinutes)) {
+      errors.push(`Identitas tim tidak sesuai untuk pertandingan ${match.matchId}.`);
+      continue;
+    }
+    const slot: SearchSlot = {
+      date: match.date,
+      court: match.court,
+      kickoffTime: match.kickoffTime,
+      start: absoluteTime(match.date, match.kickoffTime),
+      end: absoluteTime(match.date, match.kickoffTime) + match.durationMinutes,
+      slotMinutes: match.slotMinutes,
+      durationMinutes: match.durationMinutes,
+    };
+    if (searchSlotConflicts(slot, fixture, schedule.slice(0, index), existingMatches, minimumRestMinutes)) {
+      errors.push(`Konflik waktu, lapangan, atau istirahat pada pertandingan ${match.matchId}.`);
+    }
+  }
+
+  return errors;
+}
+
+export function generateMultiFieldSchedule(
+  fixtures: readonly SchedulingFixture[],
+  config: SchedulerConfig,
+  options: MultiFieldSchedulerOptions = {},
+): ScheduledFixture[] {
+  if (fixtures.length === 0) return [];
+  if (!config.startDate || !config.courts.length) throw new Error("Tanggal mulai dan minimal satu lapangan diperlukan.");
+  if (!Number.isInteger(config.matchesPerDayLimit) || config.matchesPerDayLimit < 1) {
+    throw new Error("Batas pertandingan per hari harus positif.");
+  }
+  const restMinutes = options.minimumRestMinutes ?? config.breakMinutes;
+  if (!Number.isInteger(restMinutes) || restMinutes < 0) throw new Error("Waktu istirahat minimum tidak valid.");
+
+  const fixtureIds = new Set(fixtures.map((fixture) => fixture.id));
+  if (fixtureIds.size !== fixtures.length) throw new Error("ID pertandingan harus unik.");
+  if (fixtures.some((fixture) => !fixture.id || !fixture.homeTeamId || !fixture.awayTeamId
+    || fixture.homeTeamId === fixture.awayTeamId
+    || !Number.isInteger(fixture.durationMinutes ?? config.matchDurationMinutes)
+    || (fixture.durationMinutes ?? config.matchDurationMinutes) <= 0)) {
+    throw new Error("Data pertandingan atau durasi tidak valid.");
+  }
+
+  const startMinute = timeToMinutes(config.dailyStartTime);
+  const endMinute = timeToMinutes(config.endTime);
+  if (endMinute <= startMinute) throw new Error("Jam selesai harus setelah jam mulai.");
+  const durations = fixtures.map((fixture) => fixture.durationMinutes ?? config.matchDurationMinutes);
+  const step = options.timeStepMinutes ?? Math.min(...durations);
+  if (!Number.isInteger(step) || step <= 0) throw new Error("Interval slot harus positif.");
+  const startDay = dateOrdinal(config.startDate);
+  const dailySlotCount = Math.max(0, Math.floor((endMinute - startMinute - Math.min(...durations)) / step) + 1);
+  if (dailySlotCount === 0) throw new Error("Jam operasional tidak cukup untuk satu pertandingan.");
+  const estimatedDays = Math.ceil(fixtures.length / (config.courts.length * dailySlotCount)) * 3;
+  const endDate = options.endDate ?? ordinalDate(startDay + 1440 * Math.min(90, Math.max(30, estimatedDays)));
+  if (endDate < config.startDate) throw new Error("Tanggal selesai jadwal harus pada atau setelah tanggal mulai.");
+  const endDay = dateOrdinal(endDate);
+
+  const candidatesByFixture = new Map<string, SearchSlot[]>();
+  const allCandidates: SearchSlot[] = [];
+  for (let day = startDay; day <= endDay; day += 1440) {
+    const date = ordinalDate(day);
+    for (let minute = startMinute; minute + Math.min(...durations) <= endMinute; minute += step) {
+      for (const court of config.courts) {
+        allCandidates.push({
+          date,
+          court,
+          kickoffTime: minutesToTime(minute),
+          start: day + minute,
+          end: day + minute,
+          slotMinutes: minute,
+          durationMinutes: 0,
+        });
+      }
+    }
+  }
+
+  for (const fixture of fixtures) {
+    const duration = fixture.durationMinutes ?? config.matchDurationMinutes;
+    candidatesByFixture.set(fixture.id, allCandidates
+      .filter((slot) => slot.slotMinutes + duration <= endMinute)
+      .map((slot) => ({ ...slot, end: slot.start + duration, durationMinutes: duration })));
+  }
+
+  const conflictDegree = (fixture: SchedulingFixture) => fixtures.reduce((count, other) =>
+    count + Number(other.id !== fixture.id && (
+      other.homeTeamId === fixture.homeTeamId || other.awayTeamId === fixture.homeTeamId
+      || other.homeTeamId === fixture.awayTeamId || other.awayTeamId === fixture.awayTeamId
+    )), 0);
+  const orderedFixtures = [...fixtures].sort((left, right) =>
+    conflictDegree(right) - conflictDegree(left) || left.id.localeCompare(right.id));
+  const assigned: ScheduledFixture[] = [];
+  const matchesPerDay = new Map<string, number>();
+  let bestSchedule: ScheduledFixture[] | null = null;
+  let bestFinish = Number.POSITIVE_INFINITY;
+  let bestTotalStart = Number.POSITIVE_INFINITY;
+
+  const makeAssignment = (fixture: SchedulingFixture, slot: SearchSlot): ScheduledFixture => ({
+    matchId: fixture.id,
+    homeTeamId: fixture.homeTeamId,
+    awayTeamId: fixture.awayTeamId,
+    date: slot.date,
+    court: slot.court,
+    kickoffTime: slot.kickoffTime,
+    slotMinutes: slot.slotMinutes,
+    durationMinutes: slot.durationMinutes,
+  });
+
+  const findFinish = (schedule: readonly ScheduledFixture[]) => Math.max(...schedule.map((match) =>
+    absoluteTime(match.date, match.kickoffTime) + match.durationMinutes));
+  const placeable = (fixture: SchedulingFixture, slot: SearchSlot) =>
+    (matchesPerDay.get(slot.date) ?? 0) < config.matchesPerDayLimit
+    && !searchSlotConflicts(slot, fixture, assigned, options.existingMatches ?? [], restMinutes);
+
+  for (const fixture of orderedFixtures) {
+    const slot = (candidatesByFixture.get(fixture.id) ?? []).find((candidate) => placeable(fixture, candidate));
+    if (!slot) break;
+    assigned.push(makeAssignment(fixture, slot));
+    matchesPerDay.set(slot.date, (matchesPerDay.get(slot.date) ?? 0) + 1);
+  }
+  if (assigned.length === fixtures.length) {
+    bestSchedule = [...assigned];
+    bestFinish = findFinish(bestSchedule);
+    bestTotalStart = bestSchedule.reduce((sum, match) => sum + absoluteTime(match.date, match.kickoffTime), 0);
+  }
+
+  assigned.length = 0;
+  matchesPerDay.clear();
+  const searchLimit = options.maxSearchNodes ?? (fixtures.length <= 24 || !bestSchedule ? 20_000 : 0);
+  let visitedNodes = 0;
+  const search = (index: number, currentFinish: number, totalStart: number) => {
+    if (visitedNodes >= searchLimit || currentFinish > bestFinish) return;
+    if (index === orderedFixtures.length) {
+      if (currentFinish < bestFinish || (currentFinish === bestFinish && totalStart < bestTotalStart)) {
+        bestSchedule = [...assigned];
+        bestFinish = currentFinish;
+        bestTotalStart = totalStart;
+      }
+      return;
+    }
+
+    const fixture = orderedFixtures[index];
+    for (const slot of candidatesByFixture.get(fixture.id) ?? []) {
+      visitedNodes += 1;
+      if (visitedNodes > searchLimit) return;
+      if (slot.end > bestFinish || !placeable(fixture, slot)) continue;
+      const assignment = makeAssignment(fixture, slot);
+      assigned.push(assignment);
+      matchesPerDay.set(slot.date, (matchesPerDay.get(slot.date) ?? 0) + 1);
+      search(index + 1, Math.max(currentFinish, slot.end), totalStart + slot.start);
+      assigned.pop();
+      const remaining = (matchesPerDay.get(slot.date) ?? 1) - 1;
+      if (remaining === 0) matchesPerDay.delete(slot.date);
+      else matchesPerDay.set(slot.date, remaining);
+      if (visitedNodes >= searchLimit) return;
+    }
+  };
+  if (searchLimit > 0) search(0, Number.NEGATIVE_INFINITY, 0);
+
+  if (!bestSchedule) throw new Error("Tidak ada jadwal yang memenuhi batas waktu, lapangan, konflik tim, dan waktu istirahat.");
+  const result = bestSchedule.sort((left, right) =>
+    absoluteTime(left.date, left.kickoffTime) - absoluteTime(right.date, right.kickoffTime)
+    || config.courts.indexOf(left.court) - config.courts.indexOf(right.court));
+  const validationErrors = validateMultiFieldSchedule(fixtures, result, restMinutes, options.existingMatches);
+  if (validationErrors.length) throw new Error(validationErrors.join(" "));
+  return result;
 }

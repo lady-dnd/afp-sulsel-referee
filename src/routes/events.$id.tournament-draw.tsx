@@ -20,8 +20,8 @@ import { useEventMatches, useUpdateMatchOfficials } from "@/hooks/useMatchSheet"
 import { supabase } from "@/integrations/supabase/client";
 import {
   distributeTeamsToGroups,
-  expandTimeSlots,
   getGroupOriginConflicts,
+  generateMultiFieldSchedule,
   generateKnockoutBracket,
   generateSingleEliminationPairings,
   validateGroupAssignments,
@@ -83,6 +83,7 @@ function TournamentDrawStudio() {
   const updateMatchOfficials = useUpdateMatchOfficials();
   const [categoryId, setCategoryId] = useState("");
   const eventMatches = useEventMatches(eventId, categoryId || undefined);
+  const allEventMatches = useEventMatches(eventId);
   const [format, setFormat] = useState<"GROUP_AND_KNOCKOUT" | "SINGLE_ELIMINATION" | "ROUND_ROBIN">("GROUP_AND_KNOCKOUT");
   const [groupCount, setGroupCount] = useState(2);
   const [drawMode, setDrawMode] = useState<"auto" | "manual">("auto");
@@ -236,11 +237,14 @@ function TournamentDrawStudio() {
     }, 650);
   };
 
-  const generatePreview = () => {
+  const buildSchedulePlan = () => {
     const courts = courtsText.split(",").map((court) => court.trim()).filter(Boolean);
-    if (!courts.length) {
-      toast.error("Masukkan minimal satu nama lapangan.");
-      return;
+    if (!courts.length) throw new Error("Masukkan minimal satu nama lapangan.");
+    if (!scheduleStartDate) throw new Error("Tanggal mulai event belum tersedia.");
+    if (tournamentTeams.length < 2) throw new Error("Minimal dua tim resmi dengan roster terkunci diperlukan.");
+    if (format === "GROUP_AND_KNOCKOUT" && groupValidationError) throw new Error(groupValidationError);
+    if (allEventMatches.isLoading || allEventMatches.isError) {
+      throw new Error("Jadwal kategori lain belum dapat diverifikasi. Muat ulang data sebelum membuat preview.");
     }
 
     const config: SchedulerConfig = {
@@ -253,13 +257,15 @@ function TournamentDrawStudio() {
       courts,
     };
 
-    const pairings: Array<{ home: TournamentTeam; away: TournamentTeam; stage: string }> = [];
+    const pairings: Array<{ id: string; home: TournamentTeam; away: TournamentTeam; stage: string }> = [];
     let byeTeams: TournamentTeam[] = [];
     const appendPairwise = (members: TournamentTeam[], stage: string) => {
       const orderedMembers = [...members].sort((left, right) => left.teamName.localeCompare(right.teamName) || left.id.localeCompare(right.id));
       for (let left = 0; left < orderedMembers.length; left += 1) {
         for (let right = left + 1; right < orderedMembers.length; right += 1) {
-          pairings.push({ home: orderedMembers[left], away: orderedMembers[right], stage });
+          const home = orderedMembers[left];
+          const away = orderedMembers[right];
+          pairings.push({ id: `${stage}:${home.id}:${away.id}`, home, away, stage });
         }
       }
     };
@@ -272,44 +278,68 @@ function TournamentDrawStudio() {
     } else {
       const knockout = generateSingleEliminationPairings(tournamentTeams);
       byeTeams = knockout.byeTeams;
-      pairings.push(...knockout.pairings.map((pairing) => ({ ...pairing, stage: "Babak Gugur" })));
+      pairings.push(...knockout.pairings.map((pairing, index) => ({
+        id: `knockout:${index + 1}`,
+        ...pairing,
+        stage: "Babak Gugur",
+      })));
     }
 
-    if (!config.startDate) {
-      toast.error("Tanggal mulai event belum tersedia.");
-      return;
-    }
+    const fixtures = pairings.map((pairing) => ({
+      id: pairing.id,
+      homeTeamId: pairing.home.id,
+      awayTeamId: pairing.away.id,
+      durationMinutes: duration,
+    }));
+    const existingMatches = (allEventMatches.data ?? [])
+      .filter((match) => match.category_id !== categoryId && match.status_code !== "cancelled")
+      .flatMap((match) => {
+        const court = match.court_name ?? match.venue_court;
+        if (!court) return [];
+        const matchCategory = (categories.data ?? []).find((category) => category.id === match.category_id);
+        return [{
+          date: match.match_date,
+          kickoffTime: match.kickoff_time,
+          court,
+          durationMinutes: matchCategory?.match_duration_minutes ?? duration,
+          homeTeamId: match.home_team_id,
+          awayTeamId: match.away_team_id,
+        }];
+      });
+    const slots = generateMultiFieldSchedule(fixtures, config, {
+      endDate: event?.end_date,
+      minimumRestMinutes: breakMinutes,
+      existingMatches,
+    });
+    const fixtureById = new Map(pairings.map((pairing) => [pairing.id, pairing]));
+    if (slots.length !== fixtureById.size) throw new Error("Tidak semua pertandingan berhasil dijadwalkan.");
+    const firstMatchNumber = Math.max(0, ...(allEventMatches.data ?? []).map((match) => match.match_number)) + 1;
+    return { pairings, slots, byeTeams, fixtureById, courts, firstMatchNumber };
+  };
 
-    let slots: ReturnType<typeof expandTimeSlots>;
+  const generatePreview = () => {
+    let plan: ReturnType<typeof buildSchedulePlan>;
     try {
-      slots = expandTimeSlots(config, pairings.length);
+      plan = buildSchedulePlan();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Konfigurasi slot jadwal tidak valid.");
       return;
     }
-    if (pairings.length > 0 && !slots.length) {
-      toast.error("Tidak ada slot pertandingan yang tersedia. Periksa jam operasional dan batas laga per hari.");
-      return;
-    }
-    const preview = pairings.map((pairing, index) => {
-      const slot = slots[index];
+    const preview = plan.slots.map((slot, index) => {
+      const pairing = plan.fixtureById.get(slot.matchId)!;
       return {
         matchId: null,
-        matchNumber: index + 1,
-        date: slot?.date ?? startDate,
-        kickoffTime: slot?.kickoffTime ?? dailyStartTime,
-        court: slot?.court ?? courts[0],
+        matchNumber: plan.firstMatchNumber + index,
+        date: slot.date,
+        kickoffTime: slot.kickoffTime,
+        court: slot.court,
         home: pairing.home.teamName,
         away: pairing.away.teamName,
         stage: pairing.stage,
       };
     });
     setSchedulePreview(preview);
-    setPreviewByeTeams(byeTeams.map((team) => team.teamName));
-    const eventEndDate = event?.end_date;
-    if (eventEndDate && preview.some((row) => row.date > eventEndDate)) {
-      toast.warning(`Jadwal melampaui tanggal selesai event (${eventEndDate}).`);
-    }
+    setPreviewByeTeams(plan.byeTeams.map((team) => team.teamName));
   };
 
   const saveGroupAssignments = async () => {
@@ -332,13 +362,8 @@ function TournamentDrawStudio() {
       return;
     }
 
-    const courts = courtsText.split(",").map((court) => court.trim()).filter(Boolean);
     if (format === "GROUP_AND_KNOCKOUT" && groupCount * 2 > approvedTeams.length) {
       toast.error("Setiap grup harus memiliki minimal dua tim yang siap diundi.");
-      return;
-    }
-    if (!courts.length || courts.some((court) => !court.trim())) {
-      toast.error("Masukkan minimal satu nama lapangan.");
       return;
     }
     if (format === "GROUP_AND_KNOCKOUT" && groupValidationError) {
@@ -348,18 +373,30 @@ function TournamentDrawStudio() {
     setIsSaving(true);
     try {
       if (format === "GROUP_AND_KNOCKOUT") await persistGroups();
-      const { data, error } = await scheduleRpcClient.rpc("generate_tournament_schedule_from_groups_rpc", {
+      const plan = buildSchedulePlan();
+      const { data, error } = await supabase.rpc("generate_tournament_schedule_with_constraints_rpc", {
         p_event_id: eventId,
         p_category_id: categoryId,
         p_format: format,
-        p_courts: courts,
+        p_courts: plan.courts,
         p_start_date: scheduleStartDate,
         p_daily_start_time: dailyStartTime,
         p_end_time: endTime,
         p_match_duration_minutes: duration,
-        p_break_minutes: breakMinutes,
+        p_minimum_rest_minutes: breakMinutes,
         p_matches_per_day_limit: matchesPerDay,
         p_group_count: format === "GROUP_AND_KNOCKOUT" ? groupCount : 1,
+        p_schedule: plan.slots.map((slot) => {
+          const pairing = plan.fixtureById.get(slot.matchId)!;
+          return {
+            match_id: slot.matchId,
+            home_team_id: pairing.home.id,
+            away_team_id: pairing.away.id,
+            match_date: slot.date,
+            kickoff_time: slot.kickoffTime,
+            court_name: slot.court,
+          };
+        }),
       });
 
       if (error) throw error;
@@ -528,7 +565,7 @@ function TournamentDrawStudio() {
                 <div className="space-y-2"><Label>Jam Operasional Mulai</Label><Input type="time" value={dailyStartTime} onChange={(event) => setDailyStartTime(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Jam Operasional Selesai</Label><Input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Durasi Pertandingan (menit)</Label><Input type="number" min={1} value={duration} onChange={(event) => setDuration(Number(event.target.value))} /></div>
-                <div className="space-y-2"><Label>Jeda (menit)</Label><Input type="number" min={0} value={breakMinutes} onChange={(event) => setBreakMinutes(Number(event.target.value))} /></div>
+                <div className="space-y-2"><Label>Istirahat Minimum Tim (menit)</Label><Input type="number" min={0} value={breakMinutes} onChange={(event) => setBreakMinutes(Number(event.target.value))} /></div>
                 <div className="space-y-2"><Label>Batas Laga/Hari</Label><Input type="number" min={1} value={matchesPerDay} onChange={(event) => setMatchesPerDay(Number(event.target.value))} /></div>
                 <div className="space-y-2 md:col-span-3"><Label>Nama Lapangan</Label><Input value={courtsText} onChange={(event) => setCourtsText(event.target.value)} /></div>
               </CardContent>

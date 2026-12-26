@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateTimeSlots,
   distributeTeamsToGroups,
+  generateMultiFieldSchedule,
   getGroupOriginConflicts,
   generateKnockoutBracket,
   generateRoundRobinPairings,
@@ -121,5 +122,106 @@ describe("tournament draw and scheduler", () => {
     for (let index = 1; index < slots.length; index += 1) {
       expect(slots[index].slotMinutes - slots[index - 1].slotMinutes).toBeGreaterThanOrEqual(50);
     }
+  });
+
+  it("schedules matches across courts without team conflicts and honors actual rest intervals", () => {
+    const fixtures = generateRoundRobinPairings(teams).map((pairing, index) => ({
+      id: `match-${index + 1}`,
+      homeTeamId: pairing.home.id,
+      awayTeamId: pairing.away.id,
+    }));
+    const schedule = generateMultiFieldSchedule(fixtures, {
+      startDate: "2026-12-10",
+      dailyStartTime: "08:00",
+      endTime: "12:00",
+      matchDurationMinutes: 30,
+      breakMinutes: 30,
+      matchesPerDayLimit: 20,
+      courts: ["Lapangan 1", "Lapangan 2"],
+    });
+
+    expect(schedule).toHaveLength(fixtures.length);
+    for (let index = 0; index < schedule.length; index += 1) {
+      for (const other of schedule.slice(index + 1)) {
+        const sameTime = schedule[index].date === other.date
+          && schedule[index].kickoffTime === other.kickoffTime;
+        if (sameTime) {
+          expect(schedule[index].court).not.toBe(other.court);
+          expect([other.homeTeamId, other.awayTeamId]).not.toContain(schedule[index].homeTeamId);
+          expect([other.homeTeamId, other.awayTeamId]).not.toContain(schedule[index].awayTeamId);
+        }
+        const sharedTeam = [schedule[index].homeTeamId, schedule[index].awayTeamId]
+          .some((teamId) => [other.homeTeamId, other.awayTeamId].includes(teamId));
+        if (sharedTeam && schedule[index].date === other.date) {
+          const firstStart = Number(schedule[index].kickoffTime.slice(0, 2)) * 60 + Number(schedule[index].kickoffTime.slice(3, 5));
+          const otherStart = Number(other.kickoffTime.slice(0, 2)) * 60 + Number(other.kickoffTime.slice(3, 5));
+          const earlier = firstStart < otherStart ? schedule[index] : other;
+          const laterStart = Math.max(firstStart, otherStart);
+          const earlierStart = Math.min(firstStart, otherStart);
+          expect(laterStart).toBeGreaterThanOrEqual(earlierStart + earlier.durationMinutes + 30);
+        }
+      }
+    }
+  });
+
+  it("reserves occupied courts and computes rest using each fixture's actual duration", () => {
+    const fixtures = [
+      { id: "long", homeTeamId: "a", awayTeamId: "b", durationMinutes: 60 },
+      { id: "next", homeTeamId: "a", awayTeamId: "c", durationMinutes: 30 },
+    ];
+    const schedule = generateMultiFieldSchedule(fixtures, {
+      startDate: "2026-12-10",
+      dailyStartTime: "08:00",
+      endTime: "12:00",
+      matchDurationMinutes: 30,
+      breakMinutes: 15,
+      matchesPerDayLimit: 20,
+      courts: ["Lapangan 1", "Lapangan 2"],
+    }, {
+      existingMatches: [{
+        date: "2026-12-10",
+        kickoffTime: "08:00:00",
+        court: "Lapangan 1",
+        durationMinutes: 30,
+        homeTeamId: null,
+        awayTeamId: null,
+      }],
+    });
+
+    expect(schedule.some((match) => match.court === "Lapangan 1" && match.kickoffTime === "08:00:00")).toBe(false);
+    const longMatch = schedule.find((match) => match.matchId === "long");
+    const nextMatch = schedule.find((match) => match.matchId === "next");
+    expect(longMatch).toBeDefined();
+    expect(nextMatch).toBeDefined();
+    const longStart = Number(longMatch!.kickoffTime.slice(0, 2)) * 60 + Number(longMatch!.kickoffTime.slice(3, 5));
+    const nextStart = Number(nextMatch!.kickoffTime.slice(0, 2)) * 60 + Number(nextMatch!.kickoffTime.slice(3, 5));
+    const longEnd = longStart + longMatch!.durationMinutes;
+    const nextEnd = nextStart + nextMatch!.durationMinutes;
+    const earlierEnd = longStart < nextStart ? longEnd : nextEnd;
+    const laterStart = Math.max(longStart, nextStart);
+    expect(laterStart).toBeGreaterThanOrEqual(earlierEnd + 15);
+    const finish = Math.max(longEnd, nextEnd);
+    expect(finish).toBeLessThanOrEqual(10 * 60);
+  });
+
+  it("respects the daily match limit and refuses to exceed the event end date", () => {
+    const fixtures = [
+      { id: "one", homeTeamId: "a", awayTeamId: "b" },
+      { id: "two", homeTeamId: "c", awayTeamId: "d" },
+    ];
+    const config = {
+      startDate: "2026-12-10",
+      dailyStartTime: "08:00",
+      endTime: "09:00",
+      matchDurationMinutes: 60,
+      breakMinutes: 0,
+      matchesPerDayLimit: 1,
+      courts: ["Lapangan 1"],
+    };
+
+    expect(() => generateMultiFieldSchedule(fixtures, config, { endDate: "2026-12-10" }))
+      .toThrow("Tidak ada jadwal yang memenuhi");
+    const schedule = generateMultiFieldSchedule(fixtures, config, { endDate: "2026-12-11" });
+    expect(schedule.map((match) => match.date)).toEqual(["2026-12-10", "2026-12-11"]);
   });
 });
