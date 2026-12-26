@@ -108,4 +108,11 @@ describe("adaptive player registration contract", () => {
     expect(playersRoute).toContain("player.nisn");
     expect(playersRoute).toContain("player.verification_status");
   });
+
+  it("keeps registration off the shared admin route", () => {
+    expect(playersRoute).not.toContain('TabsTrigger value="register"');
+    expect(playersRoute).not.toContain("const canVerify");
+    expect(playersRoute).toContain("<KeabsahanVerificationTable />");
+    expect(playersRoute).toContain("organizationManager ? (");
+  });
 });

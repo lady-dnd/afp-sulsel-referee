@@ -31,6 +31,7 @@ import { Route as TournamentControlCenterRouteImport } from './routes/tournament
 import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as AdminAuthLogsRouteImport } from './routes/admin.auth-logs'
+import { Route as AdminCoachesRouteImport } from './routes/admin.coaches'
 import { Route as AdminDiscussionsRouteImport } from './routes/admin.discussions'
 import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
@@ -199,6 +200,11 @@ const UsersRoute = UsersRouteImport.update({
 const AdminAuthLogsRoute = AdminAuthLogsRouteImport.update({
   id: '/admin/auth-logs',
   path: '/admin/auth-logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCoachesRoute = AdminCoachesRouteImport.update({
+  id: '/admin/coaches',
+  path: '/admin/coaches',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminDiscussionsRoute = AdminDiscussionsRouteImport.update({
@@ -525,6 +531,7 @@ export interface FileRoutesByFullPath {
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
+  '/admin/coaches': typeof AdminCoachesRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
@@ -608,6 +615,7 @@ export interface FileRoutesByTo {
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
+  '/admin/coaches': typeof AdminCoachesRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
@@ -692,6 +700,7 @@ export interface FileRoutesById {
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
+  '/admin/coaches': typeof AdminCoachesRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
@@ -777,6 +786,7 @@ export interface FileRouteTypes {
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
+    | '/admin/coaches'
     | '/admin/discussions'
     | '/admin/honor'
     | '/admin/id-cards'
@@ -860,6 +870,7 @@ export interface FileRouteTypes {
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
+    | '/admin/coaches'
     | '/admin/discussions'
     | '/admin/honor'
     | '/admin/id-cards'
@@ -943,6 +954,7 @@ export interface FileRouteTypes {
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
+    | '/admin/coaches'
     | '/admin/discussions'
     | '/admin/honor'
     | '/admin/id-cards'
@@ -1027,6 +1039,7 @@ export interface RootRouteChildren {
   UserApprovalsRoute: typeof UserApprovalsRoute
   UsersRoute: typeof UsersRoute
   AdminAuthLogsRoute: typeof AdminAuthLogsRoute
+  AdminCoachesRoute: typeof AdminCoachesRoute
   AdminDiscussionsRoute: typeof AdminDiscussionsRoute
   AdminHonorRoute: typeof AdminHonorRoute
   AdminIdCardsRoute: typeof AdminIdCardsRoute
@@ -1242,6 +1255,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/auth-logs'
       fullPath: '/admin/auth-logs'
       preLoaderRoute: typeof AdminAuthLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/coaches': {
+      id: '/admin/coaches'
+      path: '/admin/coaches'
+      fullPath: '/admin/coaches'
+      preLoaderRoute: typeof AdminCoachesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/discussions': {
@@ -1683,6 +1703,7 @@ const rootRouteChildren: RootRouteChildren = {
   UserApprovalsRoute: UserApprovalsRoute,
   UsersRoute: UsersRoute,
   AdminAuthLogsRoute: AdminAuthLogsRoute,
+  AdminCoachesRoute: AdminCoachesRoute,
   AdminDiscussionsRoute: AdminDiscussionsRoute,
   AdminHonorRoute: AdminHonorRoute,
   AdminIdCardsRoute: AdminIdCardsRoute,

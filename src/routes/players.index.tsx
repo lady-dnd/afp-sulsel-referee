@@ -23,7 +23,6 @@ function PlayersPage() {
   const queryClient = useQueryClient();
   const { schoolId, clubId, action } = Route.useSearch();
   const managedEntities = useMyManagedEntities();
-  const canVerify = role === "admin_provinsi" || role === "admin_kab_kota";
   const organizationManager = role === "manajer_klub" || role === "official_sekolah";
   const isSchool = role === "official_sekolah";
   const isClub = role === "manajer_klub";
@@ -60,7 +59,7 @@ function PlayersPage() {
           <div>
             <h1 className="text-xl font-semibold">Identitas & Keabsahan Pemain</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Kelola pendaftaran, dokumen, dan paspor digital pemain grassroots.
+              Kelola data dan keabsahan pemain grassroots.
             </p>
           </div>
         </header>
@@ -151,21 +150,8 @@ function PlayersPage() {
               </>
             )}
           </div>
-        ) : canVerify ? (
-          <Tabs defaultValue="review" className="space-y-4">
-            <TabsList className="grid h-auto w-full max-w-md grid-cols-2">
-              <TabsTrigger value="review">Verifikasi</TabsTrigger>
-              <TabsTrigger value="register">Daftarkan pemain</TabsTrigger>
-            </TabsList>
-            <TabsContent value="review">
-              <KeabsahanVerificationTable />
-            </TabsContent>
-            <TabsContent value="register">
-              <PlayerRegistrationForm prefill={{ schoolId, clubId }} />
-            </TabsContent>
-          </Tabs>
         ) : (
-          <PlayerRegistrationForm />
+          <KeabsahanVerificationTable />
         )}
       </div>
     </AppLayout>

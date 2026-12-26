@@ -6,12 +6,20 @@ const migration = readFileSync(
   `${root}/supabase/migrations/20261226134212_player_workflow_access_and_screening.sql`,
   "utf8",
 );
+const registrationBoundaryMigration = readFileSync(
+  `${root}/database/migrations/0061_player_registration_boundaries.sql`,
+  "utf8",
+);
 const screeningRoute = readFileSync(`${root}/src/routes/events.$id.screening.tsx`, "utf8");
 const scannerPanel = readFileSync(
   `${root}/src/components/player/TournamentPlayerScanPanel.tsx`,
   "utf8",
 );
 const playersHook = readFileSync(`${root}/src/hooks/usePlayers.ts`, "utf8");
+const playerRegistrationForm = readFileSync(
+  `${root}/src/components/player/PlayerRegistrationForm.tsx`,
+  "utf8",
+);
 const playerDirectory = readFileSync(
   `${root}/src/components/player/KeabsahanVerificationTable.tsx`,
   "utf8",
@@ -34,6 +42,41 @@ function functionSource(source: string, signature: string) {
 }
 
 describe("player workflow access boundaries", () => {
+  it("routes player registration through the manager-owned organization RPC only", () => {
+    const registrationMutation = playersHook.slice(
+      playersHook.indexOf("export function useRegisterPlayer()"),
+      playersHook.indexOf("export function useReviewPlayer()"),
+    );
+    expect(registrationBoundaryMigration).toContain("register_player_for_organization_rpc");
+    expect(registrationBoundaryMigration).toContain("Association administrators and panitia cannot register players");
+    expect(registrationBoundaryMigration).toContain("REVOKE INSERT ON TABLE public.players FROM PUBLIC, anon, authenticated");
+    expect(registrationBoundaryMigration).toContain("NEW.registered_school_id IS DISTINCT FROM OLD.registered_school_id");
+    expect(registrationBoundaryMigration).toContain("NEW.registered_club_id IS DISTINCT FROM OLD.registered_club_id");
+    expect(registrationBoundaryMigration).toContain("idx_players_nisn_unique_nonnull");
+    expect(registrationMutation).toContain('"register_player_for_organization_rpc"');
+    expect(registrationMutation).not.toMatch(/from\("players"\)\s*\.insert/);
+    expect(playerRegistrationForm).toContain("registration_entity_id: registrationEntityId");
+  });
+
+  it("derives player region from the caller-managed organization", () => {
+    expect(registrationBoundaryMigration).toContain("school_row.kabupaten_kota_id INTO v_region_id");
+    expect(registrationBoundaryMigration).toContain("club_row.kabupaten_kota_id INTO v_region_id");
+    expect(registrationBoundaryMigration).toContain("NEW.kabupaten_kota_id IS DISTINCT FROM v_region_id");
+    expect(migration).toContain("Admin Kab/Kota may only access its own region");
+  });
+
+  it("keeps KIA as a valid alternative to a family card throughout verification", () => {
+    expect(registrationBoundaryMigration).toContain("'kia'::public.player_document_type");
+    expect(playerDirectory).toContain("familyIdentityValid");
+    expect(playerDirectory).toContain('"kartu_keluarga", "kia"');
+  });
+
+  it("provides a detail action without exposing NIK in the admin table row", () => {
+    expect(playerDirectory).toContain("Lihat detail");
+    expect(playerDirectory).not.toContain("NIK {player.nik}");
+    expect(playerDirectory).toContain("Detail dan verifikasi pemain");
+  });
+
   it("allows active organization managers to submit players without granting approval", () => {
     const trigger = functionSource(
       migration,

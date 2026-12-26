@@ -57,6 +57,7 @@ export function validatePlayerRegistrationStep(
   }
 
   if (step === 2) {
+    if (options.isClubMode && !values.clubId) return "Pilih klub pendaftar.";
     if (requiresAcademic || hasAcademicDetails) {
       if (
         !values.tier ||

@@ -22,6 +22,8 @@ export interface PlayerRow {
   dominant_foot: "left" | "right" | "both" | null;
   primary_position: "anchor" | "flank" | "pivot" | "goalkeeper" | null;
   kabupaten_kota_id: string;
+  registered_school_id?: string | null;
+  registered_club_id?: string | null;
   photo_url: string | null;
   barcode_value: string;
   is_verified: boolean;

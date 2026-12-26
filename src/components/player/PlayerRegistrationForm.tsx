@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, FileCheck2, Loader2, Upload, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,23 +65,51 @@ export function PlayerRegistrationForm({
   prefill?: { schoolId?: string; clubId?: string };
 }) {
   const { kabupatenKotaId, role } = useAuth();
-  const { data: regions = [], isLoading: regionsLoading } = useKabupatenKotaList();
-  const { data: schools = [] } = useVerifiedSchools(kabupatenKotaId ?? undefined);
   const { data: managedEntities = [] } = useMyManagedEntities();
-  const managedClubs = managedEntities.filter((entity) => entity.entity_type === "club");
-  const registerPlayer = useRegisterPlayer();
-  const [step, setStep] = useState(1);
+  const isSchoolMode = role === "official_sekolah";
+  const isClubMode = role === "manajer_klub";
+  const registrationEntityType = isSchoolMode ? "school" : "club";
   const [values, setValues] = useState<RegistrationFormValues>({
     ...initialValues,
     regionId: kabupatenKotaId ?? "",
     schoolId: prefill?.schoolId ?? "",
     clubId: prefill?.clubId ?? "",
   });
+  const registrationEntityId = isSchoolMode
+    ? prefill?.schoolId || values.schoolId
+    : prefill?.clubId || values.clubId;
+  const registrationEntity = managedEntities.find(
+    (entity) => entity.entity_type === registrationEntityType && entity.entity_id === registrationEntityId,
+  );
+  const registrationRegionId = registrationEntity?.kabupaten_kota_id ?? "";
+  const { data: regions = [] } = useKabupatenKotaList();
+  const { data: schools = [] } = useVerifiedSchools(
+    registrationRegionId || kabupatenKotaId || undefined,
+  );
+  const managedClubs = managedEntities.filter((entity) => entity.entity_type === "club");
+  const registerPlayer = useRegisterPlayer();
+  const [step, setStep] = useState(1);
   const [photo, setPhoto] = useState<File | null>(null);
   const [documents, setDocuments] = useState<Partial<Record<PlayerDocumentType, File>>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const isClubMode = Boolean(values.clubId || role === "manajer_klub");
-  const isSchoolMode = Boolean(values.schoolId || role === "official_sekolah");
+  useEffect(() => {
+    const sourceId = prefill?.schoolId ?? prefill?.clubId;
+    if (!sourceId) return;
+    const sourceEntity = managedEntities.find((entity) => entity.entity_id === sourceId);
+    setValues((current) => {
+      const schoolId = isSchoolMode ? sourceId : current.schoolId;
+      const clubId = isClubMode ? sourceId : current.clubId;
+      const regionId = sourceEntity?.kabupaten_kota_id ?? current.regionId;
+      if (
+        current.schoolId === schoolId &&
+        current.clubId === clubId &&
+        current.regionId === regionId
+      ) {
+        return current;
+      }
+      return { ...current, schoolId, clubId, regionId };
+    });
+  }, [isClubMode, isSchoolMode, managedEntities, prefill?.clubId, prefill?.schoolId]);
   const selectedSchool = schools.find((school) => school.id === values.schoolId);
   const resolvedInstitution = values.institutionName.trim() || selectedSchool?.name || "";
   const hasAcademicDetails = Boolean(
@@ -104,11 +132,21 @@ export function PlayerRegistrationForm({
   };
 
   const validateStep = (): boolean => {
-    const error = validatePlayerRegistrationStep(step, values, photo, documents, {
-      isClubMode,
-      isSchoolMode,
-      institutionName: resolvedInstitution,
-    });
+    if (!registrationEntityId || !registrationEntity) {
+      setFormError("Pendaftaran hanya dapat dilakukan melalui organisasi sekolah atau klub yang Anda kelola.");
+      return false;
+    }
+    const error = validatePlayerRegistrationStep(
+      step,
+      { ...values, regionId: registrationRegionId },
+      photo,
+      documents,
+      {
+        isClubMode,
+        isSchoolMode,
+        institutionName: resolvedInstitution,
+      },
+    );
     setFormError(error);
     return error === null;
   };
@@ -124,6 +162,8 @@ export function PlayerRegistrationForm({
     const input: PlayerRegistrationInput = {
       nik: values.nik,
       nisn: values.nisn || undefined,
+      registration_entity_type: registrationEntityType,
+      registration_entity_id: registrationEntityId,
       full_name: values.fullName,
       nickname: values.nickname || undefined,
       gender: values.gender as "M" | "F",
@@ -134,7 +174,6 @@ export function PlayerRegistrationForm({
       weight_kg: values.weightKg ? Number(values.weightKg) : undefined,
       dominant_foot: values.dominantFoot || undefined,
       primary_position: values.primaryPosition || undefined,
-      kabupaten_kota_id: values.regionId,
       academic:
         requiresAcademic || hasAcademicDetails
           ? {
@@ -289,23 +328,11 @@ export function PlayerRegistrationForm({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="player-region">Wilayah Kabupaten/Kota</Label>
-                <Select
-                  value={values.regionId}
-                  onValueChange={(value) => change("regionId", value)}
-                  disabled={regionsLoading}
-                >
-                  <SelectTrigger id="player-region">
-                    <SelectValue placeholder="Pilih wilayah" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {regions.map((region) => (
-                      <SelectItem key={region.id} value={region.id}>
-                        {region.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label>Wilayah organisasi</Label>
+                <div className="flex min-h-10 items-center rounded-md border border-border px-3 text-sm text-muted-foreground">
+                  {regions.find((region) => region.id === registrationRegionId)?.name ??
+                    "Ditentukan dari organisasi"}
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="player-blood-type">Golongan darah</Label>
@@ -466,11 +493,15 @@ export function PlayerRegistrationForm({
                   required={requiresAcademic && !values.schoolId}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="academic-club">Afiliasi klub (opsional)</Label>
+              {isClubMode && (
+                <div className="space-y-2">
+                <Label htmlFor="academic-club">Klub pendaftar *</Label>
                 <Select
                   value={values.clubId}
-                  onValueChange={(clubId) => change("clubId", clubId)}
+                  onValueChange={(clubId) => {
+                    change("clubId", clubId);
+                    change("regionId", managedEntities.find((entity) => entity.entity_id === clubId)?.kabupaten_kota_id ?? "");
+                  }}
                   disabled={Boolean(prefill?.clubId)}
                 >
                   <SelectTrigger id="academic-club">
@@ -485,7 +516,8 @@ export function PlayerRegistrationForm({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+                  </div>
+                )}
               <div className="space-y-2">
                 <Label htmlFor="academic-code">NPSN / kode perguruan tinggi</Label>
                 <Input

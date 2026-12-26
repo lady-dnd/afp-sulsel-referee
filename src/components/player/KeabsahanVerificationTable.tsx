@@ -129,13 +129,17 @@ function PlayerReviewDialog({
     }
   };
 
-  const requiredProofsValid = ["akta_kelahiran", "kartu_keluarga"].every((type) =>
+  const birthCertificateValid = (documentsByType.get("akta_kelahiran") ?? []).some(
+    (document) => document.is_valid === true,
+  );
+  const familyIdentityValid = ["kartu_keluarga", "kia"].some((type) =>
     (documentsByType.get(type) ?? []).some((document) => document.is_valid === true),
   );
+  const requiredProofsValid = birthCertificateValid && familyIdentityValid;
 
   const handlePlayerReview = async (status: "verified" | "rejected") => {
     if (status === "verified" && !requiredProofsValid) {
-      toast.error("Tandai akta kelahiran dan Kartu Keluarga sebagai valid terlebih dahulu.");
+      toast.error("Tandai akta kelahiran dan Kartu Keluarga atau KIA sebagai valid terlebih dahulu.");
       return;
     }
     if (status === "rejected" && !rejectionReason.trim()) {
@@ -164,7 +168,7 @@ function PlayerReviewDialog({
     >
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Verifikasi keabsahan pemain</DialogTitle>
+          <DialogTitle>Detail dan verifikasi pemain</DialogTitle>
           <DialogDescription>
             Bandingkan dokumen sumber dengan identitas yang didaftarkan. NIK hanya ditampilkan untuk
             verifikator berwenang.
@@ -200,6 +204,12 @@ function PlayerReviewDialog({
                 <p className="text-xs text-muted-foreground">NISN</p>
                 <p className="font-mono font-medium">{details.player.nisn || "-"}</p>
               </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Organisasi pendaftar</p>
+                <p className="font-medium">
+                  {details.registeredSchool?.name ?? details.registeredClub?.name ?? "Belum tercatat"}
+                </p>
+              </div>
             </section>
 
             <section className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2" aria-label="Afiliasi klub aktif">
@@ -223,9 +233,9 @@ function PlayerReviewDialog({
             </section>
 
             <section className="space-y-3" aria-label="Perbandingan dokumen identitas">
-              <h3 className="font-semibold">Bukti utama</h3>
+              <h3 className="font-semibold">Akta dan identitas keluarga</h3>
               <div className="grid gap-4 md:grid-cols-2">
-                {["akta_kelahiran", "kartu_keluarga"].map((documentType) => {
+                {["akta_kelahiran", "kartu_keluarga", "kia"].map((documentType) => {
                   const document = documentsByType.get(documentType)?.[0];
                   const url = document ? fileUrls[document.id] : "";
                   return (
@@ -533,14 +543,14 @@ export function KeabsahanVerificationTable() {
                     <td className="px-3 py-3 font-mono text-xs">{player.player_id_number}</td>
                     <td className="px-3 py-3">
                       <p className="font-medium">{player.full_name}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">NIK {player.nik} · Lahir {player.date_of_birth}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Lahir {player.date_of_birth}</p>
                     </td>
                     <td className="px-3 py-3">{regionNames.get(player.kabupaten_kota_id) ?? "-"}</td>
                     <td className="px-3 py-3">
                       <span className="rounded-sm border border-border px-2 py-1 text-xs">{statusLabels[player.verification_status]}</span>
                     </td>
                     <td className="px-3 py-3 text-right">
-                      <Button size="sm" variant="outline" onClick={() => setSelectedPlayer(player)}>Periksa berkas</Button>
+                      <Button size="sm" variant="outline" onClick={() => setSelectedPlayer(player)}>Lihat detail</Button>
                     </td>
                   </tr>
                 )) : (

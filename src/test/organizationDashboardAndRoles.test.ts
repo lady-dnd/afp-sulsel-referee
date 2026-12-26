@@ -65,7 +65,9 @@ describe("organization dashboard and manager roles", () => {
   it("gives organization roles direct tournament navigation without admin overflow links", () => {
     expect(desktopSidebar).toContain('{ icon: Calendar, label: "Turnamen Futsal", path: "/events" }');
     expect(mobileNav).toContain('{ icon: Calendar, label: "Turnamen", path: "/events" }');
-    expect(desktopSidebar).toContain("isClubManager || isSchoolOfficial || isWasit || isEvaluator ? []");
+    expect(desktopSidebar).toMatch(
+      /isClubManager\s*\|\|\s*isSchoolOfficial\s*\|\|\s*isWasit\s*\|\|\s*isEvaluator\s*\?\s*\[\]/,
+    );
     expect(desktopSidebar).toContain("isAdminProvinsi() && !isClubManager && !isSchoolOfficial");
     expect(mobileNav).toContain(": isClubManager || isSchoolOfficial");
     expect(mobileNav).toContain('{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }');

@@ -8,16 +8,23 @@ const adminHonorRoute = readFileSync(`${root}/src/routes/admin.honor.tsx`, "utf8
 
 describe("admin honor navigation and route access", () => {
   it("includes honor management for admin provinsi in desktop navigation", () => {
-    const provinceBranch = desktopSidebar.slice(
-      desktopSidebar.indexOf("isAdminProvinsi()"),
-      desktopSidebar.indexOf('role === "admin_kab_kota"'),
-    );
+    const moreItemsStart = desktopSidebar.indexOf("const moreItems");
+    const regionalBranchStart = desktopSidebar.indexOf('role === "admin_kab_kota"', moreItemsStart);
+    const provinceBranch = desktopSidebar.slice(moreItemsStart, regionalBranchStart);
     expect(provinceBranch).toContain('path: "/admin/honor"');
     expect(provinceBranch).toContain("badge: pendingHonorCount");
   });
 
   it("includes honor management for admin kab/kota in desktop navigation", () => {
-    const regionalBranch = desktopSidebar.slice(desktopSidebar.indexOf('role === "admin_kab_kota"'));
+    const regionalBranchStart = desktopSidebar.indexOf(
+      'role === "admin_kab_kota"',
+      desktopSidebar.indexOf("const moreItems"),
+    );
+    const teamManagementStart = desktopSidebar.indexOf(
+      "const teamManagementItems",
+      regionalBranchStart,
+    );
+    const regionalBranch = desktopSidebar.slice(regionalBranchStart, teamManagementStart);
     expect(regionalBranch).toContain('path: "/admin/honor"');
     expect(regionalBranch).toContain("badge: pendingHonorCount");
   });

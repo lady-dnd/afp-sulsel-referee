@@ -17,7 +17,10 @@ import { useAuth } from "@/contexts/AuthContext";
 const PLAYER_BUCKET = "player-verification";
 const playerSupabase = withPlayerTypes(supabase);
 const playerRpcClient = supabase as unknown as {
-  rpc(name: string, args: Record<string, unknown>): Promise<{ error: { message: string } | null }>;
+  rpc(name: string, args: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { code?: string; message: string } | null;
+  }>;
 };
 const playerDirectoryClient = supabase as unknown as {
   rpc(name: string, args: Record<string, unknown>): Promise<{
@@ -27,6 +30,8 @@ const playerDirectoryClient = supabase as unknown as {
 };
 
 export interface PlayerRegistrationInput {
+  registration_entity_type: "school" | "club";
+  registration_entity_id: string;
   nik: string;
   nisn?: string;
   full_name: string;
@@ -39,7 +44,6 @@ export interface PlayerRegistrationInput {
   weight_kg?: number;
   dominant_foot?: "left" | "right" | "both";
   primary_position?: "anchor" | "flank" | "pivot" | "goalkeeper";
-  kabupaten_kota_id: string;
   academic:
     | {
         tier: PlayerAcademicTier;
@@ -186,9 +190,15 @@ export function usePlayerDetails(playerId: string) {
     queryKey: ["player-details", user?.id, playerId],
     enabled: Boolean(user && playerId),
     queryFn: async () => {
-      const [playerResult, academicResult, documentsResult, clubAffiliationResult] =
+      const playerResult = await playerSupabase
+        .from("players")
+        .select("*")
+        .eq("id", playerId)
+        .maybeSingle();
+      if (playerResult.error) throw playerResult.error;
+      const player = playerResult.data as PlayerRow | null;
+      const [academicResult, documentsResult, clubAffiliationResult, registeredSchoolResult, registeredClubResult] =
         await Promise.all([
-          playerSupabase.from("players").select("*").eq("id", playerId).maybeSingle(),
           playerSupabase
             .from("player_academic_history")
             .select("*")
@@ -207,15 +217,32 @@ export function usePlayerDetails(playerId: string) {
             .eq("player_id", playerId)
             .eq("is_active", true)
             .maybeSingle(),
+          player?.registered_school_id
+            ? supabase
+                .from("schools")
+                .select("id, name, kabupaten_kota_id")
+                .eq("id", player.registered_school_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+          player?.registered_club_id
+            ? supabase
+                .from("clubs")
+                .select("id, name, kabupaten_kota_id")
+                .eq("id", player.registered_club_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
         ]);
-      if (playerResult.error) throw playerResult.error;
       if (academicResult.error) throw academicResult.error;
       if (documentsResult.error) throw documentsResult.error;
       if (clubAffiliationResult.error) throw clubAffiliationResult.error;
+      if (registeredSchoolResult.error) throw registeredSchoolResult.error;
+      if (registeredClubResult.error) throw registeredClubResult.error;
       return {
-        player: playerResult.data as PlayerRow | null,
+        player,
         academicHistory: (academicResult.data ?? []) as PlayerAcademicHistoryRow[],
         documents: (documentsResult.data ?? []) as PlayerVerificationDocumentRow[],
+        registeredSchool: registeredSchoolResult.data,
+        registeredClub: registeredClubResult.data,
         activeClub: clubAffiliationResult.data as {
           id: string;
           club_id: string;
@@ -272,27 +299,43 @@ export function useRegisterPlayer() {
         throw new Error("Dokumen harus PDF/JPG/PNG/WebP dan maksimal 10 MB per berkas.");
       }
 
-      const { data: player, error: playerError } = await playerSupabase
+      const { data: playerId, error: playerError } = await playerRpcClient.rpc(
+        "register_player_for_organization_rpc",
+        {
+          p_entity_type: input.registration_entity_type,
+          p_entity_id: input.registration_entity_id,
+          p_nik: input.nik,
+          p_nisn: input.nisn || null,
+          p_full_name: input.full_name.trim(),
+          p_nickname: input.nickname?.trim() || null,
+          p_gender: input.gender,
+          p_birth_place: input.birth_place.trim(),
+          p_date_of_birth: input.date_of_birth,
+          p_blood_type: input.blood_type || null,
+          p_height_cm: input.height_cm ?? null,
+          p_weight_kg: input.weight_kg ?? null,
+          p_dominant_foot: input.dominant_foot ?? null,
+          p_primary_position: input.primary_position ?? null,
+        },
+      );
+      if (playerError) {
+        if (playerError.code === "23505" || playerError.message.includes("PLAYER_ALREADY_REGISTERED")) {
+          throw new Error(
+            "Pemain dengan NIK atau NISN ini sudah terdaftar. Jangan daftarkan ulang pemain; minta AFP/AFK meninjau data yang sudah ada.",
+          );
+        }
+        throw new Error(playerError.message);
+      }
+      if (typeof playerId !== "string") {
+        throw new Error("Pendaftaran pemain tidak menghasilkan identitas pemain.");
+      }
+
+      const { data: player, error: playerReadError } = await playerSupabase
         .from("players")
-        .insert({
-          nik: input.nik,
-          nisn: input.nisn || null,
-          full_name: input.full_name.trim(),
-          nickname: input.nickname?.trim() || null,
-          gender: input.gender,
-          birth_place: input.birth_place.trim(),
-          date_of_birth: input.date_of_birth,
-          blood_type: input.blood_type || null,
-          height_cm: input.height_cm ?? null,
-          weight_kg: input.weight_kg ?? null,
-          dominant_foot: input.dominant_foot ?? null,
-          primary_position: input.primary_position ?? null,
-          kabupaten_kota_id: input.kabupaten_kota_id,
-          created_by: user.id,
-        })
         .select("*")
+        .eq("id", playerId)
         .single();
-      if (playerError) throw playerError;
+      if (playerReadError) throw playerReadError;
       if (!player)
         throw new Error("Pemain berhasil dibuat, tetapi data identitas tidak dikembalikan.");
 

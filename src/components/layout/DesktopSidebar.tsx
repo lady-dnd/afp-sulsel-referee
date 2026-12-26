@@ -1,8 +1,10 @@
+import { useState } from "react";
 import {
   BookOpen,
   Building2,
   Calendar,
   CalendarDays,
+  ChevronDown,
   ClipboardCheck,
   Database,
   FileCheck,
@@ -45,6 +47,7 @@ interface SidebarNavItem {
 
 export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const navigate = useNavigate();
+  const [teamManagementOpen, setTeamManagementOpen] = useState(true);
   const { profile, signOut, isAdmin, isAdminProvinsi, kabupatenKotaId, role } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
   const { data: pendingUserCount } = usePendingCount();
@@ -59,10 +62,16 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const isSchoolOfficial = role === "official_sekolah";
   const isWasit = role === "wasit";
   const isEvaluator = role === "evaluator";
+  const isAssociationAdmin = role === "admin_provinsi" || role === "admin_kab_kota";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
   const wasitNavItems: SidebarNavItem[] = [
     { icon: LayoutDashboard, label: "Dashboard Wasit", path: "/referee" },
-    { icon: CalendarDays, label: "Event Saya", path: "/referee/events", badge: pendingAssignmentsCount },
+    {
+      icon: CalendarDays,
+      label: "Event Saya",
+      path: "/referee/events",
+      badge: pendingAssignmentsCount,
+    },
     { icon: Wallet, label: "Honor Saya", path: "/referee/honor" },
     { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
     { icon: MessageSquare, label: "Forum Diskusi", path: "/referee/discussions" },
@@ -82,63 +91,111 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
       ]
     : isSchoolOfficial
-    ? [
-        { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
-        { icon: Users, label: "Siswa Binaan", path: "/players" },
-        { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
-        { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
-      ]
-    : isWasit
-    ? wasitNavItems
-    : isEvaluator
-    ? evaluatorNavItems
-    : isPanitia
-    ? [
-        { icon: LayoutDashboard, label: "Dashboard", path: "/organizer-dashboard" },
-        { icon: Trophy, label: "Pusat Kendali Turnamen", path: "/tournament-control-center" },
-        { icon: PlusCircle, label: "Ajukan Turnamen", path: "/events/submit" },
-        { icon: CalendarDays, label: "Kalender Wilayah", path: "/events/calendar" },
-        { icon: Calendar, label: "Semua Turnamen", path: "/events" },
-      ]
-    : [
-        { icon: Home, label: "Beranda", path: "/dashboard" },
-        { icon: Calendar, label: "Event", path: "/events" },
-        { icon: Users, label: "Wasit", path: "/referees" },
-        { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
-      ];
-
-  const moreItems: SidebarNavItem[] = isClubManager || isSchoolOfficial || isWasit || isEvaluator ? [] : [
-    ...(isAdminProvinsi()
       ? [
-          { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
-          { icon: ClipboardCheck, label: "Event Assignment", path: "/administration/event-assignments" },
-          { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
-          { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
-          { icon: Building2, label: "Organisasi", path: "/organization" },
-          { icon: Building2, label: "Klub", path: "/clubs" },
-          { icon: GraduationCap, label: "Sekolah", path: "/schools" },
-          { icon: UserCog, label: "Manajemen User", path: "/users" },
-          { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
-          { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
-          { icon: Database, label: "Export Database", path: "/export" },
-          { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
-          { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
-          { icon: Users, label: "Pemain", path: "/players" },
+          { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
+          { icon: Users, label: "Siswa Binaan", path: "/players" },
+          { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
+          { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
         ]
-      : role === "admin_kab_kota"
-          ? [
-              { icon: FileCheck, label: "Event Approval", path: "/approvals", badge: pendingEventCount },
-              { icon: UserCheck, label: "User Approval", path: "/user-approvals", badge: pendingUserCount },
-              { icon: Wallet, label: "Kelola Honor", path: "/admin/honor", badge: pendingHonorCount },
-              { icon: Building2, label: "Organisasi", path: "/organization" },
-              { icon: Building2, label: "Klub", path: "/clubs" },
-              { icon: GraduationCap, label: "Sekolah", path: "/schools" },
-              { icon: UserCog, label: "Manajemen User", path: "/users" },
-              { icon: Users, label: "Pemain", path: "/players" },
-            ]
-        : []),
-    ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
-  ];
+      : isWasit
+        ? wasitNavItems
+        : isEvaluator
+          ? evaluatorNavItems
+          : isPanitia
+            ? [
+                { icon: LayoutDashboard, label: "Dashboard", path: "/organizer-dashboard" },
+                {
+                  icon: Trophy,
+                  label: "Pusat Kendali Turnamen",
+                  path: "/tournament-control-center",
+                },
+                { icon: PlusCircle, label: "Ajukan Turnamen", path: "/events/submit" },
+                { icon: CalendarDays, label: "Kalender Wilayah", path: "/events/calendar" },
+                { icon: Calendar, label: "Semua Turnamen", path: "/events" },
+              ]
+            : [
+                { icon: Home, label: "Beranda", path: "/dashboard" },
+                { icon: Calendar, label: "Event", path: "/events" },
+                { icon: Users, label: "Wasit", path: "/referees" },
+                { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
+              ];
+
+  const moreItems: SidebarNavItem[] =
+    isClubManager || isSchoolOfficial || isWasit || isEvaluator
+      ? []
+      : [
+          ...(isAdminProvinsi()
+            ? [
+                {
+                  icon: FileCheck,
+                  label: "Event Approval",
+                  path: "/approvals",
+                  badge: pendingEventCount,
+                },
+                {
+                  icon: ClipboardCheck,
+                  label: "Event Assignment",
+                  path: "/administration/event-assignments",
+                },
+                {
+                  icon: UserCheck,
+                  label: "User Approval",
+                  path: "/user-approvals",
+                  badge: pendingUserCount,
+                },
+                {
+                  icon: Wallet,
+                  label: "Kelola Honor",
+                  path: "/admin/honor",
+                  badge: pendingHonorCount,
+                },
+                { icon: Building2, label: "Organisasi", path: "/organization" },
+                { icon: UserCog, label: "Manajemen User", path: "/users" },
+                { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
+                { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
+                { icon: Database, label: "Export Database", path: "/export" },
+                { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
+                {
+                  icon: TrendingUp,
+                  label: "Peringkat Kinerja",
+                  path: "/admin/referee-performance",
+                },
+              ]
+            : role === "admin_kab_kota"
+              ? [
+                  {
+                    icon: FileCheck,
+                    label: "Event Approval",
+                    path: "/approvals",
+                    badge: pendingEventCount,
+                  },
+                  {
+                    icon: UserCheck,
+                    label: "User Approval",
+                    path: "/user-approvals",
+                    badge: pendingUserCount,
+                  },
+                  {
+                    icon: Wallet,
+                    label: "Kelola Honor",
+                    path: "/admin/honor",
+                    badge: pendingHonorCount,
+                  },
+                  { icon: Building2, label: "Organisasi", path: "/organization" },
+                  { icon: UserCog, label: "Manajemen User", path: "/users" },
+                ]
+              : []),
+          ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
+        ];
+
+  const teamManagementItems: SidebarNavItem[] = isAssociationAdmin
+    ? [
+        { icon: GraduationCap, label: "Sekolah", path: "/schools" },
+        { icon: Building2, label: "Klub", path: "/clubs" },
+        { icon: Users, label: "Pemain", path: "/players" },
+        { icon: Users, label: "Pelatih", path: "/admin/coaches" },
+      ]
+    : [];
 
   const regionName = isAdminProvinsi()
     ? "Sulawesi Selatan"
@@ -150,6 +207,34 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     navigate("/login");
   };
 
+  const renderNavItem = (item: SidebarNavItem) => (
+    <NavLink
+      key={item.path}
+      to={item.path}
+      title={collapsed ? item.label : undefined}
+      className={({ isActive }) =>
+        cn(
+          "relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+          collapsed && "justify-center px-0",
+          isActive
+            ? "bg-primary/10 font-medium text-primary"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )
+      }
+    >
+      <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+      {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {!collapsed && item.badge !== undefined && item.badge > 0 && (
+        <span className="min-w-5 rounded-full bg-destructive px-1.5 py-0.5 text-center text-[10px] font-semibold text-destructive-foreground">
+          {item.badge > 99 ? "99+" : item.badge}
+        </span>
+      )}
+      {collapsed && item.badge !== undefined && item.badge > 0 && (
+        <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-destructive" />
+      )}
+    </NavLink>
+  );
+
   return (
     <aside
       className={cn(
@@ -159,7 +244,12 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
       aria-label="Navigasi utama"
     >
       <div className="min-h-0 flex-1">
-        <div className={cn("flex h-20 items-center gap-3 border-b border-border px-4", collapsed && "justify-center px-2")}>
+        <div
+          className={cn(
+            "flex h-20 items-center gap-3 border-b border-border px-4",
+            collapsed && "justify-center px-2",
+          )}
+        >
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <span className="text-sm font-bold">AF</span>
           </div>
@@ -171,34 +261,50 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           )}
         </div>
 
-        <nav className="h-[calc(100%-5rem)] space-y-1 overflow-y-auto p-2" aria-label="Menu aplikasi">
-          {[...mainItems, ...moreItems].map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              title={collapsed ? item.label : undefined}
-              className={({ isActive }) =>
-                cn(
-                  "relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+        <nav
+          className="h-[calc(100%-5rem)] space-y-1 overflow-y-auto p-2"
+          aria-label="Menu aplikasi"
+        >
+          {isAssociationAdmin && !collapsed && (
+            <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Operasional AFP/AFK
+            </p>
+          )}
+          {[...mainItems, ...moreItems].map(renderNavItem)}
+          {teamManagementItems.length > 0 && (
+            <div className="pt-2">
+              <button
+                type="button"
+                aria-expanded={teamManagementOpen}
+                aria-label="Manajemen Tim"
+                title={collapsed ? "Manajemen Tim" : undefined}
+                onClick={() => setTeamManagementOpen((open) => !open)}
+                className={cn(
+                  "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground hover:bg-muted",
                   collapsed && "justify-center px-0",
-                  isActive
-                    ? "bg-primary/10 font-medium text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )
-              }
-            >
-              <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-              {!collapsed && item.badge !== undefined && item.badge > 0 && (
-                <span className="min-w-5 rounded-full bg-destructive px-1.5 py-0.5 text-center text-[10px] font-semibold text-destructive-foreground">
-                  {item.badge > 99 ? "99+" : item.badge}
-                </span>
+                )}
+              >
+                <Users className="h-5 w-5 shrink-0" aria-hidden="true" />
+                {!collapsed && (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-left">Manajemen Tim</span>
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 transition-transform",
+                        teamManagementOpen && "rotate-180",
+                      )}
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+              </button>
+              {teamManagementOpen && (
+                <div className={cn("space-y-1", !collapsed && "ml-4 border-l border-border pl-2")}>
+                  {teamManagementItems.map(renderNavItem)}
+                </div>
               )}
-              {collapsed && item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-destructive" />
-              )}
-            </NavLink>
-          ))}
+            </div>
+          )}
         </nav>
       </div>
 
@@ -225,7 +331,9 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <User className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {!collapsed && <span className="min-w-0 flex-1 truncate">{profile?.full_name || "Profil Saya"}</span>}
+          {!collapsed && (
+            <span className="min-w-0 flex-1 truncate">{profile?.full_name || "Profil Saya"}</span>
+          )}
         </NavLink>
         <button
           type="button"
