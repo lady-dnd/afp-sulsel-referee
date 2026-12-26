@@ -57,6 +57,8 @@ DECLARE
   v_full_name text;
   i integer;
   p integer;
+  v_notifications bigint := (SELECT count(*) FROM public.notifications);
+  v_assignments bigint := (SELECT count(*) FROM public.assignment_notifications);
 BEGIN
   IF NOT public.is_admin_provinsi(c_admin) THEN
     RAISE EXCEPTION 'Seed berhenti: akun admin provinsi uji tidak ditemukan';
@@ -165,7 +167,9 @@ BEGIN
     v_club_id := pg_catalog.format('c1600000-0000-4000-8000-%s', pg_catalog.lpad(i::text, 12, '0'))::uuid;
     SELECT profile_row.full_name INTO v_manager_name FROM public.profiles AS profile_row WHERE profile_row.id = v_manager;
 
-    PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_manager::text, true);
+    -- Didaftarkan admin provinsi (jalur resmi); manager_user_id tetap manajer klub. Pendaftaran langsung oleh
+    -- manajer ditolak trigger guard_event_team_association_screening saat skrining otomatis.
+    PERFORM pg_catalog.set_config('request.jwt.claim.sub', c_admin::text, true);
     v_result := public.submit_tournament_entry_rpc(
       c_event, c_category, NULL, v_club_id, NULL,
       v_club_names[i]::character varying, v_manager_name::character varying,
@@ -199,6 +203,18 @@ BEGIN
     PERFORM public.verify_team_screening_rpc(v_team, 'OFFICIALLY_APPROVED', 'Data uji: disahkan untuk simulasi.', '[]'::jsonb);
     PERFORM public.lock_team_roster_rpc(v_team, true);
   END LOOP;
+
+  IF (SELECT count(*) FROM public.clubs WHERE code LIKE 'UJI16-%') <> 16
+    OR (SELECT count(*) FROM public.players WHERE nik LIKE '9916%' AND is_verified) <> 192
+    OR (SELECT count(*) FROM public.event_teams AS t JOIN public.clubs AS c ON c.id = t.club_id
+        WHERE t.event_id = c_event AND t.status = 'OFFICIALLY_APPROVED' AND t.roster_locked
+          AND t.manager_user_id = c.owner_user_id) <> 16
+    OR (SELECT count(*) FROM public.event_team_rosters AS r JOIN public.event_teams AS t ON t.id = r.team_id
+        WHERE t.event_id = c_event AND r.screening_status = 'ELIGIBLE') <> 192
+    OR (SELECT count(*) FROM public.notifications) <> v_notifications
+    OR (SELECT count(*) FROM public.assignment_notifications) <> v_assignments THEN
+    RAISE EXCEPTION 'Seed dibatalkan: hasil akhir tidak sesuai rencana';
+  END IF;
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', '', true);
 END;
