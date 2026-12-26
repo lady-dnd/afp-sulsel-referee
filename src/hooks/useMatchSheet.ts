@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { type MatchIncidentType, type MatchPeriod, validateMatchIncident } from "@/lib/matchSheet";
+import {
+  type MatchIncidentType,
+  type MatchPeriod,
+  toMatchError,
+  validateMatchIncident,
+} from "@/lib/matchSheet";
 
 export type MatchStatus =
   "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled" | "abandoned";
@@ -339,7 +344,7 @@ export function useCreateEventMatch() {
         })
         .select("*")
         .single();
-      if (error) throw error;
+      if (error) throw toMatchError(error);
       return data;
     },
     onSuccess: (_data, input) =>
@@ -351,21 +356,15 @@ export function useUpdateMatchOfficials() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpdateMatchOfficialsInput) => {
-      const payload: Pick<EventMatchTable["Update"], "referee_1_id" | "referee_2_id" | "referee_3_id" | "timekeeper_id" | "match_commissioner_id"> = {};
-      if (input.referee1Id !== undefined) payload.referee_1_id = input.referee1Id;
-      if (input.referee2Id !== undefined) payload.referee_2_id = input.referee2Id;
-      if (input.referee3Id !== undefined) payload.referee_3_id = input.referee3Id;
-      if (input.timekeeperId !== undefined) payload.timekeeper_id = input.timekeeperId;
-      if (input.matchCommissionerId !== undefined) payload.match_commissioner_id = input.matchCommissionerId;
-
-      const { data, error } = await matchSupabase
-        .from("event_matches")
-        .update(payload)
-        .eq("id", input.matchId)
-        .select()
-        .single();
-
-      if (error) throw error;
+      const { data, error } = await matchSupabase.rpc("assign_match_officials_rpc", {
+        p_match_id: input.matchId,
+        p_referee_1_id: input.referee1Id ?? undefined,
+        p_referee_2_id: input.referee2Id ?? undefined,
+        p_referee_3_id: input.referee3Id ?? undefined,
+        p_timekeeper_id: input.timekeeperId ?? undefined,
+        p_match_commissioner_id: input.matchCommissionerId ?? undefined,
+      });
+      if (error) throw toMatchError(error);
       return data;
     },
     onSuccess: (_data, input) => {
@@ -393,7 +392,7 @@ export function useUpdateMatchStatus() {
         .eq("id", matchId)
         .select("id")
         .single();
-      if (error) throw error;
+      if (error) throw toMatchError(error);
       return data;
     },
     onSuccess: (_data, input) => {

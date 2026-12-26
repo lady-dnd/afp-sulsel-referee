@@ -12,6 +12,11 @@ const migration = readFileSync(
   "utf8",
 );
 
+const officialsMigration = readFileSync(
+  "database/migrations/0064_assign_match_officials.sql",
+  "utf8",
+);
+
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const admin = id(1);
 const manager = id(2);
@@ -117,6 +122,7 @@ describe.skipIf(!url)("schedule without referees and automatic screening", () =>
       INSERT INTO public.event_matches (id, event_id) VALUES ('${match}','${event}');
     `);
     await client.query(migration);
+    await client.query(officialsMigration);
     await client.query(`
       CREATE TRIGGER zz_guard_event_team_association_screening BEFORE UPDATE ON public.event_teams
         FOR EACH ROW EXECUTE FUNCTION public.guard_event_team_association_screening();
@@ -149,6 +155,26 @@ describe.skipIf(!url)("schedule without referees and automatic screening", () =>
       await setMatch("status = 'in_progress'");
       await expect(setMatch("referee_1_id = NULL, referee_2_id = NULL")).rejects.toThrow(REFEREES_REQUIRED);
     });
+  });
+
+  it("lets only AFP/AFK admins place confirmed officials, one position each", async () => {
+    const assign = (one: string, two: string) =>
+      client.query("SELECT public.assign_match_officials_rpc($1, $2, $3)", [match, one, two]);
+    for (const actor of [admin, afkAdmin]) {
+      await asUser(actor, async () => {
+        await assign(refereeOne, refereeTwo);
+        await expect(setMatch("status = 'in_progress'")).resolves.toBeDefined();
+      });
+    }
+    for (const actor of [organizer, manager, refereeOne]) {
+      await expect(asUser(actor, () => assign(refereeOne, refereeTwo))).rejects.toMatchObject({
+        code: "42501",
+      });
+    }
+    await expect(asUser(admin, () => assign(refereeOne, refereeOne))).rejects.toThrow("MATCH_OFFICIAL_DUPLICATED");
+    await expect(asUser(admin, () => assign(refereeOne, unconfirmedReferee))).rejects.toThrow(
+      "MATCH_OFFICIAL_NOT_CONFIRMED_FOR_EVENT",
+    );
   });
 
   it.each([["team manager", manager], ["event organizer", organizer]])(
@@ -211,5 +237,6 @@ describe.skipIf(!url)("schedule without referees and automatic screening", () =>
 
   it("can be reapplied safely", async () => {
     await expect(client.query(migration)).resolves.toBeDefined();
+    await expect(client.query(officialsMigration)).resolves.toBeDefined();
   });
 });

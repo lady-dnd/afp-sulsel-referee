@@ -33,6 +33,24 @@ export interface MatchWithEvent extends EventMatch {
   event: { kabupaten_kota_id: string | null };
 }
 
+const MATCH_ERROR_MESSAGES: Record<string, string> = {
+  LEAD_AND_SECOND_REFEREE_REQUIRED:
+    "Wasit 1 dan Wasit 2 harus ditetapkan sebelum pertandingan dapat dimulai.",
+  MATCH_OFFICIAL_NOT_CONFIRMED_FOR_EVENT:
+    "Petugas yang dipilih belum mengonfirmasi penugasan pada event ini.",
+  MATCH_OFFICIAL_DUPLICATED:
+    "Satu petugas tidak boleh menempati dua posisi dalam pertandingan yang sama.",
+  MATCH_OFFICIAL_ASSIGNMENT_FORBIDDEN:
+    "Hanya admin AFP/AFK yang berwenang dapat menetapkan perangkat pertandingan.",
+  MATCH_SHEET_FINALIZED: "Lembar pertandingan sudah difinalisasi dan tidak dapat diubah.",
+};
+
+/** Turns a match rule code from the backend into a readable error. */
+export function toMatchError(error: { message: string }): Error {
+  const code = Object.keys(MATCH_ERROR_MESSAGES).find((key) => error.message.includes(key));
+  return new Error(code ? MATCH_ERROR_MESSAGES[code] : error.message);
+}
+
 export function calculateMatchScore(incidents: MatchIncident[]): {
   scoreA: number;
   scoreB: number;

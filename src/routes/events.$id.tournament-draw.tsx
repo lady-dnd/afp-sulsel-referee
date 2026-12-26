@@ -186,7 +186,7 @@ function TournamentDrawStudio() {
         p_group_count: format === "GROUP_AND_KNOCKOUT" ? groupCount : 1,
       });
 
-      if (error) throw error;
+      if (error) throw new Error(error.message);
       const result = data as {
         success?: boolean;
         error?: string;
