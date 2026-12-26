@@ -143,6 +143,8 @@ export interface TournamentCategory {
   max_players: number;
   max_officials: number;
   max_teams: number;
+  total_registered_teams?: number;
+  slots_remaining?: number;
   registration_deadline: string | null;
   registration_fee: number;
   is_active: boolean;

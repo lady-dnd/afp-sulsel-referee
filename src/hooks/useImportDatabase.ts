@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { EXPORTABLE_TABLES, ExportableTable } from "./useExportDatabase";
+import { parseRecordsFromCsv } from "@/lib/database-csv";
 
 export type ConflictStrategy = 'skip' | 'update';
 
@@ -10,15 +11,20 @@ interface ImportResult {
   table: string;
   success: number;
   failed: number;
+  skipped: number;
   errors: string[];
+  warnings: string[];
 }
 
 interface ImportResponse {
   success: boolean;
+  partial: boolean;
+  dry_run: boolean;
   results: ImportResult[];
   summary: {
     total_success: number;
     total_failed: number;
+    total_skipped: number;
   };
   imported_at: string;
   imported_by: string;
@@ -26,41 +32,6 @@ interface ImportResponse {
 
 // Tables that can be imported (exclude audit_logs as it's read-only)
 export const IMPORTABLE_TABLES = EXPORTABLE_TABLES.filter(t => t.id !== 'audit_logs');
-
-function parseCSV(csvContent: string): Record<string, unknown>[] {
-  const lines = csvContent.trim().split('\n');
-  if (lines.length < 2) return [];
-
-  const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-  const rows: Record<string, unknown>[] = [];
-
-  for (let i = 1; i < lines.length; i++) {
-    const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
-    const row: Record<string, unknown> = {};
-    
-    headers.forEach((header, index) => {
-      let value: unknown = values[index] || null;
-      
-      if (typeof value === 'string' && (value.startsWith('[') || value.startsWith('{'))) {
-        try {
-          value = JSON.parse(value);
-        } catch {
-          // Keep as string
-        }
-      }
-      
-      if (value === 'true') value = true;
-      if (value === 'false') value = false;
-      if (value === 'null' || value === '') value = null;
-      
-      row[header] = value;
-    });
-    
-    rows.push(row);
-  }
-
-  return rows;
-}
 
 export function useImportDatabase() {
   const [isImporting, setIsImporting] = useState(false);
@@ -94,7 +65,7 @@ export function useImportDatabase() {
           return null;
         }
         
-        const records = parseCSV(content);
+        const records = parseRecordsFromCsv(content);
         return [{ table: tableName, records }];
       }
       
@@ -110,9 +81,11 @@ export function useImportDatabase() {
   const importDatabase = async ({
     files,
     conflictStrategy,
+    dryRun = false,
   }: {
     files: File[];
     conflictStrategy: ConflictStrategy;
+      dryRun?: boolean;
   }): Promise<ImportResponse | null> => {
     setIsImporting(true);
     setProgress("Membaca file...");
@@ -157,6 +130,7 @@ export function useImportDatabase() {
           data: filteredData,
           format: 'json',
           conflictStrategy,
+          dryRun,
         },
       });
 
@@ -166,7 +140,11 @@ export function useImportDatabase() {
 
       const result = response.data as ImportResponse;
 
-      if (result.summary.total_failed > 0) {
+      if (result.dry_run) {
+        toast.success(`Validasi selesai: ${result.summary.total_success} record lolos pemeriksaan struktur; tidak ada data disimpan.`);
+      } else if (result.partial) {
+        toast.warning(`Import parsial: ${result.summary.total_success} berhasil, ${result.summary.total_failed} gagal`);
+      } else if (result.summary.total_failed > 0) {
         toast.warning(`Import selesai: ${result.summary.total_success} berhasil, ${result.summary.total_failed} gagal`);
       } else {
         toast.success(`Import berhasil! ${result.summary.total_success} record diimport.`);

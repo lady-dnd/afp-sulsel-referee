@@ -218,7 +218,7 @@ export function ImageUpload({
       <input
         ref={inputRef}
         type="file"
-        accept={variant === "avatar" ? "image/png,image/jpeg,image/webp,image/gif" : "image/*"}
+        accept="image/*"
         onChange={handleInputChange}
         className="hidden"
         disabled={disabled}

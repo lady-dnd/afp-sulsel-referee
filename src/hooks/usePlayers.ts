@@ -257,7 +257,6 @@ export function usePlayerDetails(playerId: string) {
         } | null,
       };
     },
-    enabled: Boolean(playerId),
   });
 }
 

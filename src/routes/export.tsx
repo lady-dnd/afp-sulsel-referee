@@ -29,6 +29,7 @@ function DatabaseExport() {
   const [lastExportResult, setLastExportResult] = useState<{
     data: Record<string, unknown[]> | Record<string, string>;
     format: ExportFormat;
+    partial?: boolean;
     errors?: string[];
     exported_at: string;
     exported_by: string;
@@ -37,9 +38,13 @@ function DatabaseExport() {
   // Import state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>('skip');
+  const [dryRun, setDryRun] = useState(false);
   const [lastImportResult, setLastImportResult] = useState<{
-    results: { table: string; success: number; failed: number; errors: string[] }[];
-    summary: { total_success: number; total_failed: number };
+    success: boolean;
+    partial: boolean;
+    dry_run: boolean;
+    results: { table: string; success: number; failed: number; skipped: number; errors: string[]; warnings: string[] }[];
+    summary: { total_success: number; total_failed: number; total_skipped: number };
     imported_at: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -111,10 +116,14 @@ function DatabaseExport() {
     const result = await importDatabase({
       files: selectedFiles,
       conflictStrategy,
+      dryRun,
     });
 
     if (result) {
       setLastImportResult({
+        success: result.success,
+        partial: result.partial,
+        dry_run: result.dry_run,
         results: result.results,
         summary: result.summary,
         imported_at: result.imported_at,
@@ -190,6 +199,11 @@ function DatabaseExport() {
                 </RadioGroup>
               </CardContent>
             </Card>
+
+            <div className="flex items-center gap-2">
+              <Checkbox id="import-dry-run" checked={dryRun} onCheckedChange={(checked) => setDryRun(checked === true)} />
+              <Label htmlFor="import-dry-run" className="cursor-pointer">Validasi saja, tanpa menyimpan data</Label>
+            </div>
 
             {/* Date Range Filter */}
             <Card>
@@ -318,12 +332,14 @@ function DatabaseExport() {
 
             {/* Export Result */}
             {lastExportResult && (
-              <Card className="border-success/30 bg-success/5">
+              <Card className={lastExportResult.partial ? "border-warning/30 bg-warning/5" : "border-success/30 bg-success/5"}>
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="h-5 w-5 text-success mt-0.5" />
                     <div className="flex-1">
-                      <p className="font-medium text-success">Export Berhasil!</p>
+                      <p className={`font-medium ${lastExportResult.partial ? 'text-warning' : 'text-success'}`}>
+                        {lastExportResult.partial ? "Export Parsial" : "Export Berhasil!"}
+                      </p>
                       <p className="text-sm text-muted-foreground">
                         Diexport pada {new Date(lastExportResult.exported_at).toLocaleString('id-ID')}
                       </p>
@@ -495,10 +511,10 @@ function DatabaseExport() {
                     <CheckCircle2 className={`h-5 w-5 ${lastImportResult.summary.total_failed > 0 ? 'text-warning' : 'text-success'} mt-0.5`} />
                     <div className="flex-1">
                       <p className={`font-medium ${lastImportResult.summary.total_failed > 0 ? 'text-warning' : 'text-success'}`}>
-                        Import Selesai!
+                        {lastImportResult.dry_run ? 'Validasi Selesai' : lastImportResult.partial ? 'Import Parsial' : lastImportResult.success ? 'Import Selesai' : 'Import Gagal'}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {lastImportResult.summary.total_success} berhasil, {lastImportResult.summary.total_failed} gagal
+                        {lastImportResult.summary.total_success} berhasil, {lastImportResult.summary.total_failed} gagal, {lastImportResult.summary.total_skipped} dilewati
                       </p>
                       <div className="mt-3 space-y-2">
                         {lastImportResult.results.map((result, i) => (
@@ -511,6 +527,13 @@ function DatabaseExport() {
                               <ul className="text-xs text-destructive mt-1">
                                 {result.errors.map((err, j) => (
                                   <li key={j}>• {err}</li>
+                                ))}
+                              </ul>
+                            )}
+                            {result.warnings.length > 0 && (
+                              <ul className="text-xs text-warning mt-1">
+                                {result.warnings.map((warning, j) => (
+                                  <li key={j}>{warning}</li>
                                 ))}
                               </ul>
                             )}

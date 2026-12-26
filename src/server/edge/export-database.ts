@@ -1,6 +1,7 @@
 // @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
+import { serializeRecordsToCsv } from "@/lib/database-csv";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 
 const corsHeaders = {
@@ -24,27 +25,73 @@ const EXPORTABLE_TABLES = [
 ] as const;
 
 type ExportableTable = typeof EXPORTABLE_TABLES[number];
+const EXPORT_PAGE_SIZE = 1000;
+const MAX_EXPORT_ROWS_PER_TABLE = 10000;
+const MAX_EXPORT_ROWS_TOTAL = 25000;
 
-function convertToCSV(data: Record<string, unknown>[]): string {
-  if (data.length === 0) return '';
-  
-  const headers = Object.keys(data[0]);
-  const csvRows = [headers.join(',')];
-  
-  for (const row of data) {
-    const values = headers.map(header => {
-      const value = row[header];
-      if (value === null || value === undefined) return '';
-      if (typeof value === 'object') return `"${JSON.stringify(value).replace(/"/g, '""')}"`;
-      if (typeof value === 'string' && (value.includes(',') || value.includes('"') || value.includes('\n'))) {
-        return `"${value.replace(/"/g, '""')}"`;
-      }
-      return String(value);
-    });
-    csvRows.push(values.join(','));
+export interface ExportOptions {
+  tables: ExportableTable[];
+  format: 'json' | 'csv';
+  startDate: string | null;
+  endDate: string | null;
+}
+
+export function parseExportOptions(input: Record<string, unknown>): ExportOptions {
+  const rawTables = input.tables;
+  const requestedTables = rawTables === undefined
+    ? [...EXPORTABLE_TABLES]
+    : Array.isArray(rawTables)
+      ? rawTables
+      : typeof rawTables === 'string'
+        ? rawTables.split(',')
+        : null;
+
+  if (!requestedTables || requestedTables.length === 0 || requestedTables.some(
+    (table) => typeof table !== 'string' || !EXPORTABLE_TABLES.includes(table as ExportableTable),
+  )) {
+    throw new Error('Daftar tabel export tidak valid');
   }
-  
-  return csvRows.join('\n');
+
+  const format = input.format ?? 'json';
+  if (format !== 'json' && format !== 'csv') throw new Error('Format export tidak valid');
+
+  const startDate = input.start_date ?? null;
+  const endDate = input.end_date ?? null;
+  const isValidDate = (value: unknown): value is string =>
+    value === null || (
+      typeof value === 'string'
+      && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+      && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
+    );
+
+  if (!isValidDate(startDate) || !isValidDate(endDate)) throw new Error('Rentang tanggal export tidak valid');
+  if (startDate && endDate && startDate > endDate) throw new Error('Tanggal awal melebihi tanggal akhir');
+
+  return {
+    tables: [...new Set(requestedTables as ExportableTable[])],
+    format,
+    startDate,
+    endDate,
+  };
+}
+
+export async function collectPaginatedRows(
+  fetchPage: (offset: number, limit: number) => Promise<Record<string, unknown>[]>,
+  pageSize = EXPORT_PAGE_SIZE,
+  maxRows = MAX_EXPORT_ROWS_PER_TABLE,
+): Promise<{ rows: Record<string, unknown>[]; truncated: boolean }> {
+  const rows: Record<string, unknown>[] = [];
+
+  while (rows.length < maxRows) {
+    const limit = Math.min(pageSize, maxRows - rows.length);
+    const page = await fetchPage(rows.length, limit);
+    rows.push(...page);
+    if (page.length < limit) return { rows, truncated: false };
+  }
+
+  const overflow = await fetchPage(rows.length, 1);
+  return { rows, truncated: overflow.length > 0 };
 }
 
 export const handler = (async (req) => {
@@ -91,39 +138,61 @@ export const handler = (async (req) => {
       );
     }
 
-    const url = new URL(req.url);
-    const tables = url.searchParams.get('tables')?.split(',').filter(t => EXPORTABLE_TABLES.includes(t as ExportableTable)) || [...EXPORTABLE_TABLES];
-    const format = url.searchParams.get('format') || 'json'; // json or csv
-    const startDate = url.searchParams.get('start_date') || null;
-    const endDate = url.searchParams.get('end_date') || null;
+    let requestOptions: Record<string, unknown> = {};
+    if (req.headers.get('content-type')?.includes('application/json')) {
+      const body: unknown = await req.json();
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return new Response(JSON.stringify({ error: 'Parameter export tidak valid' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      requestOptions = body as Record<string, unknown>;
+    } else {
+      const url = new URL(req.url);
+      requestOptions = Object.fromEntries(url.searchParams);
+    }
+
+    let options: ExportOptions;
+    try {
+      options = parseExportOptions(requestOptions);
+    } catch (error) {
+      return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Parameter export tidak valid' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const { tables, format, startDate, endDate } = options;
 
     console.log(`Export requested by ${user.id}: tables=${tables.join(',')}, format=${format}, startDate=${startDate}, endDate=${endDate}`);
 
     const exportData: Record<string, unknown[]> = {};
     const errors: string[] = [];
+    let exportedRowCount = 0;
 
     for (const table of tables) {
       try {
-        let query = supabase.from(table).select('*');
-
-        // Apply date filter for tables with created_at
-        if (startDate) {
-          query = query.gte('created_at', startDate);
+        const remainingRows = MAX_EXPORT_ROWS_TOTAL - exportedRowCount;
+        if (remainingRows <= 0) {
+          exportData[table] = [];
+          errors.push(`${table}: batas total export ${MAX_EXPORT_ROWS_TOTAL} record telah tercapai`);
+          continue;
         }
-        if (endDate) {
-          query = query.lte('created_at', endDate + 'T23:59:59.999Z');
-        }
+        const result = await collectPaginatedRows(async (offset, limit) => {
+          let query = supabase.from(table).select('*');
+          if (startDate) query = query.gte('created_at', startDate);
+          if (endDate) query = query.lte('created_at', endDate + 'T23:59:59.999Z');
+          const { data, error } = await query
+            .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1);
+          if (error) throw error;
+          return data || [];
+        }, EXPORT_PAGE_SIZE, Math.min(MAX_EXPORT_ROWS_PER_TABLE, remainingRows));
 
-        // Order by created_at if available
-        query = query.order('created_at', { ascending: false });
-
-        const { data, error } = await query;
-
-        if (error) {
-          console.error(`Error fetching ${table}:`, error);
-          errors.push(`${table}: ${error.message}`);
-        } else {
-          exportData[table] = data || [];
+        exportData[table] = result.rows;
+        exportedRowCount += result.rows.length;
+        if (result.truncated) {
+          errors.push(`${table}: export mencapai batas ${Math.min(MAX_EXPORT_ROWS_PER_TABLE, remainingRows)} record`);
         }
       } catch (err) {
         console.error(`Error processing ${table}:`, err);
@@ -153,7 +222,7 @@ export const handler = (async (req) => {
       // For CSV, we'll return a zip-like structure or multiple files info
       const csvData: Record<string, string> = {};
       for (const [table, data] of Object.entries(exportData)) {
-        csvData[table] = convertToCSV(data as Record<string, unknown>[]);
+        csvData[table] = serializeRecordsToCsv(data as Record<string, unknown>[]);
       }
 
       return new Response(
@@ -161,6 +230,7 @@ export const handler = (async (req) => {
           data: csvData, 
           format: 'csv',
           errors: errors.length > 0 ? errors : undefined,
+          partial: errors.length > 0,
           exported_at: new Date().toISOString(),
           exported_by: user.id,
         }),
@@ -180,6 +250,7 @@ export const handler = (async (req) => {
         data: exportData, 
         format: 'json',
         errors: errors.length > 0 ? errors : undefined,
+        partial: errors.length > 0,
         exported_at: new Date().toISOString(),
         exported_by: user.id,
       }),

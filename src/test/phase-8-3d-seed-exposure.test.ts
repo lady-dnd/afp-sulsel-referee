@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { handler } from "@/server/edge/seed-database";
 
 const root = process.cwd();
 const pageSource = readFileSync(`${root}/src/routes/export.tsx`, "utf8");
@@ -31,5 +32,35 @@ describe("F-007 production seed-data exposure contract", () => {
     expect(pageSource).not.toContain("SEED_DATA_SUMMARY");
     expect(pageSource).not.toContain("Generate Data Testing");
     expect(seedHookSource).toContain("seed-database");
+  });
+
+  it("rejects direct server task calls in production before authorization or database access", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+
+    try {
+      const response = await handler(new Request("http://localhost", { method: "POST" }));
+
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toEqual({
+        error: "Seed task is only available in development or test",
+      });
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+    }
+  });
+
+  it("fails closed when the runtime environment is not explicitly local or test", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    delete process.env.NODE_ENV;
+
+    try {
+      const response = await handler(new Request("http://localhost", { method: "POST" }));
+
+      expect(response.status).toBe(404);
+    } finally {
+      if (previousNodeEnv !== undefined) process.env.NODE_ENV = previousNodeEnv;
+    }
   });
 });

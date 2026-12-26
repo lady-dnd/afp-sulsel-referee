@@ -383,7 +383,7 @@ function RegisterTeam() {
   const finalStep = organizerRegistration ? 1 : 4;
   const isSubmitting = submitEntry.isPending || createCandidate.isPending;
 
-  if (event.isLoading || (!organizerRegistration && organizationSummary.isLoading)) {
+  if (event.isLoading || (!organizerRegistration && managedEntities.isLoading)) {
     return (
       <AppLayout title="Pendaftaran Tim">
         <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -486,7 +486,7 @@ function RegisterTeam() {
             </div>
             {category && <p className="text-sm text-muted-foreground md:col-span-2">
               Kuota pemain {category.min_players}-{category.max_players} · maksimal {category.max_teams} tim
-              {organizerRegistration && <> · slot terkonfirmasi {category.total_registered_teams}/{category.max_teams} · tersisa {category.slots_remaining}</>}
+              {organizerRegistration && <> · slot terkonfirmasi {category.total_registered_teams ?? 0}/{category.max_teams} · tersisa {category.slots_remaining ?? 0}</>}
               {" · batas "}{category.registration_deadline ? new Date(category.registration_deadline).toLocaleString("id-ID") : "tidak ditetapkan"}
               {organizerRegistration && category.registration_fee > 0 && <>
                 {" · biaya "}{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(category.registration_fee)}

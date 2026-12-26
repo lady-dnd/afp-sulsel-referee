@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import type { PlayerRow } from "@/integrations/supabase/playerTypes";
 import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";

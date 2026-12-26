@@ -1,0 +1,77 @@
+name: Application and PostgreSQL CI
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "database/migrations/**"
+      - "database/scripts/**"
+      - "supabase/**"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "vitest.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "src/**"
+      - "database/migrations/**"
+      - "database/scripts/**"
+      - "supabase/**"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "vitest.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Progressive lint baseline
+        run: bun run lint:pilot
+      - name: Application tests
+        run: bun run test
+      - name: Production build
+        run: bun run build
+
+  postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast==8.9
+      - name: Validate SQL syntax
+        run: python database/scripts/validate_sql_syntax.py
+      - name: Verify check-in migration mirror
+        run: diff -u database/migrations/0053_match_player_checkin.sql supabase/migrations/20261227000000_match_player_checkin.sql
+      - name: Start isolated Supabase stack
+        run: supabase start
+      - name: Apply migrations to isolated PostgreSQL
+        run: supabase db reset --local
+      - name: Run PostgreSQL role-matrix tests
+        run: >-
+          supabase test db
+          supabase/tests/match_player_checkin_test.sql
+          supabase/tests/hybrid_tournament_registration_test.sql
+          supabase/tests/player_registration_boundaries_test.sql

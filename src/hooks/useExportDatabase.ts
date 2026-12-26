@@ -24,6 +24,7 @@ export type ExportFormat = 'json' | 'csv';
 interface ExportResult {
   data: Record<string, unknown[]> | Record<string, string>;
   format: ExportFormat;
+  partial?: boolean;
   errors?: string[];
   exported_at: string;
   exported_by: string;
@@ -56,14 +57,13 @@ export function useExportDatabase() {
 
       setProgress(`Mengexport ${tables.length} tabel...`);
 
-      const params = new URLSearchParams();
-      params.append('tables', tables.join(','));
-      params.append('format', format);
-      if (startDate) params.append('start_date', startDate);
-      if (endDate) params.append('end_date', endDate);
-
       const response = await invokeServerTask('export-database', {
-        body: null,
+        body: {
+          tables,
+          format,
+          start_date: startDate,
+          end_date: endDate,
+        },
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
         },

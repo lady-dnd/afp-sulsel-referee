@@ -32,6 +32,14 @@ export const handler = (async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const runtimeEnvironment = Deno.env.get("NODE_ENV");
+  if (runtimeEnvironment !== "development" && runtimeEnvironment !== "test") {
+    return new Response(JSON.stringify({ error: "Seed task is only available in development or test" }), {
+      status: 404,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
