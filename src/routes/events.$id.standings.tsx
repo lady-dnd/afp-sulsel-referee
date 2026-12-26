@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "@/lib/navigation";
 import { useEvent } from "@/hooks/useEvents";
-import { useTournamentCategories } from "@/hooks/useTournamentTeams";
+import { useEventCategories } from "@/hooks/useEventCategories";
 import {
   useTournamentDiscipline,
   useTournamentStandings,
@@ -19,7 +19,7 @@ import {
 function TournamentStandingsPage() {
   const { id: eventId = "" } = Route.useParams();
   const { data: event } = useEvent(eventId);
-  const categories = useTournamentCategories(eventId);
+  const categories = useEventCategories(eventId);
   const [categoryId, setCategoryId] = useState("");
   const standings = useTournamentStandings(eventId, categoryId || undefined);
   const topScorers = useTournamentTopScorers(eventId, categoryId || undefined, 25);
@@ -74,6 +74,9 @@ function TournamentStandingsPage() {
               ))}
             </SelectContent>
           </Select>
+          {categories.isLoading && <p role="status" className="mt-2 text-sm text-muted-foreground">Memuat kategori...</p>}
+          {categories.isError && <p role="alert" className="mt-2 text-sm text-destructive">Kategori gagal dimuat. Coba muat ulang halaman.</p>}
+          {!categories.isLoading && !categories.isError && categories.data?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Event ini belum memiliki kategori.</p>}
         </div>
 
         <Tabs defaultValue="standings">

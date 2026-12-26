@@ -6,6 +6,7 @@ import {
   type DspTeamSection,
   type MatchDspOfficialDocument,
 } from "@/lib/matchDspDocument";
+import { expandTimeSlots } from "@/lib/tournamentScheduler";
 
 const migrationSql = readFileSync(
   `${process.cwd()}/database/migrations/0041_tournament_draw_schedule_and_dsp_lineup.sql`,
@@ -13,6 +14,22 @@ const migrationSql = readFileSync(
 );
 
 describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
+  it("extends schedule previews across all required days", () => {
+    const slots = expandTimeSlots({
+      startDate: "2026-12-10",
+      dailyStartTime: "08:00",
+      endTime: "10:00",
+      matchDurationMinutes: 60,
+      breakMinutes: 0,
+      matchesPerDayLimit: 2,
+      courts: ["Lapangan 1"],
+    }, 5);
+
+    expect(slots.map((slot) => slot.date)).toEqual([
+      "2026-12-10", "2026-12-10", "2026-12-11", "2026-12-11", "2026-12-12",
+    ]);
+  });
+
   it("enforces FFI futsal DSP lineup rules", () => {
     const validTeam: DspTeamSection = {
       id: "team-1",

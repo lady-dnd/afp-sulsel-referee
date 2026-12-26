@@ -12,11 +12,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTournamentCategories, useTournamentTeams } from "@/hooks/useTournamentTeams";
+import { useEventCategories } from "@/hooks/useEventCategories";
+import { useEvent } from "@/hooks/useEvents";
+import { useTournamentTeams } from "@/hooks/useTournamentTeams";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  calculateTimeSlots,
   distributeTeamsToGroups,
+  expandTimeSlots,
   generateKnockoutBracket,
   type SchedulerConfig,
   type TournamentTeam,
@@ -56,12 +58,13 @@ function escapeHtml(value: string): string {
 function TournamentDrawStudio() {
   const { id: eventId } = Route.useParams();
   const { role } = useAuth();
-  const categories = useTournamentCategories(eventId);
+  const { data: event } = useEvent(eventId);
+  const categories = useEventCategories(eventId);
   const teams = useTournamentTeams(eventId);
   const [categoryId, setCategoryId] = useState("");
   const [format, setFormat] = useState<"GROUP_AND_KNOCKOUT" | "SINGLE_ELIMINATION" | "ROUND_ROBIN">("GROUP_AND_KNOCKOUT");
   const [groupCount, setGroupCount] = useState(2);
-  const [startDate, setStartDate] = useState("2026-12-10");
+  const [startDate, setStartDate] = useState("");
   const [dailyStartTime, setDailyStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("18:00");
   const [duration, setDuration] = useState(40);
@@ -70,6 +73,7 @@ function TournamentDrawStudio() {
   const [courtsText, setCourtsText] = useState("Lapangan 1, Lapangan 2");
   const [isDrawing, setIsDrawing] = useState(false);
   const [schedulePreview, setSchedulePreview] = useState<SchedulePreviewRow[]>([]);
+  const scheduleStartDate = startDate || event?.start_date || event?.date || "";
 
   const approvedTeams = useMemo(() => (teams.data ?? []).filter((team) =>
     team.status === "OFFICIALLY_APPROVED" && team.roster_locked && (!categoryId || team.category_id === categoryId)
@@ -119,7 +123,7 @@ function TournamentDrawStudio() {
     }
 
     const config: SchedulerConfig = {
-      startDate,
+      startDate: scheduleStartDate,
       dailyStartTime,
       endTime,
       matchDurationMinutes: duration,
@@ -145,9 +149,18 @@ function TournamentDrawStudio() {
       }
     }
 
-    const slots = calculateTimeSlots(config);
-    const preview = pairings.slice(0, matchesPerDay).map((pairing, index) => {
-      const slot = slots[index % slots.length];
+    if (!config.startDate) {
+      toast.error("Tanggal mulai event belum tersedia.");
+      return;
+    }
+
+    const slots = expandTimeSlots(config, pairings.length);
+    if (pairings.length > 0 && !slots.length) {
+      toast.error("Tidak ada slot pertandingan yang tersedia. Periksa jam operasional dan batas laga per hari.");
+      return;
+    }
+    const preview = pairings.map((pairing, index) => {
+      const slot = slots[index];
       return {
         matchNumber: index + 1,
         date: slot?.date ?? startDate,
@@ -166,6 +179,10 @@ function TournamentDrawStudio() {
       toast.error("Pilih kategori sebelum menyimpan jadwal.");
       return;
     }
+    if (!scheduleStartDate) {
+      toast.error("Tanggal mulai event belum tersedia.");
+      return;
+    }
 
     const courts = courtsText.split(",").map((court) => court.trim()).filter(Boolean);
     if (format === "GROUP_AND_KNOCKOUT" && groupCount * 2 > approvedTeams.length) {
@@ -178,7 +195,7 @@ function TournamentDrawStudio() {
         p_category_id: categoryId,
         p_format: format,
         p_courts: courts,
-        p_start_date: startDate,
+        p_start_date: scheduleStartDate,
         p_daily_start_time: dailyStartTime,
         p_match_duration_minutes: duration,
         p_break_minutes: breakMinutes,
@@ -266,6 +283,9 @@ function TournamentDrawStudio() {
                 <SelectTrigger><SelectValue placeholder="Pilih kategori" /></SelectTrigger>
                 <SelectContent>{(categories.data ?? []).map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent>
               </Select>
+              {categories.isLoading && <p role="status" className="text-sm text-muted-foreground">Memuat kategori...</p>}
+              {categories.isError && <p role="alert" className="text-sm text-destructive">Kategori gagal dimuat. Coba muat ulang halaman.</p>}
+              {!categories.isLoading && !categories.isError && categories.data?.length === 0 && <p className="text-sm text-muted-foreground">Event ini belum memiliki kategori.</p>}
             </div>
             <div className="space-y-2">
               <Label>Format Turnamen</Label>
@@ -300,7 +320,7 @@ function TournamentDrawStudio() {
           <TabsContent value="schedule" className="mt-4 space-y-4">
             <Card>
               <CardContent className="grid gap-4 pt-6 md:grid-cols-3">
-                <div className="space-y-2"><Label>Tanggal Mulai</Label><Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></div>
+                <div className="space-y-2"><Label>Tanggal Mulai</Label><Input type="date" value={scheduleStartDate} onChange={(event) => setStartDate(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Jam Operasional Mulai</Label><Input type="time" value={dailyStartTime} onChange={(event) => setDailyStartTime(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Jam Operasional Selesai</Label><Input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Durasi Pertandingan (menit)</Label><Input type="number" min={1} value={duration} onChange={(event) => setDuration(Number(event.target.value))} /></div>

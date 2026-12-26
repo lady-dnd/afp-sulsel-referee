@@ -183,3 +183,18 @@ export function calculateTimeSlots(config: SchedulerConfig): ScheduleSlot[] {
   const limit = Math.min(config.matchesPerDayLimit, slots.length);
   return slots.slice(0, limit);
 }
+
+export function expandTimeSlots(config: SchedulerConfig, matchCount: number): ScheduleSlot[] {
+  if (matchCount <= 0) return [];
+
+  const dailySlots = calculateTimeSlots(config);
+  if (!dailySlots.length) return [];
+
+  return Array.from({ length: matchCount }, (_, index) => {
+    const dayOffset = Math.floor(index / dailySlots.length);
+    const slot = dailySlots[index % dailySlots.length];
+    const date = new Date(`${slot.date}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + dayOffset);
+    return { ...slot, date: date.toISOString().slice(0, 10) };
+  });
+}
