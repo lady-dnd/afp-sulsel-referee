@@ -47,18 +47,19 @@ Ada 24 direktif di `src/`, termasuk route tree generated; 23 lainnya berada pada
 - Draft repair [0054](../database/migrations/0054_fix_player_identity_code_generator.sql) diterapkan setelah pgTAP pertama menemukan trigger barcode gagal; metadata verifikasi menyatakan fungsi security-definer tetap tidak dapat dipanggil langsung oleh client roles.
 - Container test awalnya tidak memiliki tabel event/match dan helper regional. Setelah persetujuan eksplisit, database dibackup ke TEMP, di-reset tanpa seed, lalu CLI menerapkan 56 file dalam `supabase/migrations/` dari baseline `0000` sampai file timestamp terakhir. Preflight 0053 kemudian lulus, draft diterapkan, dan verifikasi metadata mengonfirmasi RLS aktif, tidak ada grant tabel ke client roles, `anon` tidak dapat menjalankan RPC, serta `authenticated` dapat.
 - Fixture sintetis dan 21 assertion role-matrix pgTAP tersedia di [match_player_checkin_test.sql](../supabase/tests/match_player_checkin_test.sql). Setelah repair 0054 lokal, semua assertion lulus; hitungan profil, event, tim, pemain, dan akun auth sintetis setelah tes kembali nol karena transaksi rollback.
+- Draft [0055](../database/migrations/0055_hybrid_tournament_team_registration.sql) menambahkan pendaftaran tim hybrid. Panitia organizer dapat mencari sekolah/klub terverifikasi dan roster eligible, tetapi RPC menolak panitia lain, mempertahankan pembatasan wilayah, dan menyimpan `manager_user_id` dari owner/manager organisasi. Manager organisasi tetap dapat memakai jalur self-registration lama. Mirror managed tersedia di [0054](../supabase/migrations/0054_fix_player_identity_code_generator.sql) dan [0055](../supabase/migrations/0055_hybrid_tournament_team_registration.sql); keduanya belum diterapkan ke staging/production.
 - Sebelum deploy, jalankan preflight dan migrasi hanya pada staging yang disetujui, lalu verifikasi metadata dan uji assigned referee, admin dalam/luar wilayah, manajer, anon, pemain salah match, roster terkunci/tidak terkunci, pemain suspended/non-eligible, scan bersamaan, serta match selesai.
 - Pastikan fungsi RPC terekspos pada Data API proyek tanpa memberi role client privilege langsung ke tabel check-in. Uji RLS/RPC dengan sesi tiap role; parser SQL bukan pengganti pengujian ini.
 
 ## Validasi
 
-- `bun run test`: 97 file lulus, 1 dilewati; 486 tes lulus, 5 dilewati.
+- `bun run test`: 97 file lulus, 1 dilewati; 487 tes lulus, 5 dilewati.
 - `bun run build`: sukses; bundle client/server selesai.
-- `python database/scripts/validate_sql_syntax.py`: 88/88 file SQL lulus parsing tingkat luar, termasuk migrasi repair 0054, skrip preflight/verifikasi, dan tes pgTAP.
+- `python database/scripts/validate_sql_syntax.py`: seluruh migration draft/managed, skrip, dan tes pgTAP lulus parsing tingkat luar setelah mirror 0054/0055 ditambahkan.
 - `bunx eslint` untuk tiga file baru check-in: lulus. Lint repository penuh tetap gagal seperti temuan di atas.
 - Diagnostik TypeScript untuk helper, hook, scanner, komponen, route match, dan tes check-in: tidak ada error.
 - `database/scripts/preflight_0053_match_player_checkin.sql` lulus pada container test setelah rebuild; `database/scripts/verify_0053_match_player_checkin.sql` lulus untuk metadata.
-- pgTAP menguji sesi assigned referee, Admin Provinsi, Admin Kab-Kota dalam/luar wilayah, manager, panitia organizer, dan anon pada container test lokal. Tidak ada uji staging, production, atau akses Data API proyek yang dilakukan; container test dibiarkan hidup dan tidak di-seed.
+- pgTAP check-in menguji sesi assigned referee, Admin Provinsi, Admin Kab-Kota dalam/luar wilayah, manager, panitia organizer, dan anon pada container test lokal. Tes hybrid 0055 dibuat dengan 16 assertion dan belum dijalankan pada database; tidak ada uji staging, production, atau akses Data API proyek yang dilakukan. Container test dibiarkan hidup dan tidak di-seed.
 
 ## Batasan
 

@@ -1,11 +1,14 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
+  BadgeCheck,
   Building2,
   CalendarDays,
+  CreditCard,
   GraduationCap,
   LoaderCircle,
   Search,
   ShieldCheck,
+  X,
   UsersRound,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -36,6 +39,12 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useUpdateOrganizationProfile } from "@/hooks/useOrganizationProfile";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
 import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
+import {
+  useMyTournamentRegistrationCandidates,
+  useMyTournamentRegistrationTeams,
+  useRespondToTournamentRegistrationCandidate,
+  type TournamentRegistrationCandidate,
+} from "@/hooks/useTournamentTeams";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { useRegisterClub, useRegisterSchool } from "@/hooks/useOrganizations";
 import {
@@ -55,13 +64,16 @@ interface OrganizationManagerDashboardProps {
 
 export function OrganizationManagerDashboard({ entityType }: OrganizationManagerDashboardProps) {
   const navigate = useNavigate();
-  const { user, role, kabupatenKotaId } = useAuth();
+  const { user, profile, role, kabupatenKotaId } = useAuth();
   const summary = useMyOrganizationSummary();
   const { data: regions = [] } = useKabupatenKotaList();
   const entity = summary.data?.entity_type === entityType ? summary.data : null;
   const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
   const squad = useOrganizationSquad(entityType, entity?.entity_id);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
+  const tournamentCandidates = useMyTournamentRegistrationCandidates(entityType, entity?.entity_id);
+  const tournamentTeams = useMyTournamentRegistrationTeams(entityType, entity?.entity_id);
+  const respondToCandidate = useRespondToTournamentRegistrationCandidate();
   const [tournamentScope, setTournamentScope] = useState<"eligible" | "local" | "cross_region">("eligible");
   const competitions = useOrganizationCompetitions({
     userId: user?.id,
@@ -104,6 +116,10 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [profileEmail, setProfileEmail] = useState("");
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
+  const [candidateToConfirm, setCandidateToConfirm] = useState<TournamentRegistrationCandidate | null>(null);
+  const [candidatePermitFile, setCandidatePermitFile] = useState<File | null>(null);
+  const [confirmManagerName, setConfirmManagerName] = useState(profile?.full_name ?? "");
+  const [confirmManagerPhone, setConfirmManagerPhone] = useState("");
 
   const selectSchool = (school: KemdikbudSchoolItem) => {
     const fields = getSchoolRegistrationFields(school, regions);
@@ -239,6 +255,64 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
       toast.success("Profil entitas berhasil diperbarui.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Profil gagal diperbarui.");
+    }
+  };
+
+  const openCandidateConfirmation = (candidate: TournamentRegistrationCandidate) => {
+    setCandidateToConfirm(candidate);
+    setCandidatePermitFile(null);
+    setConfirmManagerName(profile?.full_name ?? "");
+    setConfirmManagerPhone(entity?.phone ?? "");
+  };
+
+  const confirmCandidate = async () => {
+    if (!candidateToConfirm || !confirmManagerName.trim() || !confirmManagerPhone.trim()) {
+      toast.error("Lengkapi nama dan telepon manajer organisasi untuk mengonfirmasi tim.");
+      return;
+    }
+    try {
+      let crossRegionPermitPath: string | null = null;
+      if (candidateToConfirm.requires_cross_region_letter) {
+        if (!candidatePermitFile) {
+          toast.error("Unggah Surat Dispensasi / Rekomendasi Kepala Sekolah untuk menerima undangan ini.");
+          return;
+        }
+        const allowedMimeTypes = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+        if (!allowedMimeTypes.includes(candidatePermitFile.type) || candidatePermitFile.size > 5 * 1024 * 1024) {
+          toast.error("Surat harus berupa PDF atau gambar maksimal 5 MB.");
+          return;
+        }
+        const extension = candidatePermitFile.name.split(".").pop()?.toLowerCase() || "pdf";
+        crossRegionPermitPath = `${user?.id}/cross-region-permits/${candidateToConfirm.event_id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from("documents").upload(crossRegionPermitPath, candidatePermitFile, {
+          contentType: candidatePermitFile.type,
+          upsert: false,
+        });
+        if (uploadError) throw new Error(uploadError.message);
+      }
+      const result = await respondToCandidate.mutateAsync({
+        candidateId: candidateToConfirm.candidate_id,
+        accept: true,
+        managerName: confirmManagerName.trim(),
+        managerPhone: confirmManagerPhone.trim(),
+        crossRegionPermitUrl: crossRegionPermitPath,
+      });
+      const teamId = typeof result.team_id === "string" ? result.team_id : "";
+      const eventId = candidateToConfirm.event_id;
+      setCandidateToConfirm(null);
+      toast.success("Tim dikonfirmasi dan slot turnamen berhasil diamankan.");
+      if (teamId) navigate(`/events/${eventId}/team/${teamId}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Konfirmasi tim gagal. Kuota mungkin sudah berubah.");
+    }
+  };
+
+  const declineCandidate = async (candidate: TournamentRegistrationCandidate) => {
+    try {
+      await respondToCandidate.mutateAsync({ candidateId: candidate.candidate_id, accept: false });
+      toast.success("Undangan calon tim ditolak.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Undangan tidak dapat ditolak.");
     }
   };
 
@@ -547,7 +621,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     <p className="text-xs text-muted-foreground">Pemain Sah</p>
                   </div>
                   <div className="col-span-2 rounded-md border border-border p-3">
-                    <p className="text-2xl font-semibold">{teams.data?.length ?? 0}</p>
+                    <p className="text-2xl font-semibold">
+                      {tournamentTeams.data?.filter((team) => team.registration_state === "CONFIRMED").length ?? teams.data?.length ?? 0}
+                    </p>
                     <p className="text-xs text-muted-foreground">Tim Turnamen</p>
                   </div>
                 </div>
@@ -644,56 +720,99 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                   </div>
                 )}
                 <section className="space-y-3">
-                  <h2 className="font-semibold">Riwayat Tim</h2>
-                  {(teams.data ?? []).map((team) => (
+                  <h2 className="font-semibold">Calon peserta dari penyelenggara</h2>
+                  {tournamentCandidates.isLoading && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <LoaderCircle className="h-4 w-4 animate-spin" /> Memuat undangan calon tim...
+                    </div>
+                  )}
+                  {tournamentCandidates.isError && (
+                    <div role="alert" className="border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                      Undangan calon tim tidak dapat dimuat.
+                    </div>
+                  )}
+                  {(tournamentCandidates.data ?? []).map((candidate) => {
+                    const deadlinePassed = Boolean(candidate.registration_deadline
+                      && new Date(candidate.registration_deadline).getTime() < Date.now());
+                    const canConfirm = candidate.slots_remaining > 0 && !deadlinePassed;
+                    return (
+                      <Card key={candidate.candidate_id}>
+                        <CardContent className="space-y-3 pt-5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="font-medium">{candidate.team_name}</p>
+                              <p className="text-sm text-muted-foreground">{candidate.event_name} · {candidate.category_name}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {candidate.event_date ? new Date(candidate.event_date).toLocaleDateString("id-ID") : "Jadwal belum ditentukan"}
+                                {candidate.location ? ` · ${candidate.location}` : ""}
+                              </p>
+                            </div>
+                            <Badge variant={canConfirm ? "secondary" : "destructive"}>
+                              {deadlinePassed ? "Pendaftaran ditutup" : `${candidate.slots_remaining} slot tersisa`}
+                            </Badge>
+                          </div>
+                          <dl className="grid gap-2 border-y py-3 text-sm sm:grid-cols-2">
+                            <div><dt className="text-muted-foreground">Kuota kategori</dt><dd>{candidate.registered_teams} / {candidate.max_teams} tim terkonfirmasi</dd></div>
+                            <div><dt className="text-muted-foreground">Biaya pendaftaran</dt><dd>{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(candidate.registration_fee)}</dd></div>
+                            <div><dt className="text-muted-foreground">DP 50%</dt><dd className="font-medium">{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(candidate.deposit_amount_due)}</dd></div>
+                            <div><dt className="text-muted-foreground">Tenggat DP</dt><dd>{candidate.registration_deadline ? new Date(candidate.registration_deadline).toLocaleString("id-ID") : "Tidak ditetapkan"}</dd></div>
+                          </dl>
+                          <p className="text-xs text-muted-foreground">Konfirmasi akan mengambil satu slot. Kuota diperiksa ulang saat Anda mengonfirmasi.</p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" onClick={() => openCandidateConfirmation(candidate)} disabled={!canConfirm || respondToCandidate.isPending}>
+                              <BadgeCheck className="mr-2 h-4 w-4" /> Konfirmasi dan ambil slot
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => void declineCandidate(candidate)} disabled={respondToCandidate.isPending}>
+                              <X className="mr-2 h-4 w-4" /> Tolak undangan
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                  {!tournamentCandidates.isLoading && !tournamentCandidates.isError && !tournamentCandidates.data?.length && (
+                    <p className="text-sm text-muted-foreground">Belum ada calon tim yang menunggu konfirmasi.</p>
+                  )}
+                </section>
+
+                <section className="space-y-3">
+                  <h2 className="font-semibold">Pendaftaran turnamen organisasi saya</h2>
+                  {tournamentTeams.isLoading && <p className="text-sm text-muted-foreground">Memuat pendaftaran tim...</p>}
+                  {(tournamentTeams.data ?? []).map((team) => (
                     <Card key={team.team_id}>
                       <CardContent className="space-y-3 pt-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="font-medium">{team.team_name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {team.event_name} · {team.category_name} · {team.roster_count} pemain
-                            </p>
+                            <p className="text-sm text-muted-foreground">{team.event_name} · {team.category_name} · {team.roster_count} pemain</p>
                           </div>
-                          <Badge variant={team.is_approved ? "default" : "secondary"}>
-                            {team.is_approved ? "Disetujui" : team.team_status}
+                          <Badge variant={team.registration_state === "WITHDRAWN" || team.team_status === "REJECTED" ? "destructive" : "secondary"}>
+                            {team.registration_state === "WITHDRAWN" ? "Mundur · slot dilepas" : team.is_approved ? "Disetujui" : team.team_status}
                           </Badge>
                         </div>
-                        {team.screening_notes && (
-                          <p className="text-sm text-muted-foreground">
-                            Catatan screening: {team.screening_notes}
-                          </p>
-                        )}
-                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => navigate(`/events/${team.event_id}/tournament-draw`)}
-                          >
-                            Bagan &amp; Jadwal
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => navigate(`/events/${team.event_id}/standings`)}
-                          >
-                            Klasemen
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => navigate(`/events/${team.event_id}`)}
-                          >
-                            Detail Event
-                          </Button>
+                        {team.screening_notes && <p className="text-sm text-muted-foreground">Catatan screening: {team.screening_notes}</p>}
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                          <span className="inline-flex items-center gap-1"><CreditCard className="h-4 w-4" /> DP {team.deposit_status.replaceAll("_", " ")}</span>
+                          {team.deposit_amount_due > 0 && <span>· {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(team.deposit_amount_due)}</span>}
+                          {team.deposit_due_at && <span>· Tenggat {new Date(team.deposit_due_at).toLocaleDateString("id-ID")}</span>}
                         </div>
+                        {team.withdrawal_review_status === "PENDING_DECISION" && <p className="text-sm text-amber-700">DP terverifikasi menunggu keputusan pengembalian dari panitia.</p>}
+                        <Button size="sm" variant="outline" disabled={team.registration_state !== "CONFIRMED" || team.team_status === "OFFICIALLY_APPROVED"} onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}>
+                          <UsersRound className="mr-2 h-4 w-4" /> Kelola roster, ofisial, dan DP
+                        </Button>
+                        {team.registration_state === "CONFIRMED" && team.team_status === "OFFICIALLY_APPROVED" && <div className="flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/tournament-draw`)}>Bagan &amp; Jadwal</Button>
+                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/standings`)}>Klasemen</Button>
+                          <Button size="sm" variant="ghost" onClick={() => navigate(`/events/${team.event_id}`)}>Detail Event</Button>
+                        </div>}
                       </CardContent>
                     </Card>
                   ))}
-                  {!teams.data?.length && (
-                    <p className="text-sm text-muted-foreground">Belum ada tim terdaftar.</p>
+                  {!tournamentTeams.isLoading && !tournamentTeams.data?.length && (
+                    <p className="text-sm text-muted-foreground">Belum ada pendaftaran tim aktif untuk organisasi ini.</p>
                   )}
                 </section>
+
                 <section className="space-y-3">
                   <h2 className="font-semibold">
                     {isSchool ? "Kompetisi untuk Sekolah Saya" : "Kompetisi untuk Klub Saya"}
@@ -877,6 +996,38 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 )}
               </div>
             )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={Boolean(candidateToConfirm)} onOpenChange={(open) => { if (!open) setCandidateToConfirm(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Konfirmasi calon tim</DialogTitle>
+              <DialogDescription>
+                Konfirmasi mengambil satu slot kategori. Nama tim, roster, dan data ofisial dapat dilengkapi setelah tim dibuat.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              {candidateToConfirm && <div className="border-y py-3 text-sm">
+                <p className="font-medium">{candidateToConfirm.event_name} · {candidateToConfirm.category_name}</p>
+                <p className="mt-1 text-muted-foreground">Sisa kuota saat halaman dimuat: {candidateToConfirm.slots_remaining} dari {candidateToConfirm.max_teams} slot.</p>
+                <p className="mt-1">DP 50%: <strong>{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(candidateToConfirm.deposit_amount_due)}</strong></p>
+                <p className="text-muted-foreground">Tenggat: {candidateToConfirm.registration_deadline ? new Date(candidateToConfirm.registration_deadline).toLocaleString("id-ID") : "Tidak ditetapkan"}</p>
+                {candidateToConfirm.requires_cross_region_letter && <div className="mt-3 space-y-2">
+                  <Label htmlFor="candidate-cross-region-letter">Surat rekomendasi sekolah (wajib)</Label>
+                  <Input id="candidate-cross-region-letter" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(event) => setCandidatePermitFile(event.target.files?.[0] ?? null)} />
+                </div>}
+              </div>}
+              <div className="space-y-2"><Label htmlFor="candidate-manager-name">Nama manajer</Label><Input id="candidate-manager-name" value={confirmManagerName} onChange={(event) => setConfirmManagerName(event.target.value)} /></div>
+              <div className="space-y-2"><Label htmlFor="candidate-manager-phone">Telepon manajer</Label><Input id="candidate-manager-phone" value={confirmManagerPhone} onChange={(event) => setConfirmManagerPhone(event.target.value)} /></div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setCandidateToConfirm(null)}>Batal</Button>
+                <Button onClick={() => void confirmCandidate()} disabled={respondToCandidate.isPending || !confirmManagerName.trim() || !confirmManagerPhone.trim() || Boolean(candidateToConfirm?.requires_cross_region_letter && !candidatePermitFile)}>
+                  {respondToCandidate.isPending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+                  Konfirmasi dan ambil slot
+                </Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
 

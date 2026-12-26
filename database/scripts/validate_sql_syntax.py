@@ -8,6 +8,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SQL_DIRECTORIES = (
     REPOSITORY_ROOT / "database" / "migrations",
     REPOSITORY_ROOT / "database" / "scripts",
+    REPOSITORY_ROOT / "supabase" / "migrations",
     REPOSITORY_ROOT / "supabase" / "tests",
 )
 

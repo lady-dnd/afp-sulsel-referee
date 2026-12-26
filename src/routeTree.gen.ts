@@ -88,6 +88,7 @@ import { Route as ReviewIdIndexRouteImport } from './routes/review.$id.index'
 import { Route as ReviewIdDetailRouteImport } from './routes/review.$id.detail'
 import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/avatars.$'
 import { Route as EventsIdMatchesMatchIdRouteImport } from './routes/events.$id.matches.$matchId'
+import { Route as EventsIdTeamTeamIdRouteImport } from './routes/events.$id.team.$teamId'
 import { Route as ApiPublicPlayersBarcodePhotoRouteImport } from './routes/api/public/players.$barcode.photo'
 
 const IndexRoute = IndexRouteImport.update({
@@ -489,6 +490,11 @@ const EventsIdMatchesMatchIdRoute = EventsIdMatchesMatchIdRouteImport.update({
   path: '/events/$id/matches/$matchId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsIdTeamTeamIdRoute = EventsIdTeamTeamIdRouteImport.update({
+  id: '/events/$id/team/$teamId',
+  path: '/events/$id/team/$teamId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPlayersBarcodePhotoRoute =
   ApiPublicPlayersBarcodePhotoRouteImport.update({
     id: '/api/public/players/$barcode/photo',
@@ -576,6 +582,7 @@ export interface FileRoutesByFullPath {
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
+  '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
 }
 export interface FileRoutesByTo {
@@ -658,6 +665,7 @@ export interface FileRoutesByTo {
   '/review/$id': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
+  '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
 }
 export interface FileRoutesById {
@@ -741,6 +749,7 @@ export interface FileRoutesById {
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
+  '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
 }
 export interface FileRouteTypes {
@@ -825,6 +834,7 @@ export interface FileRouteTypes {
     | '/review/$id/'
     | '/api/public/avatars/$'
     | '/events/$id/matches/$matchId'
+    | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -907,6 +917,7 @@ export interface FileRouteTypes {
     | '/review/$id'
     | '/api/public/avatars/$'
     | '/events/$id/matches/$matchId'
+    | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
   id:
     | '__root__'
@@ -989,6 +1000,7 @@ export interface FileRouteTypes {
     | '/review/$id/'
     | '/api/public/avatars/$'
     | '/events/$id/matches/$matchId'
+    | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
   fileRoutesById: FileRoutesById
 }
@@ -1072,6 +1084,7 @@ export interface RootRouteChildren {
   ReviewIdIndexRoute: typeof ReviewIdIndexRoute
   ApiPublicAvatarsSplatRoute: typeof ApiPublicAvatarsSplatRoute
   EventsIdMatchesMatchIdRoute: typeof EventsIdMatchesMatchIdRoute
+  EventsIdTeamTeamIdRoute: typeof EventsIdTeamTeamIdRoute
   ApiPublicPlayersBarcodePhotoRoute: typeof ApiPublicPlayersBarcodePhotoRoute
 }
 
@@ -1630,6 +1643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsIdMatchesMatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$id/team/$teamId': {
+      id: '/events/$id/team/$teamId'
+      path: '/events/$id/team/$teamId'
+      fullPath: '/events/$id/team/$teamId'
+      preLoaderRoute: typeof EventsIdTeamTeamIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/players/$barcode/photo': {
       id: '/api/public/players/$barcode/photo'
       path: '/api/public/players/$barcode/photo'
@@ -1720,6 +1740,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIdIndexRoute: ReviewIdIndexRoute,
   ApiPublicAvatarsSplatRoute: ApiPublicAvatarsSplatRoute,
   EventsIdMatchesMatchIdRoute: EventsIdMatchesMatchIdRoute,
+  EventsIdTeamTeamIdRoute: EventsIdTeamTeamIdRoute,
   ApiPublicPlayersBarcodePhotoRoute: ApiPublicPlayersBarcodePhotoRoute,
 }
 export const routeTree = rootRouteImport

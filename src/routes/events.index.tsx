@@ -240,9 +240,7 @@ function Events() {
                           )}
                         </div>
                         {isMyEvent ? (
-                          <Button size="sm" variant="ghost" className="h-8 px-2 text-primary" asChild>
-                            <Link to={`/events/${event.id}`}>Pusat Kendali Turnamen</Link>
-                          </Button>
+                          <span className="text-xs font-medium text-primary">Pusat Kendali Turnamen</span>
                         ) : event.category ? (
                           <span className="text-xs text-muted-foreground capitalize">
                             {event.category}

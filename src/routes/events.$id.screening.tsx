@@ -26,8 +26,12 @@ import { useTournamentOfficials } from "@/hooks/useTournamentOfficials";
 import {
   useEventScreeningStats,
   useLockTeamRoster,
+  useReviewTeamDeposit,
+  useResolveTournamentWithdrawalDeposit,
   useTournamentRosters,
   useTournamentTeams,
+  useTournamentDepositSubmissions,
+  useTournamentWithdrawalReview,
   useVerifyTeamPayment,
   useVerifyTeamScreening,
   type ScreeningVerdictStatus,
@@ -76,6 +80,13 @@ function SignedDocumentLink({ path, label }: { path: string; label: string }) {
   return <a className="text-sm text-primary underline" href={signedUrl.data} target="_blank" rel="noreferrer">{label}</a>;
 }
 
+function SignedDepositLink({ path, label }: { path: string; label: string }) {
+  const signedUrl = useSignedUrl(path, "tournament-payment-proofs");
+  if (signedUrl.isLoading) return <span className="text-xs text-muted-foreground">Memuat bukti DP...</span>;
+  if (signedUrl.error || !signedUrl.data) return <span className="text-xs text-muted-foreground">Bukti DP tidak dapat dibuka</span>;
+  return <a className="text-sm text-primary underline" href={signedUrl.data} target="_blank" rel="noreferrer">{label}</a>;
+}
+
 function PlayerPhoto({ row }: { row: TournamentRosterRow }) {
   const barcode = row.player?.barcode_value;
   if (!barcode) return <div className="h-12 w-12 rounded-sm bg-muted" aria-label="Foto tidak tersedia" />;
@@ -97,10 +108,15 @@ function TeamInspection({
   const rosters = useTournamentRosters(team.id);
   const officials = useTournamentOfficials(team.id);
   const verifyPayment = useVerifyTeamPayment();
+  const depositSubmissions = useTournamentDepositSubmissions(team.id);
+  const reviewDeposit = useReviewTeamDeposit();
+  const withdrawalReview = useTournamentWithdrawalReview(team.id);
+  const resolveWithdrawal = useResolveTournamentWithdrawalDeposit();
   const verifyScreening = useVerifyTeamScreening();
   const lockRoster = useLockTeamRoster();
   const [activeTab, setActiveTab] = useState("payment");
   const [paymentNotes, setPaymentNotes] = useState(team.payment_notes ?? "");
+  const [refundReference, setRefundReference] = useState("");
   const [screeningNotes, setScreeningNotes] = useState(team.screening_notes ?? "");
   const [verdicts, setVerdicts] = useState<Record<string, { status: ScreeningVerdictStatus; reason: string }>>({});
   const [freezeDialogOpen, setFreezeDialogOpen] = useState(false);
@@ -214,6 +230,59 @@ function TeamInspection({
         </TabsList>
 
         <TabsContent value="payment" className="space-y-4 pt-4">
+          <section className="space-y-3 border-b pb-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="font-medium">DP pendaftaran 50%</h3>
+                <p className="text-sm text-muted-foreground">{team.deposit_status?.replaceAll("_", " ") ?? "BELUM ADA STATUS DP"}</p>
+              </div>
+              <div className="text-right text-sm">
+                <p className="font-medium">{money(team.deposit_amount_due ?? 0)}</p>
+                <p className="text-muted-foreground">Tenggat {team.deposit_due_at ? new Date(team.deposit_due_at).toLocaleString("id-ID") : "tidak tersedia"}</p>
+              </div>
+            </div>
+            {depositSubmissions.isLoading && <p className="text-sm text-muted-foreground">Memuat riwayat bukti DP...</p>}
+            {depositSubmissions.error && <p role="alert" className="text-sm text-destructive">Riwayat bukti DP tidak dapat dimuat.</p>}
+            {(depositSubmissions.data ?? []).map((submission) => (
+              <div key={submission.id} className="grid gap-2 border p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div>
+                  <SignedDepositLink path={submission.proof_path} label="Buka bukti transfer" />
+                  <p className="mt-1 text-xs text-muted-foreground">{money(submission.amount)} · {new Date(submission.uploaded_at).toLocaleString("id-ID")} · {submission.status.replaceAll("_", " ")}</p>
+                  {submission.review_notes && <p className="mt-1 text-xs text-muted-foreground">Catatan: {submission.review_notes}</p>}
+                </div>
+                {submission.status === "PENDING_VERIFICATION" && <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => void reviewDeposit.mutateAsync({ teamId: team.id, submissionId: submission.id, approved: true, notes: paymentNotes.trim() || null }).then(() => toast.success("DP terverifikasi.")).catch((error) => toast.error(error instanceof Error ? error.message : "Verifikasi DP gagal."))} disabled={reviewDeposit.isPending}>
+                    <BadgeCheck className="mr-2 h-4 w-4" />Verifikasi DP
+                  </Button>
+                  <Button size="sm" variant="destructive" onClick={() => void reviewDeposit.mutateAsync({ teamId: team.id, submissionId: submission.id, approved: false, notes: paymentNotes.trim() || null }).then(() => toast.success("Bukti DP ditolak.")).catch((error) => toast.error(error instanceof Error ? error.message : "Penolakan DP gagal."))} disabled={reviewDeposit.isPending || !paymentNotes.trim()}>
+                    Tolak DP
+                  </Button>
+                </div>}
+              </div>
+            ))}
+            {!depositSubmissions.isLoading && !depositSubmissions.data?.length && <p className="border p-3 text-sm text-muted-foreground">Belum ada bukti DP dari organisasi.</p>}
+          </section>
+
+          {team.cross_region_permit_url && <section className="space-y-2 border-b pb-4">
+            <h3 className="font-medium">Surat rekomendasi lintas wilayah</h3>
+            <SignedDocumentLink path={team.cross_region_permit_url} label="Buka surat rekomendasi" />
+          </section>}
+
+          {withdrawalReview.data?.status === "PENDING_DECISION" && <section className="space-y-3 border-b pb-5">
+            <div><h3 className="font-medium">Keputusan DP setelah withdrawal</h3><p className="text-sm text-muted-foreground">Tim telah mundur. Slot sudah dilepas; tentukan apakah DP ditahan atau refund telah diselesaikan.</p></div>
+            <p className="text-sm">Nilai DP: {money(withdrawalReview.data.amount)}</p>
+            <Textarea value={paymentNotes} onChange={(event) => setPaymentNotes(event.target.value)} placeholder="Catatan keputusan dana" />
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+              <div className="space-y-2"><Label htmlFor={`refund-reference-${team.id}`}>Referensi refund jika sudah dibayar</Label><Input id={`refund-reference-${team.id}`} value={refundReference} onChange={(event) => setRefundReference(event.target.value)} /></div>
+              <Button variant="outline" onClick={() => void resolveWithdrawal.mutateAsync({ teamId: team.id, decision: "RETAINED", notes: paymentNotes.trim() || null }).then(() => toast.success("Keputusan DP ditahan dicatat.")).catch((error) => toast.error(error instanceof Error ? error.message : "Keputusan gagal dicatat."))} disabled={resolveWithdrawal.isPending}>
+                Catat DP ditahan
+              </Button>
+              <Button onClick={() => void resolveWithdrawal.mutateAsync({ teamId: team.id, decision: "REFUND_COMPLETED", notes: paymentNotes.trim() || null, refundReference }).then(() => toast.success("Refund selesai dicatat.")).catch((error) => toast.error(error instanceof Error ? error.message : "Refund gagal dicatat."))} disabled={resolveWithdrawal.isPending || !refundReference.trim()}>
+                Catat refund selesai
+              </Button>
+            </div>
+          </section>}
+
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">Bukti transfer</p>

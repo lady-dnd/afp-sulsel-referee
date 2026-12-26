@@ -79,3 +79,27 @@ export function useOrganizationCompetitionDetail(input: {
     },
   });
 }
+
+export function useOrganizerTournamentRegistrationContext(input: {
+  userId: string | undefined;
+  eventId: string | undefined;
+  enabled: boolean;
+}) {
+  return useQuery({
+    queryKey: ["organizer-tournament-registration-context", input.userId, input.eventId],
+    enabled: Boolean(input.enabled && input.userId && input.eventId),
+    staleTime: 30_000,
+    queryFn: async (): Promise<OrganizationCompetition | null> => {
+      const { data, error } = await organizationCompetitionClient.rpc(
+        "get_event_tournament_registration_context_rpc",
+        { p_event_id: input.eventId },
+      );
+      if (error) throw new Error(error.message);
+      if (data !== null && !Array.isArray(data)) {
+        throw new Error("Konteks pendaftaran penyelenggara tidak valid.");
+      }
+      const first = Array.isArray(data) ? data[0] : null;
+      return first ? normalizeCompetition(first as Record<string, unknown>) : null;
+    },
+  });
+}

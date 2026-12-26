@@ -14,12 +14,23 @@ import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyManagedEntities } from "@/hooks/useOrganizations";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
-import { useSubmitTournamentEntry, useTournamentCategories, type TournamentCategory } from "@/hooks/useTournamentTeams";
-import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompetitions";
+import {
+  useCreateTournamentRegistrationCandidate,
+  useSubmitTournamentEntry,
+  useTournamentCategories,
+  useTournamentRegistrationEntities,
+  useTournamentRegistrationRoster,
+  type TournamentCategory,
+} from "@/hooks/useTournamentTeams";
+import {
+  useOrganizationCompetitionDetail,
+  useOrganizerTournamentRegistrationContext,
+} from "@/hooks/useOrganizationCompetitions";
 import { DocumentUpload } from "@/components/ui/document-upload";
 import { supabase } from "@/integrations/supabase/client";
 import {
   hasUniqueRequiredOfficials,
+  calculateTournamentDepositAmount,
   isPlayerWithinBirthCutoff,
   validateFutsalRoster,
   type RegistrationOfficial,
@@ -53,19 +64,24 @@ function emptyOfficial(): OfficialForm {
 function RegisterTeam() {
   const { id: eventId } = Route.useParams();
   const { user, profile, role } = useAuth();
-  const backDashboardPath = role === "official_sekolah"
+  const organizerRegistration = role === "panitia";
+  const backDashboardPath = role === "panitia"
+    ? "/organizer-dashboard"
+    : role === "official_sekolah"
     ? "/school-dashboard"
     : role === "manajer_klub"
       ? "/club-dashboard"
       : "/events";
-  const backDashboardLabel = role === "official_sekolah"
+  const backDashboardLabel = role === "panitia"
+    ? "Dashboard Penyelenggara"
+    : role === "official_sekolah"
     ? "Dashboard Sekolah"
     : role === "manajer_klub"
       ? "Dashboard Klub"
       : "Daftar Event";
-  const categories = useTournamentCategories(eventId);
+  const categories = useTournamentCategories(eventId, organizerRegistration);
   const managedEntities = useMyManagedEntities();
-  const event = useOrganizationCompetitionDetail({
+  const organizationEvent = useOrganizationCompetitionDetail({
     userId: user?.id,
     entityType: role === "official_sekolah" ? "school" : role === "manajer_klub" ? "club" : undefined,
     entityId: managedEntities.data?.find((entity) =>
@@ -73,14 +89,23 @@ function RegisterTeam() {
     )?.entity_id,
     eventId,
   });
+  const organizerEvent = useOrganizerTournamentRegistrationContext({
+    userId: user?.id,
+    eventId,
+    enabled: organizerRegistration,
+  });
+  const event = organizerRegistration ? organizerEvent : organizationEvent;
   const submitEntry = useSubmitTournamentEntry();
+  const createCandidate = useCreateTournamentRegistrationCandidate();
 
   const [step, setStep] = useState(1);
   const [categoryId, setCategoryId] = useState("");
   const [schoolId, setSchoolId] = useState("");
   const [clubId, setClubId] = useState("");
+  const [organizationSearch, setOrganizationSearch] = useState("");
+  const [playerSearch, setPlayerSearch] = useState("");
   const [teamName, setTeamName] = useState("");
-  const [managerName, setManagerName] = useState(profile?.full_name ?? "");
+  const [managerName, setManagerName] = useState(organizerRegistration ? "" : profile?.full_name ?? "");
   const [managerPhone, setManagerPhone] = useState("");
   const [primaryColor, setPrimaryColor] = useState("Merah");
   const [secondaryColor, setSecondaryColor] = useState("Putih");
@@ -102,12 +127,52 @@ function RegisterTeam() {
   const isSchoolCategory = category?.category_type === "SEKOLAH_SD" || category?.category_type === "SEKOLAH_SMP" || category?.category_type === "SEKOLAH_SMA" || category?.category_type === "MAHASISWA";
   const isClubCategory = category?.category_type === "AKADEMI_USIA_DINI" || category?.category_type === "KLUB_UMUM";
   const isAfkCategory = category?.category_type === "KEJURDA_AFK";
-  const managedSchools = (managedEntities.data ?? []).filter((entity) => entity.entity_type === "school" && entity.is_verified);
-  const managedClubs = (managedEntities.data ?? []).filter((entity) => entity.entity_type === "club" && entity.is_verified);
-  const schoolOptions = managedSchools.map((entity) => ({ id: entity.entity_id, name: entity.name, kabupaten_kota_id: entity.kabupaten_kota_id }));
-  const clubOptions = managedClubs.map((entity) => ({ id: entity.entity_id, name: entity.name }));
+  const paidCategoryMissingDeadline = Boolean(category && category.registration_fee > 0 && !category.registration_deadline);
+  const availableCategories = (categories.data ?? []).filter((item) =>
+    (organizerRegistration || item.slots_remaining > 0)
+      && (!organizerRegistration || item.category_type !== "KEJURDA_AFK"),
+  );
+  const organizerEntities = useTournamentRegistrationEntities(
+    eventId,
+    categoryId,
+    organizationSearch,
+    organizerRegistration,
+  );
+  const availableEntities = organizerRegistration ? organizerEntities.data ?? [] : managedEntities.data ?? [];
+  const schoolOptions = availableEntities
+    .filter((entity) => entity.entity_type === "school" && entity.is_verified)
+    .map((entity) => ({ id: entity.entity_id, name: entity.name, kabupaten_kota_id: entity.kabupaten_kota_id }));
+  const clubOptions = availableEntities
+    .filter((entity) => entity.entity_type === "club" && entity.is_verified)
+    .map((entity) => ({ id: entity.entity_id, name: entity.name }));
   const squad = useOrganizationSquad(isSchoolCategory ? "school" : isClubCategory ? "club" : isAfkCategory ? "region" : undefined,
     isSchoolCategory ? schoolId || undefined : isClubCategory ? clubId || undefined : isAfkCategory ? profile?.kabupaten_kota_id ?? undefined : undefined);
+  const organizerRoster = useTournamentRegistrationRoster(
+    eventId,
+    categoryId,
+    isSchoolCategory ? "school" : isClubCategory ? "club" : undefined,
+    isSchoolCategory ? schoolId : clubId,
+    playerSearch,
+    false,
+  );
+  const registrationPlayers = organizerRegistration
+    ? (organizerRoster.data ?? []).map((player) => ({
+        id: player.id,
+        full_name: player.full_name,
+        date_of_birth: null,
+        primary_position: player.primary_position,
+        age_eligible: player.age_eligible,
+      }))
+    : (squad.data ?? []).map((player) => ({
+        id: player.id,
+        full_name: player.full_name,
+        date_of_birth: player.date_of_birth,
+        primary_position: player.primary_position,
+        age_eligible: category
+          ? isPlayerWithinBirthCutoff(player.date_of_birth, category.min_birth_date, category.max_birth_date)
+          : true,
+      }));
+  const registrationRosterLoading = organizerRegistration ? organizerRoster.isLoading : squad.isLoading;
   const roster = useMemo(() => Object.values(selected), [selected]);
   const composition = useMemo(() => validateFutsalRoster(roster, category?.min_players ?? 10, category?.max_players ?? 14), [roster, category]);
   const optionalRoles = ["ASSISTANT_COACH", "MEDIC", "KITMAN"] as const;
@@ -171,24 +236,25 @@ function RegisterTeam() {
 
   const validateStep = (targetStep: number): boolean => {
     if (targetStep === 2) {
-      if (!user || !category || !teamName.trim() || !managerName.trim() || !managerPhone.trim()) {
+      if (!user || !category || !teamName.trim()
+        || (!organizerRegistration && (!managerName.trim() || !managerPhone.trim()))) {
         toast.error("Lengkapi kategori, identitas tim, dan kontak manajer.");
         return false;
       }
       if (isSchoolCategory && !schoolId) {
-        toast.error("Pilih sekolah resmi yang Anda kelola.");
+        toast.error(organizerRegistration ? "Pilih sekolah peserta yang akan didaftarkan." : "Pilih sekolah resmi yang Anda kelola.");
         return false;
       }
       if (isLocalRegistrationBlocked) {
         toast.error("Kompetisi ini terbatas untuk sekolah lokal kabupaten tuan rumah.");
         return false;
       }
-      if (isGuestCrossRegion && !permitFile) {
+      if (!organizerRegistration && isGuestCrossRegion && !permitFile) {
         toast.error("Lampirkan Surat Dispensasi / Rekomendasi Kepala Sekolah untuk kontingen tamu.");
         return false;
       }
       if (isClubCategory && !clubId) {
-        toast.error("Pilih klub resmi yang Anda kelola.");
+        toast.error(organizerRegistration ? "Pilih klub peserta yang akan didaftarkan." : "Pilih klub resmi yang Anda kelola.");
         return false;
       }
     }
@@ -215,6 +281,37 @@ function RegisterTeam() {
   };
 
   const submit = async () => {
+    if (organizerRegistration) {
+      if (!user || !category || !teamName.trim()
+        || (isSchoolCategory && !schoolId)
+        || (isClubCategory && !clubId)) {
+        toast.error("Pilih kategori dan organisasi, lalu isi nama calon tim.");
+        return;
+      }
+      if (isLocalRegistrationBlocked) {
+        toast.error("Kompetisi ini terbatas untuk organisasi lokal kabupaten tuan rumah.");
+        return;
+      }
+      if (paidCategoryMissingDeadline) {
+        toast.error("Kategori berbayar belum memiliki batas akhir pendaftaran. Minta panitia event melengkapinya.");
+        return;
+      }
+      try {
+        const result = await createCandidate.mutateAsync({
+          eventId,
+          categoryId: category.id,
+          schoolId: isSchoolCategory ? schoolId : null,
+          clubId: isClubCategory ? clubId : null,
+          teamName: teamName.trim(),
+        });
+        setSubmissionResult(result);
+        toast.success("Calon tim dikirim ke dashboard organisasi. Slot baru dipakai setelah dikonfirmasi.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Calon tim tidak dapat dibuat.");
+      }
+      return;
+    }
+
     if (!validateStep(2) || !validateStep(3) || !validateStep(4) || !acknowledged || !category) {
       if (!acknowledged) toast.error("Setujui pernyataan keabsahan data sebelum mengirim.");
       return;
@@ -234,8 +331,7 @@ function RegisterTeam() {
         const filePath = `${user?.id}/cross-region-permits/${eventId}/${Date.now()}.${fileExt}`;
         const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, permitFile);
         if (uploadError) throw new Error("Gagal mengunggah surat dispensasi: " + uploadError.message);
-        const { data: publicUrl } = supabase.storage.from("documents").getPublicUrl(filePath);
-        crossRegionPermitUrl = publicUrl.publicUrl;
+        crossRegionPermitUrl = filePath;
       }
 
       const result = await submitEntry.mutateAsync({
@@ -260,9 +356,13 @@ function RegisterTeam() {
     }
   };
 
-  const stepTitles = ["Identitas Tim", "Susunan Pemain", "Ofisial Tim", "Review & Kirim"];
+  const stepTitles = organizerRegistration
+    ? ["Calon Tim"]
+    : ["Identitas Tim", "Susunan Pemain", "Ofisial Tim", "Review & Kirim"];
+  const finalStep = organizerRegistration ? 1 : 4;
+  const isSubmitting = submitEntry.isPending || createCandidate.isPending;
 
-  if (event.isLoading) {
+  if (event.isLoading || (!organizerRegistration && organizationSummary.isLoading)) {
     return (
       <AppLayout title="Pendaftaran Tim">
         <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -330,11 +430,19 @@ function RegisterTeam() {
           </Link>
           <div>
             <h1 className="text-2xl font-semibold">Pendaftaran Tim</h1>
-            <p className="text-sm text-muted-foreground">Pendaftaran resmi turnamen · Langkah {step} dari 4</p>
+            <p className="text-sm text-muted-foreground">
+              {organizerRegistration ? "Calon peserta turnamen" : "Pendaftaran resmi turnamen"} · Langkah {step} dari {finalStep}
+            </p>
           </div>
         </div>
 
-        <nav className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Tahap pendaftaran">
+        {organizerRegistration && (
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Pilih sekolah atau klub peserta terverifikasi. Kepemilikan tim dan roster tetap ditautkan ke akun manager organisasi.
+          </p>
+        )}
+
+        <nav className={`grid gap-2 ${organizerRegistration ? "grid-cols-1 max-w-xs" : "grid-cols-2 md:grid-cols-4"}`} aria-label="Tahap pendaftaran">
           {stepTitles.map((title, index) => (
             <div key={title} aria-current={step === index + 1 ? "step" : undefined}
               className={`border-b-2 px-2 py-3 text-sm ${step === index + 1 ? "border-primary font-semibold" : "border-muted text-muted-foreground"}`}>
@@ -350,20 +458,33 @@ function RegisterTeam() {
               <Label>Kategori Turnamen</Label>
               <Select value={categoryId} onValueChange={setCategoryId}>
                 <SelectTrigger><SelectValue placeholder="Pilih kategori dengan slot tersedia" /></SelectTrigger>
-                <SelectContent>{(categories.data ?? []).filter((item) => item.slots_remaining > 0).map((item) => (
+                <SelectContent>{availableCategories.map((item) => (
                   <SelectItem key={item.id} value={item.id}>{item.name} · sisa {item.slots_remaining} slot</SelectItem>
                 ))}</SelectContent>
               </Select>
             </div>
-            {category && <p className="text-sm text-muted-foreground md:col-span-2">Kuota {category.min_players}-{category.max_players} pemain · maksimal {category.max_teams} tim · batas {category.registration_deadline ? new Date(category.registration_deadline).toLocaleString("id-ID") : "tidak ditetapkan"}</p>}
-            {isSchoolCategory && <div className="space-y-2 md:col-span-2"><Label>Sekolah resmi yang dikelola</Label><Select value={schoolId} onValueChange={setSchoolId}><SelectTrigger><SelectValue placeholder="Pilih sekolah" /></SelectTrigger><SelectContent>{schoolOptions.map((school) => <SelectItem key={school.id} value={school.id}>{school.name}</SelectItem>)}</SelectContent></Select></div>}
-            {isClubCategory && <div className="space-y-2 md:col-span-2"><Label>Klub resmi yang dikelola</Label><Select value={clubId} onValueChange={setClubId}><SelectTrigger><SelectValue placeholder="Pilih klub" /></SelectTrigger><SelectContent>{clubOptions.map((club) => <SelectItem key={club.id} value={club.id}>{club.name}</SelectItem>)}</SelectContent></Select></div>}
+            {category && <p className="text-sm text-muted-foreground md:col-span-2">
+              Kuota pemain {category.min_players}-{category.max_players} · maksimal {category.max_teams} tim
+              {organizerRegistration && <> · slot terkonfirmasi {category.total_registered_teams}/{category.max_teams} · tersisa {category.slots_remaining}</>}
+              {" · batas "}{category.registration_deadline ? new Date(category.registration_deadline).toLocaleString("id-ID") : "tidak ditetapkan"}
+              {organizerRegistration && category.registration_fee > 0 && <>
+                {" · biaya "}{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(category.registration_fee)}
+                {" · DP 50% "}{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(calculateTournamentDepositAmount(category.registration_fee))}
+              </>}
+            </p>}
+            {organizerRegistration && paidCategoryMissingDeadline && <p role="alert" className="text-sm text-destructive md:col-span-2">Kategori berbayar belum dapat menerima calon peserta karena batas akhir pendaftaran belum ditetapkan.</p>}
+            {organizerRegistration && (isSchoolCategory || isClubCategory) && <div className="space-y-2 md:col-span-2"><Label htmlFor="participant-organization-search">Cari organisasi peserta terverifikasi</Label><Input id="participant-organization-search" value={organizationSearch} onChange={(event) => setOrganizationSearch(event.target.value)} placeholder="Nama sekolah atau klub" /></div>}
+            {isSchoolCategory && <div className="space-y-2 md:col-span-2"><Label>{organizerRegistration ? "Sekolah peserta" : "Sekolah resmi yang dikelola"}</Label><Select value={schoolId} onValueChange={setSchoolId}><SelectTrigger><SelectValue placeholder="Pilih sekolah" /></SelectTrigger><SelectContent>{schoolOptions.map((school) => <SelectItem key={school.id} value={school.id}>{school.name}</SelectItem>)}</SelectContent></Select>{organizerRegistration && organizerEntities.isLoading && <p className="text-xs text-muted-foreground">Memuat organisasi terverifikasi...</p>}</div>}
+            {isClubCategory && <div className="space-y-2 md:col-span-2"><Label>{organizerRegistration ? "Klub peserta" : "Klub resmi yang dikelola"}</Label><Select value={clubId} onValueChange={setClubId}><SelectTrigger><SelectValue placeholder="Pilih klub" /></SelectTrigger><SelectContent>{clubOptions.map((club) => <SelectItem key={club.id} value={club.id}>{club.name}</SelectItem>)}</SelectContent></Select>{organizerRegistration && organizerEntities.isLoading && <p className="text-xs text-muted-foreground">Memuat organisasi terverifikasi...</p>}</div>}
+            {organizerRegistration && category?.category_type === "KEJURDA_AFK" && <p className="text-sm text-muted-foreground md:col-span-2">Pendaftaran kontingen AFK tetap dilakukan oleh admin wilayah yang berwenang.</p>}
+            {organizerRegistration && organizerEntities.isError && (isSchoolCategory || isClubCategory) && <p className="text-sm text-destructive md:col-span-2" role="alert">Daftar organisasi peserta gagal dimuat. Coba ulangi setelah detail event tersedia.</p>}
+            {organizerRegistration && !organizerEntities.isLoading && !organizerEntities.isError && (isSchoolCategory || isClubCategory) && organizerEntities.data?.length === 0 && <p className="text-sm text-muted-foreground md:col-span-2">Tidak ada organisasi terverifikasi yang cocok dengan kategori dan cakupan wilayah event ini.</p>}
             {isLocalRegistrationBlocked && (
               <div className="md:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
                 Kompetisi ini terbatas untuk sekolah lokal kabupaten tuan rumah. Sekolah dari luar daerah tidak dapat mendaftar.
               </div>
             )}
-            {isGuestCrossRegion && (
+            {!organizerRegistration && isGuestCrossRegion && (
               <div className="md:col-span-2 space-y-2">
                 <Label>Surat Dispensasi / Rekomendasi Kepala Sekolah (Wajib untuk Kontingen Tamu Luar Daerah)</Label>
                 <DocumentUpload
@@ -375,31 +496,36 @@ function RegisterTeam() {
               </div>
             )}
             <div className="space-y-2"><Label>Nama Tim</Label><Input value={teamName} onChange={(event) => setTeamName(event.target.value)} /></div>
-            <div className="space-y-2"><Label>Nama Manajer</Label><Input value={managerName} onChange={(event) => setManagerName(event.target.value)} /></div>
-            <div className="space-y-2"><Label>Telepon Manajer</Label><Input value={managerPhone} onChange={(event) => setManagerPhone(event.target.value)} /></div>
-            <div className="space-y-2"><Label>Warna Jersey Utama</Label><Input value={primaryColor} onChange={(event) => setPrimaryColor(event.target.value)} /></div>
-            <div className="space-y-2"><Label>Warna Jersey Cadangan</Label><Input value={secondaryColor} onChange={(event) => setSecondaryColor(event.target.value)} /></div>
+            {!organizerRegistration && <>
+              <div className="space-y-2"><Label>Nama Manajer</Label><Input value={managerName} onChange={(event) => setManagerName(event.target.value)} /></div>
+              <div className="space-y-2"><Label>Telepon Manajer</Label><Input value={managerPhone} onChange={(event) => setManagerPhone(event.target.value)} /></div>
+              <div className="space-y-2"><Label>Warna Jersey Utama</Label><Input value={primaryColor} onChange={(event) => setPrimaryColor(event.target.value)} /></div>
+              <div className="space-y-2"><Label>Warna Jersey Cadangan</Label><Input value={secondaryColor} onChange={(event) => setSecondaryColor(event.target.value)} /></div>
+            </>}
           </CardContent>
         </Card>}
 
-        {step === 2 && <Card>
+        {!organizerRegistration && step === 2 && <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />Susunan Pemain Futsal</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {organizerRegistration && (schoolId || clubId) && <div className="space-y-2"><Label htmlFor="participant-player-search">Cari pemain terverifikasi berafiliasi</Label><Input id="participant-player-search" value={playerSearch} onChange={(event) => setPlayerSearch(event.target.value)} placeholder="Nama pemain" /></div>}
             <div className="flex flex-wrap justify-between gap-2 border-b pb-3 text-sm">
               <span>{composition.total} / {Math.min(category?.max_players ?? 14, 14)} Pemain Terpilih</span>
               <span>{composition.goalkeepers} Kiper · Wajib minimal 2</span>
             </div>
             {composition.errors.map((error) => <p key={error} className="text-sm text-destructive">{error}</p>)}
             {!schoolId && !clubId && <p className="text-sm text-muted-foreground">Pilih kategori dan entitas resmi pada langkah pertama untuk memuat skuad terafiliasi.</p>}
-            {(squad.data ?? []).map((player) => {
+            {registrationPlayers.map((player) => {
               const isSelected = Boolean(selected[player.id]);
               const selection = selected[player.id];
-              const ageEligible = category ? isPlayerWithinBirthCutoff(player.date_of_birth, category.min_birth_date, category.max_birth_date) : true;
+              const ageEligible = organizerRegistration
+                ? player.age_eligible
+                : category ? isPlayerWithinBirthCutoff(player.date_of_birth ?? "", category.min_birth_date, category.max_birth_date) : true;
               return <div key={player.id} className="grid items-center gap-3 border-b py-3 md:grid-cols-[auto_minmax(0,1fr)_110px_140px_auto]">
                 <Checkbox checked={isSelected} disabled={!ageEligible} onCheckedChange={(checked) => togglePlayer(player.id, checked === true)} aria-label={`Pilih ${player.full_name}`} />
                 <div>
                   <p className="font-medium">{player.full_name}</p>
-                  <p className="text-sm text-muted-foreground">{player.date_of_birth} · {player.primary_position ?? "Posisi belum diisi"}</p>
+                  <p className="text-sm text-muted-foreground">{organizerRegistration ? "Usia memenuhi kategori" : `${player.date_of_birth} · `}{player.primary_position ?? "Posisi belum diisi"}</p>
                   <p className={`text-xs ${ageEligible ? "text-success" : "text-destructive"}`}>{ageEligible ? "Memenuhi cut-off usia" : "Di luar cut-off usia"} · Identitas terverifikasi</p>
                 </div>
                 {isSelected && selection && <>
@@ -412,12 +538,13 @@ function RegisterTeam() {
                 </>}
               </div>;
             })}
-            {squad.isLoading && <p className="text-sm text-muted-foreground">Memuat skuad organisasi...</p>}
-            {!squad.isLoading && squad.data?.length === 0 && <p className="text-sm text-muted-foreground">Belum ada pemain verified dengan afiliasi aktif pada entitas ini.</p>}
+            {registrationRosterLoading && <p className="text-sm text-muted-foreground">Memuat roster terverifikasi...</p>}
+            {!registrationRosterLoading && registrationPlayers.length === 0 && <p className="text-sm text-muted-foreground">Belum ada pemain verified dengan afiliasi aktif dan cut-off usia yang sesuai.</p>}
+            {organizerRegistration && organizerRoster.isError && <p className="text-sm text-destructive" role="alert">Roster peserta tidak dapat dimuat. Pastikan organisasi terverifikasi dan memiliki afiliasi pemain aktif.</p>}
           </CardContent>
         </Card>}
 
-        {step === 3 && <Card>
+        {!organizerRegistration && step === 3 && <Card>
           <CardHeader><CardTitle>Ofisial Tim dan Lisensi</CardTitle></CardHeader>
           <CardContent className="space-y-6">
             {(["HEAD_COACH", "TEAM_MANAGER"] as const).map((officialRole) => <section key={officialRole} className="space-y-3 border-b pb-5">
@@ -449,7 +576,7 @@ function RegisterTeam() {
           </CardContent>
         </Card>}
 
-        {step === 4 && <Card>
+        {!organizerRegistration && step === 4 && <Card>
           <CardHeader><CardTitle>Review Regulasi dan Konfirmasi</CardTitle></CardHeader>
           <CardContent className="space-y-5">
             <dl className="grid gap-3 border-b pb-4 text-sm md:grid-cols-2">
@@ -469,9 +596,9 @@ function RegisterTeam() {
 
         <div className="flex justify-between gap-3">
           <Button variant="outline" onClick={() => setStep((current) => Math.max(1, current - 1))} disabled={step === 1 || submitEntry.isPending}><ArrowLeft className="mr-2 h-4 w-4" />Kembali</Button>
-          {step < 4 ? <Button onClick={() => { if (validateStep(step + 1)) setStep((current) => current + 1); }} disabled={isLocalRegistrationBlocked}>Lanjut</Button> : <Button onClick={() => void submit()} disabled={submitEntry.isPending || Boolean(submissionResult) || isLocalRegistrationBlocked || (isGuestCrossRegion && !permitFile)}>
-            {submitEntry.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Kirim Pendaftaran Resmi
+          {step < finalStep ? <Button onClick={() => { if (validateStep(step + 1)) setStep((current) => current + 1); }} disabled={isLocalRegistrationBlocked || paidCategoryMissingDeadline}>Lanjut</Button> : <Button onClick={() => void submit()} disabled={isSubmitting || Boolean(submissionResult) || isLocalRegistrationBlocked || paidCategoryMissingDeadline || (!organizerRegistration && isGuestCrossRegion && !permitFile)}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {organizerRegistration ? "Kirim Calon Tim" : "Kirim Pendaftaran Resmi"}
           </Button>}
         </div>
       </div>

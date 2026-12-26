@@ -15,6 +15,12 @@ const migration = readFileSync(
   `${root}/database/migrations/0039_atomic_team_registration_and_officials.sql`,
   "utf8",
 );
+const hybridMigration = readFileSync(
+  `${root}/database/migrations/0055_hybrid_tournament_team_registration.sql`,
+  "utf8",
+);
+const registrationRoute = readFileSync(`${root}/src/routes/events.$id.register-team.tsx`, "utf8");
+const eventDetailRoute = readFileSync(`${root}/src/routes/events.$id.index.tsx`, "utf8");
 
 function validRoster(): RegistrationRosterEntry[] {
   return Array.from({ length: 10 }, (_unused, index) => ({
@@ -131,5 +137,24 @@ describe("tournament registration wizard", () => {
     expect(migration).toContain("public.validate_team_roster_screening(v_team_id)");
     expect(migration).not.toContain("public.regencies");
     expect(migration).not.toContain("pg_catalog.extract");
+  });
+
+  it("provides a hybrid organizer flow while preserving participant manager ownership", () => {
+    expect(registrationRoute).toContain("useOrganizerTournamentRegistrationContext");
+    expect(registrationRoute).toContain("useTournamentRegistrationEntities");
+    expect(registrationRoute).toContain("useTournamentRegistrationRoster");
+    expect(registrationRoute).toContain('role === "panitia"');
+    expect(eventDetailRoute).toContain("Tambah Tim Peserta");
+    expect(hybridMigration).toContain("v_is_event_organizer := public.has_role(v_actor, 'panitia'::public.app_role)");
+    expect(hybridMigration).toContain("event_row.organizer_user_id = v_actor");
+    expect(hybridMigration).toContain("v_team_manager_id := afp_tournament_private.resolve_registration_manager_user");
+    expect(hybridMigration).toContain("'registered_by', v_actor");
+    expect(hybridMigration).toContain("school_row.kabupaten_kota_id = ANY(v_event.allowed_regency_ids)");
+
+    const rosterProjection = hybridMigration.match(
+      /CREATE OR REPLACE FUNCTION public\.get_event_registration_roster_rpc[\s\S]*?RETURNS TABLE \(([\s\S]*?)\)\s*LANGUAGE/,
+    );
+    expect(rosterProjection?.[1]).toBeDefined();
+    expect(rosterProjection?.[1]).not.toMatch(/\bnik\b|date_of_birth/i);
   });
 });

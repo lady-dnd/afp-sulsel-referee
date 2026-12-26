@@ -380,6 +380,7 @@ function EventDetail() {
                       <p className="mt-1 text-xs text-muted-foreground">Kuota usia, biaya pendaftaran, rekening, dan tautan peserta.</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" onClick={() => setActiveTab("categories")}>Kelola Kategori</Button>
+                        <Button size="sm" asChild><Link to={`/events/${event.id}/register-team`}>Tambah Tim Peserta</Link></Button>
                         <Button size="sm" variant="ghost" onClick={async () => {
                           const url = `${window.location.origin}/events/${event.id}/register-team`;
                           await navigator.clipboard.writeText(url);

@@ -39,6 +39,12 @@ export interface RosterComposition {
   errors: string[];
 }
 
+export function calculateTournamentDepositAmount(registrationFee: number): number {
+  return Number.isFinite(registrationFee) && registrationFee > 0
+    ? Math.round(registrationFee * 0.5)
+    : 0;
+}
+
 export function validateFutsalRoster(
   roster: readonly RegistrationRosterEntry[],
   minPlayers: number,
