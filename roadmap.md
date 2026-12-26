@@ -42,3 +42,6 @@
 - [x] Selesaikan kesalahan pemeriksaan kode yang menghambat pembaruan preview; pemeriksaan otomatis berhasil.
 - [x] Uji izin dan regresi: 371 tes lulus; pembukaan event tanpa sesi mengarah ke login tanpa kesalahan runtime.
 - [ ] Verifikasi detail event setelah login: terhalang sesi yang tidak dapat disediakan untuk akun backend yang dikelola pengguna.
+- [x] Isi data uji 16 klub (UJI16), 192 pemain dan turnamen uji ke backend aktif; jumlah akhir terverifikasi.
+- [ ] Perbaiki pembuatan jadwal otomatis: ditolak karena wasit 1 dan 2 wajib terisi saat jadwal dibuat. Menunggu izin pengguna.
+- [ ] Perbaiki pendaftaran tim oleh manajer klub/sekolah: skrining otomatis ditolak karena hanya admin AFP/AFK yang boleh mengubah status skrining. Menunggu izin pengguna.
