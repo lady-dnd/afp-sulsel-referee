@@ -78,12 +78,14 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     ? [
         { icon: Building2, label: "Dashboard Klub", path: "/club-dashboard" },
         { icon: Users, label: "Pemain Futsal", path: "/players" },
+        { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
         { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
       ]
     : isSchoolOfficial
     ? [
         { icon: GraduationCap, label: "Dashboard Sekolah", path: "/school-dashboard" },
         { icon: Users, label: "Siswa Binaan", path: "/players" },
+        { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
         { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
       ]
     : isWasit

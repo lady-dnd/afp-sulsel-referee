@@ -9,9 +9,10 @@ interface QRScannerProps {
   onError?: (error: string) => void;
   onClose?: () => void;
   className?: string;
+  scanPrompt?: string;
 }
 
-export function QRScanner({ onScan, onError, onClose, className }: QRScannerProps) {
+export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "ID Card wasit" }: QRScannerProps) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
@@ -94,7 +95,7 @@ export function QRScanner({ onScan, onError, onClose, className }: QRScannerProp
               <>
                 <Camera className="h-12 w-12 text-muted-foreground mb-4" />
                 <p className="text-sm text-muted-foreground text-center px-4 mb-4">
-                  Scan QR Code pada ID Card wasit
+                  Scan QR Code pada {scanPrompt}
                 </p>
                 <Button onClick={startScanner}>
                   <Camera className="h-4 w-4 mr-2" />

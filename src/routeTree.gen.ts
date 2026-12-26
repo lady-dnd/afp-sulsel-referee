@@ -45,6 +45,7 @@ import { Route as EventsIndexRouteImport } from './routes/events.index'
 import { Route as EventsCalendarRouteImport } from './routes/events.calendar'
 import { Route as EventsSubmitRouteImport } from './routes/events.submit'
 import { Route as PlayersIndexRouteImport } from './routes/players.index'
+import { Route as PlayersIdCardRouteImport } from './routes/players.id-card'
 import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileCompleteRouteImport } from './routes/profile.complete'
 import { Route as RefereeAssessmentsNewRouteImport } from './routes/referee-assessments.new'
@@ -268,6 +269,11 @@ const EventsSubmitRoute = EventsSubmitRouteImport.update({
 const PlayersIndexRoute = PlayersIndexRouteImport.update({
   id: '/players/',
   path: '/players/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayersIdCardRoute = PlayersIdCardRouteImport.update({
+  id: '/players/id-card',
+  path: '/players/id-card',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileIndexRoute = ProfileIndexRouteImport.update({
@@ -523,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/evaluations/new': typeof EvaluationsNewRoute
   '/events/calendar': typeof EventsCalendarRoute
   '/events/submit': typeof EventsSubmitRoute
+  '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
   '/referee/events': typeof RefereeEventsRoute
@@ -604,6 +611,7 @@ export interface FileRoutesByTo {
   '/evaluations/new': typeof EvaluationsNewRoute
   '/events/calendar': typeof EventsCalendarRoute
   '/events/submit': typeof EventsSubmitRoute
+  '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
   '/referee/events': typeof RefereeEventsRoute
@@ -686,6 +694,7 @@ export interface FileRoutesById {
   '/evaluations/new': typeof EvaluationsNewRoute
   '/events/calendar': typeof EventsCalendarRoute
   '/events/submit': typeof EventsSubmitRoute
+  '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
   '/referee/events': typeof RefereeEventsRoute
@@ -769,6 +778,7 @@ export interface FileRouteTypes {
     | '/evaluations/new'
     | '/events/calendar'
     | '/events/submit'
+    | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
     | '/referee/events'
@@ -850,6 +860,7 @@ export interface FileRouteTypes {
     | '/evaluations/new'
     | '/events/calendar'
     | '/events/submit'
+    | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
     | '/referee/events'
@@ -931,6 +942,7 @@ export interface FileRouteTypes {
     | '/evaluations/new'
     | '/events/calendar'
     | '/events/submit'
+    | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
     | '/referee/events'
@@ -1013,6 +1025,7 @@ export interface RootRouteChildren {
   EvaluationsNewRoute: typeof EvaluationsNewRoute
   EventsCalendarRoute: typeof EventsCalendarRoute
   EventsSubmitRoute: typeof EventsSubmitRoute
+  PlayersIdCardRoute: typeof PlayersIdCardRoute
   ProfileCompleteRoute: typeof ProfileCompleteRoute
   RefereeAssessmentsNewRoute: typeof RefereeAssessmentsNewRoute
   RefereeEventsRoute: typeof RefereeEventsRoute
@@ -1314,6 +1327,13 @@ declare module '@tanstack/react-router' {
       path: '/players'
       fullPath: '/players/'
       preLoaderRoute: typeof PlayersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/players/id-card': {
+      id: '/players/id-card'
+      path: '/players/id-card'
+      fullPath: '/players/id-card'
+      preLoaderRoute: typeof PlayersIdCardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/': {
@@ -1653,6 +1673,7 @@ const rootRouteChildren: RootRouteChildren = {
   EvaluationsNewRoute: EvaluationsNewRoute,
   EventsCalendarRoute: EventsCalendarRoute,
   EventsSubmitRoute: EventsSubmitRoute,
+  PlayersIdCardRoute: PlayersIdCardRoute,
   ProfileCompleteRoute: ProfileCompleteRoute,
   RefereeAssessmentsNewRoute: RefereeAssessmentsNewRoute,
   RefereeEventsRoute: RefereeEventsRoute,

@@ -109,7 +109,9 @@ export const MobileNav = () => {
         { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
         { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
       ]
-    : isClubManager || isSchoolOfficial || isEvaluator
+    : isClubManager || isSchoolOfficial
+      ? [{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }]
+    : isEvaluator
       ? []
     : [
     ...(isAdminProvinsi()

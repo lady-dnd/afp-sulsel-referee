@@ -78,7 +78,58 @@ export interface MatchCardFine {
   notes: string | null;
 }
 
+export interface MatchPlayerCheckinRow {
+  roster_id: string;
+  team_id: string;
+  team_name: string;
+  player_id: string;
+  player_name: string;
+  player_id_number: string;
+  jersey_number: number;
+  checked_in_at: string | null;
+  checked_in_by_name: string | null;
+}
+
+export interface MatchPlayerCheckinResult extends Omit<MatchPlayerCheckinRow, "roster_id" | "checked_in_by_name"> {
+  was_already_checked_in: boolean;
+  checked_in_by_name: string | null;
+}
+
 const disciplineClient = supabase as unknown as DisciplineClient;
+
+export function useMatchPlayerCheckins(matchId: string) {
+  return useQuery({
+    queryKey: ["match-player-checkins", matchId],
+    enabled: Boolean(matchId),
+    queryFn: async (): Promise<MatchPlayerCheckinRow[]> => {
+      const result = await disciplineClient.rpc("get_match_player_checkin_roster_rpc", {
+        p_match_id: matchId,
+      });
+      if (result.error) throw new Error(result.error.message);
+      return (result.data ?? []) as MatchPlayerCheckinRow[];
+    },
+  });
+}
+
+export function useCheckInMatchPlayer(matchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (barcode: string): Promise<MatchPlayerCheckinResult> => {
+      const result = await disciplineClient.rpc("check_in_match_player_rpc", {
+        p_match_id: matchId,
+        p_barcode: barcode,
+      });
+      if (result.error) throw new Error(result.error.message);
+      if (!result.data || typeof result.data !== "object") {
+        throw new Error("Respons check-in tidak valid.");
+      }
+      return result.data as MatchPlayerCheckinResult;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["match-player-checkins", matchId] });
+    },
+  });
+}
 
 export function useMatchDiscipline(eventId: string, matchId: string) {
   return useQuery({

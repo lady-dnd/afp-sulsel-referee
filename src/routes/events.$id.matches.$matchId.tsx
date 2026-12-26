@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MatchPlayerCheckIn } from "@/components/match/MatchPlayerCheckIn";
 import { useEvent } from "@/hooks/useEvents";
 import {
   useAddMatchIncident,
@@ -445,6 +446,7 @@ function DigitalMatchSheet() {
             <TabsTrigger value="dsp">Susunan Pemain (DSP)</TabsTrigger>
             <TabsTrigger value="live">Live Match Sheet</TabsTrigger>
             <TabsTrigger value="fines">Denda & Disiplin</TabsTrigger>
+            {canOperate && <TabsTrigger value="checkin">Check-in Pemain</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="dsp" className="mt-4 space-y-4">
@@ -574,6 +576,15 @@ function DigitalMatchSheet() {
               </Button>
             </div>
           </TabsContent>
+
+          {canOperate && (
+            <TabsContent value="checkin" className="mt-4">
+              <MatchPlayerCheckIn
+                matchId={matchId}
+                isCheckInOpen={match.status === "scheduled" || match.status === "in_progress"}
+              />
+            </TabsContent>
+          )}
 
           <TabsContent value="live" className="mt-4">
         {canOperate && isInProgress && (

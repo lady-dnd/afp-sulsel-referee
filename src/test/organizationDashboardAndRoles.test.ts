@@ -67,7 +67,8 @@ describe("organization dashboard and manager roles", () => {
     expect(mobileNav).toContain('{ icon: Calendar, label: "Turnamen", path: "/events" }');
     expect(desktopSidebar).toContain("isClubManager || isSchoolOfficial || isWasit || isEvaluator ? []");
     expect(desktopSidebar).toContain("isAdminProvinsi() && !isClubManager && !isSchoolOfficial");
-    expect(mobileNav).toContain(": isClubManager || isSchoolOfficial || isEvaluator");
+    expect(mobileNav).toContain(": isClubManager || isSchoolOfficial");
+    expect(mobileNav).toContain('{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }');
   });
 
   it("filters squad pool strictly by the managed entity", () => {

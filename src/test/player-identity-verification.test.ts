@@ -17,6 +17,7 @@ const playerPhotoRoute = readFileSync(
   "utf8",
 );
 const playerRoute = readFileSync(`${root}/src/routes/players.index.tsx`, "utf8");
+const playerIdCardRoute = readFileSync(`${root}/src/routes/players.id-card.tsx`, "utf8");
 const desktopSidebar = readFileSync(`${root}/src/components/layout/DesktopSidebar.tsx`, "utf8");
 const mobileNav = readFileSync(`${root}/src/components/layout/MobileNav.tsx`, "utf8");
 
@@ -74,6 +75,17 @@ describe("player identity and public verification contract", () => {
     expect(playerPhotoRoute).toContain("player.is_verified");
     expect(playerPhotoRoute).toContain('player.verification_status !== "verified"');
     expect(playerPhotoRoute).toContain('from("player-verification")');
+  });
+
+  it("provides organization managers verified player cards with the existing public QR verifier", () => {
+    expect(playerIdCardRoute).toContain('createFileRoute("/players/id-card")');
+    expect(playerIdCardRoute).toContain('requireRole={["manajer_klub", "official_sekolah"]}');
+    expect(playerIdCardRoute).toContain("useOrganizationSquad(entityType, selectedEntity?.entity_id)");
+    expect(playerIdCardRoute).toContain("usePublicPlayerPassport(selectedPlayer?.barcode_value ?? \"\")");
+    expect(playerIdCardRoute).toContain("<PlayerCardDigital passport={passport.data} />");
+    expect(playerIdCardRoute).toContain("/players/verify/${encodeURIComponent(selectedPlayer.barcode_value)}");
+    expect(desktopSidebar).toContain('{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }');
+    expect(mobileNav).toContain('{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }');
   });
 
   it("exposes the player module to admins and organization managers while isolating panitia to tournaments", () => {
