@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   generateCertificateNumber,
@@ -17,6 +18,15 @@ const payload: CertificatePdfPayload = {
   verificationCode: "CERT-AFP-2026-0001",
 };
 
+const repairMigration = readFileSync(
+  `${process.cwd()}/database/migrations/20261227200000_repair_tournament_certificate_insert_policy.sql`,
+  "utf8",
+);
+const repairMigrationMirror = readFileSync(
+  `${process.cwd()}/supabase/migrations/20261227200000_repair_tournament_certificate_insert_policy.sql`,
+  "utf8",
+);
+
 describe("tournament certificate engine", () => {
   it("creates stable unique certificate numbers", () => {
     expect(generateCertificateNumber(2026, "AFK Makassar Cup", "CHAMPION_1", 1))
@@ -33,6 +43,13 @@ describe("tournament certificate engine", () => {
     const bytes = await generateTournamentCertificatePdf(payload);
     expect(bytes.byteLength).toBeGreaterThan(1000);
     expect(payload.verificationCode).toBe("CERT-AFP-2026-0001");
+  });
+
+  it("allows approved event organizers to insert certificates", () => {
+    expect(repairMigration).toContain("FOR INSERT TO authenticated");
+    expect(repairMigration).toContain("event_row.organizer_user_id = (SELECT auth.uid())");
+    expect(repairMigration).toContain("event_row.status::text = 'DISETUJUI'");
+    expect(repairMigrationMirror).toBe(repairMigration);
   });
 
   it("uses the public QR verification URL contract", () => {
