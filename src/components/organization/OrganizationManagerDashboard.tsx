@@ -39,6 +39,7 @@ import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useUpdateOrganizationProfile } from "@/hooks/useOrganizationProfile";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
+import { createPlayerPhotoSignedUrl } from "@/hooks/usePlayers";
 import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
 import {
   useOrganizationOfficials,
@@ -68,6 +69,40 @@ interface OrganizationManagerDashboardProps {
   entityType: "club" | "school";
 }
 
+function OrganizationPlayerPhoto({ player }: { player: PlayerRow }) {
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (player.verification_status === "verified") {
+      setPhotoUrl(`/api/public/players/${player.barcode_value}/photo`);
+    } else if (player.photo_url) {
+      void createPlayerPhotoSignedUrl(player.photo_url)
+        .then((url) => {
+          if (active) setPhotoUrl(url);
+        })
+        .catch(() => {
+          if (active) setPhotoUrl(null);
+        });
+    } else {
+      setPhotoUrl(null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [player.barcode_value, player.photo_url, player.verification_status]);
+
+  return (
+    <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+      {photoUrl ? (
+        <img src={photoUrl} alt={`Foto ${player.full_name}`} className="h-full w-full object-cover" />
+      ) : (
+        <UsersRound className="h-5 w-5 text-muted-foreground" />
+      )}
+    </span>
+  );
+}
+
 export function OrganizationManagerDashboard({ entityType }: OrganizationManagerDashboardProps) {
   const navigate = useNavigate();
   const { user, profile, role, kabupatenKotaId } = useAuth();
@@ -75,7 +110,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const { data: regions = [] } = useKabupatenKotaList();
   const entity = summary.data?.entity_type === entityType ? summary.data : null;
   const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
-  const squad = useOrganizationSquad(entityType, entity?.entity_id);
+  const squad = useOrganizationSquad(entityType, entity?.entity_id, true);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
   const organizationOfficials = useOrganizationOfficials(entityType, entity?.entity_id);
   const upsertOfficial = useUpsertOrganizationOfficial();
@@ -124,6 +159,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [profileEmail, setProfileEmail] = useState("");
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
+  const [squadSearch, setSquadSearch] = useState("");
   const [candidateToConfirm, setCandidateToConfirm] = useState<TournamentRegistrationCandidate | null>(null);
   const [candidatePermitFile, setCandidatePermitFile] = useState<File | null>(null);
   const [confirmManagerName, setConfirmManagerName] = useState(profile?.full_name ?? "");
@@ -413,7 +449,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
               </p>
               <Button
                 variant="outline"
-                onClick={() => navigate(isSchool ? "/school-dashboard" : "/club-dashboard")}
+                onClick={() => navigate(otherEntity.entity_type === "school" ? "/school-dashboard" : "/club-dashboard")}
               >
                 Buka organisasi saya
               </Button>
@@ -672,6 +708,11 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                       ? "Legalitas aktif. Pendaftaran tim tersedia untuk kompetisi yang dibuka."
                       : "Dokumen sedang ditinjau. Anda dapat menyiapkan data pemain; pendaftaran tim aktif setelah entitas terverifikasi."}
                   </p>
+                  {!entity.is_verified && entity.verification_notes && (
+                    <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-800 dark:text-amber-200">
+                      Catatan verifikasi: {entity.verification_notes}
+                    </p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-center">
                   <div className="rounded-md border border-border p-3">
@@ -693,7 +734,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
             </Card>
 
             <Tabs defaultValue="squad">
-              <TabsList className="grid h-auto w-full grid-cols-4">
+              <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
                 <TabsTrigger value="squad">
                   {isSchool ? "Siswa-Atlet Binaan" : "Skuad Pemain Klub"}
                 </TabsTrigger>
@@ -706,7 +747,12 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="squad" className="space-y-3">
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant="default">Terverifikasi {(squad.data ?? []).filter((player) => player.verification_status === "verified").length}</Badge>
+                    <Badge variant="secondary">Menunggu {(squad.data ?? []).filter((player) => player.verification_status === "pending").length}</Badge>
+                    <Badge variant="destructive">Ditolak {(squad.data ?? []).filter((player) => player.verification_status === "rejected").length}</Badge>
+                  </div>
                   <Button
                     onClick={() =>
                       navigate(`/players?${isSchool ? "schoolId" : "clubId"}=${entity.entity_id}`)
@@ -716,27 +762,34 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     {isSchool ? "Tambah Siswa Binaan" : "Tambah Pemain Binaan"}
                   </Button>
                 </div>
+                <div className="relative max-w-md">
+                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    className="pl-9"
+                    value={squadSearch}
+                    onChange={(event) => setSquadSearch(event.target.value)}
+                    placeholder="Cari nama, ID pemain, atau NISN"
+                  />
+                </div>
                 <Card>
                   <CardContent className="p-0">
                     <div className="divide-y divide-border">
-                      {(squad.data ?? []).map((player) => (
+                      {(squad.data ?? [])
+                        .filter((player) => {
+                          const needle = squadSearch.trim().toLowerCase();
+                          if (!needle) return true;
+                          return [player.full_name, player.player_id_number, player.nisn]
+                            .filter((value): value is string => Boolean(value))
+                            .some((value) => value.toLowerCase().includes(needle));
+                        })
+                        .map((player) => (
                         <button
                           key={player.id}
                           type="button"
                           onClick={() => setSelectedPlayer(player)}
                           className="grid w-full gap-3 p-4 text-left transition-colors hover:bg-muted sm:grid-cols-[48px_1fr_auto]"
                         >
-                          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-                            {player.photo_url ? (
-                              <img
-                                src={player.photo_url}
-                                alt=""
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <UsersRound className="h-5 w-5 text-muted-foreground" />
-                            )}
-                          </span>
+                          <OrganizationPlayerPhoto player={player} />
                           <span className="min-w-0">
                             <span className="block truncate font-medium">{player.full_name}</span>
                             <span className="block text-sm text-muted-foreground">
@@ -763,7 +816,13 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                           </Badge>
                         </button>
                       ))}
-                      {!squad.data?.length && (
+                      {squad.isLoading && (
+                        <p className="p-6 text-sm text-muted-foreground">Memuat daftar pemain binaan...</p>
+                      )}
+                      {squad.isError && (
+                        <p role="alert" className="p-6 text-sm text-destructive">Daftar pemain binaan tidak dapat dimuat.</p>
+                      )}
+                      {!squad.isLoading && !squad.isError && !squad.data?.length && (
                         <p className="p-6 text-sm text-muted-foreground">
                           Belum ada pemain binaan terdaftar.
                         </p>
@@ -952,6 +1011,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 <section className="space-y-3">
                   <h2 className="font-semibold">Pendaftaran turnamen organisasi saya</h2>
                   {tournamentTeams.isLoading && <p className="text-sm text-muted-foreground">Memuat pendaftaran tim...</p>}
+                  {tournamentTeams.isError && <p role="alert" className="text-sm text-destructive">Pendaftaran turnamen organisasi tidak dapat dimuat.</p>}
                   {(tournamentTeams.data ?? []).map((team) => (
                     <Card key={team.team_id}>
                       <CardContent className="space-y-3 pt-5">
@@ -971,8 +1031,14 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                           {team.deposit_due_at && <span>· Tenggat {new Date(team.deposit_due_at).toLocaleDateString("id-ID")}</span>}
                         </div>
                         {team.withdrawal_review_status === "PENDING_DECISION" && <p className="text-sm text-amber-700">DP terverifikasi menunggu keputusan pengembalian dari panitia.</p>}
-                        <Button size="sm" variant="outline" disabled={team.registration_state !== "CONFIRMED" || team.team_status === "OFFICIALLY_APPROVED"} onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}>
-                          <UsersRound className="mr-2 h-4 w-4" /> Kelola roster, ofisial, dan DP
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={team.registration_state !== "CONFIRMED"}
+                          onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}
+                        >
+                          <UsersRound className="mr-2 h-4 w-4" />
+                          {team.team_status === "OFFICIALLY_APPROVED" ? "Lihat Roster & Berkas" : "Kelola roster, ofisial, dan DP"}
                         </Button>
                         {team.registration_state === "CONFIRMED" && team.team_status === "OFFICIALLY_APPROVED" && <div className="flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/tournament-draw`)}>Bagan &amp; Jadwal</Button>
@@ -1140,6 +1206,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
             </DialogHeader>
             {selectedPlayer && (
               <div className="space-y-3">
+                <OrganizationPlayerPhoto player={selectedPlayer} />
                 <p className="font-medium">{selectedPlayer.full_name}</p>
                 <p className="text-sm text-muted-foreground">
                   ID pemain: {selectedPlayer.player_id_number}
@@ -1163,11 +1230,19 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                       ? "Ditolak"
                       : "Menunggu verifikasi"}
                 </Badge>
+                {selectedPlayer.date_of_birth && (
+                  <p className="text-sm text-muted-foreground">
+                    Tanggal lahir: {new Date(selectedPlayer.date_of_birth).toLocaleDateString("id-ID")}
+                  </p>
+                )}
                 {selectedPlayer.rejection_reason && (
                   <p className="text-sm text-destructive">
                     Catatan: {selectedPlayer.rejection_reason}
                   </p>
                 )}
+                <Button variant="outline" size="sm" onClick={() => navigate("/players/id-card")}>
+                  Buka ID Card Pemain
+                </Button>
               </div>
             )}
           </DialogContent>

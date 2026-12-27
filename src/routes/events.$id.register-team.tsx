@@ -146,7 +146,7 @@ function RegisterTeam() {
     .map((entity) => ({ id: entity.entity_id, name: entity.name, kabupaten_kota_id: entity.kabupaten_kota_id }));
   const clubOptions = availableEntities
     .filter((entity) => entity.entity_type === "club" && entity.is_verified)
-    .map((entity) => ({ id: entity.entity_id, name: entity.name }));
+    .map((entity) => ({ id: entity.entity_id, name: entity.name, kabupaten_kota_id: entity.kabupaten_kota_id }));
   const organizationType = isSchoolCategory ? "school" : isClubCategory ? "club" : undefined;
   const organizationId = isSchoolCategory ? schoolId || undefined : isClubCategory ? clubId || undefined : undefined;
   const organizationOfficials = useOrganizationOfficials(organizationType ?? "school", organizationId);
@@ -182,17 +182,23 @@ function RegisterTeam() {
   const composition = useMemo(() => validateFutsalRoster(roster, category?.min_players ?? 10, category?.max_players ?? 14), [roster, category]);
   const optionalRoles = ["ASSISTANT_COACH", "MEDIC", "KITMAN"] as const;
   const selectedSchool = schoolOptions.find((school) => school.id === schoolId);
+  const selectedClub = clubOptions.find((club) => club.id === clubId);
+  const selectedEntityRegionId = isSchoolCategory
+    ? selectedSchool?.kabupaten_kota_id
+    : isClubCategory
+      ? selectedClub?.kabupaten_kota_id
+      : undefined;
   const isGuestCrossRegion = Boolean(
     event.data?.tournament_scope !== "LOKAL_KABUPATEN" &&
-    selectedSchool?.kabupaten_kota_id &&
+    selectedEntityRegionId &&
     event.data?.kabupaten_kota_id &&
-    selectedSchool.kabupaten_kota_id !== event.data.kabupaten_kota_id
+    selectedEntityRegionId !== event.data.kabupaten_kota_id
   );
   const isLocalRegistrationBlocked = Boolean(
     event.data?.tournament_scope === "LOKAL_KABUPATEN" &&
-    selectedSchool?.kabupaten_kota_id &&
+    selectedEntityRegionId &&
     event.data.kabupaten_kota_id &&
-    selectedSchool.kabupaten_kota_id !== event.data.kabupaten_kota_id
+    selectedEntityRegionId !== event.data.kabupaten_kota_id
   );
 
   useEffect(() => {

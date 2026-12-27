@@ -6,6 +6,8 @@ const migration = readFileSync(`${root}/database/migrations/0031_organization_ga
 const registerTeamRoute = readFileSync(`${root}/src/routes/events.$id.register-team.tsx`, "utf8");
 const playersHook = readFileSync(`${root}/src/hooks/usePlayers.ts`, "utf8");
 const profileRoute = readFileSync(`${root}/src/routes/profile.index.tsx`, "utf8");
+const dashboard = readFileSync(`${root}/src/components/organization/OrganizationManagerDashboard.tsx`, "utf8");
+const squadHook = readFileSync(`${root}/src/hooks/useOrganizationSquad.ts`, "utf8");
 
 describe("organization dashboard gap closure", () => {
   it("allows organization managers to register tournament teams", () => {
@@ -34,6 +36,24 @@ describe("organization dashboard gap closure", () => {
   it("provides organization team history RPC", () => {
     expect(migration).toContain("CREATE OR REPLACE FUNCTION public.get_my_organization_teams_rpc");
     expect(migration).toContain("roster_count bigint");
+  });
+
+  it("shows pending and rejected squad members for unverified organizations", () => {
+    expect(dashboard).toContain("useOrganizationSquad(entityType, entity?.entity_id, true)");
+    expect(squadHook).toContain("includeUnverified = false");
+    expect(squadHook).not.toContain("entity.is_verified,");
+  });
+
+  it("redirects to the other organization entity and protects approved-team review", () => {
+    expect(dashboard).toContain("otherEntity.entity_type === \"school\" ? \"/school-dashboard\" : \"/club-dashboard\"");
+    expect(dashboard).toContain("Lihat Roster & Berkas");
+  });
+
+  it("validates club region and uses safe player photos", () => {
+    expect(registerTeamRoute).toContain("selectedEntityRegionId");
+    expect(registerTeamRoute).toContain("kabupaten_kota_id: entity.kabupaten_kota_id");
+    expect(dashboard).toContain("createPlayerPhotoSignedUrl");
+    expect(dashboard).toContain("/api/public/players/${player.barcode_value}/photo");
   });
 
   it("uses no prohibited extract syntax and region table", () => {

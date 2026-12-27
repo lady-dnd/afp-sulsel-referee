@@ -4,7 +4,16 @@ import { OrganizationManagerDashboard } from "@/components/organization/Organiza
 
 export const Route = createFileRoute("/club-dashboard")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Dashboard Klub - AFP Sulsel" }] }),
+  head: () => ({
+    meta: [
+      { title: "Dashboard Klub - AFP Sulsel" },
+      { name: "description", content: "Kelola profil klub, skuad pemain, ofisial, turnamen, dan dokumen legalitas AFP Sulsel." },
+      { property: "og:title", content: "Dashboard Klub - AFP Sulsel" },
+      { property: "og:description", content: "Pengelolaan klub dan tim turnamen resmi AFP Sulsel." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: () => (
     <ProtectedRoute
       requireRole="manajer_klub"

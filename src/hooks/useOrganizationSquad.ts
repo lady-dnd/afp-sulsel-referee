@@ -42,8 +42,7 @@ export function useOrganizationSquad(
           managedEntities.data?.some(
             (entity) =>
               entity.entity_type === entityType &&
-              entity.entity_id === entityId &&
-              entity.is_verified,
+              entity.entity_id === entityId,
           ),
         );
 
