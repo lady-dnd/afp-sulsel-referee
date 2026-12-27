@@ -47,4 +47,12 @@ describe("match referee placement and role boundaries", () => {
     expect(drawRouteSource).toContain("saveMatchOfficials");
     expect(matchSheetSource).toContain('rpc("assign_match_officials_rpc"');
   });
+
+  it("routes group-knockout schedules with explicit qualifier and winner sources", () => {
+    expect(drawRouteSource).toContain("generate_group_knockout_schedule_with_constraints_rpc");
+    expect(drawRouteSource).toContain("p_bracket_schedule: bracketSchedule");
+    expect(drawRouteSource).toContain("home_source_group_name");
+    expect(drawRouteSource).toContain("home_source_match_key");
+    expect(drawRouteSource).toContain("generateSequencedMultiFieldSchedule");
+  });
 });

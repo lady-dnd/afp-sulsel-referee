@@ -3,6 +3,8 @@ import {
   calculateTimeSlots,
   distributeTeamsToGroups,
   generateMultiFieldSchedule,
+  generateCompleteKnockoutBracket,
+  generateSequencedMultiFieldSchedule,
   getGroupOriginConflicts,
   generateKnockoutBracket,
   generateRoundRobinPairings,
@@ -98,6 +100,85 @@ describe("tournament draw and scheduler", () => {
       homePlaceholder: "Juara Grup B",
       awayPlaceholder: "Runner-up Grup A",
     });
+  });
+
+  it("builds complete knockout paths with group and winner sources", () => {
+    const expectedCounts = new Map([[2, 3], [4, 7], [8, 15]]);
+
+    for (const [groupCount, expectedCount] of expectedCounts) {
+      const bracket = generateCompleteKnockoutBracket(
+        2,
+        Array.from({ length: groupCount }, (_, index) => `G${index + 1}`),
+      );
+      expect(bracket).toHaveLength(expectedCount);
+      expect(bracket.at(-1)?.stageType).toBe("FINAL");
+      expect(bracket.at(-1)?.homeSource.type).toBe("match_winner");
+      expect(bracket.at(-1)?.awaySource.type).toBe("match_winner");
+      expect(bracket.filter((slot) => slot.roundNumber === 1)
+        .every((slot) => slot.homeSource.type === "group_rank" && slot.awaySource.type === "group_rank"))
+        .toBe(true);
+    }
+
+    expect(() => generateCompleteKnockoutBracket(2, ["G1", "G2", "G3"])).toThrow("2, 4, atau 8 grup");
+  });
+
+  it("schedules later bracket rounds after the prior round and respects daily limits", () => {
+    const schedule = generateSequencedMultiFieldSchedule([
+      { key: "group", fixtures: [{ id: "group-1", homeTeamId: "a", awayTeamId: "b" }] },
+      { key: "semi", fixtures: [{ id: "semi-1", homeTeamId: "winner-a", awayTeamId: "winner-b" }] },
+      { key: "final", fixtures: [{ id: "final-1", homeTeamId: "winner-c", awayTeamId: "winner-d" }] },
+    ], {
+      startDate: "2026-12-10",
+      dailyStartTime: "08:00",
+      endTime: "12:00",
+      matchDurationMinutes: 60,
+      breakMinutes: 30,
+      matchesPerDayLimit: 2,
+      courts: ["Lapangan 1"],
+    }, { minimumRestMinutes: 30 });
+
+    expect(schedule).toHaveLength(3);
+    const group = schedule.find((match) => match.matchId === "group-1")!;
+    const semi = schedule.find((match) => match.matchId === "semi-1")!;
+    const final = schedule.find((match) => match.matchId === "final-1")!;
+    expect(Date.parse(`${semi.date}T${semi.kickoffTime}+08:00`))
+      .toBeGreaterThanOrEqual(Date.parse(`${group.date}T${group.kickoffTime}+08:00`) + 90 * 60_000);
+    expect(Date.parse(`${final.date}T${final.kickoffTime}+08:00`))
+      .toBeGreaterThanOrEqual(Date.parse(`${semi.date}T${semi.kickoffTime}+08:00`) + 90 * 60_000);
+    expect(new Set(schedule.map((match) => match.date)).size).toBeGreaterThan(1);
+  });
+
+  it("moves a bracket phase to tomorrow when the prior phase used its daily capacity", () => {
+    const groupFixtures = Array.from({ length: 10 }, (_, index) => ({
+      id: `group-${index}`,
+      homeTeamId: `home-${index}`,
+      awayTeamId: `away-${index}`,
+    }));
+    const knockoutFixtures = Array.from({ length: 5 }, (_, index) => ({
+      id: `knockout-${index}`,
+      homeTeamId: `qualifier-home-${index}`,
+      awayTeamId: `qualifier-away-${index}`,
+    }));
+    const schedule = generateSequencedMultiFieldSchedule([
+      { key: "groups", fixtures: groupFixtures },
+      { key: "quarter-finals", fixtures: knockoutFixtures },
+    ], {
+      startDate: "2026-12-10",
+      dailyStartTime: "08:00",
+      endTime: "18:00",
+      matchDurationMinutes: 60,
+      breakMinutes: 30,
+      matchesPerDayLimit: 12,
+      courts: ["Lapangan 1", "Lapangan 2"],
+    });
+
+    expect(schedule.filter((match) => match.stageKey === "groups")).toHaveLength(10);
+    expect(schedule.filter((match) => match.stageKey === "quarter-finals")
+      .every((match) => match.date > "2026-12-10"))
+      .toBe(true);
+    for (const date of new Set(schedule.map((match) => match.date))) {
+      expect(schedule.filter((match) => match.date === date).length).toBeLessThanOrEqual(12);
+    }
   });
 
   it("validates complete manual groups and warns about shared origins", () => {

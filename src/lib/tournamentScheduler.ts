@@ -70,10 +70,31 @@ export interface MultiFieldSchedulerOptions {
   existingMatches?: readonly ExistingScheduleMatch[];
 }
 
+export interface SequencedFixtureStage {
+  key: string;
+  fixtures: readonly SchedulingFixture[];
+}
+
+export interface SequencedScheduledFixture extends ScheduledFixture {
+  stageKey: string;
+}
+
 export interface KnockoutSlot {
   stageType: "ROUND_OF_32" | "ROUND_OF_16" | "QUARTER_FINAL" | "SEMI_FINAL" | "THIRD_PLACE" | "FINAL";
   homePlaceholder: string;
   awayPlaceholder: string;
+}
+
+export type KnockoutSlotSource =
+  | { type: "group_rank"; groupName: string; rank: 1 | 2; token: string }
+  | { type: "match_winner"; matchKey: string; token: string };
+
+export interface CompleteKnockoutSlot extends KnockoutSlot {
+  key: string;
+  roundNumber: number;
+  stageRound: string;
+  homeSource: KnockoutSlotSource;
+  awaySource: KnockoutSlotSource;
 }
 
 function teamOrigin(team: TournamentTeam): string | null {
@@ -203,6 +224,89 @@ export function generateKnockoutBracket(
       homePlaceholder: `Juara Grup ${second}`,
       awayPlaceholder: `Runner-up Grup ${first}`,
     });
+  }
+
+  return slots;
+}
+
+export function generateCompleteKnockoutBracket(
+  advanceCount: number,
+  groupNames: readonly string[],
+): CompleteKnockoutSlot[] {
+  if (advanceCount !== 2) {
+    throw new Error("Bagan silang saat ini mendukung dua tim lolos dari setiap grup.");
+  }
+  if (![2, 4, 8].includes(groupNames.length)) {
+    throw new Error("Babak gugur otomatis mendukung 2, 4, atau 8 grup.");
+  }
+
+  const orderedGroups = [...groupNames].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+  const stageTypes: CompleteKnockoutSlot["stageType"][] = orderedGroups.length === 2
+    ? ["SEMI_FINAL", "FINAL"]
+    : orderedGroups.length === 4
+      ? ["QUARTER_FINAL", "SEMI_FINAL", "FINAL"]
+      : ["ROUND_OF_16", "QUARTER_FINAL", "SEMI_FINAL", "FINAL"];
+  const stageLabels: Record<CompleteKnockoutSlot["stageType"], string> = {
+    ROUND_OF_32: "Babak 32 Besar",
+    ROUND_OF_16: "Babak 16 Besar",
+    QUARTER_FINAL: "Perempat Final",
+    SEMI_FINAL: "Semi Final",
+    THIRD_PLACE: "Perebutan Tempat Ketiga",
+    FINAL: "Final",
+  };
+  const slots: CompleteKnockoutSlot[] = [];
+  let priorRoundKeys: string[] = [];
+
+  const addSlot = (
+    roundNumber: number,
+    stageType: CompleteKnockoutSlot["stageType"],
+    homeSource: KnockoutSlotSource,
+    awaySource: KnockoutSlotSource,
+  ) => {
+    const key = `R${roundNumber}M${slots.filter((slot) => slot.roundNumber === roundNumber).length + 1}`;
+    const homePlaceholder = homeSource.type === "group_rank"
+      ? `${homeSource.rank === 1 ? "Juara" : "Runner-up"} Grup ${homeSource.groupName}`
+      : `Pemenang ${homeSource.matchKey}`;
+    const awayPlaceholder = awaySource.type === "group_rank"
+      ? `${awaySource.rank === 1 ? "Juara" : "Runner-up"} Grup ${awaySource.groupName}`
+      : `Pemenang ${awaySource.matchKey}`;
+    slots.push({
+      key,
+      roundNumber,
+      stageType,
+      stageRound: stageLabels[stageType],
+      homePlaceholder,
+      awayPlaceholder,
+      homeSource,
+      awaySource,
+    });
+    return key;
+  };
+
+  for (let index = 0; index < orderedGroups.length; index += 2) {
+    const first = orderedGroups[index];
+    const second = orderedGroups[index + 1];
+    const firstKey = addSlot(1, stageTypes[0],
+      { type: "group_rank", groupName: first, rank: 1, token: `group:${first}:1` },
+      { type: "group_rank", groupName: second, rank: 2, token: `group:${second}:2` });
+    const secondKey = addSlot(1, stageTypes[0],
+      { type: "group_rank", groupName: second, rank: 1, token: `group:${second}:1` },
+      { type: "group_rank", groupName: first, rank: 2, token: `group:${first}:2` });
+    priorRoundKeys.push(firstKey, secondKey);
+  }
+
+  for (let roundNumber = 2; priorRoundKeys.length > 1; roundNumber += 1) {
+    const stageType = stageTypes[roundNumber - 1];
+    const nextRoundKeys: string[] = [];
+    const half = priorRoundKeys.length / 2;
+    for (let index = 0; index < half; index += 1) {
+      const homeKey = priorRoundKeys[index];
+      const awayKey = priorRoundKeys[priorRoundKeys.length - index - 1];
+      nextRoundKeys.push(addSlot(roundNumber, stageType,
+        { type: "match_winner", matchKey: homeKey, token: `winner:${homeKey}` },
+        { type: "match_winner", matchKey: awayKey, token: `winner:${awayKey}` }));
+    }
+    priorRoundKeys = nextRoundKeys;
   }
 
   return slots;
@@ -544,4 +648,73 @@ export function generateMultiFieldSchedule(
   const validationErrors = validateMultiFieldSchedule(fixtures, result, restMinutes, options.existingMatches);
   if (validationErrors.length) throw new Error(validationErrors.join(" "));
   return result;
+}
+
+export function generateSequencedMultiFieldSchedule(
+  stages: readonly SequencedFixtureStage[],
+  config: SchedulerConfig,
+  options: MultiFieldSchedulerOptions = {},
+): SequencedScheduledFixture[] {
+  const restMinutes = options.minimumRestMinutes ?? config.breakMinutes;
+  const scheduled: SequencedScheduledFixture[] = [];
+  let stageConfig = config;
+
+  for (const [stageIndex, stage] of stages.entries()) {
+    if (!stage.fixtures.length) continue;
+    const priorStage = scheduled.filter((match) => match.stageKey !== stage.key);
+    const stageExisting = [
+      ...(options.existingMatches ?? []),
+      ...priorStage.map((match) => ({
+        date: match.date,
+        kickoffTime: match.kickoffTime,
+        court: match.court,
+        durationMinutes: match.durationMinutes,
+        homeTeamId: null,
+        awayTeamId: null,
+      })),
+    ];
+    const stageSchedule = generateMultiFieldSchedule(stage.fixtures, stageConfig, {
+      ...options,
+      minimumRestMinutes: restMinutes,
+      existingMatches: stageExisting,
+    });
+    scheduled.push(...stageSchedule.map((match) => ({ ...match, stageKey: stage.key })));
+
+    const latestFinish = Math.max(...stageSchedule.map((match) =>
+      absoluteTime(match.date, match.kickoffTime) + match.durationMinutes,
+    ));
+    const nextStart = latestFinish + restMinutes;
+    const nextDay = Math.floor(nextStart / 1440) * 1440;
+    const nextMinute = nextStart - nextDay;
+    const nextStage = stages.slice(stageIndex + 1).find((candidate) => candidate.fixtures.length > 0);
+    if (!nextStage) continue;
+    const firstDuration = Math.min(...nextStage.fixtures.map((fixture) =>
+      fixture.durationMinutes ?? config.matchDurationMinutes,
+    ));
+    const scheduledOnNextDay = scheduled.filter((match) => ordinalDate(nextDay) === match.date).length;
+    const remainingDailyCapacity = config.matchesPerDayLimit - scheduledOnNextDay;
+    const nextPhaseFitsDailyCapacity = nextStage.fixtures.length <= remainingDailyCapacity
+      || (scheduledOnNextDay === 0 && nextStage.fixtures.length > config.matchesPerDayLimit);
+    const canStartSameDay = nextMinute >= timeToMinutes(config.dailyStartTime)
+      && nextMinute + firstDuration <= timeToMinutes(config.endTime)
+      && nextPhaseFitsDailyCapacity;
+    stageConfig = {
+      ...config,
+      startDate: ordinalDate(nextDay + (canStartSameDay ? 0 : 1440)),
+      dailyStartTime: canStartSameDay ? minutesToTime(nextMinute) : config.dailyStartTime,
+    };
+  }
+
+  const matchCountByDate = new Map<string, number>();
+  for (const match of scheduled) {
+    const count = (matchCountByDate.get(match.date) ?? 0) + 1;
+    if (count > config.matchesPerDayLimit) {
+      throw new Error("Batas pertandingan per hari terlampaui antar babak.");
+    }
+    matchCountByDate.set(match.date, count);
+  }
+
+  return scheduled.sort((left, right) =>
+    absoluteTime(left.date, left.kickoffTime) - absoluteTime(right.date, right.kickoffTime)
+    || config.courts.indexOf(left.court) - config.courts.indexOf(right.court));
 }

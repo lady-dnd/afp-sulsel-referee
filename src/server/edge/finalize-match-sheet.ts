@@ -95,6 +95,9 @@ export async function handler(req: Request): Promise<Response> {
     if (finalizeError.message.includes("MATCH_SHEET_FINALIZED")) {
       return response({ error: "Lembar pertandingan sudah terkunci" }, 409);
     }
+    if (finalizeError.message.includes("KNOCKOUT_MATCH_REQUIRES_WINNER")) {
+      return response({ error: "Skor babak gugur harus menentukan pemenang sebelum difinalisasi" }, 409);
+    }
     console.error("Match-sheet finalization failed:", finalizeError.message);
     return response({ error: "Gagal memfinalisasi pertandingan" }, 500);
   }

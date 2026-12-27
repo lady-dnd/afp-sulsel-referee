@@ -32,6 +32,8 @@ describe("digital match sheet operator and print contracts", () => {
     expect(finalizer).toContain("_match_id: matchId");
     expect(finalizer).toContain("_actor_id: caller.user.id");
     expect(finalizer).toContain("_notes: notes || null");
+    expect(finalizer).toContain("KNOCKOUT_MATCH_REQUIRES_WINNER");
+    expect(finalizer).toContain("Skor babak gugur harus menentukan pemenang sebelum difinalisasi");
   });
 
   it("keeps quick incident actions touch-sized and supports inline team/player selection", () => {

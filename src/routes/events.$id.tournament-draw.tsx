@@ -22,9 +22,11 @@ import {
   distributeTeamsToGroups,
   getGroupOriginConflicts,
   generateMultiFieldSchedule,
-  generateKnockoutBracket,
+  generateCompleteKnockoutBracket,
+  generateSequencedMultiFieldSchedule,
   generateSingleEliminationPairings,
   validateGroupAssignments,
+  type CompleteKnockoutSlot,
   type SchedulerConfig,
   type TournamentTeam,
 } from "@/lib/tournamentScheduler";
@@ -49,6 +51,19 @@ interface GeneratedScheduleMatch {
   team_a_name: string;
   team_b_name: string;
   stage_round: string;
+}
+
+interface PlannedSchedulePairing {
+  id: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeName: string;
+  awayName: string;
+  stage: string;
+  stageType: string;
+  groupName: string | null;
+  roundNumber: number;
+  bracketSlot?: CompleteKnockoutSlot;
 }
 
 const scheduleRpcClient = supabase as unknown as {
@@ -257,38 +272,88 @@ function TournamentDrawStudio() {
       courts,
     };
 
-    const pairings: Array<{ id: string; home: TournamentTeam; away: TournamentTeam; stage: string }> = [];
+    const pairings: PlannedSchedulePairing[] = [];
     let byeTeams: TournamentTeam[] = [];
-    const appendPairwise = (members: TournamentTeam[], stage: string) => {
+    const phaseFixtures: Array<{ key: string; pairingIds: string[] }> = [];
+    const appendPairwise = (members: TournamentTeam[], stage: string, groupName: string | null, stageKey: string) => {
       const orderedMembers = [...members].sort((left, right) => left.teamName.localeCompare(right.teamName) || left.id.localeCompare(right.id));
+      const pairingIds: string[] = [];
       for (let left = 0; left < orderedMembers.length; left += 1) {
         for (let right = left + 1; right < orderedMembers.length; right += 1) {
           const home = orderedMembers[left];
           const away = orderedMembers[right];
-          pairings.push({ id: `${stage}:${home.id}:${away.id}`, home, away, stage });
+          const id = `${stage}:${home.id}:${away.id}`;
+          pairings.push({
+            id,
+            homeTeamId: home.id,
+            awayTeamId: away.id,
+            homeName: home.teamName,
+            awayName: away.teamName,
+            stage,
+            stageType: "GROUP_STAGE",
+            groupName,
+            roundNumber: 1,
+          });
+          pairingIds.push(id);
         }
       }
+      const existingPhase = phaseFixtures.find((phase) => phase.key === stageKey);
+      if (existingPhase) existingPhase.pairingIds.push(...pairingIds);
+      else phaseFixtures.push({ key: stageKey, pairingIds });
     };
     if (format === "GROUP_AND_KNOCKOUT" && Object.keys(groups).length > 0) {
-      for (const [groupName, members] of Object.entries(groups).sort(([left], [right]) => left.localeCompare(right))) {
-        appendPairwise(members, `Penyisihan ${groupName}`);
+      for (const [groupName, members] of Object.entries(groups).sort(([left], [right]) => left.localeCompare(right, undefined, { numeric: true }))) {
+        appendPairwise(members, `Penyisihan ${groupName}`, groupName, "groups");
+      }
+      const bracket = generateCompleteKnockoutBracket(2, Object.keys(groups));
+      for (const slot of bracket) {
+        const id = `bracket:${slot.key}`;
+        pairings.push({
+          id,
+          homeTeamId: slot.homeSource.token,
+          awayTeamId: slot.awaySource.token,
+          homeName: slot.homePlaceholder,
+          awayName: slot.awayPlaceholder,
+          stage: slot.stageRound,
+          stageType: slot.stageType,
+          groupName: null,
+          roundNumber: slot.roundNumber,
+          bracketSlot: slot,
+        });
+      }
+      for (const roundNumber of [...new Set(bracket.map((slot) => slot.roundNumber))]) {
+        phaseFixtures.push({
+          key: `bracket-round-${roundNumber}`,
+          pairingIds: bracket.filter((slot) => slot.roundNumber === roundNumber).map((slot) => `bracket:${slot.key}`),
+        });
       }
     } else if (format === "ROUND_ROBIN") {
-      appendPairwise(tournamentTeams, "Round Robin");
+      appendPairwise(tournamentTeams, "Round Robin", null, "round-robin");
     } else {
       const knockout = generateSingleEliminationPairings(tournamentTeams);
       byeTeams = knockout.byeTeams;
-      pairings.push(...knockout.pairings.map((pairing, index) => ({
-        id: `knockout:${index + 1}`,
-        ...pairing,
-        stage: "Babak Gugur",
-      })));
+      const pairingIds = knockout.pairings.map((pairing, index) => {
+        const id = `knockout:${index + 1}`;
+        pairings.push({
+          id,
+          homeTeamId: pairing.home.id,
+          awayTeamId: pairing.away.id,
+          homeName: pairing.home.teamName,
+          awayName: pairing.away.teamName,
+          stage: "Babak Gugur",
+          stageType: "ROUND_OF_32",
+          groupName: null,
+          roundNumber: 1,
+        });
+        return id;
+      });
+      phaseFixtures.push({ key: "knockout", pairingIds });
     }
 
     const fixtures = pairings.map((pairing) => ({
       id: pairing.id,
-      homeTeamId: pairing.home.id,
-      awayTeamId: pairing.away.id,
+      homeTeamId: pairing.homeTeamId,
+      awayTeamId: pairing.awayTeamId,
       durationMinutes: duration,
     }));
     const existingMatches = (allEventMatches.data ?? [])
@@ -306,11 +371,20 @@ function TournamentDrawStudio() {
           awayTeamId: match.away_team_id,
         }];
       });
-    const slots = generateMultiFieldSchedule(fixtures, config, {
+    const schedulerOptions = {
       endDate: event?.end_date,
       minimumRestMinutes: breakMinutes,
       existingMatches,
-    });
+    };
+    const slots = format === "GROUP_AND_KNOCKOUT"
+      ? generateSequencedMultiFieldSchedule(phaseFixtures.map((phase) => ({
+        key: phase.key,
+        fixtures: phase.pairingIds.flatMap((id) => {
+          const fixture = fixtures.find((candidate) => candidate.id === id);
+          return fixture ? [fixture] : [];
+        }),
+      })), config, schedulerOptions)
+      : generateMultiFieldSchedule(fixtures, config, schedulerOptions);
     const fixtureById = new Map(pairings.map((pairing) => [pairing.id, pairing]));
     if (slots.length !== fixtureById.size) throw new Error("Tidak semua pertandingan berhasil dijadwalkan.");
     const firstMatchNumber = Math.max(0, ...(allEventMatches.data ?? []).map((match) => match.match_number)) + 1;
@@ -333,8 +407,8 @@ function TournamentDrawStudio() {
         date: slot.date,
         kickoffTime: slot.kickoffTime,
         court: slot.court,
-        home: pairing.home.teamName,
-        away: pairing.away.teamName,
+        home: pairing.homeName,
+        away: pairing.awayName,
         stage: pairing.stage,
       };
     });
@@ -374,7 +448,48 @@ function TournamentDrawStudio() {
     try {
       if (format === "GROUP_AND_KNOCKOUT") await persistGroups();
       const plan = buildSchedulePlan();
-      const { data, error } = await supabase.rpc("generate_tournament_schedule_with_constraints_rpc", {
+      const isGroupKnockout = format === "GROUP_AND_KNOCKOUT";
+      const groupSchedule = plan.slots.flatMap((slot) => {
+        const pairing = plan.fixtureById.get(slot.matchId)!;
+        if (pairing.bracketSlot) return [];
+        return [{
+          match_id: slot.matchId,
+          home_team_id: pairing.homeTeamId,
+          away_team_id: pairing.awayTeamId,
+          match_date: slot.date,
+          kickoff_time: slot.kickoffTime,
+          court_name: slot.court,
+        }];
+      });
+      const bracketSchedule = plan.slots.flatMap((slot) => {
+        const pairing = plan.fixtureById.get(slot.matchId)!;
+        const bracketSlot = pairing.bracketSlot;
+        if (!bracketSlot) return [];
+        return [{
+          match_key: bracketSlot.key,
+          stage_type: bracketSlot.stageType,
+          stage_round: bracketSlot.stageRound,
+          round_number: bracketSlot.roundNumber,
+          home_placeholder: bracketSlot.homePlaceholder,
+          away_placeholder: bracketSlot.awayPlaceholder,
+          home_source_type: bracketSlot.homeSource.type,
+          home_source_group_name: bracketSlot.homeSource.type === "group_rank" ? bracketSlot.homeSource.groupName : null,
+          home_source_rank: bracketSlot.homeSource.type === "group_rank" ? bracketSlot.homeSource.rank : null,
+          home_source_match_key: bracketSlot.homeSource.type === "match_winner" ? bracketSlot.homeSource.matchKey : null,
+          away_source_type: bracketSlot.awaySource.type,
+          away_source_group_name: bracketSlot.awaySource.type === "group_rank" ? bracketSlot.awaySource.groupName : null,
+          away_source_rank: bracketSlot.awaySource.type === "group_rank" ? bracketSlot.awaySource.rank : null,
+          away_source_match_key: bracketSlot.awaySource.type === "match_winner" ? bracketSlot.awaySource.matchKey : null,
+          match_date: slot.date,
+          kickoff_time: slot.kickoffTime,
+          court_name: slot.court,
+        }];
+      });
+      const { data, error } = await scheduleRpcClient.rpc(
+        isGroupKnockout
+          ? "generate_group_knockout_schedule_with_constraints_rpc"
+          : "generate_tournament_schedule_with_constraints_rpc",
+        {
         p_event_id: eventId,
         p_category_id: categoryId,
         p_format: format,
@@ -386,17 +501,18 @@ function TournamentDrawStudio() {
         p_minimum_rest_minutes: breakMinutes,
         p_matches_per_day_limit: matchesPerDay,
         p_group_count: format === "GROUP_AND_KNOCKOUT" ? groupCount : 1,
-        p_schedule: plan.slots.map((slot) => {
+        p_schedule: isGroupKnockout ? groupSchedule : plan.slots.map((slot) => {
           const pairing = plan.fixtureById.get(slot.matchId)!;
           return {
             match_id: slot.matchId,
-            home_team_id: pairing.home.id,
-            away_team_id: pairing.away.id,
+            home_team_id: pairing.homeTeamId,
+            away_team_id: pairing.awayTeamId,
             match_date: slot.date,
             kickoff_time: slot.kickoffTime,
             court_name: slot.court,
           };
         }),
+        ...(isGroupKnockout ? { p_bracket_schedule: bracketSchedule } : {}),
       });
 
       if (error) throw error;
@@ -486,7 +602,9 @@ function TournamentDrawStudio() {
     printWindow.document.close();
   };
 
-  const knockoutPreview = generateKnockoutBracket(2, Object.keys(groups));
+  const knockoutPreview = format === "GROUP_AND_KNOCKOUT" && Object.keys(groups).length === groupCount
+    ? generateCompleteKnockoutBracket(2, Object.keys(groups))
+    : [];
 
   return (
     <AppLayout title="Studio Undian & Jadwal">
@@ -555,7 +673,7 @@ function TournamentDrawStudio() {
             </div>
             {groupOriginConflicts.length > 0 && <p role="alert" className="text-sm text-destructive">Asal sekolah/klub/AFK berulang dalam {groupOriginConflicts.join(", ")}; pindahkan salah satu tim sebelum menyimpan.</p>}
             {format === "GROUP_AND_KNOCKOUT" && <div className="flex flex-wrap items-center gap-3"><Button onClick={() => void saveGroupAssignments()} disabled={!categoryId || Boolean(groupValidationError) || saveGroups.isPending}><Save className="mr-2 h-4 w-4" />{saveGroups.isPending ? "Menyimpan Grup..." : "Simpan Pembagian Grup"}</Button>{groupValidationError && <p className="text-sm text-muted-foreground">{groupValidationError}</p>}</div>}
-            {knockoutPreview.length > 0 && <Card><CardHeader><CardTitle>Pratinjau Bagan Gugur</CardTitle></CardHeader><CardContent className="grid gap-2 md:grid-cols-2">{knockoutPreview.map((slot, index) => <div key={`${slot.homePlaceholder}-${index}`} className="rounded-md border p-3 text-sm"><span className="mr-2 text-muted-foreground">{slot.stageType}</span>{slot.homePlaceholder} <span className="text-muted-foreground">vs</span> {slot.awayPlaceholder}</div>)}</CardContent></Card>}
+            {knockoutPreview.length > 0 && <Card><CardHeader><CardTitle>Pratinjau Bagan Gugur</CardTitle></CardHeader><CardContent className="grid gap-2 md:grid-cols-2">{knockoutPreview.map((slot) => <div key={slot.key} className="rounded-md border p-3 text-sm"><span className="mr-2 text-muted-foreground">{slot.stageRound}</span>{slot.homePlaceholder} <span className="text-muted-foreground">vs</span> {slot.awayPlaceholder}</div>)}</CardContent></Card>}
           </TabsContent>
 
           <TabsContent value="schedule" className="mt-4 space-y-4">
