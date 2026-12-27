@@ -60,6 +60,10 @@ export interface TournamentRegistrationTeamSummary {
   event_id: string;
   event_name: string;
   event_date: string;
+  start_date: string | null;
+  end_date: string | null;
+  event_status: string;
+  group_name: string | null;
   category_id: string;
   category_name: string;
   team_name: string;

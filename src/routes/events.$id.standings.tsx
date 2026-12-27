@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Share2, Trophy } from "lucide-react";
@@ -12,6 +12,7 @@ import { Link } from "@/lib/navigation";
 import { useEvent } from "@/hooks/useEvents";
 import { useEventCategories } from "@/hooks/useEventCategories";
 import { supabase } from "@/integrations/supabase/client";
+import { useSearchParams } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
@@ -23,6 +24,15 @@ import {
 
 function TournamentStandingsPage() {
   const { id: eventId = "" } = Route.useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = ["standings", "scorers", "fairplay", "schedule", "bracket"].includes(searchParams.get("tab") ?? "")
+    ? (searchParams.get("tab") ?? "standings")
+    : "standings";
+  const [activeTab, setActiveTab] = useState(initialTab);
+  useEffect(() => {
+    const tab = searchParams.get("tab") ?? "";
+    if (["standings", "scorers", "fairplay", "schedule", "bracket"].includes(tab)) setActiveTab(tab);
+  }, [searchParams]);
   const { data: event } = useEvent(eventId);
   const categories = useEventCategories(eventId);
   const [categoryId, setCategoryId] = useState("");
@@ -104,7 +114,12 @@ function TournamentStandingsPage() {
           {!categories.isLoading && !categories.isError && categories.data?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Event ini belum memiliki kategori.</p>}
         </div>
 
-        <Tabs defaultValue="standings">
+        <Tabs value={activeTab} onValueChange={(tab) => {
+          setActiveTab(tab);
+          const next = new URLSearchParams(searchParams);
+          if (tab === "standings") next.delete("tab"); else next.set("tab", tab);
+          setSearchParams(next, { replace: true });
+        }}>
           <TabsList scrollable>
             <TabsTrigger value="standings">Klasemen Grup</TabsTrigger>
             <TabsTrigger value="scorers">Top Scorer</TabsTrigger>

@@ -17,6 +17,8 @@ export interface OrganizationTeamRow {
   event_status: string;
   group_name: string | null;
   registration_state: string;
+  start_date: string | null;
+  end_date: string | null;
 }
 
 export function useOrganizationTeams(entityType: "club" | "school" | undefined, entityId: string | undefined) {

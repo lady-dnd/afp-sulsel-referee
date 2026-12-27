@@ -302,6 +302,107 @@ export function useUpdatePlayerProfile() {
   });
 }
 
+export interface PlayerMutationRequest {
+  id: string;
+  player_id: string;
+  mutation_type: "transfer" | "loan" | "school_move" | "graduated";
+  source_club_id: string | null;
+  target_club_id: string | null;
+  source_school_id: string | null;
+  target_school_id: string | null;
+  target_school_name: string | null;
+  loan_end_date: string | null;
+  reason: string | null;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  direction: "in" | "out";
+  requested_by: string;
+  review_notes: string | null;
+  created_at: string;
+}
+
+export function useMarkPlayerGraduated() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { playerId: string; schoolId: string; reason?: string }) => {
+      const { error } = await playerRpcClient.rpc("mark_player_graduated_rpc", {
+        p_player_id: input.playerId,
+        p_school_id: input.schoolId,
+        p_reason: input.reason ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["player-mutations"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+    },
+  });
+}
+
+export function usePlayerMutations(enabled = true) {
+  const { role } = useAuth();
+  return useQuery({
+    queryKey: ["player-mutations", role],
+    enabled,
+    queryFn: async (): Promise<PlayerMutationRequest[]> => {
+      const { data, error } = await playerRpcClient.rpc("get_my_player_mutations_rpc", {});
+      if (error) throw error;
+      return (data ?? []) as PlayerMutationRequest[];
+    },
+  });
+}
+
+export function useSubmitPlayerMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      playerId: string;
+      mutationType: PlayerMutationRequest["mutation_type"];
+      sourceClubId?: string | null;
+      targetClubId?: string | null;
+      sourceSchoolId?: string | null;
+      targetSchoolId?: string | null;
+      targetSchoolName?: string | null;
+      loanEndDate?: string | null;
+      reason?: string | null;
+    }) => {
+      const { error } = await playerRpcClient.rpc("submit_player_mutation_rpc", {
+        p_player_id: input.playerId,
+        p_mutation_type: input.mutationType,
+        p_source_club_id: input.sourceClubId ?? null,
+        p_target_club_id: input.targetClubId ?? null,
+        p_source_school_id: input.sourceSchoolId ?? null,
+        p_target_school_id: input.targetSchoolId ?? null,
+        p_target_school_name: input.targetSchoolName ?? null,
+        p_loan_end_date: input.loanEndDate ?? null,
+        p_reason: input.reason ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["player-mutations"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+    },
+  });
+}
+
+export function useReviewPlayerMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { requestId: string; status: "approved" | "rejected"; reviewNotes?: string }) => {
+      const { error } = await playerRpcClient.rpc("review_player_mutation_rpc", {
+        p_request_id: input.requestId,
+        p_status: input.status,
+        p_review_notes: input.reviewNotes ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["player-mutations"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+    },
+  });
+}
+
 export interface PlayerIdentityCorrectionRequest {
   id: string;
   player_id: string;

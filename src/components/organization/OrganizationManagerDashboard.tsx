@@ -43,6 +43,10 @@ import {
   createPlayerPhotoSignedUrl,
   useSubmitPlayerIdentityCorrection,
   useUpdatePlayerProfile,
+  usePlayerMutations,
+  useSubmitPlayerMutation,
+  useReviewPlayerMutation,
+  useMarkPlayerGraduated,
 } from "@/hooks/usePlayers";
 import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
 import {
@@ -170,8 +174,20 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [correctionDraft, setCorrectionDraft] = useState<Record<string, string>>({});
   const [squadStatus, setSquadStatus] = useState<"all" | "verified" | "pending" | "rejected">("all");
   const [squadSearch, setSquadSearch] = useState("");
+  const [tournamentSearch, setTournamentSearch] = useState("");
+  const [tournamentStatus, setTournamentStatus] = useState<"all" | "upcoming" | "ongoing" | "finished">("all");
   const updatePlayer = useUpdatePlayerProfile();
   const submitIdentityCorrection = useSubmitPlayerIdentityCorrection();
+  const mutations = usePlayerMutations(Boolean(entity?.entity_id));
+  const submitMutation = useSubmitPlayerMutation();
+  const reviewMutation = useReviewPlayerMutation();
+  const markGraduated = useMarkPlayerGraduated();
+  const [mutationPlayer, setMutationPlayer] = useState<PlayerRow | null>(null);
+  const [mutationType, setMutationType] = useState<"transfer" | "loan" | "school_move" | "graduated">("transfer");
+  const [mutationTargetId, setMutationTargetId] = useState("");
+  const [mutationTargetName, setMutationTargetName] = useState("");
+  const [mutationLoanEnd, setMutationLoanEnd] = useState("");
+  const [mutationReason, setMutationReason] = useState("");
   const [candidateToConfirm, setCandidateToConfirm] = useState<TournamentRegistrationCandidate | null>(null);
   const [candidatePermitFile, setCandidatePermitFile] = useState<File | null>(null);
   const [confirmManagerName, setConfirmManagerName] = useState(profile?.full_name ?? "");
@@ -774,60 +790,24 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     {isSchool ? "Tambah Siswa Binaan" : "Tambah Pemain Binaan"}
                   </Button>
                 </div>
-                <div className="relative max-w-md">
-                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    className="pl-9"
-                    value={squadSearch}
-                    onChange={(event) => setSquadSearch(event.target.value)}
-                    placeholder="Cari nama, ID pemain, atau NISN"
-                  />
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="relative max-w-md flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={squadSearch} onChange={(event) => setSquadSearch(event.target.value)} placeholder="Cari nama, ID pemain, NIK, atau NISN" /></div>
+                  <Select value={squadStatus} onValueChange={(value) => setSquadStatus(value as typeof squadStatus)}><SelectTrigger className="w-full sm:w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Semua status</SelectItem><SelectItem value="verified">Terverifikasi</SelectItem><SelectItem value="pending">Menunggu</SelectItem><SelectItem value="rejected">Ditolak</SelectItem></SelectContent></Select>
                 </div>
                 <Card>
-                  <CardContent className="p-0">
-                    <div className="divide-y divide-border">
+                  <CardContent className="overflow-x-auto p-0">
+                    <table className="w-full min-w-[940px] text-sm"><thead className="border-b text-left text-muted-foreground"><tr><th className="p-3">Foto</th><th className="p-3">Nama</th><th className="p-3">ID / NIK / NISN</th><th className="p-3">Posisi</th><th className="p-3">Status</th><th className="p-3">Aksi</th></tr></thead><tbody>
                       {(squad.data ?? [])
                         .filter((player) => {
                           const needle = squadSearch.trim().toLowerCase();
-                          if (!needle) return true;
-                          return [player.full_name, player.player_id_number, player.nisn]
-                            .filter((value): value is string => Boolean(value))
-                            .some((value) => value.toLowerCase().includes(needle));
+                          const matchesSearch = !needle || [player.full_name, player.player_id_number, player.nik, player.nisn].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle));
+                          const matchesStatus = squadStatus === "all" || (squadStatus === "verified" ? player.is_verified : player.verification_status === squadStatus);
+                          return matchesSearch && matchesStatus;
                         })
                         .map((player) => (
-                        <button
-                          key={player.id}
-                          type="button"
-                          onClick={() => setSelectedPlayer(player)}
-                          className="grid w-full gap-3 p-4 text-left transition-colors hover:bg-muted sm:grid-cols-[48px_1fr_auto]"
-                        >
-                          <OrganizationPlayerPhoto player={player} />
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium">{player.full_name}</span>
-                            <span className="block text-sm text-muted-foreground">
-                              ID {player.player_id_number} ·{" "}
-                              {isSchool
-                                ? `NISN ${player.nisn ?? "-"}`
-                                : (player.primary_position ?? "Posisi belum diisi")}
-                            </span>
-                          </span>
-                          <Badge
-                            variant={
-                              player.is_verified
-                                ? "default"
-                                : player.verification_status === "rejected"
-                                  ? "destructive"
-                                  : "secondary"
-                            }
-                          >
-                            {player.is_verified
-                              ? "Terverifikasi"
-                              : player.verification_status === "rejected"
-                                ? "Ditolak"
-                                : "Menunggu verifikasi"}
-                          </Badge>
-                        </button>
+                        <tr key={player.id} className="border-b last:border-0"><td className="p-3"><OrganizationPlayerPhoto player={player} /></td><td className="p-3 font-medium">{player.full_name}</td><td className="p-3">{player.player_id_number}<p className="text-xs text-muted-foreground">NIK {player.nik} · NISN {player.nisn ?? "-"}</p></td><td className="p-3">{player.primary_position ?? "-"}</td><td className="p-3"><Badge variant={player.is_verified ? "default" : player.verification_status === "rejected" ? "destructive" : "secondary"}>{player.is_verified ? "Terverifikasi" : player.verification_status === "rejected" ? "Ditolak" : "Menunggu"}</Badge></td><td className="p-3"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedPlayer(player)}>Lihat Detail</Button><Button size="sm" variant="outline" onClick={() => { setSelectedEditPlayer(player); setEditDraft({ nickname: player.nickname ?? "", height_cm: player.height_cm?.toString() ?? "", weight_kg: player.weight_kg?.toString() ?? "", dominant_foot: player.dominant_foot ?? "", primary_position: player.primary_position ?? "", nik: player.nik, full_name: player.full_name, birth_place: player.birth_place, date_of_birth: player.date_of_birth }); }}>Edit</Button><Button size="sm" variant="secondary" onClick={() => { setMutationPlayer(player); setMutationType(isSchool ? "school_move" : "transfer"); setMutationTargetId(""); setMutationTargetName(""); setMutationLoanEnd(""); setMutationReason(""); }}>Mutasi / Status</Button></div></td></tr>
                       ))}
+                    </tbody></table>
                       {squad.isLoading && (
                         <p className="p-6 text-sm text-muted-foreground">Memuat daftar pemain binaan...</p>
                       )}
@@ -839,7 +819,18 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                           Belum ada pemain binaan terdaftar.
                         </p>
                       )}
-                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader><CardTitle>Pengajuan Mutasi Masuk &amp; Keluar</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    {(mutations.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Belum ada pengajuan mutasi.</p>}
+                    {(mutations.data ?? []).map((item) => (
+                      <div key={item.id} className="flex flex-col gap-3 border-b pb-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+                        <div><p className="font-medium">{item.mutation_type === "transfer" ? "Transfer" : item.mutation_type === "loan" ? "Peminjaman" : item.mutation_type === "school_move" ? "Pindah Sekolah" : "Tamat / Lulus"}</p><p className="text-xs text-muted-foreground">Pemain {item.player_id} · {item.status === "pending" ? "Menunggu persetujuan" : item.status}</p>{item.loan_end_date && <p className="text-xs text-muted-foreground">Berakhir: {new Date(item.loan_end_date).toLocaleDateString("id-ID")}</p>}</div>
+                        {item.status === "pending" && <div className="flex gap-2"><Button size="sm" disabled={reviewMutation.isPending} onClick={() => reviewMutation.mutate({ requestId: item.id, status: "approved" }, { onSuccess: () => toast.success("Mutasi disetujui."), onError: (error) => toast.error(error instanceof Error ? error.message : "Mutasi gagal disetujui.") })}>Setujui</Button><Button size="sm" variant="outline" disabled={reviewMutation.isPending} onClick={() => reviewMutation.mutate({ requestId: item.id, status: "rejected" }, { onSuccess: () => toast.success("Mutasi ditolak."), onError: (error) => toast.error(error instanceof Error ? error.message : "Mutasi gagal ditolak.") })}>Tolak</Button></div>}
+                      </div>
+                    ))}
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -1024,47 +1015,40 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                   <h2 className="font-semibold">Pendaftaran turnamen organisasi saya</h2>
                   {tournamentTeams.isLoading && <p className="text-sm text-muted-foreground">Memuat pendaftaran tim...</p>}
                   {tournamentTeams.isError && <p role="alert" className="text-sm text-destructive">Pendaftaran turnamen organisasi tidak dapat dimuat.</p>}
-                  {(tournamentTeams.data ?? []).map((team) => (
-                    <Card key={team.team_id}>
-                      <CardContent className="space-y-3 pt-5">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-medium">{team.team_name}</p>
-                            <p className="text-sm text-muted-foreground">{team.event_name} · {team.category_name} · {team.roster_count} pemain</p>
-                          </div>
-                          <Badge variant={team.registration_state === "WITHDRAWN" || team.team_status === "REJECTED" ? "destructive" : "secondary"}>
-                            {team.registration_state === "WITHDRAWN" ? "Mundur · slot dilepas" : team.is_approved ? "Disetujui" : team.team_status}
-                          </Badge>
-                        </div>
-                        {team.screening_notes && <p className="text-sm text-muted-foreground">Catatan screening: {team.screening_notes}</p>}
-                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                          <span className="inline-flex items-center gap-1"><CreditCard className="h-4 w-4" /> DP {team.deposit_status.replaceAll("_", " ")}</span>
-                          {team.deposit_amount_due > 0 && <span>· {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(team.deposit_amount_due)}</span>}
-                          {team.deposit_due_at && <span>· Tenggat {new Date(team.deposit_due_at).toLocaleDateString("id-ID")}</span>}
-                        </div>
-                        {team.withdrawal_review_status === "PENDING_DECISION" && <p className="text-sm text-amber-700">DP terverifikasi menunggu keputusan pengembalian dari panitia.</p>}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={team.registration_state !== "CONFIRMED"}
-                          onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}
-                        >
-                          <UsersRound className="mr-2 h-4 w-4" />
-                          {team.team_status === "OFFICIALLY_APPROVED" ? "Lihat Roster & Berkas" : "Kelola roster, ofisial, dan DP"}
-                        </Button>
-                        {team.registration_state === "CONFIRMED" && team.team_status === "OFFICIALLY_APPROVED" && <div className="flex flex-wrap gap-2">
-                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}>Roster</Button>
-                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/standings`)}>Jadwal &amp; Klasemen</Button>
-                          <Button size="sm" variant="ghost" onClick={() => navigate(`/events/${team.event_id}/standings`)}>Bagan</Button>
-                        </div>}
-                      </CardContent>
-                    </Card>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <div className="relative max-w-md flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={tournamentSearch} onChange={(event) => setTournamentSearch(event.target.value)} placeholder="Cari turnamen, kategori, atau tim" /></div>
+                    <Select value={tournamentStatus} onValueChange={(value) => setTournamentStatus(value as typeof tournamentStatus)}><SelectTrigger className="w-full sm:w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Semua status</SelectItem><SelectItem value="upcoming">Akan Datang</SelectItem><SelectItem value="ongoing">Sedang Berlangsung</SelectItem><SelectItem value="finished">Selesai</SelectItem></SelectContent></Select>
+                  </div>
+                  <Card><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[1050px] text-sm">
+                    <thead className="border-b text-left text-muted-foreground"><tr><th className="p-3">Turnamen &amp; Kategori</th><th className="p-3">Nama Tim</th><th className="p-3">Jadwal</th><th className="p-3">Grup / Status Turnamen</th><th className="p-3">Pendaftaran &amp; DP</th><th className="p-3">Jumlah Pemain</th><th className="p-3">Aksi</th></tr></thead><tbody>
+                  {(tournamentTeams.data ?? []).filter((team) => {
+                    const needle = tournamentSearch.trim().toLowerCase();
+                    const matchesSearch = !needle || [team.event_name, team.category_name, team.team_name].some((value) => value.toLowerCase().includes(needle));
+                    const start = team.start_date ? new Date(`${team.start_date}T00:00:00`) : null;
+                    const end = team.end_date ? new Date(`${team.end_date}T23:59:59`) : start;
+                    const now = new Date();
+                    const status = !start ? "all" : now < start ? "upcoming" : end && now <= end ? "ongoing" : "finished";
+                    return matchesSearch && (tournamentStatus === "all" || tournamentStatus === status);
+                  }).map((team) => (
+                    <tr key={team.team_id} className="border-b last:border-0">
+                      <td className="p-3"><p className="font-medium">{team.event_name}</p><p className="text-xs text-muted-foreground">{team.category_name}</p></td>
+                      <td className="p-3 font-medium">{team.team_name}</td>
+                      <td className="p-3">{team.start_date ? new Date(team.start_date).toLocaleDateString("id-ID") : team.event_date} - {team.end_date ? new Date(team.end_date).toLocaleDateString("id-ID") : "-"}</td>
+                      <td className="p-3">{team.group_name ?? "Belum ada grup"}<p className="text-xs text-muted-foreground">{team.event_status}</p></td>
+                      <td className="p-3"><Badge variant={team.registration_state === "WITHDRAWN" || team.team_status === "REJECTED" ? "destructive" : "secondary"}>{team.registration_state === "WITHDRAWN" ? "Mundur · slot dilepas" : team.is_approved ? "Disetujui" : team.team_status}</Badge><p className="mt-1 text-xs text-muted-foreground">DP {team.deposit_status.replaceAll("_", " ")}{team.deposit_amount_due > 0 ? ` · ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(team.deposit_amount_due)}` : ""}</p></td>
+                      <td className="p-3">{team.roster_count}</td>
+                      <td className="p-3"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={team.registration_state !== "CONFIRMED"} onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}>{team.team_status === "OFFICIALLY_APPROVED" ? "Lihat Roster" : "Susun Roster"}</Button>{team.registration_state === "CONFIRMED" && team.team_status === "OFFICIALLY_APPROVED" && <><Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/standings?tab=schedule`)}>Jadwal &amp; Klasemen</Button><Button size="sm" variant="ghost" onClick={() => navigate(`/events/${team.event_id}/standings?tab=bracket`)}>Bagan</Button></>}</div></td>
+                    </tr>
                   ))}
+                    </tbody></table>
+                  {!tournamentTeams.isLoading && !(tournamentTeams.data ?? []).length && <p className="p-6 text-sm text-muted-foreground">Belum ada pendaftaran tim aktif untuk organisasi ini.</p>}
+                  </CardContent></Card>
                   {!tournamentTeams.isLoading && !tournamentTeams.data?.length && (
                     <p className="text-sm text-muted-foreground">Belum ada pendaftaran tim aktif untuk organisasi ini.</p>
                   )}
                 </section>
 
+                {false && (
                 <section className="space-y-3">
                   <h2 className="font-semibold">
                     {isSchool ? "Kompetisi untuk Sekolah Saya" : "Kompetisi untuk Klub Saya"}
@@ -1101,7 +1085,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                   {!competitions.isLoading && !competitions.isError && visibleEvents.map((event) => {
                     const scope = event.tournament_scope ?? "LOKAL_KABUPATEN";
                     const openCategory = event.categories.find((category) => category.is_registration_open);
-                    const registrationBlocked = !entity.is_verified
+                    const registrationBlocked = !entity?.is_verified
                       || event.region_eligibility !== "ELIGIBLE"
                       || !openCategory
                       || event.status === "SELESAI";
@@ -1147,13 +1131,13 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                             <CalendarDays className="mr-2 h-4 w-4" />
                             Daftarkan Tim
                           </Button>
-                          {!entity.is_verified && (
+                          {!entity?.is_verified && (
                             <p className="max-w-64 text-xs text-muted-foreground">Aktif setelah entitas terverifikasi.</p>
                           )}
-                          {entity.is_verified && event.region_eligibility !== "ELIGIBLE" && (
+                          {entity?.is_verified && event.region_eligibility !== "ELIGIBLE" && (
                             <p className="max-w-64 text-xs text-muted-foreground">{event.region_eligibility_reason}</p>
                           )}
-                          {entity.is_verified && event.region_eligibility === "ELIGIBLE" && !openCategory && (
+                          {entity?.is_verified && event.region_eligibility === "ELIGIBLE" && !openCategory && (
                             <p className="max-w-64 text-xs text-muted-foreground">Tidak ada kategori pendaftaran yang terbuka saat ini.</p>
                           )}
                         </div>
@@ -1167,6 +1151,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     </p>
                   )}
                 </section>
+                )}
               </TabsContent>
               <TabsContent value="legal">
                 <Card>
@@ -1283,6 +1268,39 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 <div><Label>Tanggal Lahir</Label><Input type="date" value={correctionDraft.date_of_birth ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, date_of_birth: event.target.value }))} /></div>
                 <div className="sm:col-span-2"><Label>Alasan koreksi</Label><Input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} required /></div>
                 <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setSelectedCorrectionPlayer(null)}>Batal</Button><Button type="submit" disabled={submitIdentityCorrection.isPending}>{submitIdentityCorrection.isPending ? "Mengirim..." : "Ajukan Perubahan"}</Button></div>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={Boolean(mutationPlayer)} onOpenChange={(open) => { if (!open) setMutationPlayer(null); }}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>{isSchool ? "Mutasi / Status Sekolah" : "Mutasi / Status Klub"}</DialogTitle><DialogDescription>Pengajuan menunggu persetujuan tujuan atau Admin Provinsi.</DialogDescription></DialogHeader>
+            {mutationPlayer && (
+              <form className="space-y-3" onSubmit={(event) => {
+                event.preventDefault();
+                if (mutationType === "graduated") {
+                  if (!entity?.entity_id) return;
+                  markGraduated.mutate({ playerId: mutationPlayer.id, schoolId: entity.entity_id, reason: mutationReason }, { onSuccess: () => { toast.success("Status akademik ditandai tamat."); setMutationPlayer(null); }, onError: (error) => toast.error(error instanceof Error ? error.message : "Status tamat gagal diproses.") });
+                  return;
+                }
+                submitMutation.mutate({
+                  playerId: mutationPlayer.id,
+                  mutationType,
+                  sourceClubId: isSchool ? null : entity?.entity_id,
+                  targetClubId: isSchool ? null : (mutationTargetId || null),
+                  sourceSchoolId: isSchool ? entity?.entity_id : null,
+                  targetSchoolId: isSchool && mutationTargetId ? mutationTargetId : null,
+                  targetSchoolName: isSchool ? mutationTargetName : null,
+                  loanEndDate: mutationType === "loan" ? mutationLoanEnd : null,
+                  reason: mutationReason,
+                }, { onSuccess: () => { toast.success("Pengajuan mutasi dikirim."); setMutationPlayer(null); }, onError: (error) => toast.error(error instanceof Error ? error.message : "Pengajuan mutasi gagal dikirim.") });
+              }}>
+                <div><Label>Jenis Mutasi</Label><Select value={mutationType} onValueChange={(value) => setMutationType(value as typeof mutationType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{isSchool ? <><SelectItem value="school_move">Pindah Sekolah</SelectItem><SelectItem value="graduated">Tamat / Lulus</SelectItem></> : <><SelectItem value="transfer">Transfer</SelectItem><SelectItem value="loan">Peminjaman</SelectItem></>}</SelectContent></Select></div>
+                {mutationType !== "graduated" && (isSchool ? <><div><Label>ID Sekolah Tujuan (jika terdaftar)</Label><Input value={mutationTargetId} onChange={(event) => setMutationTargetId(event.target.value)} /></div><div><Label>Nama Sekolah Tujuan</Label><Input value={mutationTargetName} onChange={(event) => setMutationTargetName(event.target.value)} /></div></> : <div><Label>ID Klub Tujuan</Label><Input value={mutationTargetId} onChange={(event) => setMutationTargetId(event.target.value)} required /></div>)}
+                {mutationType === "loan" && <div><Label>Tanggal Akhir Pinjaman</Label><Input type="date" value={mutationLoanEnd} onChange={(event) => setMutationLoanEnd(event.target.value)} required /></div>}
+                <div><Label>Alasan / Catatan</Label><Input value={mutationReason} onChange={(event) => setMutationReason(event.target.value)} /></div>
+                <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setMutationPlayer(null)}>Batal</Button><Button type="submit" disabled={submitMutation.isPending || markGraduated.isPending}>{mutationType === "graduated" ? "Tandai Tamat" : "Ajukan Mutasi"}</Button></div>
               </form>
             )}
           </DialogContent>
