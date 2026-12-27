@@ -87,7 +87,8 @@ export interface KnockoutSlot {
 
 export type KnockoutSlotSource =
   | { type: "group_rank"; groupName: string; rank: 1 | 2; token: string }
-  | { type: "match_winner"; matchKey: string; token: string };
+  | { type: "match_winner"; matchKey: string; token: string }
+  | { type: "match_loser"; matchKey: string; token: string };
 
 export interface CompleteKnockoutSlot extends KnockoutSlot {
   key: string;
@@ -296,6 +297,16 @@ export function generateCompleteKnockoutBracket(
   }
 
   for (let roundNumber = 2; priorRoundKeys.length > 1; roundNumber += 1) {
+    if (priorRoundKeys.length === 2) {
+      addSlot(roundNumber, "THIRD_PLACE",
+        { type: "match_loser", matchKey: priorRoundKeys[0], token: `loser:${priorRoundKeys[0]}` },
+        { type: "match_loser", matchKey: priorRoundKeys[1], token: `loser:${priorRoundKeys[1]}` });
+      addSlot(roundNumber, "FINAL",
+        { type: "match_winner", matchKey: priorRoundKeys[0], token: `winner:${priorRoundKeys[0]}` },
+        { type: "match_winner", matchKey: priorRoundKeys[1], token: `winner:${priorRoundKeys[1]}` });
+      break;
+    }
+
     const stageType = stageTypes[roundNumber - 1];
     const nextRoundKeys: string[] = [];
     const half = priorRoundKeys.length / 2;

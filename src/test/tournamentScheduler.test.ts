@@ -103,7 +103,7 @@ describe("tournament draw and scheduler", () => {
   });
 
   it("builds complete knockout paths with group and winner sources", () => {
-    const expectedCounts = new Map([[2, 3], [4, 7], [8, 15]]);
+    const expectedCounts = new Map([[2, 4], [4, 8], [8, 16]]);
 
     for (const [groupCount, expectedCount] of expectedCounts) {
       const bracket = generateCompleteKnockoutBracket(
@@ -114,6 +114,7 @@ describe("tournament draw and scheduler", () => {
       expect(bracket.at(-1)?.stageType).toBe("FINAL");
       expect(bracket.at(-1)?.homeSource.type).toBe("match_winner");
       expect(bracket.at(-1)?.awaySource.type).toBe("match_winner");
+      expect(bracket.some((slot) => slot.stageType === "THIRD_PLACE")).toBe(true);
       expect(bracket.filter((slot) => slot.roundNumber === 1)
         .every((slot) => slot.homeSource.type === "group_rank" && slot.awaySource.type === "group_rank"))
         .toBe(true);

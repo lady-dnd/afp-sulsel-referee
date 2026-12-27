@@ -28,6 +28,10 @@ const automaticBracketMigration = readFileSync(
   `${process.cwd()}/database/migrations/20261227130000_automatic_group_knockout_bracket.sql`,
   "utf8",
 );
+const automaticBracketMigrationMirror = readFileSync(
+  `${process.cwd()}/supabase/migrations/20261227130000_automatic_group_knockout_bracket.sql`,
+  "utf8",
+);
 
 describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
   it("extends schedule previews across all required days", () => {
@@ -157,14 +161,18 @@ describe("Phase 4: Tournament Draw, Matchday Schedule & Official DSP", () => {
     expect(automaticBracketMigration).toContain("ENABLE ROW LEVEL SECURITY");
     expect(automaticBracketMigration).toContain("FROM PUBLIC, anon, authenticated");
     expect(automaticBracketMigration).toContain("generate_group_knockout_schedule_with_constraints_rpc");
-    expect(automaticBracketMigration).toContain("p_group_count * 2 - 1");
+    expect(automaticBracketMigration).toContain("p_group_count * 2");
     expect(automaticBracketMigration).toContain("v_slot.home_placeholder, v_slot.away_placeholder");
     expect(automaticBracketMigration).toContain("source_type = 'group_rank'");
     expect(automaticBracketMigration).toContain("source_type = 'match_winner'");
+    expect(automaticBracketMigration).toContain("source_type IN ('match_winner', 'match_loser')");
+    expect(automaticBracketMigration).toContain("THIRD_PLACE");
+    expect(automaticBracketMigration).toContain("Perebutan Tempat Ketiga");
     expect(automaticBracketMigration).toContain("public.get_tournament_standings_rpc");
     expect(automaticBracketMigration).toContain("AFTER UPDATE OF status_code ON public.event_matches");
     expect(automaticBracketMigration).toContain("KNOCKOUT_MATCH_REQUIRES_WINNER");
     expect(automaticBracketMigration).toContain("COMMIT;");
     expect(automaticBracketMigration).not.toContain("DROP TABLE");
+    expect(automaticBracketMigrationMirror).toBe(automaticBracketMigration);
   });
 });
