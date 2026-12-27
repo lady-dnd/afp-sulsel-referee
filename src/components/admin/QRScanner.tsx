@@ -33,10 +33,7 @@ export function QRScanner({
     try {
       const html5QrCode = new Html5Qrcode(containerId, {
         verbose: false,
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.CODE_128,
-        ],
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
       });
       scannerRef.current = html5QrCode;
 

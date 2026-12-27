@@ -8,7 +8,8 @@ export function normalizePlayerCheckinCode(value: string): string | null {
     try {
       const url = new URL(trimmedValue);
       const pathSegments = url.pathname.split("/").filter(Boolean);
-      if (pathSegments.at(-2) !== "verify") return null;
+      const verifyIndex = pathSegments.lastIndexOf("verify");
+      if (verifyIndex < 0 || verifyIndex !== pathSegments.length - 2) return null;
       candidate = decodeURIComponent(pathSegments.at(-1) ?? "");
     } catch {
       return null;

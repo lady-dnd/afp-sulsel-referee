@@ -28,6 +28,9 @@ describe("match player check-in contract", () => {
     expect(normalizePlayerCheckinCode("https://example.test/verify/AFP-PL-2026-00001")).toBe(
       "AFP-PL-2026-00001",
     );
+    expect(normalizePlayerCheckinCode("https://example.test/players/verify/AFP-PL-2026-00001/?source=qr")).toBe(
+      "AFP-PL-2026-00001",
+    );
     expect(normalizePlayerCheckinCode("https://example.test/players/AFP-PL-2026-00001")).toBeNull();
     expect(normalizePlayerCheckinCode("not-a-player-code")).toBeNull();
   });
@@ -123,9 +126,10 @@ describe("match player check-in contract", () => {
     expect(checkinComponent).toContain("useUndoMatchPlayerCheckin");
   });
 
-  it("supports repeated CODE128 scans using a unique scanner container", () => {
+  it("supports repeated QR Code scans using a unique scanner container", () => {
     expect(qrScanner).toContain("useId()");
-    expect(qrScanner).toContain("Html5QrcodeSupportedFormats.CODE_128");
+    expect(qrScanner).toContain("Html5QrcodeSupportedFormats.QR_CODE");
+    expect(qrScanner).not.toContain("Html5QrcodeSupportedFormats.CODE_128");
     expect(qrScanner).toContain("continuous = false");
     expect(qrScanner).toContain("now - lastScan.current.at < 1600");
     expect(checkinComponent).toContain("continuous");
