@@ -1,5 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { Camera, Check, LoaderCircle, QrCode, RefreshCw, UserRoundCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  CircleCheck,
+  Info,
+  LoaderCircle,
+  QrCode,
+  RefreshCw,
+  Search,
+  Undo2,
+  UserRound,
+  UserRoundCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +22,9 @@ import { Label } from "@/components/ui/label";
 import {
   useCheckInMatchPlayer,
   useMatchPlayerCheckins,
+  useUndoMatchPlayerCheckin,
   type MatchPlayerCheckinRow,
+  type MatchPlayerCheckinResult,
 } from "@/hooks/useMatchDiscipline";
 import { normalizePlayerCheckinCode } from "@/lib/playerCheckIn";
 
@@ -21,25 +36,56 @@ interface MatchPlayerCheckInProps {
 export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckInProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcode, setBarcode] = useState("");
+  const [lastResult, setLastResult] = useState<MatchPlayerCheckinResult | null>(null);
+  const [search, setSearch] = useState("");
+  const [attendanceFilter, setAttendanceFilter] = useState<"all" | "present" | "missing">("all");
+  const [undoTarget, setUndoTarget] = useState<MatchPlayerCheckinRow | null>(null);
+  const [undoReason, setUndoReason] = useState("");
   const checkins = useMatchPlayerCheckins(matchId);
   const checkInPlayer = useCheckInMatchPlayer(matchId);
+  const undoCheckIn = useUndoMatchPlayerCheckin(matchId);
 
   const submitCheckIn = async (value: string) => {
     const playerCode = normalizePlayerCheckinCode(value);
     if (!playerCode) {
-      toast.error("QR tidak berisi kode ID Card pemain AFP yang valid.");
+      const invalidResult: MatchPlayerCheckinResult = {
+        verdict: "INVALID",
+        reason_code: "INVALID_BARCODE",
+        reason: "QR tidak berisi kode ID Card pemain AFP yang valid.",
+        player_id: null,
+        player_name: null,
+        player_id_number: null,
+        barcode_value: null,
+        photo_url: null,
+        team_id: null,
+        team_side: null,
+        team_name: null,
+        jersey_number: null,
+        position: null,
+        screening_status: null,
+        dsp_status: null,
+        unpaid_fine_amount: 0,
+        discipline_status: "UNKNOWN",
+        checked_in_at: null,
+        checked_in_by_name: null,
+        was_already_checked_in: false,
+      };
+      setLastResult(invalidResult);
+      toast.error(invalidResult.reason);
       return;
     }
 
     try {
       const result = await checkInPlayer.mutateAsync(playerCode);
+      setLastResult(result);
       setBarcode("");
-      setScannerOpen(false);
-      toast.success(
-        result.was_already_checked_in
-          ? `${result.player_name} sudah check-in sebelumnya.`
-          : `${result.player_name} berhasil check-in.`,
-      );
+      if (result.verdict === "VALID") {
+        toast.success(`${result.player_name ?? "Pemain"} berhasil check-in.`);
+      } else if (result.verdict === "WARNING") {
+        toast.warning(result.reason ?? "Pemain sudah check-in sebelumnya.");
+      } else {
+        toast.error(result.reason ?? "Pemain tidak memenuhi syarat check-in.");
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Check-in pemain gagal.");
     }
@@ -52,6 +98,33 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
 
   const rows = checkins.data ?? [];
   const checkedInCount = rows.filter((row) => row.checked_in_at).length;
+  const visibleRows = rows.filter((row) => {
+    const matchesSearch = `${row.player_name} ${row.player_id_number} ${row.jersey_number}`
+      .toLocaleLowerCase()
+      .includes(search.trim().toLocaleLowerCase());
+    const matchesFilter = attendanceFilter === "all"
+      || (attendanceFilter === "present" && Boolean(row.checked_in_at))
+      || (attendanceFilter === "missing" && !row.checked_in_at);
+    return matchesSearch && matchesFilter;
+  });
+  const teams = (["team_a", "team_b"] as const).map((side) => ({
+    side,
+    name: rows.find((row) => row.team_side === side)?.team_name ?? (side === "team_a" ? "Tim A" : "Tim B"),
+    players: visibleRows.filter((row) => row.team_side === side),
+  }));
+
+  const submitUndo = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!undoTarget || undoReason.trim().length < 3) return;
+    try {
+      await undoCheckIn.mutateAsync({ playerId: undoTarget.player_id, reason: undoReason.trim() });
+      toast.success(`Check-in ${undoTarget.player_name} dibatalkan.`);
+      setUndoTarget(null);
+      setUndoReason("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Check-in gagal dibatalkan.");
+    }
+  };
 
   return (
     <section className="space-y-4" aria-labelledby="match-player-checkin-heading">
@@ -98,7 +171,7 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
               disabled={checkInPlayer.isPending}
             >
               <Camera className="mr-2 h-4 w-4" aria-hidden="true" />
-              Scan QR
+              Scan ID Card
             </Button>
             <Button
               type="submit"
@@ -115,6 +188,8 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
           </div>
         </div>
       )}
+
+      {lastResult && <CheckinResultCard result={lastResult} />}
 
       {checkins.isLoading ? (
         <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
@@ -139,26 +214,87 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-border border-y border-border">
-          {rows.map((row: MatchPlayerCheckinRow) => (
-            <div key={row.roster_id} className="flex min-h-14 items-center gap-3 py-2">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-sm bg-muted font-mono text-sm font-semibold">
-                {row.jersey_number}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{row.player_name}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {row.team_name} · {row.player_id_number}
-                </p>
-              </div>
-              {row.checked_in_at ? (
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  <Check className="h-4 w-4" aria-hidden="true" /> Hadir
-                </span>
-              ) : (
-                <span className="shrink-0 text-xs text-muted-foreground">Belum hadir</span>
-              )}
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                aria-label="Cari pemain berdasarkan nama, ID, atau nomor punggung"
+                className="pl-9"
+                placeholder="Cari nama, ID, nomor punggung"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </div>
+            <div className="inline-flex h-10 rounded-md border p-1" role="group" aria-label="Filter kehadiran">
+              {([
+                ["all", "Semua"],
+                ["missing", "Belum hadir"],
+                ["present", "Hadir"],
+              ] as const).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={attendanceFilter === value ? "secondary" : "ghost"}
+                  aria-pressed={attendanceFilter === value}
+                  onClick={() => setAttendanceFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {teams.map((team) => (
+            <section key={team.side} aria-label={`Roster ${team.name}`}>
+              <h3 className="border-b border-border py-2 text-sm font-semibold">
+                {team.name}
+                <span className="ml-2 font-normal tabular-nums text-muted-foreground">
+                  {rows.filter((row) => row.team_side === team.side && row.checked_in_at).length}/
+                  {rows.filter((row) => row.team_side === team.side).length} hadir
+                </span>
+              </h3>
+              <div className="divide-y divide-border">
+                {team.players.map((row: MatchPlayerCheckinRow) => (
+                  <div key={row.roster_id} className="flex min-h-16 items-center gap-3 py-2">
+                    <PlayerFace photoUrl={row.photo_url} playerName={row.player_name} />
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-sm bg-muted font-mono text-sm font-semibold">
+                      {row.jersey_number}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{row.player_name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {row.player_id_number} · {row.position} · {row.dsp_status === "STARTER" ? "Starter" : row.dsp_status === "SUBSTITUTE" ? "Cadangan" : "Belum di DSP"}
+                      </p>
+                    </div>
+                    {row.checked_in_at ? (
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        <Check className="h-4 w-4" aria-hidden="true" /> Hadir
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-xs text-muted-foreground">Belum hadir</span>
+                    )}
+                    {isCheckInOpen && row.checked_in_at && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title={`Batalkan check-in ${row.player_name}`}
+                        aria-label={`Batalkan check-in ${row.player_name}`}
+                        disabled={undoCheckIn.isPending}
+                        onClick={() => setUndoTarget(row)}
+                      >
+                        <Undo2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {team.players.length === 0 && (
+                  <p className="py-4 text-sm text-muted-foreground">Tidak ada pemain yang cocok.</p>
+                )}
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -175,13 +311,130 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
             <DialogTitle>Scan QR ID Card Pemain</DialogTitle>
           </DialogHeader>
           <QRScanner
-            onScan={(result) => void submitCheckIn(result)}
+            onScan={submitCheckIn}
             onError={(message) => toast.error(message)}
             onClose={() => setScannerOpen(false)}
             scanPrompt="ID Card pemain"
+            continuous
           />
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={Boolean(undoTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setUndoTarget(null);
+            setUndoReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Batalkan check-in pemain</DialogTitle>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={submitUndo}>
+            <p className="text-sm text-muted-foreground">
+              Check-in {undoTarget?.player_name} akan dinonaktifkan dan alasan dicatat dalam audit.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="match-checkin-undo-reason">Alasan pembatalan</Label>
+              <Input
+                id="match-checkin-undo-reason"
+                value={undoReason}
+                onChange={(event) => setUndoReason(event.target.value)}
+                minLength={3}
+                maxLength={500}
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setUndoTarget(null)}>
+                Batal
+              </Button>
+              <Button type="submit" variant="destructive" disabled={undoCheckIn.isPending || undoReason.trim().length < 3}>
+                {undoCheckIn.isPending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+                Batalkan check-in
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
+  );
+}
+
+function CheckinResultCard({ result }: { result: MatchPlayerCheckinResult }) {
+  const isValid = result.verdict === "VALID";
+  const isWarning = result.verdict === "WARNING";
+  const tone = isValid
+    ? "border-emerald-600/50 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100"
+    : isWarning
+      ? "border-amber-600/50 bg-amber-500/10 text-amber-950 dark:text-amber-100"
+      : "border-destructive/50 bg-destructive/10 text-destructive";
+  const StatusIcon = isValid ? CircleCheck : isWarning ? Info : AlertTriangle;
+
+  return (
+    <section className={`rounded-md border p-3 ${tone}`} aria-live="polite" role={isValid ? "status" : "alert"}>
+      <div className="flex items-start gap-3">
+        <PlayerFace photoUrl={result.photo_url} playerName={result.player_name ?? "Pemain"} large />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <h3 className="font-semibold">
+              {isValid ? "SAH / BOLEH MAIN" : isWarning ? "PERINGATAN" : "DITOLAK / TIDAK SAH"}
+            </h3>
+            {result.reason_code && <span className="font-mono text-xs">{result.reason_code}</span>}
+          </div>
+          <p className="mt-1 text-sm font-medium">{result.player_name ?? "ID Card tidak dikenal"}</p>
+          {result.player_id_number && <p className="font-mono text-xs">{result.player_id_number}</p>}
+          {result.reason && <p className="mt-1 text-sm">{result.reason}</p>}
+          {result.player_id && (
+            <div className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+              <span>{result.team_name ?? "Tim tidak ditemukan"} · No. {result.jersey_number ?? "-"}</span>
+              <span>Posisi: {result.position ?? "-"}</span>
+              <span>DSP: {result.dsp_status === "STARTER" ? "Starter" : result.dsp_status === "SUBSTITUTE" ? "Cadangan" : "Tidak terdaftar"}</span>
+              <span>Screening: {result.screening_status ?? "-"}</span>
+              <span>Denda belum lunas: Rp {Number(result.unpaid_fine_amount ?? 0).toLocaleString("id-ID")}</span>
+              <span>Sanksi: {result.discipline_status === "CLEAR" ? "Tidak ada" : result.discipline_status}</span>
+              {result.checked_in_at && (
+                <span className="sm:col-span-2">
+                  Check-in {new Date(result.checked_in_at).toLocaleString("id-ID")}
+                  {result.checked_in_by_name ? ` · oleh ${result.checked_in_by_name}` : ""}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PlayerFace({
+  photoUrl,
+  playerName,
+  large = false,
+}: {
+  photoUrl: string | null;
+  playerName: string;
+  large?: boolean;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const size = large ? "h-20 w-20" : "h-11 w-11";
+
+  return (
+    <div className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-sm border bg-muted`}>
+      {photoUrl && !imageFailed ? (
+        <img
+          src={photoUrl}
+          alt={`Foto ${playerName}`}
+          className="h-full w-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <UserRound className="h-6 w-6 text-muted-foreground" aria-label="Foto belum tersedia" />
+      )}
+    </div>
   );
 }

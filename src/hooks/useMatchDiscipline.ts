@@ -81,28 +81,55 @@ export interface MatchCardFine {
 export interface MatchPlayerCheckinRow {
   roster_id: string;
   team_id: string;
+  team_side: "team_a" | "team_b";
   team_name: string;
   player_id: string;
   player_name: string;
   player_id_number: string;
+  barcode_value: string;
+  photo_url: string | null;
   jersey_number: number;
+  position: string;
+  screening_status: string;
+  dsp_status: "STARTER" | "SUBSTITUTE" | null;
+  unpaid_fine_amount: number;
+  discipline_status: string;
   checked_in_at: string | null;
   checked_in_by_name: string | null;
 }
 
-export interface MatchPlayerCheckinResult extends Omit<MatchPlayerCheckinRow, "roster_id" | "checked_in_by_name"> {
+export interface MatchPlayerCheckinResult {
+  verdict: "VALID" | "WARNING" | "INVALID";
+  reason_code: string | null;
+  reason: string | null;
+  player_id: string | null;
+  player_name: string | null;
+  player_id_number: string | null;
+  barcode_value: string | null;
+  photo_url: string | null;
+  team_id: string | null;
+  team_side: "team_a" | "team_b" | null;
+  team_name: string | null;
+  jersey_number: number | null;
+  position: string | null;
+  screening_status: string | null;
+  dsp_status: "STARTER" | "SUBSTITUTE" | null;
+  unpaid_fine_amount: number;
+  discipline_status: string;
+  checked_in_at: string | null;
   was_already_checked_in: boolean;
   checked_in_by_name: string | null;
 }
 
 const disciplineClient = supabase as unknown as DisciplineClient;
 
-export function useMatchPlayerCheckins(matchId: string) {
+export function useMatchPlayerCheckins(matchId: string, enabled = true) {
   return useQuery({
     queryKey: ["match-player-checkins", matchId],
-    enabled: Boolean(matchId),
+    enabled: Boolean(matchId && enabled),
+    refetchInterval: enabled ? 5000 : false,
     queryFn: async (): Promise<MatchPlayerCheckinRow[]> => {
-      const result = await disciplineClient.rpc("get_match_player_checkin_roster_rpc", {
+      const result = await disciplineClient.rpc("get_match_player_checkin_roster_details_rpc", {
         p_match_id: matchId,
       });
       if (result.error) throw new Error(result.error.message);
@@ -124,6 +151,24 @@ export function useCheckInMatchPlayer(matchId: string) {
         throw new Error("Respons check-in tidak valid.");
       }
       return result.data as MatchPlayerCheckinResult;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["match-player-checkins", matchId] });
+    },
+  });
+}
+
+export function useUndoMatchPlayerCheckin(matchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ playerId, reason }: { playerId: string; reason: string }) => {
+      const result = await disciplineClient.rpc("undo_match_player_checkin_rpc", {
+        p_match_id: matchId,
+        p_player_id: playerId,
+        p_reason: reason,
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["match-player-checkins", matchId] });

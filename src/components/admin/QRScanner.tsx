@@ -1,43 +1,72 @@
-import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
+import { useEffect, useId, useRef, useState } from "react";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface QRScannerProps {
-  onScan: (result: string) => void;
+  onScan: (result: string) => void | Promise<void>;
   onError?: (error: string) => void;
   onClose?: () => void;
   className?: string;
   scanPrompt?: string;
+  continuous?: boolean;
 }
 
-export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "ID Card wasit" }: QRScannerProps) {
+export function QRScanner({
+  onScan,
+  onError,
+  onClose,
+  className,
+  scanPrompt = "ID Card wasit",
+  continuous = false,
+}: QRScannerProps) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isProcessingScan = useRef(false);
+  const lastScan = useRef({ text: "", at: 0 });
   const [isScanning, setIsScanning] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
-  const containerId = "qr-scanner-container";
+  const reactId = useId();
+  const containerId = `qr-scanner-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const startScanner = async () => {
     try {
-      const html5QrCode = new Html5Qrcode(containerId);
+      const html5QrCode = new Html5Qrcode(containerId, {
+        verbose: false,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+        ],
+      });
       scannerRef.current = html5QrCode;
 
       await html5QrCode.start(
         { facingMode: "environment" },
         {
           fps: 10,
-          qrbox: { width: 250, height: 250 },
-          aspectRatio: 1,
+          qrbox: (width, height) => ({
+            width: Math.min(420, Math.floor(width * 0.9)),
+            height: Math.min(150, Math.floor(height * 0.5)),
+          }),
+          aspectRatio: 16 / 9,
         },
         (decodedText) => {
-          // Extract verification code from URL if needed
           let code = decodedText;
           if (decodedText.includes("/verify/")) {
             code = decodedText.split("/verify/").pop() || decodedText;
           }
-          onScan(code);
-          stopScanner();
+          const now = Date.now();
+          if (isProcessingScan.current || (lastScan.current.text === code && now - lastScan.current.at < 1600)) {
+            return;
+          }
+          lastScan.current = { text: code, at: now };
+          isProcessingScan.current = true;
+          void Promise.resolve(onScan(code)).finally(() => {
+            window.setTimeout(() => {
+              isProcessingScan.current = false;
+            }, 900);
+          });
+          if (!continuous) void stopScanner();
         },
         () => {
           // Ignore scan errors (no QR found)
@@ -46,10 +75,10 @@ export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "I
 
       setIsScanning(true);
       setHasPermission(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Scanner error:", err);
       setHasPermission(false);
-      onError?.(err.message || "Gagal mengakses kamera");
+      onError?.(err instanceof Error ? err.message : "Gagal mengakses kamera");
     }
   };
 
@@ -71,11 +100,11 @@ export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "I
   return (
     <div className={cn("relative", className)}>
       {/* Scanner Container */}
-      <div className="relative bg-black rounded-xl overflow-hidden">
+      <div className="relative overflow-hidden rounded-md bg-black">
         <div
           id={containerId}
-          className="w-full aspect-square"
-          style={{ minHeight: 280 }}
+          className="aspect-video w-full"
+          style={{ minHeight: 240 }}
         />
 
         {/* Overlay when not scanning */}
@@ -95,7 +124,7 @@ export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "I
               <>
                 <Camera className="h-12 w-12 text-muted-foreground mb-4" />
                 <p className="text-sm text-muted-foreground text-center px-4 mb-4">
-                  Scan QR Code pada {scanPrompt}
+                  Scan QR / barcode pada {scanPrompt}
                 </p>
                 <Button onClick={startScanner}>
                   <Camera className="h-4 w-4 mr-2" />
@@ -125,8 +154,8 @@ export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "I
         {isScanning && (
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
             <div className="bg-black/70 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2">
-              <span className="w-2 h-2 bg-success rounded-full animate-pulse" />
-              Scanning...
+              <span className="h-2 w-2 animate-pulse rounded-full bg-success" />
+              {continuous ? "Scan beruntun aktif" : "Memindai..."}
             </div>
           </div>
         )}
@@ -136,7 +165,7 @@ export function QRScanner({ onScan, onError, onClose, className, scanPrompt = "I
       {isScanning && (
         <Button
           variant="outline"
-          className="w-full mt-3"
+          className="mt-3 w-full"
           onClick={stopScanner}
         >
           <CameraOff className="h-4 w-4 mr-2" />

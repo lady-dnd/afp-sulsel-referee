@@ -342,7 +342,7 @@ export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false,
                 )}
                 <Button size="sm" variant="outline" asChild>
                   <Link to={`/events/${eventId}/matches/${match.id}`}>
-                    <ClipboardCheck className="mr-2 h-4 w-4" />Lembar Digital
+                    <ClipboardCheck className="mr-2 h-4 w-4" />Check-in &amp; Match Sheet
                   </Link>
                 </Button>
                 {canAssignOfficials && (

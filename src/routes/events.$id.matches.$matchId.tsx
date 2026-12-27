@@ -34,6 +34,7 @@ import {
   useUpdateMatchStatus,
   type MatchSheet,
 } from "@/hooks/useMatchSheet";
+import { useMatchPlayerCheckins } from "@/hooks/useMatchDiscipline";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
 import {
@@ -90,6 +91,22 @@ function DigitalMatchSheet() {
   const { user, role, roles, kabupatenKotaId } = useAuth();
   const { data: event } = useEvent(eventId);
   const { data: match, isLoading, error, refetch } = useMatchSheet(matchId);
+  const canOperateCheckIn = Boolean(
+    user && match && (
+      (
+        roles.includes("wasit")
+        && [match.referee_1_id, match.referee_2_id, match.referee_3_id, match.timekeeper_id].includes(user.id)
+      )
+      || match.match_commissioner_id === user.id
+      || Boolean(event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event))
+      || Boolean(
+        event
+        && roles.includes("panitia")
+        && [event.created_by, event.organizer_user_id].includes(user.id),
+      )
+    ),
+  );
+  const checkinRoster = useMatchPlayerCheckins(matchId, canOperateCheckIn);
   const updateStatus = useUpdateMatchStatus();
   const updatePeriod = useUpdateMatchPeriod();
   const addIncident = useAddMatchIncident();
@@ -191,9 +208,7 @@ function DigitalMatchSheet() {
       user.id,
     ),
   );
-  const canOperate =
-    isAssignedReferee ||
-    Boolean(event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event));
+  const canOperate = canOperateCheckIn;
   const isLeadReferee = Boolean(user && roles.includes("wasit") && match.referee_1_id === user.id);
   const isEventAdmin = Boolean(
     event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event),
@@ -243,6 +258,21 @@ function DigitalMatchSheet() {
   ).slice(0, 6);
 
   const startMatch = async () => {
+    const refreshedRoster = await checkinRoster.refetch();
+    if (refreshedRoster.isError || !refreshedRoster.data) {
+      toast.error("Data check-in belum dapat diverifikasi. Pertandingan belum bisa dimulai.");
+      return;
+    }
+    const teamACount = refreshedRoster.data.filter(
+      (row) => row.team_side === "team_a" && row.checked_in_at,
+    ).length;
+    const teamBCount = refreshedRoster.data.filter(
+      (row) => row.team_side === "team_b" && row.checked_in_at,
+    ).length;
+    if (teamACount < 5 || teamBCount < 5) {
+      toast.error(`Kickoff diblokir. Check-in minimal 5 pemain per tim: Tim A ${teamACount}/5, Tim B ${teamBCount}/5.`);
+      return;
+    }
     try {
       await updateStatus.mutateAsync({ eventId, matchId, status: "in_progress" });
       toast.success("Pertandingan dimulai");
@@ -435,6 +465,28 @@ function DigitalMatchSheet() {
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-primary-foreground/20 px-4 py-3 sm:px-8">
+              {canOperate && match.status === "scheduled" && (
+                <div
+                  className="basis-full rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  role="alert"
+                >
+                  {checkinRoster.isLoading
+                    ? "Memeriksa jumlah check-in sebelum kickoff..."
+                    : checkinRoster.isError
+                      ? "Danger: data check-in belum dapat dimuat. Kickoff diblokir sampai roster terverifikasi."
+                      : (() => {
+                          const teamACount = (checkinRoster.data ?? []).filter(
+                            (row) => row.team_side === "team_a" && row.checked_in_at,
+                          ).length;
+                          const teamBCount = (checkinRoster.data ?? []).filter(
+                            (row) => row.team_side === "team_b" && row.checked_in_at,
+                          ).length;
+                          return teamACount >= 5 && teamBCount >= 5
+                            ? `Informasi: syarat check-in kickoff terpenuhi (${teamACount} Tim A, ${teamBCount} Tim B).`
+                            : `Danger: pertandingan belum dapat dilaksanakan. Check-in minimal 5 pemain per tim, saat ini Tim A ${teamACount}/5 dan Tim B ${teamBCount}/5.`;
+                        })()}
+                </div>
+              )}
               <span className="text-sm capitalize text-primary-foreground/80">
                 {periodLabels[match.current_period]} ·{" "}
                 {match.status === "scheduled"
@@ -466,7 +518,16 @@ function DigitalMatchSheet() {
                 </select>
               )}
               {canOperate && match.status === "scheduled" && (
-                <Button onClick={() => void startMatch()} disabled={updateStatus.isPending}>
+                <Button
+                  onClick={() => void startMatch()}
+                  disabled={
+                    updateStatus.isPending
+                    || checkinRoster.isLoading
+                    || checkinRoster.isError
+                    || (checkinRoster.data ?? []).filter((row) => row.team_side === "team_a" && row.checked_in_at).length < 5
+                    || (checkinRoster.data ?? []).filter((row) => row.team_side === "team_b" && row.checked_in_at).length < 5
+                  }
+                >
                   {updateStatus.isPending ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (

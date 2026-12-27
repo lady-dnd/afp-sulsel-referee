@@ -8,7 +8,7 @@ SET LOCAL statement_timeout = '60s';
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT extensions.plan(21);
+SELECT extensions.plan(32);
 
 DO $fixture$
 DECLARE
@@ -29,12 +29,17 @@ DECLARE
   v_player_nik text;
   v_eligible_player_id uuid;
   v_suspended_player_id uuid;
+  v_unverified_player_id uuid;
+  v_outside_match_player_id uuid;
   v_eligible_barcode text;
   v_suspended_barcode text;
+  v_unverified_barcode text;
+  v_outside_match_barcode text;
   v_panitia_id uuid;
   v_province_admin_id uuid;
   v_referee_one_id uuid;
   v_referee_two_id uuid;
+  v_commissioner_id uuid;
   v_manager_id uuid;
 BEGIN
   INSERT INTO public.provinsi (id, name, code)
@@ -54,6 +59,7 @@ BEGIN
       ('remote_admin', 'admin_kab_kota'::public.app_role, v_other_region_id),
       ('referee_one', 'wasit'::public.app_role, v_region_id),
       ('referee_two', 'wasit'::public.app_role, v_region_id),
+      ('commissioner', 'wasit'::public.app_role, v_region_id),
       ('manager', 'manajer_klub'::public.app_role, v_region_id)
     ) AS actor_data(actor_key, actor_role, actor_region)
   LOOP
@@ -89,6 +95,7 @@ BEGIN
   v_province_admin_id := current_setting('checkin_fixture.province_admin_id')::uuid;
   v_referee_one_id := current_setting('checkin_fixture.referee_one_id')::uuid;
   v_referee_two_id := current_setting('checkin_fixture.referee_two_id')::uuid;
+  v_commissioner_id := current_setting('checkin_fixture.commissioner_id')::uuid;
   v_manager_id := current_setting('checkin_fixture.manager_id')::uuid;
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_province_admin_id::text, true);
@@ -104,6 +111,7 @@ BEGIN
     current_setting('checkin_fixture.remote_admin_id')::uuid,
     v_referee_one_id,
     v_referee_two_id,
+    v_commissioner_id,
     v_manager_id
   );
 
@@ -152,7 +160,7 @@ BEGIN
     'PAID'
   );
 
-  FOR v_player_index IN 1..2 LOOP
+  FOR v_player_index IN 1..3 LOOP
     v_player_nik := pg_catalog.lpad(
       (
         9000000000000000::bigint
@@ -202,7 +210,7 @@ BEGIN
       PERFORM pg_catalog.set_config(
         'checkin_fixture.eligible_barcode', v_player_code, true
       );
-    ELSE
+    ELSIF v_player_index = 2 THEN
       v_suspended_player_id := v_player_id;
       v_suspended_barcode := v_player_code;
       PERFORM pg_catalog.set_config(
@@ -211,8 +219,41 @@ BEGIN
       PERFORM pg_catalog.set_config(
         'checkin_fixture.suspended_barcode', v_player_code, true
       );
+    ELSE
+      v_unverified_player_id := v_player_id;
+      v_unverified_barcode := v_player_code;
+      PERFORM pg_catalog.set_config(
+        'checkin_fixture.unverified_player_id', v_player_id::text, true
+      );
+      PERFORM pg_catalog.set_config(
+        'checkin_fixture.unverified_barcode', v_player_code, true
+      );
     END IF;
   END LOOP;
+
+  INSERT INTO public.players (
+    nik, full_name, gender, birth_place, date_of_birth,
+    kabupaten_kota_id, primary_position, created_by
+  ) VALUES (
+    pg_catalog.lpad(
+      (
+        9000000000000000::bigint
+        + pg_catalog.floor(pg_catalog.random() * 999999999999999)::bigint
+      )::text,
+      16,
+      '0'
+    ),
+    'PGTAP Player Outside Match Teams',
+    'M',
+    'Makassar',
+    (CURRENT_DATE - INTERVAL '20 years')::date,
+    v_region_id,
+    'flank',
+    v_panitia_id
+  ) RETURNING id, barcode_value INTO v_outside_match_player_id, v_outside_match_barcode;
+  PERFORM pg_catalog.set_config(
+    'checkin_fixture.outside_match_barcode', v_outside_match_barcode, true
+  );
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_province_admin_id::text, true);
   UPDATE public.player_verification_documents
@@ -226,7 +267,8 @@ BEGIN
     team_id, player_id, jersey_number, position, is_captain, screening_status
   ) VALUES
     (v_team_id, v_eligible_player_id, 1, 'FLANK', true, 'ELIGIBLE'::public.roster_player_status),
-    (v_team_id, v_suspended_player_id, 2, 'PIVOT', false, 'SUSPENDED'::public.roster_player_status);
+    (v_team_id, v_suspended_player_id, 2, 'PIVOT', false, 'SUSPENDED'::public.roster_player_status),
+    (v_team_id, v_unverified_player_id, 3, 'ANKER', false, 'ELIGIBLE'::public.roster_player_status);
 
   UPDATE public.event_teams
   SET roster_locked = true,
@@ -243,27 +285,33 @@ BEGIN
   INSERT INTO public.event_matches (
     id, event_id, category_id, match_number, match_date, kickoff_time,
     scheduled_kickoff, team_a_name, team_b_name, home_team_id,
-    referee_1_id, referee_2_id, status, status_code
+    referee_1_id, referee_2_id, match_commissioner_id, status, status_code
   ) VALUES
     (
       v_live_match_id, v_event_id, v_category_id, 1, CURRENT_DATE + 1,
       TIME '12:00', pg_catalog.now() + INTERVAL '1 day',
       'PGTAP Check-in Team', 'PGTAP Opponent', v_team_id,
-      v_referee_one_id, v_referee_two_id, 'scheduled', 'scheduled'::public.match_status
+      v_referee_one_id, v_referee_two_id, v_commissioner_id,
+      'scheduled', 'scheduled'::public.match_status
     ),
     (
       v_closed_match_id, v_event_id, v_category_id, 2, CURRENT_DATE - 1,
       TIME '12:00', pg_catalog.now() - INTERVAL '1 day',
       'PGTAP Check-in Team', 'PGTAP Closed Opponent', v_team_id,
-      v_referee_one_id, v_referee_two_id, 'scheduled', 'scheduled'::public.match_status
+      v_referee_one_id, v_referee_two_id, NULL, 'scheduled', 'scheduled'::public.match_status
     );
+
+  INSERT INTO public.match_lineups (
+    match_id, team_id, player_id, roster_id, jersey_number, lineup_role, position, is_captain
+  ) VALUES (
+    v_live_match_id, v_team_id, v_eligible_player_id,
+    (SELECT id FROM public.event_team_rosters WHERE team_id = v_team_id AND player_id = v_eligible_player_id),
+    1, 'STARTER'::public.match_lineup_role, 'FLANK', true
+  );
 
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_province_admin_id::text, true);
   UPDATE public.event_matches
-  SET status = 'in_progress', started_at = pg_catalog.now()
-  WHERE id = v_closed_match_id;
-  UPDATE public.event_matches
-  SET status = 'completed', finalized_by = v_province_admin_id
+  SET status = 'postponed', status_code = 'postponed'::public.match_status
   WHERE id = v_closed_match_id;
 
   PERFORM pg_catalog.set_config(
@@ -272,6 +320,8 @@ BEGIN
   PERFORM pg_catalog.set_config(
     'checkin_fixture.closed_match_id', v_closed_match_id::text, true
   );
+  PERFORM pg_catalog.set_config('checkin_fixture.event_id', v_event_id::text, true);
+  PERFORM pg_catalog.set_config('checkin_fixture.team_id', v_team_id::text, true);
 END;
 $fixture$;
 
@@ -302,6 +352,19 @@ SELECT extensions.ok(
 );
 
 SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.province_admin_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.throws_ok(
+  $sql$UPDATE public.event_matches SET status = 'in_progress'
+    WHERE id = current_setting('checkin_fixture.live_match_id')::uuid$sql$,
+  'P0001',
+  'CHECKIN_MINIMUM_NOT_MET: Kedua tim pertandingan belum ditetapkan',
+  'kickoff is blocked by the database when both match teams are not configured'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
   'request.jwt.claim.sub', current_setting('checkin_fixture.referee_one_id'), true
 );
 SET LOCAL ROLE authenticated;
@@ -329,6 +392,104 @@ SELECT extensions.is(
   'repeat scan is idempotent'
 );
 SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.outside_match_barcode')
+  ) ->> 'reason_code',
+  'WRONG_MATCH_TEAM',
+  'a player outside both match teams gets a specific invalid reason'
+);
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.unverified_barcode')
+  ) ->> 'reason_code',
+  'PLAYER_UNVERIFIED',
+  'an unverified player gets a specific invalid reason'
+);
+RESET ROLE;
+DELETE FROM public.match_lineups
+WHERE match_id = current_setting('checkin_fixture.live_match_id')::uuid
+  AND player_id = current_setting('checkin_fixture.eligible_player_id')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.eligible_barcode')
+  ) ->> 'reason_code',
+  'NOT_IN_DSP',
+  'a roster player outside the match DSP is rejected'
+);
+RESET ROLE;
+INSERT INTO public.match_lineups (
+  match_id, team_id, player_id, roster_id, jersey_number, lineup_role, position, is_captain
+) VALUES (
+  current_setting('checkin_fixture.live_match_id')::uuid,
+  current_setting('checkin_fixture.team_id')::uuid,
+  current_setting('checkin_fixture.eligible_player_id')::uuid,
+  (SELECT id FROM public.event_team_rosters
+   WHERE team_id = current_setting('checkin_fixture.team_id')::uuid
+     AND player_id = current_setting('checkin_fixture.eligible_player_id')::uuid),
+  1, 'STARTER'::public.match_lineup_role, 'FLANK', true
+);
+INSERT INTO public.match_card_fines (
+  event_id, match_id, team_id, player_id, card_type, fine_amount, payment_status
+) VALUES (
+  current_setting('checkin_fixture.event_id')::uuid,
+  current_setting('checkin_fixture.closed_match_id')::uuid,
+  current_setting('checkin_fixture.team_id')::uuid,
+  current_setting('checkin_fixture.eligible_player_id')::uuid,
+  'yellow_card', 5000, 'UNPAID'::public.fine_payment_status
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.eligible_barcode')
+  ) ->> 'reason_code',
+  'UNPAID_FINE',
+  'an unpaid prior card fine blocks player check-in'
+);
+RESET ROLE;
+DELETE FROM public.match_card_fines
+WHERE player_id = current_setting('checkin_fixture.eligible_player_id')::uuid
+  AND event_id = current_setting('checkin_fixture.event_id')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  public.undo_match_player_checkin_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.eligible_player_id')::uuid,
+    'Salah pindai'
+  ) ->> 'undo_reason',
+  'Salah pindai',
+  'undo stores the required reason'
+);
+RESET ROLE;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_match_player_checkin_roster_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid
+  ) WHERE checked_in_at IS NOT NULL),
+  0,
+  'undo removes the player from the active attendance count'
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.eligible_barcode')
+  ) ->> 'verdict'),
+  'VALID',
+  'an undone player can be checked in again'
+);
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.suspended_barcode')
+  ) ->> 'reason_code',
+  'SUSPENDED',
+  'suspended roster entry returns a specific invalid reason'
+);
+SELECT extensions.is(
   (
     SELECT count(*)::integer
     FROM public.get_match_player_checkin_roster_rpc(
@@ -339,23 +500,13 @@ SELECT extensions.is(
   1,
   'roster RPC reflects the completed check-in'
 );
-SELECT extensions.throws_ok(
-  $sql$SELECT public.check_in_match_player_rpc(
-    current_setting('checkin_fixture.live_match_id')::uuid,
-    current_setting('checkin_fixture.suspended_barcode')
-  )$sql$,
-  'P0001',
-  NULL::text,
-  'suspended roster entry cannot check in'
-);
-SELECT extensions.throws_ok(
-  $sql$SELECT public.check_in_match_player_rpc(
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
     current_setting('checkin_fixture.live_match_id')::uuid,
     'AFP-PL-9999-99999'
-  )$sql$,
-  'P0001',
-  NULL::text,
-  'unregistered player cannot check in'
+  ) ->> 'reason_code',
+  'PLAYER_NOT_FOUND',
+  'unregistered player receives a specific invalid reason'
 );
 RESET ROLE;
 
@@ -400,6 +551,27 @@ SELECT extensions.throws_ok(
 RESET ROLE;
 
 SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.commissioner_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_match_player_checkin_roster_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid
+  )),
+  1,
+  'assigned match commissioner can view the check-in roster'
+);
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.eligible_barcode')
+  ) ->> 'verdict',
+  'WARNING',
+  'assigned match commissioner can perform check-in'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
   'request.jwt.claim.sub', current_setting('checkin_fixture.manager_id'), true
 );
 SET LOCAL ROLE authenticated;
@@ -418,13 +590,20 @@ SELECT pg_catalog.set_config(
   'request.jwt.claim.sub', current_setting('checkin_fixture.organizer_id'), true
 );
 SET LOCAL ROLE authenticated;
-SELECT extensions.throws_ok(
-  $sql$SELECT public.get_match_player_checkin_roster_rpc(
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_match_player_checkin_roster_rpc(
     current_setting('checkin_fixture.live_match_id')::uuid
-  )$sql$,
-  'P0001',
-  NULL::text,
-  'event organizer is not a match check-in operator'
+  )),
+  1,
+  'event organizer can view the check-in roster'
+);
+SELECT extensions.is(
+  public.check_in_match_player_rpc(
+    current_setting('checkin_fixture.live_match_id')::uuid,
+    current_setting('checkin_fixture.eligible_barcode')
+  ) ->> 'verdict',
+  'WARNING',
+  'event organizer can perform check-in'
 );
 RESET ROLE;
 
@@ -439,7 +618,7 @@ SELECT extensions.throws_ok(
   )$sql$,
   'P0001',
   NULL::text,
-  'completed match rejects new check-ins'
+  'postponed match rejects new check-ins'
 );
 RESET ROLE;
 

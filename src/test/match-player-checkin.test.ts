@@ -4,11 +4,20 @@ import { normalizePlayerCheckinCode } from "@/lib/playerCheckIn";
 
 const root = process.cwd();
 const migration = readFileSync(`${root}/database/migrations/0053_match_player_checkin.sql`, "utf8");
+const enhancements = readFileSync(
+  `${root}/database/migrations/0065_match_player_checkin_enhancements.sql`,
+  "utf8",
+);
+const supabaseEnhancements = readFileSync(
+  `${root}/supabase/migrations/20261227180000_match_player_checkin_enhancements.sql`,
+  "utf8",
+);
 const matchRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
 const checkinComponent = readFileSync(
   `${root}/src/components/match/MatchPlayerCheckIn.tsx`,
   "utf8",
 );
+const qrScanner = readFileSync(`${root}/src/components/admin/QRScanner.tsx`, "utf8");
 
 describe("match player check-in contract", () => {
   it("accepts player ID codes from the card QR URL and rejects unrelated QR payloads", () => {
@@ -68,5 +77,63 @@ describe("match player check-in contract", () => {
     expect(checkinComponent).toContain("<QRScanner");
     expect(checkinComponent).toContain("useCheckInMatchPlayer(matchId)");
     expect(checkinComponent).toContain("useMatchPlayerCheckins(matchId)");
+  });
+
+  it("includes event organizers and match commissioners in check-in authorization", () => {
+    expect(enhancements).toContain("match_row.match_commissioner_id = p_actor");
+    expect(enhancements).toContain("event_row.organizer_user_id");
+    expect(enhancements).toContain("'panitia'::public.app_role");
+    expect(enhancements).toContain("get_match_player_checkin_roster_details_rpc");
+  });
+
+  it("rejects players outside the DSP and reports actionable eligibility reasons", () => {
+    for (const reason of [
+      "WRONG_MATCH_TEAM",
+      "PLAYER_UNVERIFIED",
+      "TEAM_NOT_APPROVED",
+      "ROSTER_NOT_LOCKED",
+      "SCREENING_FAILED",
+      "UNPAID_FINE",
+      "SUSPENDED",
+      "NOT_IN_DSP",
+      "ALREADY_CHECKED_IN",
+    ]) {
+      expect(enhancements).toContain(reason);
+    }
+    expect(enhancements).toContain("'photo_url'");
+    expect(enhancements).toContain("'dsp_status'");
+    expect(enhancements).toContain("'unpaid_fine_amount'");
+  });
+
+  it("audits undo operations and blocks kickoff below five active DSP check-ins per team", () => {
+    expect(enhancements).toContain("match_player_checkin_audit");
+    expect(enhancements).toContain("'UNDO'");
+    expect(enhancements).toContain("CHECKIN_MINIMUM_NOT_MET");
+    expect(enhancements).toContain("v_home_count < 5 OR v_away_count < 5");
+  });
+
+  it("keeps the Supabase migration mirror byte-for-byte aligned", () => {
+    expect(supabaseEnhancements).toBe(enhancements);
+  });
+
+  it("renders persistent scan results and grouped roster controls", () => {
+    expect(checkinComponent).toContain("CheckinResultCard");
+    expect(checkinComponent).toContain("Belum di DSP");
+    expect(checkinComponent).toContain("Filter kehadiran");
+    expect(checkinComponent).toContain("useUndoMatchPlayerCheckin");
+  });
+
+  it("supports repeated CODE128 scans using a unique scanner container", () => {
+    expect(qrScanner).toContain("useId()");
+    expect(qrScanner).toContain("Html5QrcodeSupportedFormats.CODE_128");
+    expect(qrScanner).toContain("continuous = false");
+    expect(qrScanner).toContain("now - lastScan.current.at < 1600");
+    expect(checkinComponent).toContain("continuous");
+  });
+
+  it("requires fresh five-per-team check-in counts before enabling kickoff", () => {
+    expect(matchRoute).toContain("const refreshedRoster = await checkinRoster.refetch();");
+    expect(matchRoute).toContain("teamACount < 5 || teamBCount < 5");
+    expect(matchRoute).toContain("Kickoff diblokir");
   });
 });
