@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { invokeServerTask } from "@/lib/server-tasks";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../integrations/supabase/client";
@@ -201,6 +200,7 @@ export function useAvailableReferees(eventId: string) {
         .from("events")
         .select("start_date, end_date, status, kabupaten_kota_id")
         .eq("id", eventId)
+        .is("deleted_at", null)
         .single();
 
       if (eventError) throw eventError;
@@ -222,17 +222,25 @@ export function useAvailableReferees(eventId: string) {
       const { data: conflictingAssignments, error: conflictError } = await supabase
         .from("event_assignments")
         .select("referee_id, event_id")
-        .neq("status", "cancelled");
+        .is("deleted_at", null)
+        .in("status", ["pending", "confirmed"]);
 
       if (conflictError) throw conflictError;
 
       // Get event dates for conflicting assignments
       const conflictEventIds = [...new Set((conflictingAssignments || []).map(a => a.event_id))];
-      const { data: conflictEvents } = conflictEventIds.length > 0
-        ? await supabase.from("events").select("id, start_date, end_date").in("id", conflictEventIds)
-        : { data: [] };
+      const { data: conflictEvents, error: conflictEventsError } = conflictEventIds.length > 0
+        ? await supabase
+          .from("events")
+          .select("id, start_date, end_date")
+          .in("id", conflictEventIds)
+          .is("deleted_at", null)
+        : { data: [], error: null };
+      if (conflictEventsError) throw conflictEventsError;
 
-      const eventDateMap = new Map((conflictEvents || []).map(e => [e.id, e]));
+      const eventDateMap = new Map(
+        (conflictEvents || []).map((conflictEvent) => [conflictEvent.id, conflictEvent] as const),
+      );
 
       // Find referees with conflicts on overlapping dates
       const refereesWithConflicts = new Set(
@@ -255,7 +263,8 @@ export function useAvailableReferees(eventId: string) {
         .from("event_assignments")
         .select("referee_id")
         .eq("event_id", eventId)
-        .neq("status", "cancelled");
+        .is("deleted_at", null)
+        .in("status", ["pending", "confirmed"]);
 
       const assignedRefereeIds = new Set(existingAssignments?.map(a => a.referee_id) || []);
 
@@ -363,6 +372,9 @@ export function useAssignReferee() {
         if (error.message.includes("inactive referee")) {
           throw new Error("Wasit tidak aktif");
         }
+        if (error.message.includes("REFEREE_FITNESS_FAILED")) {
+          throw new Error("Wasit tidak dapat ditugaskan karena tes fisik terakhir tidak lulus");
+        }
         if (error.message.includes("schedule conflict")) {
           throw new Error("Wasit sudah bertugas di event lain pada tanggal yang sama");
         }
@@ -429,7 +441,7 @@ export function useUpdateAssignment() {
         throw new Error("Status assignment harus menggunakan transitionAssignmentStatus().");
       }
 
-      const updates: Record<string, unknown> = {};
+      const updates: { role?: RefereeRole } = {};
       if (role) updates.role = role;
 
       const { data, error } = await supabase
@@ -474,7 +486,7 @@ export function useTransitionAssignmentStatus() {
       const { data, error } = await supabase.rpc("transition_event_assignment_status", {
         p_assignment_id: assignmentId,
         p_target_status: targetStatus,
-        p_reason: reason ?? null,
+        p_reason: reason ?? undefined,
       });
 
       if (error) {
@@ -514,21 +526,41 @@ export function useRemoveAssignment() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ assignmentId, reason }: { assignmentId: string; reason?: string | null }) => {
+    mutationFn: async ({ assignmentId, reason }: { assignmentId: string; reason: string }) => {
+      const normalizedReason = reason.trim();
+      if (!normalizedReason) throw new Error("Alasan pembatalan wajib diisi");
+
       const { data, error } = await supabase.rpc("transition_event_assignment_status", {
         p_assignment_id: assignmentId,
         p_target_status: "cancelled",
-        p_reason: reason ?? null,
+        p_reason: normalizedReason,
       });
 
       if (error) throw error;
       return data as EventAssignment | null;
     },
-    onSuccess: (data) => {
+    onSuccess: async (data, variables) => {
       if (!data) return;
       queryClient.invalidateQueries({ queryKey: ["event-assignments", data.event_id] });
       queryClient.invalidateQueries({ queryKey: ["available-referees", data.event_id] });
       queryClient.invalidateQueries({ queryKey: ["referee-assignments", data.referee_id] });
+      queryClient.invalidateQueries({ queryKey: ["referee-events"] });
+
+      const { data: event } = await supabase
+        .from("events")
+        .select("name")
+        .eq("id", data.event_id)
+        .maybeSingle();
+
+      await createNotification({
+        userId: data.referee_id,
+        type: "assignment",
+        action: "cancelled",
+        title: "Penugasan Dibatalkan",
+        message: `Penugasan Anda pada ${event?.name || "event"} telah dibatalkan. Alasan: ${variables.reason.trim()}`,
+        entityType: "event_assignments",
+        entityId: data.id,
+      });
       toast.success("Penugasan wasit dibatalkan");
     },
     onError: (error) => {

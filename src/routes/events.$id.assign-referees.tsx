@@ -95,6 +95,7 @@ function RefereeAssignment() {
   const [filterRecommendation, setFilterRecommendation] = useState<string>("all");
   const [filterLicenseStatus, setFilterLicenseStatus] = useState("all");
   const [filterFitnessStatus, setFilterFitnessStatus] = useState("all");
+  const [cancellationReason, setCancellationReason] = useState("");
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [applyTemplateOpen, setApplyTemplateOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -200,6 +201,7 @@ function RefereeAssignment() {
   };
 
   const handleRemove = (assignment: EventAssignment) => {
+    setCancellationReason("");
     setConfirmDialog({ open: true, action: "remove", assignment });
   };
 
@@ -243,7 +245,11 @@ function RefereeAssignment() {
         role: selectedRole,
       });
     } else if (confirmDialog.action === "remove" && confirmDialog.assignment) {
-      await removeMutation.mutateAsync({ assignmentId: confirmDialog.assignment.id });
+      if (!cancellationReason.trim()) return;
+      await removeMutation.mutateAsync({
+        assignmentId: confirmDialog.assignment.id,
+        reason: cancellationReason,
+      });
     }
     setConfirmDialog({ open: false, action: "assign" });
   };
@@ -821,7 +827,10 @@ function RefereeAssignment() {
       {/* Confirmation Dialog */}
       <AlertDialog
         open={confirmDialog.open}
-        onOpenChange={(open) => setConfirmDialog((prev) => ({ ...prev, open }))}
+        onOpenChange={(open) => {
+          setConfirmDialog((prev) => ({ ...prev, open }));
+          if (!open) setCancellationReason("");
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -850,11 +859,24 @@ function RefereeAssignment() {
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {confirmDialog.action === "remove" && (
+            <Input
+              aria-label="Alasan pembatalan"
+              placeholder="Alasan pembatalan wajib diisi"
+              maxLength={500}
+              value={cancellationReason}
+              onChange={(inputEvent) => setCancellationReason(inputEvent.target.value)}
+            />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmAction}
-              disabled={assignMutation.isPending || removeMutation.isPending}
+              disabled={
+                assignMutation.isPending ||
+                removeMutation.isPending ||
+                (confirmDialog.action === "remove" && !cancellationReason.trim())
+              }
               className={
                 confirmDialog.action === "remove"
                   ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"

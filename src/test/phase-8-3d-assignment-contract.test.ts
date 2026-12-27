@@ -23,6 +23,8 @@ describe("F-005 event assignment transition contract", () => {
   it("disables assignment row actions while mutations are pending", () => {
     expect(refereeAssignmentSource).toContain("disabled={updateMutation.isPending}");
     expect(refereeAssignmentSource).toContain("disabled={removeMutation.isPending || updateMutation.isPending}");
-    expect(refereeAssignmentSource).toContain("disabled={assignMutation.isPending || removeMutation.isPending}");
+    expect(refereeAssignmentSource).toContain("assignMutation.isPending ||");
+    expect(refereeAssignmentSource).toContain("removeMutation.isPending ||");
+    expect(refereeAssignmentSource).toContain("!cancellationReason.trim()");
   });
 });

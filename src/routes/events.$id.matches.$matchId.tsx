@@ -7,9 +7,11 @@ import {
   Clock3,
   Flag,
   Loader2,
+  Pencil,
   Printer,
   ShieldAlert,
   Timer,
+  Trash2,
   Trophy,
   UserRound,
 } from "lucide-react";
@@ -25,7 +27,9 @@ import { MatchPlayerCheckIn } from "@/components/match/MatchPlayerCheckIn";
 import { useEvent } from "@/hooks/useEvents";
 import {
   useAddMatchIncident,
+  useDeleteMatchIncident,
   useMatchSheet,
+  useUpdateMatchIncident,
   useUpdateMatchPeriod,
   useUpdateMatchStatus,
   type MatchSheet,
@@ -89,12 +93,15 @@ function DigitalMatchSheet() {
   const updateStatus = useUpdateMatchStatus();
   const updatePeriod = useUpdateMatchPeriod();
   const addIncident = useAddMatchIncident();
+  const updateIncident = useUpdateMatchIncident();
+  const deleteIncident = useDeleteMatchIncident();
   const discipline = useMatchDiscipline(eventId, matchId);
   const dspDocument = useMatchDsp(matchId);
   const saveLineups = useSaveMatchLineups(matchId);
   const settleFine = useSettleCardFine();
   const [now, setNow] = useState(Date.now());
   const [activeIncident, setActiveIncident] = useState<MatchIncidentType | null>(null);
+  const [editingIncident, setEditingIncident] = useState<MatchSheet["incidents"][number] | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<"team_a" | "team_b">("team_a");
   const [minute, setMinute] = useState("0");
   const [playerNumber, setPlayerNumber] = useState("");
@@ -106,8 +113,20 @@ function DigitalMatchSheet() {
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [draftLineups, setDraftLineups] = useState<MatchLineupRow[]>([]);
-  const [receiptNumber, setReceiptNumber] = useState("");
-  const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
+  const [receiptNumbers, setReceiptNumbers] = useState<Record<string, string>>({});
+  const [paidDates, setPaidDates] = useState<Record<string, string>>({});
+
+  const resetIncidentPlayer = () => {
+    setSelectedPlayerId("");
+    setSelectedTeamId("");
+    setPlayerNumber("");
+    setPlayerName("");
+  };
+
+  const changeIncidentTeam = (team: "team_a" | "team_b") => {
+    setSelectedTeam(team);
+    resetIncidentPlayer();
+  };
 
   const handlePrintDsp = () => {
     if (!dspDocument.data) {
@@ -180,6 +199,8 @@ function DigitalMatchSheet() {
     event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event),
   );
   const canFinalize = isLeadReferee || isEventAdmin;
+  const canManageDsp = isAssignedReferee || isEventAdmin || Boolean(user && event?.created_by === user.id);
+  const canSettleFines = isEventAdmin || Boolean(user && event?.created_by === user.id);
   const canAssessMatch =
     match.status === "completed" &&
     roles.some((assignedRole) =>
@@ -270,22 +291,42 @@ function DigitalMatchSheet() {
     };
     const validationError = validateMatchIncident({
       ...input,
-      existingIncidents: domainIncidents,
+      existingIncidents: match.incidents
+        .filter((incident) => incident.id !== editingIncident?.id)
+        .map((incident) => ({
+          team: incident.team,
+          period: incident.period,
+          incident_type: incident.incident_type_code,
+        })),
     });
     if (validationError) {
       toast.error(validationError);
       return;
     }
     try {
-      await addIncident.mutateAsync({
-        eventId,
-        matchId,
-        ...input,
-        incidentType: activeIncident,
-        playerId: selectedPlayerId || undefined,
-        teamId: selectedTeamId || undefined,
-      });
+      if (editingIncident) {
+        await updateIncident.mutateAsync({
+          eventId,
+          matchId,
+          incidentId: editingIncident.id,
+          ...input,
+          incidentType: activeIncident,
+          playerId: selectedPlayerId || undefined,
+          teamId: selectedTeamId || undefined,
+        });
+      } else {
+        await addIncident.mutateAsync({
+          eventId,
+          matchId,
+          ...input,
+          incidentType: activeIncident,
+          playerId: selectedPlayerId || undefined,
+          teamId: selectedTeamId || undefined,
+        });
+      }
       setActiveIncident(null);
+      setEditingIncident(null);
+      resetIncidentPlayer();
       setPlayerNumber("");
       setPlayerName("");
       setDescription("");
@@ -293,6 +334,19 @@ function DigitalMatchSheet() {
     } catch (incidentError) {
       toast.error(
         incidentError instanceof Error ? incidentError.message : "Kejadian gagal dicatat",
+      );
+    }
+  };
+
+  const removeIncident = async (incident: MatchSheet["incidents"][number]) => {
+    if (!canOperate || isLocked) return;
+    if (!window.confirm("Hapus kejadian ini dari log pertandingan?")) return;
+    try {
+      await deleteIncident.mutateAsync({ eventId, matchId, incidentId: incident.id });
+      toast.success("Kejadian dihapus");
+    } catch (deleteError) {
+      toast.error(
+        deleteError instanceof Error ? deleteError.message : "Kejadian gagal dihapus",
       );
     }
   };
@@ -566,7 +620,7 @@ function DigitalMatchSheet() {
                     onError: (saveError) => toast.error(saveError instanceof Error ? saveError.message : "DSP gagal disimpan"),
                   });
                 }}
-                disabled={saveLineups.isPending}
+                disabled={!canManageDsp || isLocked || saveLineups.isPending}
               >
                 {saveLineups.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Simpan DSP
@@ -598,7 +652,7 @@ function DigitalMatchSheet() {
                     size="sm"
                     className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
                     variant={selectedTeam === "team_a" ? "default" : "outline"}
-                    onClick={() => setSelectedTeam("team_a")}
+                    onClick={() => changeIncidentTeam("team_a")}
                   >
                     {match.team_a_name}
                   </Button>
@@ -607,7 +661,7 @@ function DigitalMatchSheet() {
                     size="sm"
                     className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
                     variant={selectedTeam === "team_b" ? "default" : "outline"}
-                    onClick={() => setSelectedTeam("team_b")}
+                    onClick={() => changeIncidentTeam("team_b")}
                   >
                     {match.team_b_name}
                   </Button>
@@ -622,7 +676,13 @@ function DigitalMatchSheet() {
                     className="h-auto min-h-12 justify-start whitespace-normal px-3 py-3 active:scale-[0.98] motion-reduce:transform-none"
                     aria-pressed={activeIncident === type}
                     onClick={() => {
-                      setActiveIncident((current) => (current === type ? null : type));
+                      if (activeIncident === type) {
+                        setActiveIncident(null);
+                        resetIncidentPlayer();
+                        return;
+                      }
+                      resetIncidentPlayer();
+                      setActiveIncident(type);
                     }}
                     disabled={type === "timeout" && match.incidents.some(
                       (incident) =>
@@ -640,13 +700,17 @@ function DigitalMatchSheet() {
                 <Dialog
                   open
                   onOpenChange={(open) => {
-                    if (!open) setActiveIncident(null);
+                    if (!open) {
+                      setActiveIncident(null);
+                      setEditingIncident(null);
+                      resetIncidentPlayer();
+                    }
                   }}
                 >
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>
-                        {incidentActions.find((item) => item.type === activeIncident)?.label} ·{" "}
+                        {editingIncident ? "Koreksi kejadian" : incidentActions.find((item) => item.type === activeIncident)?.label} ·{" "}
                         {selectedTeam === "team_a" ? match.team_a_name : match.team_b_name}
                       </DialogTitle>
                     </DialogHeader>
@@ -658,7 +722,7 @@ function DigitalMatchSheet() {
                             type="button"
                             variant={selectedTeam === "team_a" ? "default" : "outline"}
                             className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
-                            onClick={() => setSelectedTeam("team_a")}
+                            onClick={() => changeIncidentTeam("team_a")}
                           >
                             {match.team_a_name}
                           </Button>
@@ -666,7 +730,7 @@ function DigitalMatchSheet() {
                             type="button"
                             variant={selectedTeam === "team_b" ? "default" : "outline"}
                             className="min-h-12 min-w-0 h-auto whitespace-normal break-words py-2"
-                            onClick={() => setSelectedTeam("team_b")}
+                            onClick={() => changeIncidentTeam("team_b")}
                           >
                             {match.team_b_name}
                           </Button>
@@ -840,9 +904,44 @@ function DigitalMatchSheet() {
                           <p className="font-medium">
                             {action?.label ?? incident.incident_type_code} · {incident.team_name}
                           </p>
-                          <span className="font-mono text-sm tabular-nums">
-                            {periodLabels[incident.period]} · {incident.minute}&prime;
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm tabular-nums">
+                              {periodLabels[incident.period]} · {incident.minute}&prime;
+                            </span>
+                            {canOperate && !isLocked && (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  aria-label={`Koreksi ${action?.label ?? "kejadian"}`}
+                                  onClick={() => {
+                                    setEditingIncident(incident);
+                                    setActiveIncident(incident.incident_type_code);
+                                    setSelectedTeam(incident.team);
+                                    setMinute(String(incident.minute));
+                                    setPlayerNumber(incident.player_number ?? "");
+                                    setPlayerName(incident.player_name ?? "");
+                                    setDescription(incident.description ?? incident.notes ?? "");
+                                    setSelectedPlayerId(incident.player_id ?? "");
+                                    setSelectedTeamId(incident.team_id ?? "");
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  aria-label={`Hapus ${action?.label ?? "kejadian"}`}
+                                  disabled={deleteIncident.isPending}
+                                  onClick={() => void removeIncident(incident)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </div>
                         {(incident.player_number || incident.player_name || incident.notes) && (
                           <p className="mt-1 text-sm text-muted-foreground">
@@ -923,29 +1022,39 @@ function DigitalMatchSheet() {
                             <td className="p-3">Rp {fine.fine_amount.toLocaleString("id-ID")}</td>
                             <td className="p-3">{fine.payment_status}</td>
                             <td className="p-3">
-                              {fine.payment_status === "UNPAID" && canOperate ? (
+                              {fine.payment_status === "UNPAID" && canSettleFines ? (
                                 <div className="flex min-w-72 items-end gap-2">
                                   <div className="flex-1 space-y-1">
                                     <Label htmlFor={`receipt-${fine.id}`}>Nomor kuitansi</Label>
                                     <Input
                                       id={`receipt-${fine.id}`}
-                                      value={receiptNumber}
-                                      onChange={(event) => setReceiptNumber(event.target.value)}
+                                      value={receiptNumbers[fine.id] ?? ""}
+                                      onChange={(event) =>
+                                        setReceiptNumbers((current) => ({
+                                          ...current,
+                                          [fine.id]: event.target.value,
+                                        }))
+                                      }
                                     />
                                   </div>
                                   <Input
                                     aria-label="Tanggal pembayaran"
                                     type="date"
-                                    value={paidAt}
-                                    onChange={(event) => setPaidAt(event.target.value)}
+                                    value={paidDates[fine.id] ?? new Date().toISOString().slice(0, 10)}
+                                    onChange={(event) =>
+                                      setPaidDates((current) => ({
+                                        ...current,
+                                        [fine.id]: event.target.value,
+                                      }))
+                                    }
                                     className="w-36"
                                   />
                                   <Button
                                     size="sm"
                                     onClick={() => settleFine.mutate({
                                       fineId: fine.id,
-                                      receiptNumber,
-                                      paidAt,
+                                      receiptNumber: receiptNumbers[fine.id] ?? "",
+                                      paidAt: paidDates[fine.id] ?? new Date().toISOString().slice(0, 10),
                                       paidTo: user?.id ?? "",
                                       notes: "Pelunasan denda kartu",
                                     }, {

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@/lib/navigation";
-import { CalendarClock, Loader2, Plus, Trophy } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Loader2, Plus, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { useEventAssignments } from "@/hooks/useEventAssignments";
 import { useCreateEventMatch, useEventMatches, useUpdateMatchOfficials, type EventMatch } from "@/hooks/useMatchSheet";
@@ -335,11 +335,16 @@ export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false,
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {match.status === "scheduled" && (!match.referee_1_id || !match.referee_2_id) ? (
-                  <Badge variant="outline" className="border-warning text-warning">Belum Ada Wasit</Badge>
+                {!match.referee_1_id || !match.referee_2_id ? (
+                  <Badge variant="outline" className="border-warning text-warning">Wasit Belum Lengkap</Badge>
                 ) : (
                   <Badge variant="outline" className="border-success text-success">Wasit Lengkap</Badge>
                 )}
+                <Button size="sm" variant="outline" asChild>
+                  <Link to={`/events/${eventId}/matches/${match.id}`}>
+                    <ClipboardCheck className="mr-2 h-4 w-4" />Lembar Digital
+                  </Link>
+                </Button>
                 {canAssignOfficials && (
                   <Button size="sm" variant="outline" onClick={() => openOfficialsDialog(match)}>
                     {match.referee_1_id || match.referee_2_id ? "Ubah Wasit" : "Tempatkan Wasit"}

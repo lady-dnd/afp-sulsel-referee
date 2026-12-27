@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Loader2,
   Calendar,
+  ClipboardCheck,
   Trophy,
   Send,
 } from "lucide-react";
@@ -59,7 +60,7 @@ const getStatusLabel = (status: string) => {
   }
 };
 
-const getHonorStatusLabel = (status: string | undefined) => {
+const getHonorStatusLabel = (status: string | null | undefined) => {
   if (!status) return null;
   switch (status) {
     case "draft":
@@ -162,7 +163,8 @@ function RefereeEvents() {
     const event = assignment.event;
     if (!event) return null;
 
-    const isPastEvent = new Date(event.end_date) < new Date() || event.status === "SELESAI";
+    const eventEndDate = event.end_date || event.start_date;
+    const isPastEvent = Boolean(eventEndDate && new Date(eventEndDate) < new Date()) || event.status === "SELESAI";
     const honorStatus = getHonorStatusLabel(assignment.honor?.status);
     const needsHonorSubmission =
       isPastEvent && !assignment.honor && assignment.status === "confirmed";
@@ -267,6 +269,15 @@ function RefereeEvents() {
               >
                 <Trophy className="mr-2 h-4 w-4" />
                 Jadwal & Lembar Pertandingan
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-11 flex-1 sm:flex-initial"
+                onClick={() => navigate(`/events/${event.id}/match-center`)}
+              >
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                Match Center
               </Button>
             </div>
           )}

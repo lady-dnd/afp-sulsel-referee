@@ -6,6 +6,10 @@ const migration = fs.readFileSync(
   path.join(process.cwd(), "database/migrations/0016_digital_match_sheet.sql"),
   "utf8",
 );
+const integrityMigration = fs.readFileSync(
+  path.join(process.cwd(), "database/migrations/0063_match_incident_integrity_and_referee_dsp.sql"),
+  "utf8",
+);
 
 describe("digital match sheet migration preflight and finalization", () => {
   it("checks enum existence before validating its labels", () => {
@@ -76,5 +80,20 @@ describe("digital match sheet migration preflight and finalization", () => {
       migration.indexOf("ADD CONSTRAINT match_incidents_team_code_check"),
     );
     expect(migration).toContain("existing incident minutes exceed their mapped period");
+  });
+
+  it("protects settled fines and keeps accumulated red-card identity linked", () => {
+    expect(integrityMigration).toContain("SETTLED_CARD_FINE_CANNOT_BE_DELETED");
+    expect(integrityMigration).toContain("SETTLED_CARD_FINE_IDENTITY_CANNOT_BE_CHANGED");
+    expect(integrityMigration).toContain("NEW.player_id, NEW.team_id");
+    expect(integrityMigration).toContain("sync_card_fine_after_incident_update");
+  });
+
+  it("recalculates deletes and extra-time fouls and limits pre-match incident insertion", () => {
+    expect(integrityMigration).toContain("AFTER INSERT OR UPDATE OR DELETE ON public.match_incidents");
+    expect(integrityMigration).toContain("fouls_a_extra_time_2 = totals.fouls_a_extra_time_2");
+    expect(integrityMigration).toContain("MATCH_NOT_IN_PROGRESS");
+    expect(integrityMigration).toContain("Assigned crew and regional admins can delete incidents");
+    expect(integrityMigration).toContain("Match crew and administrators can update lineups");
   });
 });

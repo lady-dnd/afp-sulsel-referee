@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
 const route = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
+const eventMatches = readFileSync(`${root}/src/components/events/EventMatchesTab.tsx`, "utf8");
+const matchCenter = readFileSync(`${root}/src/routes/events.$id.match-center.tsx`, "utf8");
+const matchSheetHook = readFileSync(`${root}/src/hooks/useMatchSheet.ts`, "utf8");
 const printStyles = readFileSync(`${root}/src/styles.css`, "utf8");
 const finalizer = readFileSync(`${root}/src/server/edge/finalize-match-sheet.ts`, "utf8");
 
@@ -37,5 +40,40 @@ describe("digital match sheet operator and print contracts", () => {
     expect(route).toContain("Pemain terbaru untuk");
     expect(route).toContain("getMaximumIncidentMinute(match.current_period)");
     expect(route).toContain('"bg-destructive text-destructive-foreground"');
+  });
+
+  it("links schedules and match center cards to the digital sheet", () => {
+    expect(eventMatches).toContain("/matches/${match.id}");
+    expect(matchCenter).toContain("/matches/${match.id}");
+    expect(matchCenter).toContain("eventId={eventId}");
+  });
+
+  it("isolates incident and fine state and gates DSP saving", () => {
+    expect(route).toContain("changeIncidentTeam");
+    expect(route).toContain("resetIncidentPlayer();");
+    expect(route).toContain("receiptNumbers[fine.id]");
+    expect(route).toContain("paidDates[fine.id]");
+    expect(route).toContain("disabled={!canManageDsp || isLocked || saveLineups.isPending}");
+    expect(route).toContain("fine.payment_status === \"UNPAID\" && canSettleFines");
+    expect(matchSheetHook).toContain("officialIds.length > 0");
+  });
+
+  it("loads match center incidents in one event-level query and filters the list", () => {
+    expect(matchCenter).toContain("usePublicMatchCenter(eventId)");
+    expect(matchSheetHook).toContain('.in("match_id", matchIds)');
+    expect(matchSheetHook).toContain("public-match-center-${eventId}");
+    expect(matchCenter).toContain('value="scheduled"');
+    expect(matchCenter).toContain('value="completed"');
+    expect(matchCenter).toContain('aria-label="Filter kategori"');
+    expect(matchCenter).toContain('aria-label="Filter tanggal pertandingan"');
+    expect(matchCenter).toContain("Belum ada pertandingan yang sedang berlangsung.");
+  });
+
+  it("offers incident correction and deletion only for unlocked match operators", () => {
+    expect(route).toContain("useUpdateMatchIncident");
+    expect(route).toContain("aria-label={`Koreksi");
+    expect(route).toContain("aria-label={`Hapus");
+    expect(route).toContain("canOperate && !isLocked");
+    expect(route).toContain("Hapus kejadian ini dari log pertandingan?");
   });
 });

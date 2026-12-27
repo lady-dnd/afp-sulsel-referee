@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,17 +8,17 @@ export interface RefereeEventAssignment {
   referee_id: string;
   role: "UTAMA" | "CADANGAN";
   status: "pending" | "confirmed" | "cancelled" | "declined";
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
   cancellation_reason?: string | null;
   cancelled_by?: string | null;
   event: {
     id: string;
     name: string;
-    start_date: string;
-    end_date: string;
+    start_date: string | null;
+    end_date: string | null;
     location: string | null;
-    status: string;
+    status: string | null;
     category: string | null;
     kabupaten_kota: {
       id: string;
@@ -29,7 +28,7 @@ export interface RefereeEventAssignment {
   // Honor info for this event
   honor?: {
     id: string;
-    status: string;
+    status: string | null;
     amount: number;
   } | null;
 }
@@ -68,6 +67,7 @@ export function useRefereeEvents() {
           )
         `)
         .eq("referee_id", user.id)
+        .is("deleted_at", null)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -103,12 +103,15 @@ export function useUpcomingRefereeEvents() {
   
   const today = new Date().toISOString().split("T")[0];
   
-  const upcomingEvents = allEvents?.filter(assignment => 
-    assignment.event?.start_date && 
-    assignment.event.start_date >= today &&
-    assignment.event.status === "DISETUJUI" &&
-    assignment.status !== "cancelled" // Exclude cancelled assignments
-  ).sort((a, b) => 
+  const upcomingEvents = allEvents?.filter((assignment) => {
+    const eventEndDate = assignment.event?.end_date || assignment.event?.start_date;
+    return Boolean(
+      eventEndDate &&
+      eventEndDate >= today &&
+      assignment.event?.status === "DISETUJUI" &&
+      assignment.status !== "cancelled"
+    );
+  }).sort((a, b) =>
     (a.event?.start_date || "").localeCompare(b.event?.start_date || "")
   );
 
@@ -121,10 +124,10 @@ export function usePastRefereeEvents() {
   
   const today = new Date().toISOString().split("T")[0];
   
-  const pastEvents = allEvents?.filter(assignment => 
-    assignment.event?.end_date && 
-    (assignment.event.end_date < today || assignment.event.status === "SELESAI")
-  ).sort((a, b) => 
+  const pastEvents = allEvents?.filter((assignment) => {
+    const eventEndDate = assignment.event?.end_date || assignment.event?.start_date;
+    return assignment.event?.status === "SELESAI" || Boolean(eventEndDate && eventEndDate < today);
+  }).sort((a, b) =>
     (b.event?.start_date || "").localeCompare(a.event?.start_date || "")
   );
 
@@ -137,12 +140,15 @@ export function usePendingAssignments() {
   
   const today = new Date().toISOString().split("T")[0];
   
-  const pendingAssignments = allEvents?.filter(assignment => 
-    assignment.status === "pending" &&
-    assignment.event?.start_date && 
-    assignment.event.start_date >= today &&
-    assignment.event.status === "DISETUJUI"
-  );
+  const pendingAssignments = allEvents?.filter((assignment) => {
+    const eventEndDate = assignment.event?.end_date || assignment.event?.start_date;
+    return Boolean(
+      assignment.status === "pending" &&
+      eventEndDate &&
+      eventEndDate >= today &&
+      assignment.event?.status === "DISETUJUI"
+    );
+  });
 
   return { data: pendingAssignments, ...rest };
 }
