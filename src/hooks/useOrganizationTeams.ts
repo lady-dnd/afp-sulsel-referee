@@ -14,6 +14,9 @@ export interface OrganizationTeamRow {
   screening_notes: string | null;
   roster_count: number;
   created_at: string;
+  event_status: string;
+  group_name: string | null;
+  registration_state: string;
 }
 
 export function useOrganizationTeams(entityType: "club" | "school" | undefined, entityId: string | undefined) {

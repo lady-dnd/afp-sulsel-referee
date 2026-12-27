@@ -13,7 +13,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { PlayerRow } from "@/integrations/supabase/playerTypes";
 import { useMyManagedEntities } from "@/hooks/useOrganizations";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
-import { createPlayerPhotoSignedUrl } from "@/hooks/usePlayers";
+import {
+  createPlayerPhotoSignedUrl,
+  usePlayerIdentityCorrections,
+  useReviewPlayerIdentityCorrection,
+} from "@/hooks/usePlayers";
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -150,6 +154,8 @@ function PlayersPage() {
               </>
             )}
           </div>
+        ) : role === "admin_provinsi" ? (
+          <ProvinceIdentityReview />
         ) : (
           <KeabsahanVerificationTable />
         )}
@@ -186,6 +192,50 @@ export const Route = createFileRoute("/players/")({
     </ProtectedRoute>
   ),
 });
+
+function ProvinceIdentityReview() {
+  const corrections = usePlayerIdentityCorrections(true);
+  const review = useReviewPlayerIdentityCorrection();
+
+  return (
+    <Tabs defaultValue="verification">
+      <TabsList scrollable>
+        <TabsTrigger value="verification">Verifikasi Pemain</TabsTrigger>
+        <TabsTrigger value="correction">Pengajuan Koreksi Identitas</TabsTrigger>
+      </TabsList>
+      <TabsContent value="verification" className="mt-4">
+        <KeabsahanVerificationTable />
+      </TabsContent>
+      <TabsContent value="correction" className="mt-4">
+        <Card>
+          <CardContent className="overflow-x-auto p-0">
+            {corrections.isLoading ? (
+              <p className="p-6 text-sm text-muted-foreground">Memuat antrean koreksi identitas...</p>
+            ) : corrections.isError ? (
+              <p role="alert" className="p-6 text-sm text-destructive">Antrean koreksi tidak dapat dimuat.</p>
+            ) : (corrections.data ?? []).length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">Tidak ada pengajuan koreksi yang menunggu.</p>
+            ) : (
+              <table className="w-full min-w-[760px] text-sm">
+                <thead className="border-b text-left text-muted-foreground"><tr><th className="p-3">Pemain</th><th className="p-3">Alasan</th><th className="p-3">Nilai Usulan</th><th className="p-3">Aksi</th></tr></thead>
+                <tbody>
+                  {(corrections.data ?? []).map((item) => (
+                    <tr key={item.id} className="border-b last:border-0">
+                      <td className="p-3"><p className="font-medium">{item.player_id}</p><p className="text-xs text-muted-foreground">{item.entity_type} · {item.entity_id}</p></td>
+                      <td className="p-3">{item.reason}</td>
+                      <td className="p-3"><pre className="whitespace-pre-wrap text-xs">{JSON.stringify(item.proposed_values, null, 2)}</pre></td>
+                      <td className="p-3"><div className="flex gap-2"><Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ requestId: item.id, status: "approved" }, { onSuccess: () => toast.success("Koreksi identitas disetujui."), onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal menyetujui koreksi.") })}>Setujui</Button><Button size="sm" variant="outline" disabled={review.isPending} onClick={() => review.mutate({ requestId: item.id, status: "rejected" }, { onSuccess: () => toast.success("Koreksi identitas ditolak."), onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal menolak koreksi.") })}>Tolak</Button></div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+}
 
 function SquadPlayerRow({ player, isSchool }: { player: PlayerRow; isSchool: boolean }) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);

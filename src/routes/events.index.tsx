@@ -18,6 +18,8 @@ import { useAutoCompleteEvents, useManualAutoComplete } from "@/hooks/useAutoCom
 import { useAuth } from "@/contexts/AuthContext";
 import { formatEventDateRange } from "@/lib/dateUtils";
 import { cn } from "@/lib/utils";
+import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
+import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
 
 const statusTabs = [
   { value: "all", label: "Semua" },
@@ -26,6 +28,70 @@ const statusTabs = [
   { value: "DITOLAK", label: "Ditolak" },
   { value: "SELESAI", label: "Selesai" },
 ];
+
+function ParticipantCompetitions() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const summary = useMyOrganizationSummary();
+  const entityType = summary.data?.entity_type;
+  const entityId = summary.data?.entity_id;
+  const competitions = useOrganizationCompetitions({
+    userId: user?.id,
+    entityType,
+    entityId,
+    regionId: summary.data?.kabupaten_kota_id,
+  });
+  const [searchQuery, setSearchQuery] = useState("");
+  const visibleCompetitions = useMemo(() =>
+    (competitions.data ?? []).filter((competition) =>
+      competition.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
+    ), [competitions.data, searchQuery]);
+
+  return (
+    <AppLayout title="Turnamen Futsal">
+      <div className="mx-auto max-w-5xl space-y-4 p-4 pb-10 sm:p-6">
+        <div>
+          <h1 className="text-xl font-semibold">Kompetisi Terbuka</h1>
+          <p className="text-sm text-muted-foreground">Turnamen yang belum diikuti dan diselenggarakan oleh penyelenggara lain.</p>
+        </div>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="pl-9" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari turnamen atau liga" />
+        </div>
+        {competitions.isLoading && <EventListSkeleton count={4} />}
+        {competitions.isError && <p role="alert" className="text-sm text-destructive">Daftar kompetisi tidak dapat dimuat.</p>}
+        {!competitions.isLoading && !competitions.isError && visibleCompetitions.map((competition) => (
+          <Card key={competition.id}>
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="font-semibold">{competition.name}</h2>
+                <p className="text-sm text-muted-foreground">{formatEventDateRange({ start_date: competition.start_date, end_date: competition.end_date, date: competition.date })}</p>
+                <p className="text-sm text-muted-foreground">{competition.location ?? "Venue belum ditentukan"} · {competition.kabupaten_kota_name ?? "Wilayah belum ditentukan"}</p>
+                {competition.region_eligibility === "NOT_ELIGIBLE" && <p className="mt-1 text-sm text-destructive">{competition.region_eligibility_reason}</p>}
+              </div>
+              <Button
+                disabled={!summary.data?.is_verified || competition.region_eligibility !== "ELIGIBLE"}
+                onClick={() => navigate(`/events/${competition.id}/register-team`)}
+              >
+                Daftarkan Tim
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
+        {!competitions.isLoading && !competitions.isError && visibleCompetitions.length === 0 && (
+          <EventEmptyState hasSearchQuery={Boolean(searchQuery)} hasFilters={false} />
+        )}
+      </div>
+    </AppLayout>
+  );
+}
+
+function ParticipantOrAdminEvents() {
+  const { role } = useAuth();
+  return role === "manajer_klub" || role === "official_sekolah"
+    ? <ParticipantCompetitions />
+    : <Events />;
+}
 
 function Events() {
   const navigate = useNavigate();
@@ -288,8 +354,8 @@ export const Route = createFileRoute("/events/")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "panitia"]} requireProfileComplete>
-      <Events />
+    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota", "panitia", "manajer_klub", "official_sekolah"]} requireProfileComplete>
+      <ParticipantOrAdminEvents />
     </ProtectedRoute>
   ),
 });

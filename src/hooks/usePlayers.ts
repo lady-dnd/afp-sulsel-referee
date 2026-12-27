@@ -260,6 +260,136 @@ export function usePlayerDetails(playerId: string) {
   });
 }
 
+export interface PlayerProfileUpdateInput {
+  playerId: string;
+  player: PlayerRow;
+  identityFields: {
+    nik: string;
+    full_name: string;
+    birth_place: string;
+    date_of_birth: string;
+  };
+  profileFields: {
+    nickname: string | null;
+    height_cm: number | null;
+    weight_kg: number | null;
+    dominant_foot: "left" | "right" | "both" | null;
+    primary_position: "anchor" | "flank" | "pivot" | "goalkeeper" | null;
+  };
+}
+
+export function useUpdatePlayerProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: PlayerProfileUpdateInput) => {
+      const update: Record<string, unknown> = { ...input.profileFields };
+      if (!input.player.is_verified) {
+        update.nik = input.identityFields.nik;
+        update.full_name = input.identityFields.full_name;
+        update.birth_place = input.identityFields.birth_place;
+        update.date_of_birth = input.identityFields.date_of_birth;
+      }
+      const { error } = await playerSupabase
+        .from("players")
+        .update(update)
+        .eq("id", input.playerId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["players"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+    },
+  });
+}
+
+export interface PlayerIdentityCorrectionRequest {
+  id: string;
+  player_id: string;
+  requested_by: string;
+  entity_type: "club" | "school";
+  entity_id: string;
+  reason: string;
+  proposed_values: Record<string, string>;
+  supporting_documents: string[];
+  status: "pending" | "approved" | "rejected";
+  review_notes: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export function usePlayerIdentityCorrections(enabled = true) {
+  const { role } = useAuth();
+  return useQuery({
+    queryKey: ["player-identity-corrections", role],
+    enabled: enabled && role === "admin_provinsi",
+    queryFn: async (): Promise<PlayerIdentityCorrectionRequest[]> => {
+      const correctionClient = supabase as unknown as {
+        from(table: string): {
+          select(columns: string): {
+            eq(column: string, value: unknown): {
+              order(column: string, options: { ascending: boolean }): Promise<{ data: unknown[] | null; error: { message: string } | null }>;
+            };
+          };
+        };
+      };
+      const { data, error } = await correctionClient
+        .from("player_identity_correction_requests")
+        .select("*")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as PlayerIdentityCorrectionRequest[];
+    },
+  });
+}
+
+export function useReviewPlayerIdentityCorrection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { requestId: string; status: "approved" | "rejected"; reviewNotes?: string }) => {
+      const { error } = await playerRpcClient.rpc("review_player_identity_correction_rpc", {
+        p_request_id: input.requestId,
+        p_status: input.status,
+        p_review_notes: input.reviewNotes ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["player-identity-corrections"] });
+      void queryClient.invalidateQueries({ queryKey: ["players"] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-squad"] });
+    },
+  });
+}
+
+export function useSubmitPlayerIdentityCorrection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      playerId: string;
+      entityType: "club" | "school";
+      entityId: string;
+      reason: string;
+      proposedValues: Record<string, string>;
+      supportingDocuments?: string[];
+    }) => {
+      const { error } = await playerRpcClient.rpc("submit_player_identity_correction_rpc", {
+        p_player_id: input.playerId,
+        p_entity_type: input.entityType,
+        p_entity_id: input.entityId,
+        p_reason: input.reason,
+        p_proposed_values: input.proposedValues,
+        p_supporting_documents: input.supportingDocuments ?? [],
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["player-identity-corrections"] });
+    },
+  });
+}
+
 export function usePublicPlayerPassport(barcode: string) {
   return useQuery({
     queryKey: ["public-player-passport", barcode],

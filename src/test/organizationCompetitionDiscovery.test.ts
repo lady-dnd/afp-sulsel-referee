@@ -21,6 +21,9 @@ function competition(overrides: Partial<OrganizationCompetition> = {}): Organiza
     region_eligibility_reason: "eligible",
     requires_cross_region_letter: false,
     categories: [],
+    is_registered: false,
+    registered_team_id: null,
+    registration_state: null,
     ...overrides,
   };
 }

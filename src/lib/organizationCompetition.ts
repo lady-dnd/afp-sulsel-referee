@@ -37,6 +37,9 @@ export interface OrganizationCompetition {
   region_eligibility_reason: string;
   requires_cross_region_letter: boolean;
   categories: OrganizationCompetitionCategory[];
+  is_registered: boolean;
+  registered_team_id: string | null;
+  registration_state: string | null;
 }
 
 export function evaluateOrganizationCompetition(

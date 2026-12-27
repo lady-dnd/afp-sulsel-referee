@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, Printer, Share2, Trophy } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Link } from "@/lib/navigation";
 import { useEvent } from "@/hooks/useEvents";
 import { useEventCategories } from "@/hooks/useEventCategories";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
+import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
 import {
   useTournamentDiscipline,
   useTournamentStandings,
@@ -24,6 +29,26 @@ function TournamentStandingsPage() {
   const standings = useTournamentStandings(eventId, categoryId || undefined);
   const topScorers = useTournamentTopScorers(eventId, categoryId || undefined, 25);
   const fairPlay = useTournamentDiscipline(eventId, categoryId || undefined);
+  const { user } = useAuth();
+  const summary = useMyOrganizationSummary();
+  const entityType = summary.data?.entity_type;
+  const entityId = summary.data?.entity_id;
+  const organizationTeams = useOrganizationTeams(entityType, entityId);
+  const schedule = useQuery({
+    queryKey: ["participant-event-schedule", user?.id, eventId, categoryId],
+    enabled: Boolean(user?.id && eventId),
+    queryFn: async () => {
+      let query = supabase
+        .from("event_matches")
+        .select("id,category_id,group_name,stage_round,stage_type,match_number,status,status_code,match_date,kickoff_time,venue_court,team_a_name,team_b_name,home_team_id,away_team_id,score_a,score_b")
+        .eq("event_id", eventId)
+        .order("match_date", { ascending: true });
+      if (categoryId) query = query.eq("category_id", categoryId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   const sharePage = async () => {
     try {
@@ -84,6 +109,8 @@ function TournamentStandingsPage() {
             <TabsTrigger value="standings">Klasemen Grup</TabsTrigger>
             <TabsTrigger value="scorers">Top Scorer</TabsTrigger>
             <TabsTrigger value="fairplay">Fair Play &amp; Disiplin</TabsTrigger>
+            <TabsTrigger value="schedule">Jadwal Tim</TabsTrigger>
+            <TabsTrigger value="bracket">Bagan / Bracket</TabsTrigger>
           </TabsList>
 
           <TabsContent value="standings" className="mt-4 space-y-4">
@@ -93,7 +120,7 @@ function TournamentStandingsPage() {
               [...new Set((standings.data ?? []).map((row) => row.groupName))].map((groupName) => (
                 <Card key={groupName}>
                   <CardContent className="p-0">
-                    <div className="border-b px-4 py-3 font-semibold">Grup {groupName}</div>
+                    <div className="border-b px-4 py-3 font-semibold">{groupName.startsWith("Grup ") ? groupName : `Grup ${groupName}`}</div>
                     <div className="divide-y sm:hidden">
                       <div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem_2.5rem] gap-1 px-3 py-2 text-xs text-muted-foreground"><span>Pos</span><span>Tim</span><span>Main</span><span>SG</span><span>Poin</span></div>
                       {(standings.data ?? []).filter((row) => row.groupName === groupName).map((row) => <details key={row.teamId} className="group">
@@ -150,6 +177,69 @@ function TournamentStandingsPage() {
                   </div>
                 ))}
                 {(topScorers.data ?? []).length === 0 && <p className="p-5 text-sm text-muted-foreground">Belum ada pencetak gol.</p>}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="schedule" className="mt-4">
+            <Card>
+              <CardContent className="p-0">
+                {schedule.isLoading ? (
+                  <p className="p-5 text-sm text-muted-foreground">Memuat jadwal tim...</p>
+                ) : (() => {
+                  const teamIds = new Set((organizationTeams.data ?? [])
+                    .filter((team) => team.event_id === eventId)
+                    .map((team) => team.team_id));
+                  const teamNames = new Set((organizationTeams.data ?? [])
+                    .filter((team) => team.event_id === eventId)
+                    .map((team) => team.team_name));
+                  const rows = (schedule.data ?? []).filter((match) =>
+                    teamIds.has(match.home_team_id as string) || teamIds.has(match.away_team_id as string)
+                    || teamNames.has(match.team_a_name as string) || teamNames.has(match.team_b_name as string)
+                  );
+                  return rows.length === 0 ? (
+                    <p className="p-5 text-sm text-muted-foreground">Belum ada jadwal untuk tim organisasi ini.</p>
+                  ) : (
+                    <div className="divide-y">
+                      {rows.map((match) => (
+                        <div key={match.id} className="grid gap-2 p-4 sm:grid-cols-[11rem_1fr]">
+                          <div className="text-sm text-muted-foreground">
+                            {match.match_date ? `${match.match_date}${match.kickoff_time ? ` · ${match.kickoff_time}` : ""}` : "Waktu belum ditetapkan"}
+                            {match.venue_court ? ` · ${match.venue_court}` : ""}
+                          </div>
+                          <div>
+                            <p className="font-medium">{match.team_a_name ?? "Tim A"} vs {match.team_b_name ?? "Tim B"}</p>
+                            <p className="text-xs text-muted-foreground">{match.stage_round ?? match.group_name ?? "Pertandingan"} · {match.status ?? match.status_code}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="bracket" className="mt-4">
+            <Card>
+              <CardContent className="p-0">
+                {(() => {
+                  const bracketRows = (schedule.data ?? []).filter((match) =>
+                    !match.group_name || /round|semi|final|gugur|knock|quarter/i.test(String(match.stage_round ?? match.stage_type ?? ""))
+                  );
+                  return bracketRows.length === 0 ? (
+                    <p className="p-5 text-sm text-muted-foreground">Belum ada bagan gugur atau hasil posisi final.</p>
+                  ) : (
+                    <div className="divide-y">
+                      {bracketRows.map((match) => (
+                        <div key={match.id} className="flex items-center justify-between gap-3 p-4">
+                          <div><p className="font-medium">{match.team_a_name ?? "Peserta A"} vs {match.team_b_name ?? "Peserta B"}</p><p className="text-xs text-muted-foreground">{match.stage_round ?? match.stage_type ?? "Babak gugur"}</p></div>
+                          <p className="font-semibold">{match.score_a ?? "-"} : {match.score_b ?? "-"}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </CardContent>
             </Card>
           </TabsContent>

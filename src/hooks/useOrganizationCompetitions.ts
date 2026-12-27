@@ -32,6 +32,9 @@ function normalizeCompetition(row: Record<string, unknown>): OrganizationCompeti
     categories: Array.isArray(row.categories)
       ? row.categories as OrganizationCompetition["categories"]
       : [],
+    is_registered: row.is_registered === true,
+    registered_team_id: typeof row.registered_team_id === "string" ? row.registered_team_id : null,
+    registration_state: typeof row.registration_state === "string" ? row.registration_state : null,
   };
 }
 

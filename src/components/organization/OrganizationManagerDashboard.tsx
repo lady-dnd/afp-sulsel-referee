@@ -39,7 +39,11 @@ import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useUpdateOrganizationProfile } from "@/hooks/useOrganizationProfile";
 import { useOrganizationSquad } from "@/hooks/useOrganizationSquad";
-import { createPlayerPhotoSignedUrl } from "@/hooks/usePlayers";
+import {
+  createPlayerPhotoSignedUrl,
+  useSubmitPlayerIdentityCorrection,
+  useUpdatePlayerProfile,
+} from "@/hooks/usePlayers";
 import { useOrganizationTeams } from "@/hooks/useOrganizationTeams";
 import {
   useOrganizationOfficials,
@@ -159,7 +163,15 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [profileEmail, setProfileEmail] = useState("");
   const [profileLogoUrl, setProfileLogoUrl] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerRow | null>(null);
+  const [selectedEditPlayer, setSelectedEditPlayer] = useState<PlayerRow | null>(null);
+  const [editDraft, setEditDraft] = useState<Record<string, string>>({});
+  const [selectedCorrectionPlayer, setSelectedCorrectionPlayer] = useState<PlayerRow | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionDraft, setCorrectionDraft] = useState<Record<string, string>>({});
+  const [squadStatus, setSquadStatus] = useState<"all" | "verified" | "pending" | "rejected">("all");
   const [squadSearch, setSquadSearch] = useState("");
+  const updatePlayer = useUpdatePlayerProfile();
+  const submitIdentityCorrection = useSubmitPlayerIdentityCorrection();
   const [candidateToConfirm, setCandidateToConfirm] = useState<TournamentRegistrationCandidate | null>(null);
   const [candidatePermitFile, setCandidatePermitFile] = useState<File | null>(null);
   const [confirmManagerName, setConfirmManagerName] = useState(profile?.full_name ?? "");
@@ -1041,9 +1053,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                           {team.team_status === "OFFICIALLY_APPROVED" ? "Lihat Roster & Berkas" : "Kelola roster, ofisial, dan DP"}
                         </Button>
                         {team.registration_state === "CONFIRMED" && team.team_status === "OFFICIALLY_APPROVED" && <div className="flex flex-wrap gap-2">
-                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/tournament-draw`)}>Bagan &amp; Jadwal</Button>
-                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/standings`)}>Klasemen</Button>
-                          <Button size="sm" variant="ghost" onClick={() => navigate(`/events/${team.event_id}`)}>Detail Event</Button>
+                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/team/${team.team_id}`)}>Roster</Button>
+                          <Button size="sm" variant="outline" onClick={() => navigate(`/events/${team.event_id}/standings`)}>Jadwal &amp; Klasemen</Button>
+                          <Button size="sm" variant="ghost" onClick={() => navigate(`/events/${team.event_id}/standings`)}>Bagan</Button>
                         </div>}
                       </CardContent>
                     </Card>
@@ -1192,6 +1204,89 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
             </Tabs>
           </>
         )}
+
+        <Dialog open={Boolean(selectedEditPlayer)} onOpenChange={(open) => { if (!open) setSelectedEditPlayer(null); }}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Edit Data Pemain</DialogTitle>
+              <DialogDescription>
+                {selectedEditPlayer?.is_verified
+                  ? "Identitas inti terkunci. Data non-identitas dapat diperbarui."
+                  : "Pemain belum terverifikasi. Identitas inti masih dapat dikoreksi langsung."}
+              </DialogDescription>
+            </DialogHeader>
+            {selectedEditPlayer && (
+              <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
+                event.preventDefault();
+                updatePlayer.mutate({
+                  playerId: selectedEditPlayer.id,
+                  player: selectedEditPlayer,
+                  identityFields: {
+                    nik: editDraft.nik ?? "",
+                    full_name: editDraft.full_name ?? "",
+                    birth_place: editDraft.birth_place ?? "",
+                    date_of_birth: editDraft.date_of_birth ?? "",
+                  },
+                  profileFields: {
+                    nickname: editDraft.nickname?.trim() || null,
+                    height_cm: editDraft.height_cm ? Number(editDraft.height_cm) : null,
+                    weight_kg: editDraft.weight_kg ? Number(editDraft.weight_kg) : null,
+                    dominant_foot: (editDraft.dominant_foot || null) as "left" | "right" | "both" | null,
+                    primary_position: (editDraft.primary_position || null) as "anchor" | "flank" | "pivot" | "goalkeeper" | null,
+                  },
+                }, {
+                  onSuccess: () => { toast.success("Data pemain diperbarui."); setSelectedEditPlayer(null); },
+                  onError: (error) => toast.error(error instanceof Error ? error.message : "Data pemain gagal diperbarui."),
+                });
+              }}>
+                {selectedEditPlayer.is_verified ? (
+                  <>
+                    <div><Label>Nama Lengkap</Label><Input value={selectedEditPlayer.full_name} disabled /></div>
+                    <div><Label>NIK</Label><Input value={selectedEditPlayer.nik} disabled /></div>
+                    <div><Label>Tempat Lahir</Label><Input value={selectedEditPlayer.birth_place} disabled /></div>
+                    <div><Label>Tanggal Lahir</Label><Input value={selectedEditPlayer.date_of_birth} disabled /></div>
+                  </>
+                ) : (
+                  <>
+                    <div><Label>NIK</Label><Input value={editDraft.nik ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, nik: event.target.value }))} /></div>
+                    <div><Label>Nama Lengkap</Label><Input value={editDraft.full_name ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, full_name: event.target.value }))} /></div>
+                    <div><Label>Tempat Lahir</Label><Input value={editDraft.birth_place ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, birth_place: event.target.value }))} /></div>
+                    <div><Label>Tanggal Lahir</Label><Input type="date" value={editDraft.date_of_birth ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, date_of_birth: event.target.value }))} /></div>
+                  </>
+                )}
+                <div><Label>Nama Panggilan</Label><Input value={editDraft.nickname ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, nickname: event.target.value }))} /></div>
+                <div><Label>Tinggi (cm)</Label><Input type="number" value={editDraft.height_cm ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, height_cm: event.target.value }))} /></div>
+                <div><Label>Berat (kg)</Label><Input type="number" value={editDraft.weight_kg ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, weight_kg: event.target.value }))} /></div>
+                <div><Label>Kaki Dominan</Label><Select value={editDraft.dominant_foot ?? "none"} onValueChange={(value) => setEditDraft((draft) => ({ ...draft, dominant_foot: value === "none" ? "" : value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Belum dipilih</SelectItem><SelectItem value="left">Kiri</SelectItem><SelectItem value="right">Kanan</SelectItem><SelectItem value="both">Keduanya</SelectItem></SelectContent></Select></div>
+                <div><Label>Posisi Utama</Label><Select value={editDraft.primary_position ?? "none"} onValueChange={(value) => setEditDraft((draft) => ({ ...draft, primary_position: value === "none" ? "" : value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Belum dipilih</SelectItem><SelectItem value="anchor">Anchor</SelectItem><SelectItem value="flank">Flank</SelectItem><SelectItem value="pivot">Pivot</SelectItem><SelectItem value="goalkeeper">Kiper</SelectItem></SelectContent></Select></div>
+                <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setSelectedEditPlayer(null)}>Batal</Button><Button type="submit" disabled={updatePlayer.isPending}>{updatePlayer.isPending ? "Menyimpan..." : "Simpan"}</Button></div>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={Boolean(selectedCorrectionPlayer)} onOpenChange={(open) => { if (!open) setSelectedCorrectionPlayer(null); }}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>Ajukan Koreksi Identitas</DialogTitle><DialogDescription>Pengajuan akan ditinjau oleh Admin Provinsi.</DialogDescription></DialogHeader>
+            {selectedCorrectionPlayer && (
+              <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
+                event.preventDefault();
+                if (!entity?.entity_id) return;
+                submitIdentityCorrection.mutate({ playerId: selectedCorrectionPlayer.id, entityType, entityId: entity.entity_id, reason: correctionReason, proposedValues: correctionDraft }, {
+                  onSuccess: () => { toast.success("Pengajuan koreksi dikirim."); setSelectedCorrectionPlayer(null); },
+                  onError: (error) => toast.error(error instanceof Error ? error.message : "Pengajuan koreksi gagal dikirim."),
+                });
+              }}>
+                <div><Label>NIK</Label><Input value={correctionDraft.nik ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, nik: event.target.value }))} /></div>
+                <div><Label>Nama Lengkap</Label><Input value={correctionDraft.full_name ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, full_name: event.target.value }))} /></div>
+                <div><Label>Tempat Lahir</Label><Input value={correctionDraft.birth_place ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, birth_place: event.target.value }))} /></div>
+                <div><Label>Tanggal Lahir</Label><Input type="date" value={correctionDraft.date_of_birth ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, date_of_birth: event.target.value }))} /></div>
+                <div className="sm:col-span-2"><Label>Alasan koreksi</Label><Input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} required /></div>
+                <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setSelectedCorrectionPlayer(null)}>Batal</Button><Button type="submit" disabled={submitIdentityCorrection.isPending}>{submitIdentityCorrection.isPending ? "Mengirim..." : "Ajukan Perubahan"}</Button></div>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
 
         <Dialog
           open={Boolean(selectedPlayer)}
