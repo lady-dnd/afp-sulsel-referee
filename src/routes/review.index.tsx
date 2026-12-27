@@ -14,7 +14,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { FFILogo } from "@/components/reviews/FFILogo";
 import { RefereeCard } from "@/components/reviews/RefereeCard";
-import { usePublicReferees, useAfkOrigins } from "@/hooks/usePublicReviews";
+import { usePublicReferees } from "@/hooks/usePublicReviews";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
 
 function PublicRefereeList() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ function PublicRefereeList() {
     search || undefined,
     afkFilter || undefined
   );
-  const { data: afkOrigins } = useAfkOrigins();
+  const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
 
   return (
     <div className="min-h-screen bg-background">
@@ -79,9 +80,9 @@ function PublicRefereeList() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Semua Kab/Kota</SelectItem>
-                {afkOrigins?.map((origin) => (
-                  <SelectItem key={origin} value={origin}>
-                    {origin}
+                {kabupatenKotaList.map((region) => (
+                  <SelectItem key={region.id} value={region.name}>
+                    AFK {region.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -115,7 +116,7 @@ function PublicRefereeList() {
                 name={referee.full_name}
                 photoUrl={referee.profile_photo_url}
                 licenseLevel={referee.license_level}
-                location={referee.afk_origin}
+                location={referee.kabupaten_kota_name ? `AFK ${referee.kabupaten_kota_name}` : "Belum diisi"}
                 avgRating={referee.avg_rating}
                 totalReviews={referee.total_reviews}
               />

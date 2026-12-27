@@ -17,6 +17,7 @@ import { useIssueOfficialDocument } from "@/hooks/useOfficialDocument";
 import { getAvailableReportYears } from "@/lib/annualReporting";
 import { getAnnualDocumentNumber, groupEventsByMonth, summarizeAnnualReport } from "@/lib/annualReport";
 import { formatCurrency } from "@/hooks/useReports";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
 
 const statusColors = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626"];
 
@@ -31,6 +32,7 @@ function AnnualReports() {
   const [issuedDocument, setIssuedDocument] = useState<any | null>(null);
   const report = useAnnualReport(selectedYear, isAdminProvinsi() ? null : kabupatenKotaId);
   const issueDocument = useIssueOfficialDocument();
+  const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const data = report.data;
 
   useEffect(() => setSelectedYear(currentYear), [currentYear]);
@@ -50,7 +52,8 @@ function AnnualReports() {
     { name: "Ditolak", value: Math.max(summary.totalEvents - summary.pendingEvents - summary.approvedEvents - summary.completedEvents, 0) },
   ];
   const documentNumber = getAnnualDocumentNumber(selectedYear, 1, isAdminProvinsi());
-  const organization = isAdminProvinsi() ? "Asosiasi Futsal Provinsi Sulawesi Selatan" : `Asosiasi Futsal Kabupaten/Kota ${profile?.kabupaten_kota_id ?? ""}`;
+  const regionalName = kabupatenKotaList.find((region) => region.id === profile?.kabupaten_kota_id)?.name;
+  const organization = isAdminProvinsi() ? "Asosiasi Futsal Provinsi Sulawesi Selatan" : `Asosiasi Futsal Kabupaten/Kota ${regionalName ?? "Belum diatur"}`;
   const totalHonor = (data?.honors ?? []).reduce((total, honor) => total + Number(honor.amount ?? 0), 0);
 
   const handleIssueDocument = async () => {

@@ -10,6 +10,8 @@ export interface Profile {
   full_name: string;
   birth_date: string | null;
   afk_origin: string | null;
+  kabupaten_kota_id: string | null;
+  kabupaten_kota?: { id: string; name: string } | null;
   occupation: string | null;
   license_level: string | null;
   profile_photo_url: string | null;
@@ -36,7 +38,7 @@ export function useProfile() {
       
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, birth_date, afk_origin, occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
+        .select("id, full_name, birth_date, afk_origin, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id(id, name), occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -55,11 +57,23 @@ export function useUpdateProfile() {
     mutationFn: async (updates: Partial<Profile>) => {
       if (!user) throw new Error("User not authenticated");
 
+      const regionId = updates.kabupaten_kota_id;
+      const { kabupaten_kota: _kabupatenKota, ...profileUpdates } = updates;
+      let afkOrigin = profileUpdates.afk_origin;
+      if (regionId) {
+        const { data: region } = await supabase
+          .from("kabupaten_kota")
+          .select("name")
+          .eq("id", regionId)
+          .maybeSingle();
+        afkOrigin = region?.name ? `AFK ${region.name}` : afkOrigin;
+      }
+
       const { data, error } = await supabase
         .from("profiles")
-        .update(updates)
+        .update((regionId ? { ...profileUpdates, afk_origin: afkOrigin } : profileUpdates) as never)
         .eq("id", user.id)
-        .select("id, full_name, birth_date, afk_origin, occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
+        .select("id, full_name, birth_date, afk_origin, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id(id, name), occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
         .single();
 
       if (error) throw error;

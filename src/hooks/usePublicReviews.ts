@@ -8,6 +8,7 @@ interface RefereeWithStats {
   profile_photo_url: string | null;
   license_level: string | null;
   afk_origin: string | null;
+  kabupaten_kota_name: string | null;
   avg_rating: number;
   total_reviews: number;
 }
@@ -34,11 +35,11 @@ export function usePublicReferees(search?: string, afkFilter?: string) {
 
       if (refError) throw refError;
 
-      // Filter by afk_origin if needed
+      // Filter by the master kabupaten/kota name, not free-text afk_origin.
       let filteredReferees = referees || [];
       if (afkFilter && afkFilter !== "all") {
         filteredReferees = filteredReferees.filter(
-          (r: { afk_origin: string | null }) => r.afk_origin === afkFilter
+          (r: { kabupaten_kota_name: string | null }) => r.kabupaten_kota_name === afkFilter
         );
       }
 
@@ -62,6 +63,7 @@ export function usePublicReferees(search?: string, afkFilter?: string) {
         profile_photo_url: string | null; 
         license_level: string | null; 
         afk_origin: string | null;
+        kabupaten_kota_name: string | null;
       }) => {
         const refStats = statsMap.get(referee.id);
         return {
@@ -70,6 +72,7 @@ export function usePublicReferees(search?: string, afkFilter?: string) {
           profile_photo_url: referee.profile_photo_url,
           license_level: referee.license_level,
           afk_origin: referee.afk_origin,
+          kabupaten_kota_name: referee.kabupaten_kota_name,
           avg_rating: refStats?.avg_rating ? Number(refStats.avg_rating) : 0,
           total_reviews: refStats?.total_reviews || 0,
         };

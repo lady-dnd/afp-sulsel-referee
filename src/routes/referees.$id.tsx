@@ -45,7 +45,6 @@ function RefereeDetail() {
     full_name: "",
     license_level: "",
     kabupaten_kota_id: "",
-    afk_origin: "",
   });
 
   if (isLoading) {
@@ -76,7 +75,6 @@ function RefereeDetail() {
       full_name: referee.full_name || "",
       license_level: referee.license_level || "",
       kabupaten_kota_id: referee.kabupaten_kota_id || "",
-      afk_origin: referee.afk_origin || "",
     });
     setShowEditDialog(true);
   };
@@ -189,10 +187,10 @@ function RefereeDetail() {
                   <span>{referee.kabupaten_kota_name}</span>
                 </div>
               )}
-              {referee.afk_origin && (
+              {referee.kabupaten_kota_name && (
                 <div className="flex items-center gap-3 text-sm">
                   <Award className="h-4 w-4 text-muted-foreground" />
-                  <span>AFK Asal: {referee.afk_origin}</span>
+                  <span>AFK / Kabupaten-Kota: {referee.kabupaten_kota_name}</span>
                 </div>
               )}
               {referee.birth_date && (
@@ -256,8 +254,8 @@ function RefereeDetail() {
                     <p className="font-medium">{referee.kabupaten_kota_name || "-"}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">AFK Asal</p>
-                    <p className="font-medium">{referee.afk_origin || "-"}</p>
+                    <p className="text-xs text-muted-foreground">AFK / Kabupaten-Kota</p>
+                    <p className="font-medium">{referee.kabupaten_kota_name ? `AFK ${referee.kabupaten_kota_name}` : "-"}</p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Status</p>
@@ -402,14 +400,7 @@ function RefereeDetail() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Label>AFK Asal</Label>
-              <Input 
-                value={editForm.afk_origin} 
-                onChange={(e) => setEditForm({ ...editForm, afk_origin: e.target.value })}
-                placeholder="Contoh: AFK Makassar"
-              />
-            </div>
+
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>Batal</Button>

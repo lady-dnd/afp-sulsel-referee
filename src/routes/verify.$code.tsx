@@ -106,7 +106,7 @@ function PublicVerification() {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Asal</p>
-                    <p className="font-medium">{referee?.kabupaten_kota?.name || referee?.afk_origin || "-"}</p>
+                    <p className="font-medium">{referee?.kabupaten_kota?.name ? `AFK ${referee.kabupaten_kota.name}` : "-"}</p>
                   </div>
                 </div>
 

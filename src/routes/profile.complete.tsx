@@ -28,34 +28,7 @@ import { CalendarIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile, useUpdateProfile, uploadProfileImage } from "@/hooks/useProfile";
 import { toast } from "sonner";
-
-// AFK options for Sulawesi Selatan
-const afkOptions = [
-  { value: "makassar", label: "AFK Kota Makassar" },
-  { value: "gowa", label: "AFK Kabupaten Gowa" },
-  { value: "maros", label: "AFK Kabupaten Maros" },
-  { value: "takalar", label: "AFK Kabupaten Takalar" },
-  { value: "bone", label: "AFK Kabupaten Bone" },
-  { value: "bulukumba", label: "AFK Kabupaten Bulukumba" },
-  { value: "sinjai", label: "AFK Kabupaten Sinjai" },
-  { value: "wajo", label: "AFK Kabupaten Wajo" },
-  { value: "soppeng", label: "AFK Kabupaten Soppeng" },
-  { value: "pangkep", label: "AFK Kabupaten Pangkep" },
-  { value: "barru", label: "AFK Kabupaten Barru" },
-  { value: "pinrang", label: "AFK Kabupaten Pinrang" },
-  { value: "enrekang", label: "AFK Kabupaten Enrekang" },
-  { value: "luwu", label: "AFK Kabupaten Luwu" },
-  { value: "luwu-utara", label: "AFK Kabupaten Luwu Utara" },
-  { value: "luwu-timur", label: "AFK Kabupaten Luwu Timur" },
-  { value: "tana-toraja", label: "AFK Kabupaten Tana Toraja" },
-  { value: "toraja-utara", label: "AFK Kabupaten Toraja Utara" },
-  { value: "palopo", label: "AFK Kota Palopo" },
-  { value: "parepare", label: "AFK Kota Parepare" },
-  { value: "bantaeng", label: "AFK Kabupaten Bantaeng" },
-  { value: "jeneponto", label: "AFK Kabupaten Jeneponto" },
-  { value: "selayar", label: "AFK Kabupaten Kepulauan Selayar" },
-  { value: "sidrap", label: "AFK Kabupaten Sidenreng Rappang" },
-];
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
 
 const licenseOptions = [
   { value: "level_3", label: "Level 3", description: "Lisensi Dasar" },
@@ -81,6 +54,7 @@ function ProfileComplete() {
   const navigate = useNavigate();
   const { user, role, refreshProfile, isAdmin, isProfileComplete } = useAuth();
   const { data: profile, isLoading: profileLoading } = useProfile();
+  const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const updateProfile = useUpdateProfile();
   
   const isWasit = role === "wasit";
@@ -137,7 +111,7 @@ function ProfileComplete() {
         profilePhotoFile: null,
         fullName: profile.full_name || "",
         birthDate: profile.birth_date ? new Date(profile.birth_date) : undefined,
-        afk: profile.afk_origin || "",
+        afk: profile.kabupaten_kota_id || profile.kabupaten_kota?.id || "",
         occupation: profile.occupation || "",
         licenseLevel: profile.license_level || "",
         licensePhoto: profile.license_photo_url || null,
@@ -239,7 +213,7 @@ function ProfileComplete() {
       const updateData: any = {
         full_name: formData.fullName,
         birth_date: formData.birthDate ? format(formData.birthDate, "yyyy-MM-dd") : null,
-        afk_origin: formData.afk,
+        kabupaten_kota_id: formData.afk,
         occupation: formData.occupation || null,
         profile_photo_url: profilePhotoUrl,
         ktp_photo_url: ktpPhotoUrl,
@@ -417,7 +391,7 @@ function ProfileComplete() {
               {/* AFK Origin */}
               <div className="space-y-2">
                 <Label className="text-sm font-medium">
-                  Asal AFK / Kabupaten Kota <span className="text-destructive">*</span>
+                  AFK / Kabupaten-Kota <span className="text-destructive">*</span>
                 </Label>
                 <Select
                   value={formData.afk}
@@ -427,9 +401,9 @@ function ProfileComplete() {
                     <SelectValue placeholder="Pilih AFK Kab/Kota" />
                   </SelectTrigger>
                   <SelectContent>
-                    {afkOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                    {kabupatenKotaList.map((region) => (
+                      <SelectItem key={region.id} value={region.id}>
+                        AFK {region.name}
                       </SelectItem>
                     ))}
                   </SelectContent>

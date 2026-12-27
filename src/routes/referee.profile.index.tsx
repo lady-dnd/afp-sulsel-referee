@@ -64,18 +64,7 @@ import { normalizeRefereeContactNumber } from "@/lib/refereeContact";
 import { RefereePerformanceCard } from "@/components/referee/RefereePerformanceCard";
 import { RefereeLogbook } from "@/components/referee/RefereeLogbook";
 import { BankAccountForm } from "@/components/profile/BankAccountForm";
-
-// AFK options
-const afkOptions = [
-  { value: "makassar", label: "AFK Kota Makassar" },
-  { value: "gowa", label: "AFK Kabupaten Gowa" },
-  { value: "maros", label: "AFK Kabupaten Maros" },
-  { value: "takalar", label: "AFK Kabupaten Takalar" },
-  { value: "bone", label: "AFK Kabupaten Bone" },
-  { value: "bulukumba", label: "AFK Kabupaten Bulukumba" },
-  { value: "sinjai", label: "AFK Kabupaten Sinjai" },
-  { value: "wajo", label: "AFK Kabupaten Wajo" },
-];
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
 
 const licenseOptions = [
   { value: "level_3", label: "Level 3", description: "Lisensi Dasar" },
@@ -108,6 +97,7 @@ function RefereeProfile() {
     refetch: refetchProfile,
   } = useProfile();
   const updateProfile = useUpdateProfile();
+  const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const { data: refereeContact } = useRefereeContact();
   const upsertRefereeContact = useUpsertRefereeContact();
 
@@ -142,7 +132,7 @@ function RefereeProfile() {
         profilePhotoFile: null,
         fullName: profile.full_name || "",
         birthDate: profile.birth_date ? new Date(profile.birth_date) : undefined,
-        afk: profile.afk_origin || "",
+        afk: profile.kabupaten_kota_id || profile.kabupaten_kota?.id || "",
         occupation: profile.occupation || "",
         licenseLevel: profile.license_level || "",
         licensePhoto: profile.license_photo_url,
@@ -179,7 +169,8 @@ function RefereeProfile() {
   };
 
   const getAfkLabel = (value: string) => {
-    return afkOptions.find((opt) => opt.value === value)?.label || value;
+    const region = kabupatenKotaList.find((item) => item.id === value);
+    return region ? `AFK ${region.name}` : "Belum diisi";
   };
 
   const getLicenseLabel = (value: string) => {
@@ -232,7 +223,7 @@ function RefereeProfile() {
       await updateProfile.mutateAsync({
         full_name: editData.fullName,
         birth_date: editData.birthDate ? format(editData.birthDate, "yyyy-MM-dd") : null,
-        afk_origin: editData.afk || null,
+        kabupaten_kota_id: editData.afk || null,
         occupation: editData.occupation || null,
         license_level: editData.licenseLevel || null,
         profile_photo_url: profilePhotoUrl,
@@ -519,16 +510,16 @@ function RefereeProfile() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="profile-afk" className="text-sm font-medium">
-                  Asal AFK
+                  AFK / Kabupaten-Kota
                 </Label>
                 <Select value={editData.afk} onValueChange={(val) => updateEditData("afk", val)}>
                   <SelectTrigger className="h-11">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {afkOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                    {kabupatenKotaList.map((region) => (
+                      <SelectItem key={region.id} value={region.id}>
+                        AFK {region.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -628,7 +619,7 @@ function RefereeProfile() {
                       <MapPin className="w-5 h-5 text-primary" />
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs text-muted-foreground">Asal AFK</p>
+                      <p className="text-xs text-muted-foreground">AFK / Kabupaten-Kota</p>
                       <p className="text-sm font-medium">{getAfkLabel(profileData.afk) || "-"}</p>
                     </div>
                   </div>

@@ -50,7 +50,7 @@ export function WasitProfileView() {
         <CardHeader><CardTitle>Identitas Personal</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
           <p className="flex items-center gap-2 text-sm"><CalendarCheck2 className="h-4 w-4 text-primary" />Usia/Tanggal lahir: {profile?.birth_date ?? "Belum diisi"}</p>
-          <p className="flex items-center gap-2 text-sm"><MapPin className="h-4 w-4 text-primary" />Asal AFK: {profile?.afk_origin ?? "Belum diisi"}</p>
+          <p className="flex items-center gap-2 text-sm"><MapPin className="h-4 w-4 text-primary" />AFK / Kabupaten-Kota: {profile?.kabupaten_kota?.name ? `AFK ${profile.kabupaten_kota.name}` : "Belum diisi"}</p>
           <p className="flex items-center gap-2 text-sm"><BriefcaseBusiness className="h-4 w-4 text-primary" />Pekerjaan: {profile?.occupation ?? "Belum diisi"}</p>
         </CardContent>
       </Card>

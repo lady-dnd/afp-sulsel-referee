@@ -81,8 +81,8 @@ function PublicRefereeDetail() {
               {referee.license_level && (
                 <Badge variant="secondary">{formatLicenseLevel(referee.license_level)}</Badge>
               )}
-              {referee.afk_origin && (
-                <Badge variant="outline">{referee.afk_origin}</Badge>
+              {referee.kabupaten_kota_name && (
+                <Badge variant="outline">AFK {referee.kabupaten_kota_name}</Badge>
               )}
             </div>
           </div>

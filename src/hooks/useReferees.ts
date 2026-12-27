@@ -125,7 +125,6 @@ export function exportRefereesToCSV(
     'Nama Lengkap',
     'Lisensi',
     'Kabupaten/Kota',
-    'AFK Origin',
     'Status',
     'Tanggal Bergabung',
     'Tanggal Lahir',
@@ -135,7 +134,6 @@ export function exportRefereesToCSV(
     ref.full_name,
     ref.license_level || '-',
     ref.kabupaten_kota_name || '-',
-    ref.afk_origin || '-',
     ref.is_active ? 'Aktif' : 'Non-Aktif',
     ref.created_at ? new Date(ref.created_at).toLocaleDateString('id-ID') : '-',
     ref.birth_date ? new Date(ref.birth_date).toLocaleDateString('id-ID') : '-',
@@ -253,9 +251,19 @@ export function useUpdateReferee() {
       occupation?: string;
       is_active?: boolean;
     }) => {
+      let normalizedUpdates: Record<string, unknown> & { afk_origin?: string | null } = { ...updates };
+      if (updates.kabupaten_kota_id) {
+        const { data: region } = await supabase
+          .from("kabupaten_kota")
+          .select("name")
+          .eq("id", updates.kabupaten_kota_id)
+          .maybeSingle();
+        normalizedUpdates.afk_origin = region?.name ? `AFK ${region.name}` : null;
+      }
+
       const { data, error } = await supabase
         .from("profiles")
-        .update(updates)
+        .update(normalizedUpdates as never)
         .eq("id", id)
         .select(REFEREE_PROFILE_COLUMNS)
         .single();

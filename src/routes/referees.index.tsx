@@ -376,11 +376,6 @@ function Referees() {
                             {referee.kabupaten_kota_name}
                           </div>
                         )}
-                        {referee.afk_origin && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            AFK: {referee.afk_origin}
-                          </p>
-                        )}
                         <div className="mt-2">
                           <StatusBadge status={referee.is_active ? "success" : "neutral"}>
                             {referee.is_active ? "Aktif" : "Non-Aktif"}

@@ -60,6 +60,28 @@ database/
   COPILOT_INSTRUCTIONS.md
 ```
 
+### Pemetaan mirror bernomor ke timestamp
+
+Migrasi bernomor yang sudah memiliki padanan timestamp dipetakan sebagai berikut:
+
+| File database | Padanan Supabase |
+|---|---|
+| `0011_restrict_events_select_rls_and_add_public_events_rpc.sql` | `20261227191000_0011_restrict_events_select_rls_and_add_public_events_rpc.sql` |
+| `0012_restore_profiles_column_select_privacy.sql` | `20261227191100_0012_restore_profiles_column_select_privacy.sql` |
+| `0013_category_scoped_event_booking.sql` | `20261227191200_0013_category_scoped_event_booking.sql` |
+| `0053_match_player_checkin.sql` | `20261227000000_match_player_checkin.sql` |
+| `0057_allow_unlicensed_head_coach.sql` | `20261226000000_allow_unlicensed_head_coach.sql` |
+| `0058_tournament_official_directory.sql` | `20261226010000_tournament_official_directory.sql` |
+| `0059_player_workflow_access_and_screening.sql` | `20261226134212_player_workflow_access_and_screening.sql` |
+| `0060_admin_coach_directory.sql` | `20261226150000_admin_coach_directory.sql` |
+| `0061_player_registration_boundaries.sql` | `20261226233000_player_registration_boundaries.sql` |
+| `0062_registration_evaluation_security.sql` | `20261227010000_registration_evaluation_security.sql` |
+| `0063_match_incident_integrity_and_referee_dsp.sql` | `20261227120100_0063_match_incident_integrity_and_referee_dsp.sql` |
+| `0064_referee_assignment_integrity_and_cancelled_visibility.sql` | `20261227120200_0064_referee_assignment_integrity_and_cancelled_visibility.sql` |
+| `0065_match_player_checkin_enhancements.sql` | `20261227180000_match_player_checkin_enhancements.sql` |
+
+Padanan timestamp adalah mirror audit/deploy. Kode/nomor pada nama lama tidak menjadi bukti bahwa migrasi sudah diterapkan.
+
 `private_whatsapp_settings` sudah didefinisikan pada migrasi historis `0003`. Draft `0011` hanya untuk production eksternal yang kekurangan objek tersebut. **Jangan replay migrasi 0000–0010 pada database live**: beberapa berisi penggantian skema dan data baseline.
 
 Draft `0013_event_match_sheet.sql` menambahkan jadwal pertandingan, insiden, policy baca publik, izin tulis wasit yang ditugaskan/admin event, sinkron skor gol, serta penguncian lembar final. Draft juga menambah tabel ke publikasi Realtime. `started_at` dan `ended_at` menyimpan durasi pertandingan agar timer bertahan setelah halaman dimuat ulang dan finalisasi. Konfirmasi riwayat dan persetujuan tim database terlebih dahulu; nomor file bukan bukti status applied. Jangan menambah draft ini ke `drizzle/migrations/meta/_journal.json` atau menjalankannya melalui runner.
