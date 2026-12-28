@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   useCheckInMatchPlayer,
+  useApproveLateMatchPlayerEntry,
   useMatchPlayerCheckins,
   useUndoMatchPlayerCheckin,
   type MatchPlayerCheckinRow,
@@ -31,18 +32,22 @@ import { normalizePlayerCheckinCode } from "@/lib/playerCheckIn";
 interface MatchPlayerCheckInProps {
   matchId: string;
   isCheckInOpen: boolean;
+  isLateCheckInOpen: boolean;
+  canApproveLateEntry: boolean;
 }
 
-export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckInProps) {
+export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, canApproveLateEntry }: MatchPlayerCheckInProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [lastResult, setLastResult] = useState<MatchPlayerCheckinResult | null>(null);
   const [search, setSearch] = useState("");
+  const [replacementOutByPlayer, setReplacementOutByPlayer] = useState<Record<string, string>>({});
   const [attendanceFilter, setAttendanceFilter] = useState<"all" | "present" | "missing">("all");
   const [undoTarget, setUndoTarget] = useState<MatchPlayerCheckinRow | null>(null);
   const [undoReason, setUndoReason] = useState("");
   const checkins = useMatchPlayerCheckins(matchId);
   const checkInPlayer = useCheckInMatchPlayer(matchId);
+  const approveLateEntry = useApproveLateMatchPlayerEntry(matchId);
   const undoCheckIn = useUndoMatchPlayerCheckin(matchId);
 
   const submitCheckIn = async (value: string) => {
@@ -67,6 +72,10 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
         unpaid_fine_amount: 0,
         discipline_status: "UNKNOWN",
         checked_in_at: null,
+        checkin_phase: null,
+        late_entry_approved_at: null,
+        late_entry_replaced_player_id: null,
+        late_entry_replaced_player_name: null,
         checked_in_by_name: null,
         was_already_checked_in: false,
       };
@@ -79,7 +88,9 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
       const result = await checkInPlayer.mutateAsync(playerCode);
       setLastResult(result);
       setBarcode("");
-      if (result.verdict === "VALID") {
+      if (result.checkin_phase === "LATE" && result.verdict === "VALID") {
+        toast.warning(`${result.player_name ?? "Pemain"} tercatat datang terlambat; tunggu pengesahan pergantian.`);
+      } else if (result.verdict === "VALID") {
         toast.success(`${result.player_name ?? "Pemain"} berhasil check-in.`);
       } else if (result.verdict === "WARNING") {
         toast.warning(result.reason ?? "Pemain sudah check-in sebelumnya.");
@@ -98,7 +109,12 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
 
   const rows = checkins.data ?? [];
   const dspRows = rows.filter((row) => row.dsp_status !== null);
-  const checkedInCount = dspRows.filter((row) => row.checked_in_at).length;
+  const preMatchCount = dspRows.filter(
+    (row) => row.checked_in_at && row.checkin_phase !== "LATE",
+  ).length;
+  const lateCount = dspRows.filter(
+    (row) => row.checked_in_at && row.checkin_phase === "LATE",
+  ).length;
   const matchesFilters = (row: MatchPlayerCheckinRow) => {
     const matchesSearch = `${row.player_name} ${row.player_id_number} ${row.jersey_number}`
       .toLocaleLowerCase()
@@ -145,18 +161,18 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
           aria-live="polite"
         >
           <UserRoundCheck className="h-4 w-4" aria-hidden="true" />
-          {checkedInCount} / {rows.length} hadir
+          {preMatchCount}/{dspRows.length} pra-laga · {lateCount} terlambat
         </div>
       </header>
 
-      {isCheckInOpen && (
+      {(isCheckInOpen || isLateCheckInOpen) && (
         <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <form
             id="match-player-checkin-code-form"
             className="space-y-2"
             onSubmit={submitManualCode}
           >
-            <Label htmlFor="match-player-checkin-code">Kode ID Card</Label>
+            <Label htmlFor="match-player-checkin-code">{isLateCheckInOpen ? "Kode ID Card pemain DSP" : "Kode ID Card"}</Label>
             <Input
               id="match-player-checkin-code"
               autoComplete="off"
@@ -186,7 +202,7 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
               ) : (
                 <Check className="mr-2 h-4 w-4" aria-hidden="true" />
               )}
-              Catat hadir
+              {isLateCheckInOpen ? "Catat terlambat" : "Catat hadir"}
             </Button>
           </div>
         </div>
@@ -255,14 +271,14 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
                 {team.name}
                 {team.dspSubmitted ? (
                   <span className="ml-2 font-normal tabular-nums text-muted-foreground">
-                    {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null && row.checked_in_at).length}/
-                    {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null).length} hadir
+                    {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null && row.checked_in_at && row.checkin_phase !== "LATE").length}/
+                    {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null).length} pra-laga · {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null && row.checkin_phase === "LATE" && row.checked_in_at).length} terlambat
                   </span>
                 ) : <span className="ml-2 font-normal text-amber-700 dark:text-amber-400">DSP belum dikirim</span>}
               </h3>
               <div className="divide-y divide-border">
                 {team.players.map((row: MatchPlayerCheckinRow) => (
-                  <div key={row.roster_id} className="flex min-h-16 items-center gap-3 py-2">
+                  <div key={row.roster_id} className="flex min-h-16 flex-wrap items-center gap-3 py-2">
                     <PlayerFace photoUrl={row.photo_url} playerName={row.player_name} />
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-sm bg-muted font-mono text-sm font-semibold">
                       {row.jersey_number}
@@ -272,10 +288,16 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
                       <p className="truncate text-xs text-muted-foreground">
                         {row.player_id_number} · {row.position} · {row.dsp_status === "STARTER" ? "Starter" : row.dsp_status === "SUBSTITUTE" ? "Cadangan" : "Belum di DSP"}
                       </p>
+                      {row.checkin_phase === "LATE" && row.checked_in_at && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {new Date(row.checked_in_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                          {row.checked_in_by_name ? ` · dipindai ${row.checked_in_by_name}` : ""}
+                        </p>
+                      )}
                     </div>
                     {row.checked_in_at ? (
-                      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        <Check className="h-4 w-4" aria-hidden="true" /> Hadir
+                      <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${row.checkin_phase === "LATE" ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                        <Check className="h-4 w-4" aria-hidden="true" /> {row.checkin_phase === "LATE" ? "Terlambat" : "Hadir pra-laga"}
                       </span>
                     ) : (
                       <span className="shrink-0 text-xs text-muted-foreground">Belum hadir</span>
@@ -292,6 +314,67 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
                       >
                         <Undo2 className="h-4 w-4" aria-hidden="true" />
                       </Button>
+                    )}
+                    {row.checkin_phase === "LATE" && row.checked_in_at && !row.late_entry_approved_at && canApproveLateEntry && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Pemain keluar untuk ${row.player_name}`}
+                          className="h-10 max-w-56 rounded-sm border border-border bg-background px-2 text-xs"
+                          value={replacementOutByPlayer[row.player_id] ?? ""}
+                          onChange={(event) => setReplacementOutByPlayer((current) => ({
+                            ...current,
+                            [row.player_id]: event.target.value,
+                          }))}
+                        >
+                          <option value="">Pilih pemain keluar</option>
+                          {team.players
+                            .filter((candidate) => candidate.player_id !== row.player_id
+                              && !rows.some((entry) => entry.late_entry_replaced_player_id === candidate.player_id)
+                              && candidate.checked_in_at
+                              && (candidate.checkin_phase !== "LATE" || candidate.late_entry_approved_at))
+                            .map((candidate) => (
+                              <option key={candidate.player_id} value={candidate.player_id}>
+                                #{candidate.jersey_number} {candidate.player_name}
+                              </option>
+                            ))}
+                        </select>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={approveLateEntry.isPending || !replacementOutByPlayer[row.player_id]}
+                          onClick={() => {
+                            const replacedPlayerId = replacementOutByPlayer[row.player_id];
+                            if (!replacedPlayerId) return;
+                            const replacedPlayer = team.players.find((candidate) => candidate.player_id === replacedPlayerId);
+                            void approveLateEntry.mutateAsync({ playerId: row.player_id, replacedPlayerId })
+                              .then((approval) => {
+                                      const result = approval as { approved_at?: string; replaced_player_id?: string; replaced_player_name?: string } | null;
+                                const approvedAt = result?.approved_at ?? new Date().toISOString();
+                                      const replacedPlayerId = result?.replaced_player_id ?? replacementOutByPlayer[row.player_id];
+                                setLastResult((current) => current?.player_id === row.player_id
+                                  ? {
+                                      ...current,
+                                      late_entry_approved_at: approvedAt,
+                                        late_entry_replaced_player_id: replacedPlayerId,
+                                      late_entry_replaced_player_name: result?.replaced_player_name ?? replacedPlayer?.player_name ?? null,
+                                    }
+                                  : current);
+                                toast.success(`Pergantian ${replacedPlayer?.player_name ?? "pemain"} keluar, ${row.player_name} masuk.`);
+                              })
+                              .catch((error) => toast.error(error instanceof Error ? error.message : "Pengesahan pergantian gagal."));
+                          }}
+                        >
+                          {approveLateEntry.isPending ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <CircleCheck className="mr-2 h-4 w-4" />}
+                          Sahkan pergantian
+                        </Button>
+                      </div>
+                    )}
+                    {row.checkin_phase === "LATE" && row.late_entry_approved_at && (
+                      <span className="shrink-0 text-right text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        {row.late_entry_replaced_player_name ? `${row.late_entry_replaced_player_name} keluar · ` : ""}
+                        Pergantian disahkan{row.late_entry_approved_by_name ? ` oleh ${row.late_entry_approved_by_name}` : ""}
+                      </span>
                     )}
                   </div>
                 ))}
@@ -319,22 +402,27 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
         </div>
       )}
 
-      {!isCheckInOpen && (
+      {isLateCheckInOpen && (
         <p className="text-xs text-muted-foreground">
-          Check-in ditutup karena pertandingan tidak lagi berstatus terjadwal atau berlangsung.
+          Check-in terlambat hanya untuk pemain DSP. Pemain belum boleh masuk sebelum pergantian disahkan petugas.
+        </p>
+      )}
+      {!isCheckInOpen && !isLateCheckInOpen && (
+        <p className="text-xs text-muted-foreground">
+          Check-in ditutup setelah pertandingan selesai.
         </p>
       )}
 
       <Dialog open={scannerOpen} onOpenChange={setScannerOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Scan QR ID Card Pemain</DialogTitle>
+            <DialogTitle>{isLateCheckInOpen ? "Scan kedatangan terlambat pemain DSP" : "Scan QR ID Card Pemain"}</DialogTitle>
           </DialogHeader>
           <QRScanner
             onScan={submitCheckIn}
             onError={(message) => toast.error(message)}
             onClose={() => setScannerOpen(false)}
-            scanPrompt="ID Card pemain"
+            scanPrompt={isLateCheckInOpen ? "Pemain DSP" : "ID Card pemain"}
             continuous
           />
         </DialogContent>
@@ -387,12 +475,13 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
 function CheckinResultCard({ result }: { result: MatchPlayerCheckinResult }) {
   const isValid = result.verdict === "VALID";
   const isWarning = result.verdict === "WARNING";
-  const tone = isValid
+  const isLate = result.checkin_phase === "LATE";
+  const tone = isLate || isWarning
+    ? "border-amber-600/50 bg-amber-500/10 text-amber-950 dark:text-amber-100"
+    : isValid
     ? "border-emerald-600/50 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100"
-    : isWarning
-      ? "border-amber-600/50 bg-amber-500/10 text-amber-950 dark:text-amber-100"
-      : "border-destructive/50 bg-destructive/10 text-destructive";
-  const StatusIcon = isValid ? CircleCheck : isWarning ? Info : AlertTriangle;
+    : "border-destructive/50 bg-destructive/10 text-destructive";
+  const StatusIcon = isLate || isWarning ? Info : isValid ? CircleCheck : AlertTriangle;
 
   return (
     <section className={`rounded-md border p-3 ${tone}`} aria-live="polite" role={isValid ? "status" : "alert"}>
@@ -402,13 +491,16 @@ function CheckinResultCard({ result }: { result: MatchPlayerCheckinResult }) {
           <div className="flex flex-wrap items-center gap-2">
             <StatusIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
             <h3 className="font-semibold">
-              {isValid ? "SAH / BOLEH MAIN" : isWarning ? "PERINGATAN" : "DITOLAK / TIDAK SAH"}
+              {isLate ? (result.late_entry_approved_at ? "PERGANTIAN DISAHKAN" : "TERLAMBAT · MENUNGGU PERGANTIAN") : isValid ? "SAH / BOLEH MAIN" : isWarning ? "PERINGATAN" : "DITOLAK / TIDAK SAH"}
             </h3>
             {result.reason_code && <span className="font-mono text-xs">{result.reason_code}</span>}
           </div>
           <p className="mt-1 text-sm font-medium">{result.player_name ?? "ID Card tidak dikenal"}</p>
           {result.player_id_number && <p className="font-mono text-xs">{result.player_id_number}</p>}
           {result.reason && <p className="mt-1 text-sm">{result.reason}</p>}
+          {isLate && !result.late_entry_approved_at && (
+            <p className="mt-1 text-sm font-medium">Scan ini belum mengizinkan pemain masuk lapangan. Petugas harus mengesahkan pergantian terlebih dahulu.</p>
+          )}
           {result.player_id && (
             <div className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
               <span>{result.team_name ?? "Tim tidak ditemukan"} · No. {result.jersey_number ?? "-"}</span>
@@ -422,6 +514,9 @@ function CheckinResultCard({ result }: { result: MatchPlayerCheckinResult }) {
                   Check-in {new Date(result.checked_in_at).toLocaleString("id-ID")}
                   {result.checked_in_by_name ? ` · oleh ${result.checked_in_by_name}` : ""}
                 </span>
+              )}
+              {result.late_entry_replaced_player_name && (
+                <span className="sm:col-span-2">Pergantian: {result.late_entry_replaced_player_name} keluar · {result.player_name} masuk</span>
               )}
             </div>
           )}

@@ -46,6 +46,7 @@ import {
   type MatchPeriod,
   validateMatchIncident,
 } from "@/lib/matchSheet";
+import { getMatchKickoffReadiness } from "@/lib/matchKickoffReadiness";
 import { Link, useParams } from "@/lib/navigation";
 import { invokeServerTask } from "@/lib/server-tasks";
 import {
@@ -203,7 +204,8 @@ function DigitalMatchSheet() {
     event && canAccessAssignRefereesForEvent(role, kabupatenKotaId, event),
   );
   const canFinalize = isLeadReferee || isEventAdmin;
-  const canManageDsp = isAssignedReferee || isEventAdmin || Boolean(user && event?.created_by === user.id);
+  const canManageDsp = isAssignedReferee || isEventAdmin
+    || Boolean(user && (event?.created_by === user.id || match.match_commissioner_id === user.id));
   const canSettleFines = isEventAdmin || Boolean(user && event?.created_by === user.id);
   const canAssessMatch =
     match.status === "completed" &&
@@ -245,6 +247,19 @@ function DigitalMatchSheet() {
         ]),
     ).values(),
   ).slice(0, 6);
+  const kickoffReadiness = getMatchKickoffReadiness(checkinRoster.data ?? []);
+  const substitutedOutPlayerIds = new Set(
+    (checkinRoster.data ?? [])
+      .filter((row) => row.late_entry_approved_at && row.late_entry_replaced_player_id)
+      .map((row) => row.late_entry_replaced_player_id as string),
+  );
+  const playersClearedForIncidents = new Set(
+    (checkinRoster.data ?? [])
+      .filter((row) => row.checked_in_at
+        && (row.checkin_phase !== "LATE" || Boolean(row.late_entry_approved_at))
+        && !substitutedOutPlayerIds.has(row.player_id))
+      .map((row) => row.player_id),
+  );
 
   const startMatch = async () => {
     const refreshedRoster = await checkinRoster.refetch();
@@ -252,14 +267,16 @@ function DigitalMatchSheet() {
       toast.error("Data check-in belum dapat diverifikasi. Pertandingan belum bisa dimulai.");
       return;
     }
-    const teamACount = refreshedRoster.data.filter(
-      (row) => row.team_side === "team_a" && row.dsp_status !== null && row.checked_in_at,
-    ).length;
-    const teamBCount = refreshedRoster.data.filter(
-      (row) => row.team_side === "team_b" && row.dsp_status !== null && row.checked_in_at,
-    ).length;
-    if (teamACount < 5 || teamBCount < 5) {
-      toast.error(`Kickoff diblokir. Check-in minimal 5 pemain per tim: Tim A ${teamACount}/5, Tim B ${teamBCount}/5.`);
+    const readiness = getMatchKickoffReadiness(refreshedRoster.data);
+    if (!readiness.isReady) {
+      const describeTeam = (team: typeof readiness.teamA) =>
+        `${team.checkedIn}/5 pemain DSP${team.goalkeepersCheckedIn > 0 ? ", kiper hadir" : ", kiper belum hadir"}`;
+      const keeperHelp = [readiness.teamA, readiness.teamB].some(
+        (team) => team.checkedIn >= 5 && team.goalkeepersCheckedIn === 0,
+      )
+        ? " Jika kiper utama absen, Wasit 1 atau admin berwenang harus menetapkan pemain DSP yang hadir sebagai GK."
+        : "";
+      toast.error(`Kickoff diblokir. Tim A ${describeTeam(readiness.teamA)}; Tim B ${describeTeam(readiness.teamB)}.${keeperHelp}`);
       return;
     }
     try {
@@ -462,17 +479,19 @@ function DigitalMatchSheet() {
                   {checkinRoster.isLoading
                     ? "Memeriksa jumlah check-in sebelum kickoff..."
                     : checkinRoster.isError
-                      ? "Danger: data check-in belum dapat dimuat. Kickoff diblokir sampai roster terverifikasi."
+                        ? "Data check-in belum dapat dimuat. Kickoff diblokir sampai roster terverifikasi."
                       : (() => {
-                          const teamACount = (checkinRoster.data ?? []).filter(
-                            (row) => row.team_side === "team_a" && row.checked_in_at,
-                          ).length;
-                          const teamBCount = (checkinRoster.data ?? []).filter(
-                            (row) => row.team_side === "team_b" && row.checked_in_at,
-                          ).length;
-                          return teamACount >= 5 && teamBCount >= 5
-                            ? `Informasi: syarat check-in kickoff terpenuhi (${teamACount} Tim A, ${teamBCount} Tim B).`
-                            : `Danger: pertandingan belum dapat dilaksanakan. Check-in minimal 5 pemain per tim, saat ini Tim A ${teamACount}/5 dan Tim B ${teamBCount}/5.`;
+                            const describeTeam = (team: typeof kickoffReadiness.teamA) =>
+                              `${team.checkedIn}/5 pemain DSP${team.goalkeepersCheckedIn > 0 ? ", kiper hadir" : ", kiper belum hadir"}`;
+                            if (kickoffReadiness.isReady) {
+                              return `Syarat kickoff terpenuhi: Tim A ${describeTeam(kickoffReadiness.teamA)}; Tim B ${describeTeam(kickoffReadiness.teamB)}.`;
+                            }
+                            const keeperHelp = [kickoffReadiness.teamA, kickoffReadiness.teamB].some(
+                              (team) => team.checkedIn >= 5 && team.goalkeepersCheckedIn === 0,
+                            )
+                              ? " Jika kiper utama absen, Wasit 1 atau admin berwenang harus menetapkan pemain DSP yang hadir sebagai GK."
+                              : "";
+                            return `Belum memenuhi syarat kickoff. Tim A ${describeTeam(kickoffReadiness.teamA)}; Tim B ${describeTeam(kickoffReadiness.teamB)}.${keeperHelp}`;
                         })()}
                 </div>
               )}
@@ -513,8 +532,7 @@ function DigitalMatchSheet() {
                     updateStatus.isPending
                     || checkinRoster.isLoading
                     || checkinRoster.isError
-                    || (checkinRoster.data ?? []).filter((row) => row.team_side === "team_a" && row.checked_in_at).length < 5
-                    || (checkinRoster.data ?? []).filter((row) => row.team_side === "team_b" && row.checked_in_at).length < 5
+                    || !kickoffReadiness.isReady
                   }
                 >
                   {updateStatus.isPending ? (
@@ -566,7 +584,12 @@ function DigitalMatchSheet() {
                   <Card key={team.id}>
                     <CardContent className="space-y-4 p-4">
                       <h2 className="font-semibold">{teamName}</h2>
-                      <MatchLineupEditor matchId={matchId} teamId={team.id} readOnly={!canManageDsp || isLocked} />
+                      <MatchLineupEditor
+                        matchId={matchId}
+                        teamId={team.id}
+                        readOnly={!canManageDsp || isLocked}
+                        canApproveEmergencyGoalkeeper={isLeadReferee || isEventAdmin}
+                      />
                       <div className="border-t pt-3">
                         <h3 className="mb-2 text-sm font-semibold">Ofisial Bangku Cadangan</h3>
                         {(dspTeam?.officials ?? []).map((official) => (
@@ -595,7 +618,9 @@ function DigitalMatchSheet() {
             <TabsContent value="checkin" className="mt-4">
               <MatchPlayerCheckIn
                 matchId={matchId}
-                isCheckInOpen={match.status === "scheduled" || match.status === "in_progress"}
+                isCheckInOpen={match.status === "scheduled"}
+                isLateCheckInOpen={match.status === "in_progress"}
+                canApproveLateEntry={isAssignedReferee || isEventAdmin || match.match_commissioner_id === user?.id}
               />
             </TabsContent>
           )}
@@ -699,7 +724,10 @@ function DigitalMatchSheet() {
                       {(() => {
                         const teamName = selectedTeam === "team_a" ? match.team_a_name : match.team_b_name;
                         const team = discipline.data?.teams.find((item) => item.team_name === teamName);
-                        const dspPlayers = discipline.data?.lineups.filter((lineup) => lineup.team_id === team?.id) ?? [];
+                        const dspPlayers = discipline.data?.lineups.filter(
+                          (lineup) => lineup.team_id === team?.id
+                            && playersClearedForIncidents.has(lineup.player_id),
+                        ) ?? [];
                         return dspPlayers.length > 0 ? (
                           <div className="space-y-2 sm:col-span-2">
                             <Label htmlFor="dsp-player">Pemain resmi DSP untuk {teamName}</Label>

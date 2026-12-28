@@ -10,6 +10,7 @@ const resultRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId
 const repairMigration = readFileSync(`${root}/database/migrations/0071_repair_match_team_lineup_editor_previous.sql`, "utf8");
 const tournamentFlowMigration = readFileSync(`${root}/database/migrations/0072_tournament_jersey_roster_dsp_checkin.sql`, "utf8");
 const matchRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
+const kickoffReadiness = readFileSync(`${root}/src/lib/matchKickoffReadiness.ts`, "utf8");
 
 describe("team DSP and organization match workflow", () => {
   it("defines atomic per-team lineup RPC and direct-write revoke", () => {
@@ -34,6 +35,7 @@ describe("team DSP and organization match workflow", () => {
     expect(lineupEditor).toContain("Cadangan");
     expect(lineupEditor).toContain("Tidak dibawa");
     expect(lineupEditor).toContain("Kirim DSP");
+    expect(lineupEditor).toContain("canApproveEmergencyGoalkeeper");
     expect(organizationTab).toContain("Akan Datang");
     expect(organizationTab).toContain("Hasil");
   });
@@ -51,10 +53,12 @@ describe("team DSP and organization match workflow", () => {
     expect(resultRoute).toContain("ProtectedRoute");
   });
 
-  it("keeps one DSP editor and counts only submitted lineup check-ins", () => {
+  it("keeps one DSP editor and shares DSP-only kickoff readiness", () => {
     expect(matchRoute).not.toContain("Simpan DSP");
     expect(matchRoute).toContain("<MatchLineupEditor");
-    expect(matchRoute).toContain("row.dsp_status !== null && row.checked_in_at");
+    expect(matchRoute).toContain("getMatchKickoffReadiness");
+    expect(kickoffReadiness).toContain("row.dsp_status !== null");
+    expect(kickoffReadiness).toContain('row.checkin_phase !== "LATE"');
   });
 
   it("locks tournament jersey assignments and preserves roster row identities", () => {

@@ -15,7 +15,7 @@ interface DraftRow {
   is_captain: boolean;
 }
 
-export function MatchLineupEditor({ matchId, teamId, readOnly = false, onPrint }: { matchId: string; teamId: string; readOnly?: boolean; onPrint?: () => void }) {
+export function MatchLineupEditor({ matchId, teamId, readOnly = false, canApproveEmergencyGoalkeeper = false, onPrint }: { matchId: string; teamId: string; readOnly?: boolean; canApproveEmergencyGoalkeeper?: boolean; onPrint?: () => void }) {
   const editor = useMatchTeamLineup(matchId, teamId);
   const save = useSaveMatchTeamLineup(matchId);
   const [draft, setDraft] = useState<DraftRow[]>([]);
@@ -74,7 +74,7 @@ export function MatchLineupEditor({ matchId, teamId, readOnly = false, onPrint }
           const selected = draft.find((item) => item.player_id === row.player_id);
           return <Card key={row.roster_id}><CardContent className="p-3"><div className="flex flex-col gap-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="font-medium">#{row.jersey_number} {row.player_name}</p><p className={`text-xs ${row.eligible ? "text-muted-foreground" : "text-destructive"}`}>{row.eligible ? "Siap Main" : row.reason}</p></div>
             <Select value={selected?.lineup_role ?? "NONE"} disabled={!row.eligible || locked} onValueChange={(value) => setRole(row, value as "NONE" | "STARTER" | "SUBSTITUTE")}><SelectTrigger className="w-full sm:w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NONE">Tidak dibawa</SelectItem><SelectItem value="STARTER">Starter</SelectItem><SelectItem value="SUBSTITUTE">Cadangan</SelectItem></SelectContent></Select>
-            <Select value={selected?.position ?? row.position} disabled={!selected || locked} onValueChange={(value) => setDraft((current) => current.map((item) => item.player_id === row.player_id ? { ...item, position: value as DraftRow["position"] } : item))}><SelectTrigger className="w-full sm:w-36"><SelectValue /></SelectTrigger><SelectContent>{["GK","ANKER","FLANK","PIVOT","ALL_ROUND"].map((position) => <SelectItem key={position} value={position}>{position}</SelectItem>)}</SelectContent></Select>
+            <Select value={selected?.position ?? row.position} disabled={!selected || locked} onValueChange={(value) => setDraft((current) => current.map((item) => item.player_id === row.player_id ? { ...item, position: value as DraftRow["position"] } : item))}><SelectTrigger className="w-full sm:w-36"><SelectValue /></SelectTrigger><SelectContent>{["GK","ANKER","FLANK","PIVOT","ALL_ROUND"].map((position) => <SelectItem key={position} value={position} disabled={position === "GK" && row.position !== "GK" && !canApproveEmergencyGoalkeeper}>{position === "GK" ? "GK · Kiper laga" : position}</SelectItem>)}</SelectContent></Select>
             <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={selected?.is_captain ?? false} disabled={!selected || locked} onChange={(event) => setDraft((current) => current.map((item) => ({ ...item, is_captain: item.player_id === row.player_id ? event.target.checked : item.is_captain })))} />Kapten</label>
           </div></CardContent></Card>;
         })}

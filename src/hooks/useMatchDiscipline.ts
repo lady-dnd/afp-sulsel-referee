@@ -96,6 +96,11 @@ export interface MatchPlayerCheckinRow {
   unpaid_fine_amount: number;
   discipline_status: string;
   checked_in_at: string | null;
+  checkin_phase: "PRE_MATCH" | "LATE" | null;
+  late_entry_approved_at: string | null;
+  late_entry_approved_by_name: string | null;
+  late_entry_replaced_player_id: string | null;
+  late_entry_replaced_player_name: string | null;
   checked_in_by_name: string | null;
 }
 
@@ -118,6 +123,10 @@ export interface MatchPlayerCheckinResult {
   unpaid_fine_amount: number;
   discipline_status: string;
   checked_in_at: string | null;
+  checkin_phase: "PRE_MATCH" | "LATE" | null;
+  late_entry_approved_at: string | null;
+  late_entry_replaced_player_id: string | null;
+  late_entry_replaced_player_name: string | null;
   was_already_checked_in: boolean;
   checked_in_by_name: string | null;
 }
@@ -134,7 +143,19 @@ export function useMatchPlayerCheckins(matchId: string, enabled = true) {
         p_match_id: matchId,
       });
       if (result.error) throw new Error(result.error.message);
-      return (result.data ?? []) as MatchPlayerCheckinRow[];
+      const lineupResult = await disciplineClient
+        .from("match_lineups")
+        .select("player_id,position")
+        .eq("match_id", matchId);
+      if (lineupResult.error) throw new Error(lineupResult.error.message);
+      const positionByPlayerId = new Map(
+        ((lineupResult.data ?? []) as { player_id: string; position: string }[])
+          .map((row) => [row.player_id, row.position]),
+      );
+      return ((result.data ?? []) as MatchPlayerCheckinRow[]).map((row) => ({
+        ...row,
+        position: positionByPlayerId.get(row.player_id) ?? row.position,
+      }));
     },
   });
 }
@@ -173,6 +194,25 @@ export function useUndoMatchPlayerCheckin(matchId: string) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["match-player-checkins", matchId] });
+    },
+  });
+}
+
+export function useApproveLateMatchPlayerEntry(matchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ playerId, replacedPlayerId }: { playerId: string; replacedPlayerId: string }) => {
+      const result = await disciplineClient.rpc("approve_late_match_player_entry_rpc", {
+        p_match_id: matchId,
+        p_player_id: playerId,
+        p_replaced_player_id: replacedPlayerId,
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["match-player-checkins", matchId] });
+      void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });
     },
   });
 }
@@ -266,6 +306,7 @@ export function useSaveMatchLineups(matchId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });
       void queryClient.invalidateQueries({ queryKey: ["match-dsp-official", matchId] });
+      void queryClient.invalidateQueries({ queryKey: ["match-player-checkins", matchId] });
     },
   });
 }

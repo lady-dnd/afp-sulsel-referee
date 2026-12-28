@@ -33,6 +33,7 @@ database/
     0063_match_incident_integrity_and_referee_dsp.sql # Draft akses wasit DSP, koreksi insiden, dan sinkronisasi totals/fines
     0064_referee_assignment_integrity_and_cancelled_visibility.sql # Draft validasi assignment, fitness, dan visibilitas pembatalan
     0065_match_player_checkin_enhancements.sql # Draft akses panitia/pengawas, evaluasi check-in, undo audit, dan minimum kickoff
+    0073_match_kickoff_goalkeeper_gate.sql # Draft syarat kiper hadir dan penguncian DSP/check-in pascakickoff
     README.md
   scripts/
     verify_whatsapp_settings.sql     # Audit read-only, tidak mencetak secret
@@ -55,6 +56,8 @@ database/
     verify_0064_referee_assignment_integrity_and_cancelled_visibility.sql # Verifikasi assignment/fitness/RLS
     preflight_0065_match_player_checkin_enhancements.sql # Preflight read-only kontrak check-in, DSP, dan hak akses
     verify_0065_match_player_checkin_enhancements.sql # Verifikasi metadata RPC, RLS, grants, policy, dan trigger kickoff
+    preflight_0073_match_kickoff_goalkeeper_gate.sql # Preflight read-only skema trigger kesiapan kickoff
+    verify_0073_match_kickoff_goalkeeper_gate.sql # Verifikasi trigger kiper dan penguncian DSP/check-in
   templates/
     migration.sql.template          # Salin sebelum menulis perubahan baru
   COPILOT_INSTRUCTIONS.md
@@ -73,6 +76,7 @@ Migrasi bernomor yang sudah memiliki padanan timestamp dipetakan sebagai berikut
 | `0057_allow_unlicensed_head_coach.sql` | `20261226000000_allow_unlicensed_head_coach.sql` |
 | `0058_tournament_official_directory.sql` | `20261226010000_tournament_official_directory.sql` |
 | `0059_player_workflow_access_and_screening.sql` | `20261226134212_player_workflow_access_and_screening.sql` |
+| `0073_match_kickoff_goalkeeper_gate.sql` | `20261229130000_0073_match_kickoff_goalkeeper_gate.sql` |
 | `0060_admin_coach_directory.sql` | `20261226150000_admin_coach_directory.sql` |
 | `0061_player_registration_boundaries.sql` | `20261226233000_player_registration_boundaries.sql` |
 | `0062_registration_evaluation_security.sql` | `20261227010000_registration_evaluation_security.sql` |
@@ -145,6 +149,8 @@ Draft `20261227020000_persistent_tournament_groups_and_schedule_officials.sql` (
 Draft `0053_match_player_checkin.sql` menambah check-in satu kali per roster pemain per pertandingan. RPC hanya mengizinkan wasit yang ditugaskan atau Admin Provinsi/Admin Kab-Kota sesuai wilayah; data check-in tidak dapat dibaca/ditulis langsung lewat Data API. Check-in hanya menerima pemain verified dan `ELIGIBLE` dari tim `OFFICIALLY_APPROVED` dengan roster terkunci yang menjadi home/away tim pertandingan, serta hanya ketika status pertandingan `scheduled` atau `in_progress`. QR memakai barcode ID Card yang sudah ada; duplikasi scan idempoten dan tidak mengubah waktu/pemindai pertama. Fixture sintetis dan role-matrix pgTAP berada di `supabase/tests/match_player_checkin_test.sql`; semua row fixture dibuat dalam transaksi yang di-rollback. Versi fixture 21 assertion lulus di container test lokal pada 2026-12-26 sebelum perluasan coverage draft 0065. Tes staging dan production tetap wajib.
 
 Draft `0065_match_player_checkin_enhancements.sql` (mirror CLI: `supabase/migrations/20261227180000_match_player_checkin_enhancements.sql`) memperluas kewenangan check-in ke panitia yang membuat/ditautkan ke event dan commissioner yang ditugaskan; menambah verdict scan dengan alasan, foto, DSP, tunggakan, dan sanksi; menolak pemain yang tidak ada di DSP; serta mencatat undo beserta alasannya tanpa menghapus audit. Trigger database menolak perubahan kickoff ke `in_progress` sebelum masing-masing tim memiliki setidaknya lima check-in aktif yang cocok dengan DSP, tim disahkan/terkunci, dan identitas terverifikasi. UI memberi kartu hasil scan, filter roster dan kamera beruntun; tombol kickoff juga dinonaktifkan bila data tidak tersedia atau hitungan kurang. Jalankan `database/scripts/preflight_0065_match_player_checkin_enhancements.sql` hanya pada staging yang disetujui sebelum review; setelah disetujui dan diterapkan ke staging, jalankan `database/scripts/verify_0065_match_player_checkin_enhancements.sql` serta fixture 30 assertion `supabase/tests/match_player_checkin_test.sql`. Fixture 30 assertion dan preflight/verifikasi belum dijalankan pada PostgreSQL. Draft ini belum diterapkan di database mana pun; jangan push atau menerapkannya tanpa persetujuan deployment terpisah.
+
+Draft `0073_match_kickoff_goalkeeper_gate.sql` (mirror CLI: `supabase/migrations/20261229130000_0073_match_kickoff_goalkeeper_gate.sql`) mensyaratkan sedikitnya lima pemain DSP yang sudah check-in pra-laga dan satu Starter berposisi GK yang juga sudah hadir untuk setiap tim. Jika kiper terdaftar absen, pemain DSP eligible dapat ditetapkan sebagai kiper laga oleh Wasit 1 atau admin berwenang. Check-in saat pertandingan berlangsung dicatat dengan fase `LATE`, tidak menambah hitungan pra-kickoff, dan hanya berlaku untuk pemain yang sudah ada di DSP serta lolos verifikasi. Scan terlambat belum mengizinkan pemain masuk; petugas berwenang harus mengesahkan pergantian dengan memilih pemain DSP satu tim yang keluar dan mencatat pasangan masuk/keluar pada audit. Setelah disahkan, pemain baru muncul pada pilihan kejadian live. Pemain di luar DSP dan check-in yang pernah dibatalkan tidak dapat dipulihkan setelah kickoff. Trigger mengunci susunan dan status check-in lainnya serta mengunci baris pertandingan untuk mencegah race dengan kickoff. Jalankan `database/scripts/preflight_0073_match_kickoff_goalkeeper_gate.sql` pada staging yang disetujui sebelum review, lalu `database/scripts/verify_0073_match_kickoff_goalkeeper_gate.sql` setelah deployment staging dan uji 5 hadir tanpa GK, GK pengganti, scan terlambat sah/ditolak, pemain non-DSP, pemain keluar yang tidak eligible, pengesahan petugas, dan perubahan DSP/check-in bersamaan dengan kickoff. Draft ini belum diterapkan; jangan push atau menerapkannya tanpa persetujuan deployment terpisah.
 
 Draft `0054_fix_player_identity_code_generator.sql` memperbaiki konflik nama variabel `registration_year` dengan kolom yang digunakan `ON CONFLICT` pada trigger dari 0022. Error ini terdeteksi ketika fixture pgTAP mencoba memasukkan pemain; semua baris fixture ter-rollback. Repair 0054 telah diterapkan dan diverifikasi hanya pada container test lokal. Terapkan di staging setelah `database/scripts/preflight_0054_fix_player_identity_code_generator.sql`, jalankan `database/scripts/verify_0054_fix_player_identity_code_generator.sql`, lalu ulangi fixture pgTAP sebelum deploy. Belum diterapkan di staging/production.
 
