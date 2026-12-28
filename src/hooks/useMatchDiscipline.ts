@@ -247,28 +247,20 @@ export function useMatchDiscipline(eventId: string, matchId: string) {
 export function useSaveMatchLineups(matchId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (rows: MatchLineupRow[]) => {
-      const deleteResult = await disciplineClient
-        .from("match_lineups")
-        .delete()
-        .eq("match_id", matchId);
-      if (deleteResult.error) throw deleteResult.error;
-
-      if (rows.length > 0) {
-        const insertResult = await disciplineClient
-          .from("match_lineups")
-          .insert(rows.map((row) => ({
-            match_id: row.match_id,
-            team_id: row.team_id,
-            player_id: row.player_id,
-            roster_id: row.roster_id,
-            jersey_number: row.jersey_number,
-            lineup_role: row.lineup_role,
-            position: row.position,
-            is_captain: row.is_captain,
-          })));
-        if (insertResult.error) throw insertResult.error;
-      }
+    mutationFn: async (input: { teamId: string; rows: MatchLineupRow[] }) => {
+      const result = await disciplineClient.rpc("save_match_team_lineup_rpc", {
+        p_match_id: matchId,
+        p_team_id: input.teamId,
+        p_players: input.rows.map((row) => ({
+          roster_id: row.roster_id,
+          player_id: row.player_id,
+          lineup_role: row.lineup_role,
+          position: row.position,
+          is_captain: row.is_captain,
+        })),
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
+import { OrganizationMatchesTab } from "@/components/organization/OrganizationMatchesTab";
 import { supabase } from "@/integrations/supabase/client";
 import type { PlayerRow } from "@/integrations/supabase/playerTypes";
 import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
@@ -765,13 +766,14 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
             </Card>
 
             <Tabs defaultValue="squad">
-              <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
+              <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-5">
                 <TabsTrigger value="squad">
                   {isSchool ? "Siswa-Atlet Binaan" : "Skuad Pemain Klub"}
                 </TabsTrigger>
                 <TabsTrigger value="tournaments">
                   {isSchool ? "Turnamen Pelajar" : "Turnamen & Liga Klub"}
                 </TabsTrigger>
+                <TabsTrigger value="matches">Pertandingan</TabsTrigger>
                 <TabsTrigger value="officials">Ofisial Tim</TabsTrigger>
                 <TabsTrigger value="legal">
                   {isSchool ? "Profil Sekolah" : "Legalitas & Berkas"}
@@ -836,6 +838,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     ))}
                   </CardContent>
                 </Card>
+              </TabsContent>
+              <TabsContent value="matches" className="space-y-4">
+                <OrganizationMatchesTab entityType={entityType} entityId={entity.entity_id} />
               </TabsContent>
               <TabsContent value="officials" className="space-y-4">
                 <Card>

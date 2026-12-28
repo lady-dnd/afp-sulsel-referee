@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEvents } from "@/hooks/useEvents";
 import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
-import { Copy, ExternalLink, Download, Layers3, Medal, ScanLine, ShieldCheck, Trophy } from "lucide-react";
+import { Copy, ExternalLink, Download, Layers3, Medal, ScanLine, ShieldCheck, Ticket, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
 import { EventCategoriesTab } from "@/components/events/EventCategoriesTab";
@@ -60,6 +60,7 @@ function TournamentControlCenter() {
     { title: "Studio Undian & Bagan", description: "Drawing grup, Circle Method, dan bagan gugur.", icon: Trophy, action: "Buka Studio Undian", href: `/events/${selectedEvent.id}/tournament-draw` },
     { title: "Klasemen & Top Scorer", description: "Klasemen otomatis, selisih gol, fair play, dan kartu.", icon: Medal, action: "Buka Klasemen", href: `/events/${selectedEvent.id}/standings` },
     { title: "Penerbitan E-Sertifikat", description: "Piagam peserta, juara, dan Top Scorer turnamen.", icon: ShieldCheck, action: "Buka E-Sertifikat", href: `/events/${selectedEvent.id}/certificates` },
+    { title: "Tiketing & Gate Check-In", description: "Kategori tiket, pembayaran, e-ticket QR, dan kontrol pintu masuk.", icon: Ticket, action: "Segera Hadir", href: "/ticketing-preview", comingSoon: true },
   ] : [];
 
   return (
@@ -123,10 +124,15 @@ function TournamentControlCenter() {
                       <Icon className="h-5 w-5 text-primary" />
                       <p className="mt-3 font-semibold">{module.title}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{module.description}</p>
+                      {"comingSoon" in module && module.comingSoon && (
+                        <Badge variant="secondary" className="mt-3">Dalam Pengembangan</Badge>
+                      )}
                       {module.title === "Kategori & Kuota" && (
                         <Button size="sm" variant="ghost" className="mt-2 min-h-11 w-full whitespace-normal px-0" onClick={() => void copyRegistrationLink()}>Salin Tautan Pendaftaran</Button>
                       )}
-                      {module.section ? (
+                      {"comingSoon" in module && module.comingSoon ? (
+                        <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" disabled><Ticket className="mr-2 h-4 w-4" />{module.action}</Button>
+                      ) : module.section ? (
                         <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" onClick={() => setActiveModule(module.section)}>{module.action}</Button>
                       ) : (
                         <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" asChild><Link to={module.href}>{module.action}</Link></Button>

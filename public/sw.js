@@ -1,4 +1,4 @@
-const CACHE_NAME = "afp-sulsel-shell-v1";
+const CACHE_NAME = "afp-sulsel-shell-v2";
 const STATIC_DESTINATIONS = new Set(["script", "style", "image", "font", "manifest"]);
 const STATIC_FILE_PATTERN = /\.(?:js|css|woff2?|ttf|svg|png|jpe?g|webp|ico|webmanifest)$/i;
 const OFFLINE_DOCUMENT = `<!doctype html>
@@ -75,12 +75,13 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cachedResponse = await cache.match(request);
-      if (cachedResponse) return cachedResponse;
-
-      const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
-      return response;
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return (await cache.match(request)) ?? new Response("", { status: 503 });
+      }
     }),
   );
 });

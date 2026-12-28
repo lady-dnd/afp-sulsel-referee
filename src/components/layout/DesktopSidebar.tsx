@@ -16,6 +16,7 @@ import {
   LogOut,
   MessageSquare,
   PlusCircle,
+  Ticket,
   TrendingUp,
   Trophy,
   User,
@@ -43,6 +44,7 @@ interface SidebarNavItem {
   label: string;
   path: string;
   badge?: number;
+  statusBadge?: string;
 }
 
 export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
@@ -110,6 +112,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   path: "/tournament-control-center",
                 },
                 { icon: CalendarDays, label: "Jadwal & Lembar Laga", path: "/tournament-schedule" },
+                { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                 { icon: PlusCircle, label: "Ajukan Turnamen", path: "/events/submit" },
                 { icon: CalendarDays, label: "Kalender Wilayah", path: "/events/calendar" },
                 { icon: Calendar, label: "Semua Turnamen", path: "/events" },
@@ -151,6 +154,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   badge: pendingHonorCount,
                 },
                 { icon: Building2, label: "Organisasi", path: "/organization" },
+                { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                 { icon: UserCog, label: "Manajemen User", path: "/users" },
                 { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
                 { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
@@ -183,6 +187,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                     badge: pendingHonorCount,
                   },
                   { icon: Building2, label: "Organisasi", path: "/organization" },
+                  { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                   { icon: UserCog, label: "Manajemen User", path: "/users" },
                 ]
               : []),
@@ -225,6 +230,11 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     >
       <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
       {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {!collapsed && item.statusBadge && (
+        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-semibold leading-4 text-amber-800">
+          {item.statusBadge}
+        </span>
+      )}
       {!collapsed && item.badge !== undefined && item.badge > 0 && (
         <span className="min-w-5 rounded-full bg-destructive px-1.5 py-0.5 text-center text-[10px] font-semibold text-destructive-foreground">
           {item.badge > 99 ? "99+" : item.badge}

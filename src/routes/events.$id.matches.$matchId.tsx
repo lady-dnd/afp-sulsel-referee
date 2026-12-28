@@ -60,6 +60,7 @@ import {
 } from "@/lib/matchLineupEligibility";
 import { useMatchDsp } from "@/hooks/useMatchDsp";
 import { generateDspPrintHtml, validateFutsalDspCompliance } from "@/lib/matchDspDocument";
+import { MatchLineupEditor } from "@/components/match/MatchLineupEditor";
 
 const incidentActions: { type: MatchIncidentType; label: string; icon: typeof Trophy }[] = [
   { type: "goal", label: "Gol", icon: Trophy },
@@ -565,6 +566,12 @@ function DigitalMatchSheet() {
           </TabsList>
 
           <TabsContent value="dsp" className="mt-4 space-y-4">
+            {canManageDsp && <div className="grid gap-4 lg:grid-cols-2">
+              {[match.team_a_name, match.team_b_name].map((teamName) => {
+                const team = discipline.data?.teams.find((item) => item.team_name === teamName);
+                return team ? <Card key={team.id}><CardContent className="p-4"><h2 className="mb-3 font-semibold">{teamName}</h2><MatchLineupEditor matchId={matchId} teamId={team.id} readOnly={!canManageDsp || isLocked} /></CardContent></Card> : null;
+              })}
+            </div>}
             <div className="grid gap-4 lg:grid-cols-2">
               {[match.team_a_name, match.team_b_name].map((teamName) => {
                 const team = discipline.data?.teams.find((item) => item.team_name === teamName);
@@ -676,10 +683,20 @@ function DigitalMatchSheet() {
                       return;
                     }
                   }
-                  saveLineups.mutate(draftLineups, {
-                    onSuccess: () => toast.success("Susunan pemain DSP tersimpan"),
-                    onError: (saveError) => toast.error(saveError instanceof Error ? saveError.message : "DSP gagal disimpan"),
-                  });
+                  void (async () => {
+                    try {
+                      for (const teamId of [homeTeam?.id, awayTeam?.id]) {
+                        if (!teamId) continue;
+                        await saveLineups.mutateAsync({
+                          teamId,
+                          rows: draftLineups.filter((item) => item.team_id === teamId),
+                        });
+                      }
+                      toast.success("Susunan pemain DSP tersimpan per tim");
+                    } catch (saveError) {
+                      toast.error(saveError instanceof Error ? saveError.message : "DSP gagal disimpan");
+                    }
+                  })();
                 }}
                 disabled={!canManageDsp || isLocked || saveLineups.isPending}
               >

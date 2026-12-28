@@ -3,6 +3,7 @@ export interface LineupPlayer {
   jersey_number: number;
   position: "GK" | "ANKER" | "FLANK" | "PIVOT" | "ALL_ROUND";
   lineup_role: "STARTER" | "SUBSTITUTE";
+  is_captain?: boolean;
 }
 
 export interface RosterPlayer {
@@ -37,6 +38,10 @@ export interface LineupValidationResult {
   errors: string[];
 }
 
+export interface LineupCaptainPlayer {
+  is_captain: boolean;
+}
+
 export interface EligibleRosterPlayer extends RosterPlayer {
   is_eligible: boolean;
   status_badge: "READY" | "UNPAID_FINE" | "SUSPENSION";
@@ -47,6 +52,7 @@ export interface EligibleRosterPlayer extends RosterPlayer {
 export function validateLineupCounts(
   starters: LineupPlayer[],
   subs: LineupPlayer[],
+  allPlayers?: LineupCaptainPlayer[],
 ): LineupValidationResult {
   const errors: string[] = [];
 
@@ -59,14 +65,20 @@ export function validateLineupCounts(
   if (subs.length > 9) {
     errors.push("Maksimal 9 pemain cadangan diperbolehkan.");
   }
+  if (allPlayers) {
+    const captainCount = allPlayers.filter((player) => player.is_captain).length;
+    if (captainCount !== 1) {
+      errors.push("Tepat 1 kapten tim diperlukan.");
+    }
+  }
 
-  const allPlayers = [...starters, ...subs];
-  const playerIds = allPlayers.map((player) => player.player_id);
+  const lineupPlayers = [...starters, ...subs];
+  const playerIds = lineupPlayers.map((player) => player.player_id);
   if (new Set(playerIds).size !== playerIds.length) {
     errors.push("Pemain tidak boleh didaftarkan lebih dari satu kali.");
   }
 
-  const jerseyNumbers = allPlayers.map((player) => player.jersey_number);
+  const jerseyNumbers = lineupPlayers.map((player) => player.jersey_number);
   if (new Set(jerseyNumbers).size !== jerseyNumbers.length) {
     errors.push("Nomor punggung tidak boleh duplikat dalam satu tim.");
   }

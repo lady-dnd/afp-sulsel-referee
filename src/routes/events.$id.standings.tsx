@@ -224,7 +224,7 @@ function TournamentStandingsPage() {
                           </div>
                           <div>
                             <p className="font-medium">{match.team_a_name ?? "Tim A"} vs {match.team_b_name ?? "Tim B"}</p>
-                            <p className="text-xs text-muted-foreground">{match.stage_round ?? match.group_name ?? "Pertandingan"} · {match.status ?? match.status_code}</p>
+                            <p className="text-xs text-muted-foreground">{match.stage_round ?? match.group_name ?? "Pertandingan"} · {match.status ?? match.status_code}{(match.status_code === "completed" || match.status === "completed") ? ` · Skor ${match.score_a ?? 0} : ${match.score_b ?? 0}` : ""}</p>
                           </div>
                         </div>
                       ))}

@@ -17,6 +17,7 @@ import {
   FileCheck,
   FileText,
   PlusCircle,
+  Ticket,
   CalendarDays,
   ChevronDown,
   TrendingUp,
@@ -109,83 +110,85 @@ export const MobileNav = () => {
     : [...roleMainNavItems, { icon: User, label: "Profil", path: "/profile" }];
 
   // Additional items for "More" menu
-  const roleMoreNavItems = isWasit
-    ? [
-        { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
-        { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
-      ]
-    : isClubManager || isSchoolOfficial
-      ? [{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }]
-      : isEvaluator
-        ? []
-        : [
-            ...(isAdminProvinsi()
-              ? [
-                  {
-                    icon: FileCheck,
-                    label: "Event Approval",
-                    path: "/approvals",
-                    badge: pendingEventCount,
-                  },
-                  {
-                    icon: ClipboardCheck,
-                    label: "Event Assignment",
-                    path: "/administration/event-assignments",
-                  },
-                  {
-                    icon: UserCheck,
-                    label: "Persetujuan Pendaftaran",
-                    path: "/user-approvals",
-                    badge: pendingUserCount,
-                  },
-                  {
-                    icon: Wallet,
-                    label: "Kelola Honor",
-                    path: "/admin/honor",
-                    badge: pendingHonorCount,
-                  },
-                  { icon: Building2, label: "Organisasi", path: "/organization" },
-                  { icon: UserCog, label: "Manajemen User", path: "/users" },
-                  { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
-                  { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
-                  { icon: Database, label: "Export Database", path: "/export" },
-                  { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
-                  {
-                    icon: TrendingUp,
-                    label: "Peringkat Kinerja",
-                    path: "/admin/referee-performance",
-                  },
-                ]
-              : [
-                  ...(role === "admin_kab_kota"
-                    ? [
-                        {
-                          icon: FileCheck,
-                          label: "Event Approval",
-                          path: "/approvals",
-                          badge: pendingEventCount,
-                        },
-                        {
-                          icon: UserCheck,
-                          label: "Persetujuan Pendaftaran",
-                          path: "/user-approvals",
-                          badge: pendingUserCount,
-                        },
-                        {
-                          icon: Wallet,
-                          label: "Kelola Honor",
-                          path: "/admin/honor",
-                          badge: pendingHonorCount,
-                        },
-                        { icon: Building2, label: "Organisasi", path: "/organization" },
-                        { icon: UserCog, label: "Manajemen User", path: "/users" },
-                      ]
-                    : []),
-                ]),
-            ...(isAdmin()
-              ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }]
-              : []),
-          ];
+  const roleMoreNavItems = isPanitia
+    ? [{ icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" }]
+    : isWasit
+      ? [
+          { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
+          { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
+        ]
+      : isClubManager || isSchoolOfficial
+        ? [{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }]
+        : isEvaluator
+          ? []
+          : [
+              ...(isAdminProvinsi()
+                ? [
+                    {
+                      icon: FileCheck,
+                      label: "Event Approval",
+                      path: "/approvals",
+                      badge: pendingEventCount,
+                    },
+                    {
+                      icon: ClipboardCheck,
+                      label: "Event Assignment",
+                      path: "/administration/event-assignments",
+                    },
+                    {
+                      icon: UserCheck,
+                      label: "Persetujuan Pendaftaran",
+                      path: "/user-approvals",
+                      badge: pendingUserCount,
+                    },
+                    {
+                      icon: Wallet,
+                      label: "Kelola Honor",
+                      path: "/admin/honor",
+                      badge: pendingHonorCount,
+                    },
+                    { icon: Building2, label: "Organisasi", path: "/organization" },
+                    { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
+                    { icon: UserCog, label: "Manajemen User", path: "/users" },
+                    { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
+                    { icon: MessageSquare, label: "Moderasi Diskusi", path: "/admin/discussions" },
+                    { icon: Database, label: "Export Database", path: "/export" },
+                    { icon: FileText, label: "Laporan Tahunan", path: "/reports/annual" },
+                    {
+                      icon: TrendingUp,
+                      label: "Peringkat Kinerja",
+                      path: "/admin/referee-performance",
+                    },
+                  ]
+                : role === "admin_kab_kota"
+                  ? [
+                      {
+                        icon: FileCheck,
+                        label: "Event Approval",
+                        path: "/approvals",
+                        badge: pendingEventCount,
+                      },
+                      {
+                        icon: UserCheck,
+                        label: "Persetujuan Pendaftaran",
+                        path: "/user-approvals",
+                        badge: pendingUserCount,
+                      },
+                      {
+                        icon: Wallet,
+                        label: "Kelola Honor",
+                        path: "/admin/honor",
+                        badge: pendingHonorCount,
+                      },
+                      { icon: Building2, label: "Organisasi", path: "/organization" },
+                      { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
+                      { icon: UserCog, label: "Manajemen User", path: "/users" },
+                    ]
+                  : []),
+              ...(isAdmin()
+                ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }]
+                : []),
+            ];
 
   const teamManagementNavItems = isAssociationAdmin
     ? [
@@ -206,7 +209,9 @@ export const MobileNav = () => {
     navigate(path);
   };
 
-  const renderMoreItem = (item: (typeof moreNavItems)[number]) => (
+  const renderMoreItem = (item: (typeof moreNavItems)[number]) => {
+    const statusBadge = "statusBadge" in item ? (item.statusBadge as string | undefined) : undefined;
+    return (
     <Button
       variant="ghost"
       key={item.path}
@@ -222,8 +227,14 @@ export const MobileNav = () => {
         <item.icon className="h-5 w-5 text-primary" />
       </div>
       <span className="text-center text-xs font-medium leading-tight">{item.label}</span>
+      {statusBadge && (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-semibold leading-4 text-amber-800">
+          {statusBadge}
+        </span>
+      )}
     </Button>
-  );
+    );
+  };
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border shadow-(--mobile-nav-shadow) md:hidden pb-safe h-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">

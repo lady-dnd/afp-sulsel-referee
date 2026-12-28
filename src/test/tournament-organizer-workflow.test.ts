@@ -6,7 +6,9 @@ import { getDefaultRouteByRole } from "@/lib/routeUtils";
 const detailRoute = readFileSync(`${process.cwd()}/src/routes/events.$id.index.tsx`, "utf8");
 const eventsRoute = readFileSync(`${process.cwd()}/src/routes/events.index.tsx`, "utf8");
 const sidebar = readFileSync(`${process.cwd()}/src/components/layout/DesktopSidebar.tsx`, "utf8");
+const mobileNav = readFileSync(`${process.cwd()}/src/components/layout/MobileNav.tsx`, "utf8");
 const controlCenter = readFileSync(`${process.cwd()}/src/routes/tournament-control-center.tsx`, "utf8");
+const ticketingPreview = readFileSync(`${process.cwd()}/src/routes/ticketing-preview.tsx`, "utf8");
 const schedulePage = readFileSync(`${process.cwd()}/src/routes/tournament-schedule.tsx`, "utf8");
 const eventSubmit = readFileSync(`${process.cwd()}/src/routes/events.submit.tsx`, "utf8");
 const organizerMigration = readFileSync(`${process.cwd()}/database/migrations/0043_panitia_organizer_auto_link_and_dossier_sync.sql`, "utf8");
@@ -57,6 +59,17 @@ describe("tournament organizer workflow", () => {
     expect(schedulePage).toContain("EventMatchesTab");
     expect(controlCenter).toContain("Klasemen & Top Scorer");
     expect(controlCenter).toContain("Penerbitan E-Sertifikat");
+    expect(controlCenter).toContain("Tiketing & Gate Check-In");
+    expect(controlCenter).toContain("Dalam Pengembangan");
+    expect(controlCenter).toContain("Segera Hadir");
+    expect(sidebar).toContain('label: "Tiketing"');
+    expect(sidebar).toContain('statusBadge: "Segera Hadir"');
+    expect(mobileNav).toContain('label: "Tiketing"');
+    expect(mobileNav).toContain('statusBadge: "Segera Hadir"');
+    expect(ticketingPreview).toContain("Kategori Tiket");
+    expect(ticketingPreview).toContain("Pembayaran & E-Ticket QR");
+    expect(ticketingPreview).toContain("Gate Check-In");
+    expect(ticketingPreview).toContain("Laporan Penjualan");
   });
 
   it("hides association governance tabs and exposes panitia-specific event navigation", () => {

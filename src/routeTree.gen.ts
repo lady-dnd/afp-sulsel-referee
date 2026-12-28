@@ -27,6 +27,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SchoolDashboardRouteImport } from './routes/school-dashboard'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TicketingPreviewRouteImport } from './routes/ticketing-preview'
 import { Route as TournamentControlCenterRouteImport } from './routes/tournament-control-center'
 import { Route as TournamentScheduleRouteImport } from './routes/tournament-schedule'
 import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
@@ -93,6 +94,8 @@ import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/a
 import { Route as EventsIdMatchesMatchIdRouteImport } from './routes/events.$id.matches.$matchId'
 import { Route as EventsIdTeamTeamIdRouteImport } from './routes/events.$id.team.$teamId'
 import { Route as ApiPublicPlayersBarcodePhotoRouteImport } from './routes/api/public/players.$barcode.photo'
+import { Route as EventsIdMatchesMatchIdDspRouteImport } from './routes/events.$id.matches.$matchId_.dsp'
+import { Route as EventsIdMatchesMatchIdResultRouteImport } from './routes/events.$id.matches.$matchId_.result'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -182,6 +185,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TicketingPreviewRoute = TicketingPreviewRouteImport.update({
+  id: '/ticketing-preview',
+  path: '/ticketing-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TournamentControlCenterRoute = TournamentControlCenterRouteImport.update({
@@ -519,6 +527,18 @@ const ApiPublicPlayersBarcodePhotoRoute =
     path: '/api/public/players/$barcode/photo',
     getParentRoute: () => rootRouteImport,
   } as any)
+const EventsIdMatchesMatchIdDspRoute =
+  EventsIdMatchesMatchIdDspRouteImport.update({
+    id: '/events/$id/matches/$matchId_/dsp',
+    path: '/events/$id/matches/$matchId/dsp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const EventsIdMatchesMatchIdResultRoute =
+  EventsIdMatchesMatchIdResultRouteImport.update({
+    id: '/events/$id/matches/$matchId_/result',
+    path: '/events/$id/matches/$matchId/result',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -539,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/ticketing-preview': typeof TicketingPreviewRoute
   '/tournament-control-center': typeof TournamentControlCenterRoute
   '/tournament-schedule': typeof TournamentScheduleRoute
   '/user-approvals': typeof UserApprovalsRoute
@@ -605,6 +626,8 @@ export interface FileRoutesByFullPath {
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
+  '/events/$id/matches/$matchId/dsp': typeof EventsIdMatchesMatchIdDspRoute
+  '/events/$id/matches/$matchId/result': typeof EventsIdMatchesMatchIdResultRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -625,6 +648,7 @@ export interface FileRoutesByTo {
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/ticketing-preview': typeof TicketingPreviewRoute
   '/tournament-control-center': typeof TournamentControlCenterRoute
   '/tournament-schedule': typeof TournamentScheduleRoute
   '/user-approvals': typeof UserApprovalsRoute
@@ -691,6 +715,8 @@ export interface FileRoutesByTo {
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
+  '/events/$id/matches/$matchId/dsp': typeof EventsIdMatchesMatchIdDspRoute
+  '/events/$id/matches/$matchId/result': typeof EventsIdMatchesMatchIdResultRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -712,6 +738,7 @@ export interface FileRoutesById {
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/ticketing-preview': typeof TicketingPreviewRoute
   '/tournament-control-center': typeof TournamentControlCenterRoute
   '/tournament-schedule': typeof TournamentScheduleRoute
   '/user-approvals': typeof UserApprovalsRoute
@@ -778,6 +805,8 @@ export interface FileRoutesById {
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
+  '/events/$id/matches/$matchId_/dsp': typeof EventsIdMatchesMatchIdDspRoute
+  '/events/$id/matches/$matchId_/result': typeof EventsIdMatchesMatchIdResultRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -800,6 +829,7 @@ export interface FileRouteTypes {
     | '/school-dashboard'
     | '/settings'
     | '/signup'
+    | '/ticketing-preview'
     | '/tournament-control-center'
     | '/tournament-schedule'
     | '/user-approvals'
@@ -866,6 +896,8 @@ export interface FileRouteTypes {
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
+    | '/events/$id/matches/$matchId/dsp'
+    | '/events/$id/matches/$matchId/result'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -886,6 +918,7 @@ export interface FileRouteTypes {
     | '/school-dashboard'
     | '/settings'
     | '/signup'
+    | '/ticketing-preview'
     | '/tournament-control-center'
     | '/tournament-schedule'
     | '/user-approvals'
@@ -952,6 +985,8 @@ export interface FileRouteTypes {
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
+    | '/events/$id/matches/$matchId/dsp'
+    | '/events/$id/matches/$matchId/result'
   id:
     | '__root__'
     | '/'
@@ -972,6 +1007,7 @@ export interface FileRouteTypes {
     | '/school-dashboard'
     | '/settings'
     | '/signup'
+    | '/ticketing-preview'
     | '/tournament-control-center'
     | '/tournament-schedule'
     | '/user-approvals'
@@ -1038,6 +1074,8 @@ export interface FileRouteTypes {
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
+    | '/events/$id/matches/$matchId_/dsp'
+    | '/events/$id/matches/$matchId_/result'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1059,6 +1097,7 @@ export interface RootRouteChildren {
   SchoolDashboardRoute: typeof SchoolDashboardRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
+  TicketingPreviewRoute: typeof TicketingPreviewRoute
   TournamentControlCenterRoute: typeof TournamentControlCenterRoute
   TournamentScheduleRoute: typeof TournamentScheduleRoute
   UserApprovalsRoute: typeof UserApprovalsRoute
@@ -1125,6 +1164,8 @@ export interface RootRouteChildren {
   EventsIdMatchesMatchIdRoute: typeof EventsIdMatchesMatchIdRoute
   EventsIdTeamTeamIdRoute: typeof EventsIdTeamTeamIdRoute
   ApiPublicPlayersBarcodePhotoRoute: typeof ApiPublicPlayersBarcodePhotoRoute
+  EventsIdMatchesMatchIdDspRoute: typeof EventsIdMatchesMatchIdDspRoute
+  EventsIdMatchesMatchIdResultRoute: typeof EventsIdMatchesMatchIdResultRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1253,6 +1294,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ticketing-preview': {
+      id: '/ticketing-preview'
+      path: '/ticketing-preview'
+      fullPath: '/ticketing-preview'
+      preLoaderRoute: typeof TicketingPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tournament-control-center': {
@@ -1717,6 +1765,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPlayersBarcodePhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$id/matches/$matchId_/dsp': {
+      id: '/events/$id/matches/$matchId_/dsp'
+      path: '/events/$id/matches/$matchId/dsp'
+      fullPath: '/events/$id/matches/$matchId/dsp'
+      preLoaderRoute: typeof EventsIdMatchesMatchIdDspRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/$id/matches/$matchId_/result': {
+      id: '/events/$id/matches/$matchId_/result'
+      path: '/events/$id/matches/$matchId/result'
+      fullPath: '/events/$id/matches/$matchId/result'
+      preLoaderRoute: typeof EventsIdMatchesMatchIdResultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1739,6 +1801,7 @@ const rootRouteChildren: RootRouteChildren = {
   SchoolDashboardRoute: SchoolDashboardRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
+  TicketingPreviewRoute: TicketingPreviewRoute,
   TournamentControlCenterRoute: TournamentControlCenterRoute,
   TournamentScheduleRoute: TournamentScheduleRoute,
   UserApprovalsRoute: UserApprovalsRoute,
@@ -1805,6 +1868,8 @@ const rootRouteChildren: RootRouteChildren = {
   EventsIdMatchesMatchIdRoute: EventsIdMatchesMatchIdRoute,
   EventsIdTeamTeamIdRoute: EventsIdTeamTeamIdRoute,
   ApiPublicPlayersBarcodePhotoRoute: ApiPublicPlayersBarcodePhotoRoute,
+  EventsIdMatchesMatchIdDspRoute: EventsIdMatchesMatchIdDspRoute,
+  EventsIdMatchesMatchIdResultRoute: EventsIdMatchesMatchIdResultRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
