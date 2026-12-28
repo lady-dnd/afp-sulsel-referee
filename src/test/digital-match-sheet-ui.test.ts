@@ -55,7 +55,9 @@ describe("digital match sheet operator and print contracts", () => {
     expect(route).toContain("resetIncidentPlayer();");
     expect(route).toContain("receiptNumbers[fine.id]");
     expect(route).toContain("paidDates[fine.id]");
-    expect(route).toContain("disabled={!canManageDsp || isLocked || saveLineups.isPending}");
+    expect(route).toContain("<MatchLineupEditor");
+    expect(route).toContain("readOnly={!canManageDsp || isLocked}");
+    expect(route).not.toContain("saveLineups");
     expect(route).toContain("fine.payment_status === \"UNPAID\" && canSettleFines");
     expect(matchSheetHook).toContain("officialIds.length > 0");
   });

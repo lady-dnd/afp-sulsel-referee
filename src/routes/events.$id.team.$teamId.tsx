@@ -3,20 +3,24 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
+  CalendarDays,
+  ClipboardList,
   CreditCard,
   LoaderCircle,
   LockKeyhole,
   Search,
-  UsersRound,
+  Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { JerseyNumberField, RosterJerseySummary } from "@/components/tournament/RosterJerseyControls";
 import {
   Select,
   SelectContent,
@@ -31,11 +35,11 @@ import {
   useManagerTeamRosterCandidates,
   useManagerTournamentRoster,
   useManagerTournamentTeam,
+  useTeamJerseyLocks,
   useSaveManagerTournamentOfficialAssignments,
   useSaveManagerTournamentRoster,
   useSubmitTeamDepositProof,
   useWithdrawTournamentTeam,
-  type TournamentOfficial,
 } from "@/hooks/useTournamentTeams";
 import { useTournamentOfficials } from "@/hooks/useTournamentOfficials";
 import { useOrganizationOfficials } from "@/hooks/useOrganizationOfficials";
@@ -43,21 +47,28 @@ import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { supabase } from "@/integrations/supabase/client";
 import {
   validateFutsalRoster,
+  getJerseyNumberIssues,
   type FutsalPosition,
   type RegistrationRosterEntry,
   type TournamentOfficialRole,
 } from "@/lib/tournamentRegistration";
 
-interface OfficialForm {
-  fullName: string;
-  phone: string;
-  idCardNumber: string;
-  licenseType: string;
-  licenseNumber: string;
-}
-
 const positions: FutsalPosition[] = ["GK", "ANKER", "FLANK", "PIVOT", "ALL_ROUND"];
-const requiredOfficialRoles: TournamentOfficialRole[] = ["HEAD_COACH", "TEAM_MANAGER"];
+const officialRoleLabels: Record<TournamentOfficialRole, string> = {
+  HEAD_COACH: "Pelatih Kepala",
+  TEAM_MANAGER: "Manajer Tim",
+  ASSISTANT_COACH: "Asisten Pelatih",
+  MEDIC: "Medis",
+  KITMAN: "Kitman",
+};
+const teamStatusLabels: Record<string, string> = {
+  DRAFT: "Draf",
+  SUBMITTED: "Diajukan",
+  NEEDS_REVISION: "Perlu Revisi",
+  SCREENING_PASSED: "Lolos Pemeriksaan",
+  OFFICIALLY_APPROVED: "Disahkan Resmi",
+  REJECTED: "Ditolak",
+};
 const money = (amount: number) =>
   new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -65,14 +76,11 @@ const money = (amount: number) =>
     maximumFractionDigits: 0,
   }).format(amount);
 
-function emptyOfficial(): OfficialForm {
-  return { fullName: "", phone: "", idCardNumber: "", licenseType: "", licenseNumber: "" };
-}
-
 function ManagerTournamentTeamPage() {
   const { id: eventId, teamId } = Route.useParams();
   const { role } = useAuth();
   const team = useManagerTournamentTeam(teamId);
+  const jerseyLocks = useTeamJerseyLocks(teamId);
   const canEdit = Boolean(
     team.data?.registration_state === "CONFIRMED" &&
     !team.data.roster_locked &&
@@ -90,14 +98,8 @@ function ManagerTournamentTeamPage() {
   const submitDeposit = useSubmitTeamDepositProof();
   const withdrawTeam = useWithdrawTournamentTeam();
   const [selected, setSelected] = useState<Record<string, RegistrationRosterEntry>>({});
-  const [officialForms, setOfficialForms] = useState<Record<TournamentOfficialRole, OfficialForm>>({
-    HEAD_COACH: emptyOfficial(),
-    TEAM_MANAGER: emptyOfficial(),
-    ASSISTANT_COACH: emptyOfficial(),
-    MEDIC: emptyOfficial(),
-    KITMAN: emptyOfficial(),
-  });
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const [rosterConfirmationOpen, setRosterConfirmationOpen] = useState(false);
   const [withdrawalReason, setWithdrawalReason] = useState("");
   const [assignedOfficialIds, setAssignedOfficialIds] = useState<Record<TournamentOfficialRole, string>>({
     HEAD_COACH: "",
@@ -111,8 +113,24 @@ function ManagerTournamentTeamPage() {
     () => validateFutsalRoster(roster, team.data?.min_players ?? 10, team.data?.max_players ?? 14),
     [roster, team.data],
   );
+  const jerseyLocksByPlayer = new Map((jerseyLocks.data ?? []).map((lock) => [lock.player_id, lock]));
+  const jerseyNumberIssues = getJerseyNumberIssues(roster);
+  for (const player of roster) {
+    const reservedLock = (jerseyLocks.data ?? []).find((lock) =>
+      lock.jersey_number === player.jerseyNumber && lock.player_id !== player.playerId,
+    );
+    if (reservedLock) {
+      jerseyNumberIssues.set(player.playerId, `Nomor ${player.jerseyNumber} tetap untuk pemain lain di turnamen ini.`);
+    }
+  }
+  const playerNames = new Map([
+    ...(currentRoster.data ?? []).map((player) => [player.player_id, player.full_name] as const),
+    ...(playerCandidates.data ?? []).map((player) => [player.id, player.full_name] as const),
+  ]);
   const proofUrl = useSignedUrl(team.data?.deposit_proof_path ?? null, "tournament-payment-proofs");
   const hasExistingRoster = (currentRoster.data?.length ?? 0) > 0;
+  const displayedRosterCount = canEdit ? roster.length : currentRoster.data?.length ?? 0;
+  const isOfficiallyApproved = team.data?.team_status === "OFFICIALLY_APPROVED";
 
   useEffect(() => {
     if (!currentRoster.data) return;
@@ -145,31 +163,30 @@ function ManagerTournamentTeamPage() {
   const togglePlayer = (playerId: string, checked: boolean) => {
     setSelected((current) => {
       const next = { ...current };
-      if (checked)
-        next[playerId] = { playerId, jerseyNumber: 0, position: "ALL_ROUND", isCaptain: false };
-      else delete next[playerId];
+      if (checked) {
+        next[playerId] = {
+          playerId,
+          jerseyNumber: jerseyLocksByPlayer.get(playerId)?.jersey_number ?? 0,
+          position: "ALL_ROUND",
+          isCaptain: false,
+        };
+      } else delete next[playerId];
       return next;
     });
   };
 
-  const setOfficialField = (
-    officialRole: TournamentOfficialRole,
-    field: keyof OfficialForm,
-    value: string,
-  ) => {
-    setOfficialForms((current) => ({
-      ...current,
-      [officialRole]: { ...current[officialRole], [field]: value },
-    }));
-  };
-
   const saveTeamRoster = async () => {
+    if (jerseyNumberIssues.size > 0) {
+      toast.error(jerseyNumberIssues.values().next().value ?? "Periksa nomor punggung roster.");
+      return;
+    }
     if (composition.errors.length) {
       toast.error(composition.errors[0]);
       return;
     }
     try {
       await saveRoster.mutateAsync({ teamId, roster });
+      setRosterConfirmationOpen(false);
       toast.success("Roster disimpan dan dikirim ke meja screening panitia.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Roster tidak dapat disimpan.");
@@ -268,8 +285,9 @@ function ManagerTournamentTeamPage() {
             {team.data.event_name} · {team.data.category_name} · {team.data.event_date}
           </p>
           <p className="mt-1 text-sm">
-            Status {team.data.team_status.replaceAll("_", " ")} ·{" "}
+            Status {teamStatusLabels[team.data.team_status] ?? team.data.team_status.replaceAll("_", " ")} ·{" "}
             {team.data.event_location ?? "Lokasi belum ditentukan"}
+            {team.data.roster_locked && " · Nomor punggung terkunci"}
           </p>
           {team.data.screening_notes && (
             <p className="mt-2 text-sm text-amber-700">
@@ -283,20 +301,17 @@ function ManagerTournamentTeamPage() {
             <div>
               <h2 className="font-semibold">Susunan pemain</h2>
               <p className="text-sm text-muted-foreground">
-                Pilih pemain terverifikasi dari organisasi dan tetapkan nomor, posisi, serta kapten.
+                {canEdit
+                  ? "Pilih pemain terverifikasi dari organisasi dan tetapkan nomor, posisi, serta kapten."
+                  : "Daftar pemain yang terdaftar untuk turnamen ini."}
               </p>
             </div>
             <span className="text-sm">
-              {roster.length} / {Math.min(team.data.max_players, 14)} pemain ·{" "}
-              {composition.goalkeepers} kiper
+              {displayedRosterCount} / {Math.min(team.data.max_players, 14)} pemain
+              {canEdit && <> · {composition.goalkeepers} kiper</>}
             </span>
           </div>
-          {!canEdit && (
-            <p className="border-l-2 border-amber-500 pl-3 text-sm text-muted-foreground">
-              Roster tidak dapat diedit pada status tim saat ini atau setelah dikunci panitia.
-            </p>
-          )}
-          <div className="relative max-w-md">
+          <div className="relative max-w-md" hidden={!canEdit}>
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               className="pl-9"
@@ -306,20 +321,20 @@ function ManagerTournamentTeamPage() {
               disabled={!canEdit}
             />
           </div>
-          {composition.errors.map((error) => (
+          {canEdit && composition.errors.map((error) => (
             <p key={error} className="text-sm text-destructive">
               {error}
             </p>
           ))}
-          {playerCandidates.isLoading && (
+          {canEdit && playerCandidates.isLoading && (
             <p className="text-sm text-muted-foreground">Memuat pemain yang memenuhi syarat...</p>
           )}
-          {playerCandidates.isError && (
+          {canEdit && playerCandidates.isError && (
             <p role="alert" className="text-sm text-destructive">
               Daftar pemain tidak dapat dimuat.
             </p>
           )}
-          {(playerCandidates.data ?? []).map((player) => {
+          {canEdit && (playerCandidates.data ?? []).map((player) => {
             const selection = selected[player.id];
             return (
               <div
@@ -328,7 +343,7 @@ function ManagerTournamentTeamPage() {
               >
                 <Checkbox
                   checked={Boolean(selection)}
-                  disabled={!canEdit}
+                  disabled={!canEdit || jerseyLocks.isLoading || jerseyLocks.isError}
                   onCheckedChange={(checked) => togglePlayer(player.id, checked === true)}
                   aria-label={`Pilih ${player.full_name}`}
                 />
@@ -340,18 +355,16 @@ function ManagerTournamentTeamPage() {
                 </div>
                 {selection && (
                   <>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={99}
-                      value={selection.jerseyNumber || ""}
-                      disabled={!canEdit}
-                      aria-label={`Nomor punggung ${player.full_name}`}
-                      placeholder="Nomor"
-                      onChange={(event) =>
+                    <JerseyNumberField
+                      playerName={player.full_name}
+                      value={selection.jerseyNumber}
+                      disabled={!canEdit || jerseyLocks.isLoading || jerseyLocks.isError}
+                      locked={jerseyLocksByPlayer.has(player.id)}
+                      issue={jerseyNumberIssues.get(player.id)}
+                      onChange={(jerseyNumber) =>
                         setSelected((current) => ({
                           ...current,
-                          [player.id]: { ...selection, jerseyNumber: Number(event.target.value) },
+                          [player.id]: { ...selection, jerseyNumber },
                         }))
                       }
                     />
@@ -398,48 +411,133 @@ function ManagerTournamentTeamPage() {
               </div>
             );
           })}
-          {!playerCandidates.isLoading && !playerCandidates.data?.length && (
+          {canEdit && !playerCandidates.isLoading && !playerCandidates.data?.length && (
             <p className="text-sm text-muted-foreground">
               Belum ada pemain terverifikasi dan terafiliasi yang memenuhi kategori.
             </p>
           )}
-          <div className="flex justify-end">
+          {canEdit && jerseyLocks.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              Kunci nomor punggung tidak dapat diverifikasi. Roster belum dapat disimpan.
+            </p>
+          )}
+          <div className="flex justify-end" hidden={!canEdit}>
             <Button
-              onClick={() => void saveTeamRoster()}
-              disabled={!canEdit || saveRoster.isPending || composition.errors.length > 0}
+              onClick={() => setRosterConfirmationOpen(true)}
+              disabled={!canEdit || jerseyLocks.isLoading || jerseyLocks.isError || saveRoster.isPending || composition.errors.length > 0 || jerseyNumberIssues.size > 0}
             >
-              {saveRoster.isPending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Simpan
-              roster
+              Simpan roster
             </Button>
           </div>
-          {!hasExistingRoster && (
+          {canEdit && !hasExistingRoster && (
             <p className="text-xs text-muted-foreground">
               Setelah roster tersimpan, panitia event akan melakukan pemeriksaan akhir.
             </p>
           )}
+          {!canEdit && (
+            <>
+              {team.data.roster_locked && (
+                <p className="flex items-center gap-2 border-l-2 border-amber-500 pl-3 text-sm text-muted-foreground">
+                  <LockKeyhole className="h-4 w-4" />
+                  Roster dan nomor punggung telah dikunci panitia.
+                </p>
+              )}
+              {currentRoster.isLoading ? (
+                <p className="text-sm text-muted-foreground">Memuat roster terdaftar...</p>
+              ) : currentRoster.isError ? (
+                <p role="alert" className="text-sm text-destructive">Roster terdaftar tidak dapat dimuat.</p>
+              ) : (currentRoster.data ?? []).length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="border-b text-left text-muted-foreground">
+                      <tr>
+                        <th className="p-3">No.</th>
+                        <th className="p-3">Nama pemain</th>
+                        <th className="p-3">Posisi</th>
+                        <th className="p-3">Kapten</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(currentRoster.data ?? []).map((player) => (
+                        <tr key={player.roster_id} className="border-b last:border-0">
+                          <td className="p-3 font-semibold">{player.jersey_number}</td>
+                          <td className="p-3">{player.full_name}</td>
+                          <td className="p-3">{player.player_position}</td>
+                          <td className="p-3">{player.is_captain ? "Kapten" : "-"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Belum ada pemain terdaftar pada roster tim.</p>
+              )}
+            </>
+          )}
         </section>
 
+        <Dialog open={rosterConfirmationOpen} onOpenChange={setRosterConfirmationOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Konfirmasi roster turnamen</DialogTitle>
+            </DialogHeader>
+            <RosterJerseySummary roster={roster.map((player) => ({
+              ...player,
+              fullName: playerNames.get(player.playerId) ?? "Pemain",
+            }))} />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setRosterConfirmationOpen(false)}>
+                Kembali
+              </Button>
+              <Button type="button" onClick={() => void saveTeamRoster()} disabled={saveRoster.isPending}>
+                {saveRoster.isPending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+                Konfirmasi dan simpan
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
         <section className="space-y-3 border-y py-5">
-          <div>
+          {canEdit ? <div>
             <h2 className="font-semibold">Ofisial tim</h2>
             <p className="text-sm text-muted-foreground">
               Pelatih kepala berlisensi dan manajer tim wajib diisi.
             </p>
-          </div>
+          </div> : <h2 className="font-semibold">Ofisial terdaftar</h2>}
+          {!canEdit && (officials.isLoading ? (
+            <p className="text-sm text-muted-foreground">Memuat ofisial tim...</p>
+          ) : officials.isError ? (
+            <p role="alert" className="text-sm text-destructive">Ofisial tim tidak dapat dimuat.</p>
+          ) : (officials.data ?? []).length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b text-left text-muted-foreground">
+                  <tr><th className="p-3">Jabatan</th><th className="p-3">Nama</th><th className="p-3">Lisensi</th><th className="p-3">Kontak</th></tr>
+                </thead>
+                <tbody>
+                  {(officials.data ?? []).map((official) => (
+                    <tr key={official.id} className="border-b last:border-0">
+                      <td className="p-3">{officialRoleLabels[official.role]}</td>
+                      <td className="p-3">{official.full_name}</td>
+                      <td className="p-3">{official.license_number ?? official.license_type ?? "-"}</td>
+                      <td className="p-3">{official.phone || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Belum ada ofisial tersimpan untuk tim ini.</p>
+          ))}
           {(["HEAD_COACH", "TEAM_MANAGER", "ASSISTANT_COACH", "MEDIC", "KITMAN"] as TournamentOfficialRole[]).map((officialRole) => (
             <fieldset
               key={officialRole}
               disabled={!canEdit || saveOfficials.isPending}
+              hidden={!canEdit}
               className="grid gap-3 border-b pb-4 md:grid-cols-2"
             >
               <legend className="pb-2 font-medium">
-                {{
-                  HEAD_COACH: "Pelatih Kepala",
-                  TEAM_MANAGER: "Manajer Tim",
-                  ASSISTANT_COACH: "Asisten Pelatih",
-                  MEDIC: "Medis",
-                  KITMAN: "Kitman",
-                }[officialRole]}{(officialRole === "HEAD_COACH" || officialRole === "TEAM_MANAGER") && <span className="text-destructive"> *</span>}
+                {officialRoleLabels[officialRole]}{(officialRole === "HEAD_COACH" || officialRole === "TEAM_MANAGER") && <span className="text-destructive"> *</span>}
               </legend>
               <div className="space-y-2">
                 <Label>Pilih dari daftar ofisial organisasi</Label>
@@ -449,13 +547,7 @@ function ManagerTournamentTeamPage() {
                     setAssignedOfficialIds((current) => ({ ...current, [officialRole]: officialId }))
                   }
                 >
-                  <SelectTrigger aria-label={{
-                    HEAD_COACH: "Pelatih Kepala",
-                    TEAM_MANAGER: "Manajer Tim",
-                    ASSISTANT_COACH: "Asisten Pelatih",
-                    MEDIC: "Medis",
-                    KITMAN: "Kitman",
-                  }[officialRole]}>
+                  <SelectTrigger aria-label={officialRoleLabels[officialRole]}>
                     <SelectValue placeholder={(organizationOfficials.data ?? []).some((official) => official.roles.includes(officialRole))
                       ? `Pilih jabatan`
                       : `Belum ada ofisial dengan jabatan ini`} />
@@ -473,7 +565,7 @@ function ManagerTournamentTeamPage() {
               </div>
             </fieldset>
           ))}
-          <div className="flex justify-end">
+          <div className="flex justify-end" hidden={!canEdit}>
             <Button
               variant="outline"
               onClick={() => void saveTeamOfficials()}
@@ -575,7 +667,27 @@ function ManagerTournamentTeamPage() {
           </p>
         )}
 
-        {team.data.registration_state === "CONFIRMED" && (
+        {isOfficiallyApproved && (
+          <section className="flex flex-wrap gap-2 border-t pt-4" aria-label="Langkah turnamen berikutnya">
+            <Button variant="outline" asChild>
+              <Link to={`/events/${eventId}/standings?tab=schedule`}>
+                <CalendarDays className="mr-2 h-4 w-4" />Jadwal &amp; DSP
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to={`/events/${eventId}/standings?tab=bracket`}>
+                <Trophy className="mr-2 h-4 w-4" />Klasemen &amp; Bagan
+              </Link>
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link to={`/events/${eventId}/tournament-draw`}>
+                <ClipboardList className="mr-2 h-4 w-4" />Studio Undian
+              </Link>
+            </Button>
+          </section>
+        )}
+
+        {team.data.registration_state === "CONFIRMED" && !team.data.roster_locked && !isOfficiallyApproved && (
           <section className="border-t pt-4">
             <h2 className="font-semibold">Batalkan pendaftaran</h2>
             <p className="mt-1 text-sm text-muted-foreground">

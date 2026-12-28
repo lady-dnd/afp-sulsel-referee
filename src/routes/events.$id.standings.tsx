@@ -217,7 +217,7 @@ function TournamentStandingsPage() {
                   ) : (
                     <div className="divide-y">
                       {rows.map((match) => (
-                        <div key={match.id} className="grid gap-2 p-4 sm:grid-cols-[11rem_1fr]">
+                        <div key={match.id} className="grid gap-2 p-4 sm:grid-cols-[11rem_1fr_auto]">
                           <div className="text-sm text-muted-foreground">
                             {match.match_date ? `${match.match_date}${match.kickoff_time ? ` · ${match.kickoff_time}` : ""}` : "Waktu belum ditetapkan"}
                             {match.venue_court ? ` · ${match.venue_court}` : ""}
@@ -226,6 +226,9 @@ function TournamentStandingsPage() {
                             <p className="font-medium">{match.team_a_name ?? "Tim A"} vs {match.team_b_name ?? "Tim B"}</p>
                             <p className="text-xs text-muted-foreground">{match.stage_round ?? match.group_name ?? "Pertandingan"} · {match.status ?? match.status_code}{(match.status_code === "completed" || match.status === "completed") ? ` · Skor ${match.score_a ?? 0} : ${match.score_b ?? 0}` : ""}</p>
                           </div>
+                          <Button size="sm" variant="outline" asChild>
+                            <Link to={`/events/${eventId}/matches/${match.id}/dsp`}>Kelola DSP</Link>
+                          </Button>
                         </div>
                       ))}
                     </div>

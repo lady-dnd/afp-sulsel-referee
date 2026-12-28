@@ -66,6 +66,31 @@ export interface RosterComposition {
   errors: string[];
 }
 
+export function getJerseyNumberIssues(
+  roster: readonly RegistrationRosterEntry[],
+): Map<string, string> {
+  const issues = new Map<string, string>();
+  const byNumber = new Map<number, RegistrationRosterEntry[]>();
+
+  for (const player of roster) {
+    if (!Number.isInteger(player.jerseyNumber) || player.jerseyNumber < 1 || player.jerseyNumber > 99) {
+      issues.set(player.playerId, "Nomor wajib diisi dari 1 sampai 99.");
+      continue;
+    }
+    const players = byNumber.get(player.jerseyNumber) ?? [];
+    players.push(player);
+    byNumber.set(player.jerseyNumber, players);
+  }
+
+  for (const [number, players] of byNumber) {
+    if (players.length > 1) {
+      for (const player of players) issues.set(player.playerId, `Nomor ${number} kembar dalam tim.`);
+    }
+  }
+
+  return issues;
+}
+
 export function calculateTournamentDepositAmount(registrationFee: number): number {
   return Number.isFinite(registrationFee) && registrationFee > 0
     ? Math.round(registrationFee * 0.5)

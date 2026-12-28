@@ -380,6 +380,19 @@ export function useManagerTournamentRoster(teamId: string) {
   });
 }
 
+export function useTeamJerseyLocks(teamId: string) {
+  return useQuery({
+    queryKey: ["team-jersey-locks", teamId],
+    enabled: Boolean(teamId),
+    queryFn: async (): Promise<Array<{ player_id: string; jersey_number: number; locked_at: string }>> => {
+      const result = await tournamentClient.rpc("get_team_jersey_locks_rpc", { p_team_id: teamId });
+      if (result.error) throw new Error(result.error.message);
+      if (result.data !== null && !Array.isArray(result.data)) throw new Error("Data kunci nomor punggung tidak valid.");
+      return (result.data ?? []) as Array<{ player_id: string; jersey_number: number; locked_at: string }>;
+    },
+  });
+}
+
 export function useManagerTeamRosterCandidates(teamId: string, search: string, isEditable = true) {
   return useQuery({
     queryKey: ["manager-team-roster-candidates", teamId, search],
@@ -415,6 +428,7 @@ export function useSaveManagerTournamentRoster() {
     onSuccess: (_result, input) => {
       void queryClient.invalidateQueries({ queryKey: ["manager-tournament-team", input.teamId] });
       void queryClient.invalidateQueries({ queryKey: ["manager-tournament-roster", input.teamId] });
+      void queryClient.invalidateQueries({ queryKey: ["team-jersey-locks", input.teamId] });
       void queryClient.invalidateQueries({ queryKey: ["tournament-teams"] });
       void queryClient.invalidateQueries({ queryKey: ["event-categories"] });
     },

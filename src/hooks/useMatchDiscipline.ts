@@ -92,6 +92,7 @@ export interface MatchPlayerCheckinRow {
   position: string;
   screening_status: string;
   dsp_status: "STARTER" | "SUBSTITUTE" | null;
+  dsp_submitted: boolean;
   unpaid_fine_amount: number;
   discipline_status: string;
   checked_in_at: string | null;

@@ -97,8 +97,9 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
   };
 
   const rows = checkins.data ?? [];
-  const checkedInCount = rows.filter((row) => row.checked_in_at).length;
-  const visibleRows = rows.filter((row) => {
+  const dspRows = rows.filter((row) => row.dsp_status !== null);
+  const checkedInCount = dspRows.filter((row) => row.checked_in_at).length;
+  const matchesFilters = (row: MatchPlayerCheckinRow) => {
     const matchesSearch = `${row.player_name} ${row.player_id_number} ${row.jersey_number}`
       .toLocaleLowerCase()
       .includes(search.trim().toLocaleLowerCase());
@@ -106,11 +107,13 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
       || (attendanceFilter === "present" && Boolean(row.checked_in_at))
       || (attendanceFilter === "missing" && !row.checked_in_at);
     return matchesSearch && matchesFilter;
-  });
+  };
   const teams = (["team_a", "team_b"] as const).map((side) => ({
     side,
     name: rows.find((row) => row.team_side === side)?.team_name ?? (side === "team_a" ? "Tim A" : "Tim B"),
-    players: visibleRows.filter((row) => row.team_side === side),
+    dspSubmitted: rows.some((row) => row.team_side === side && row.dsp_submitted),
+    players: rows.filter((row) => row.team_side === side && row.dsp_status !== null && matchesFilters(row)),
+    outsideDsp: rows.filter((row) => row.team_side === side && row.dsp_status === null && matchesFilters(row)),
   }));
 
   const submitUndo = async (event: FormEvent<HTMLFormElement>) => {
@@ -250,10 +253,12 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
             <section key={team.side} aria-label={`Roster ${team.name}`}>
               <h3 className="border-b border-border py-2 text-sm font-semibold">
                 {team.name}
-                <span className="ml-2 font-normal tabular-nums text-muted-foreground">
-                  {rows.filter((row) => row.team_side === team.side && row.checked_in_at).length}/
-                  {rows.filter((row) => row.team_side === team.side).length} hadir
-                </span>
+                {team.dspSubmitted ? (
+                  <span className="ml-2 font-normal tabular-nums text-muted-foreground">
+                    {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null && row.checked_in_at).length}/
+                    {rows.filter((row) => row.team_side === team.side && row.dsp_status !== null).length} hadir
+                  </span>
+                ) : <span className="ml-2 font-normal text-amber-700 dark:text-amber-400">DSP belum dikirim</span>}
               </h3>
               <div className="divide-y divide-border">
                 {team.players.map((row: MatchPlayerCheckinRow) => (
@@ -290,10 +295,25 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen }: MatchPlayerCheckI
                     )}
                   </div>
                 ))}
-                {team.players.length === 0 && (
-                  <p className="py-4 text-sm text-muted-foreground">Tidak ada pemain yang cocok.</p>
+                {team.players.length === 0 && team.dspSubmitted && (
+                  <p className="py-4 text-sm text-muted-foreground">
+                    {search || attendanceFilter !== "all" ? "Tidak ada pemain yang cocok." : "DSP belum berisi pemain."}
+                  </p>
                 )}
               </div>
+              {team.outsideDsp.length > 0 && (
+                <div className="mt-3 border-l-2 border-muted pl-3">
+                  <h4 className="text-xs font-semibold text-muted-foreground">Roster di luar DSP</h4>
+                  <ul className="mt-1 divide-y divide-border">
+                    {team.outsideDsp.map((row) => (
+                      <li key={row.roster_id} className="flex justify-between gap-3 py-2 text-sm">
+                        <span className="min-w-0 truncate">#{row.jersey_number} {row.player_name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">Tidak dapat check-in</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
           ))}
         </div>

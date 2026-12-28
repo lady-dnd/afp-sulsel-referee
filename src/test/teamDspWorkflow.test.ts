@@ -8,6 +8,8 @@ const organizationTab = readFileSync(`${root}/src/components/organization/Organi
 const dspRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId_.dsp.tsx`, "utf8");
 const resultRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId_.result.tsx`, "utf8");
 const repairMigration = readFileSync(`${root}/database/migrations/0071_repair_match_team_lineup_editor_previous.sql`, "utf8");
+const tournamentFlowMigration = readFileSync(`${root}/database/migrations/0072_tournament_jersey_roster_dsp_checkin.sql`, "utf8");
+const matchRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
 
 describe("team DSP and organization match workflow", () => {
   it("defines atomic per-team lineup RPC and direct-write revoke", () => {
@@ -47,5 +49,26 @@ describe("team DSP and organization match workflow", () => {
     expect(dspRoute).toContain("manajer_klub");
     expect(dspRoute).toContain("official_sekolah");
     expect(resultRoute).toContain("ProtectedRoute");
+  });
+
+  it("keeps one DSP editor and counts only submitted lineup check-ins", () => {
+    expect(matchRoute).not.toContain("Simpan DSP");
+    expect(matchRoute).toContain("<MatchLineupEditor");
+    expect(matchRoute).toContain("row.dsp_status !== null && row.checked_in_at");
+  });
+
+  it("locks tournament jersey assignments and preserves roster row identities", () => {
+    expect(tournamentFlowMigration).toContain("event_player_jersey_locks_event_player_key UNIQUE (event_id, player_id)");
+    expect(tournamentFlowMigration).toContain("event_player_jersey_locks_team_number_key UNIQUE (team_id, jersey_number)");
+    expect(tournamentFlowMigration).toContain("JERSEY_NUMBER_LOCKED");
+    expect(tournamentFlowMigration).toContain("SET jersey_number = (entry.value->>'jersey_number')::integer");
+    expect(tournamentFlowMigration).toContain("ROSTER_PLAYER_ALREADY_CHECKED_IN");
+  });
+
+  it("scopes discipline to the match event and audits DSP-driven check-in cancellation", () => {
+    expect(tournamentFlowMigration).toContain("v_yellow_count >= 2");
+    expect(tournamentFlowMigration).toContain("prior_match.event_id = v_match.event_id");
+    expect(tournamentFlowMigration).toContain("DSP diubah: pemain dikeluarkan dari susunan.");
+    expect(tournamentFlowMigration).toContain("'dsp_submitted'");
   });
 });

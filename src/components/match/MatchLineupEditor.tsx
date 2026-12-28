@@ -32,9 +32,14 @@ export function MatchLineupEditor({ matchId, teamId, readOnly = false, onPrint }
   }, [editor.data]);
 
   const roster = editor.data?.roster ?? [];
+  const jerseyByRosterId = new Map(roster.map((row) => [row.roster_id, row.jersey_number]));
   const starters = draft.filter((row) => row.lineup_role === "STARTER");
   const substitutes = draft.filter((row) => row.lineup_role === "SUBSTITUTE");
-  const validation = validateLineupCounts(starters.map((row) => ({ ...row, jersey_number: 0 })), substitutes.map((row) => ({ ...row, jersey_number: 0 })), draft);
+  const withJerseyNumber = (row: DraftRow) => ({
+    ...row,
+    jersey_number: jerseyByRosterId.get(row.roster_id) ?? 0,
+  });
+  const validation = validateLineupCounts(starters.map(withJerseyNumber), substitutes.map(withJerseyNumber), draft);
   const goalkeeperCount = starters.filter((row) => row.position === "GK").length;
   const locked = readOnly || editor.data?.match.status === "in_progress" || Boolean(editor.data?.match.status === "completed") || Boolean(editor.data?.match.finalized_at);
 

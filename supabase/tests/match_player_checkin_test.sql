@@ -1,5 +1,5 @@
--- pgTAP fixture and role-matrix test for database/migrations/0053_match_player_checkin.sql.
--- Run only on an isolated test database after the 0053 draft is applied.
+-- pgTAP fixture and role-matrix test for the match check-in and tournament jersey contracts.
+-- Run only on an isolated test database after the 0072 draft is applied.
 -- All synthetic auth, event, roster, and match rows are rolled back at the end.
 
 BEGIN;
@@ -8,7 +8,7 @@ SET LOCAL statement_timeout = '60s';
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT extensions.plan(32);
+SELECT extensions.plan(47);
 
 DO $fixture$
 DECLARE
@@ -252,6 +252,9 @@ BEGIN
     v_panitia_id
   ) RETURNING id, barcode_value INTO v_outside_match_player_id, v_outside_match_barcode;
   PERFORM pg_catalog.set_config(
+    'checkin_fixture.outside_match_player_id', v_outside_match_player_id::text, true
+  );
+  PERFORM pg_catalog.set_config(
     'checkin_fixture.outside_match_barcode', v_outside_match_barcode, true
   );
 
@@ -349,6 +352,119 @@ SELECT extensions.ok(
 SELECT extensions.ok(
   NOT has_function_privilege('anon', 'public.get_match_player_checkin_roster_rpc(uuid)', 'EXECUTE'),
   'anon cannot execute the roster RPC'
+);
+SELECT extensions.ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.event_player_jersey_locks'::regclass),
+  'jersey lock table has RLS enabled'
+);
+SELECT extensions.ok(
+  NOT has_table_privilege('authenticated', 'public.event_player_jersey_locks', 'SELECT'),
+  'authenticated cannot read jersey locks directly'
+);
+SELECT extensions.ok(
+  NOT has_table_privilege('authenticated', 'public.event_player_jersey_locks', 'INSERT'),
+  'authenticated cannot write jersey locks directly'
+);
+SELECT extensions.ok(
+  has_table_privilege('service_role', 'public.event_player_jersey_locks', 'SELECT'),
+  'service role can access jersey locks'
+);
+SELECT extensions.ok(
+  has_function_privilege('authenticated', 'public.get_team_jersey_locks_rpc(uuid)', 'EXECUTE'),
+  'authenticated can call the authorized lock projection'
+);
+SELECT extensions.ok(
+  NOT has_function_privilege('authenticated', 'public.match_player_ineligibility_reason(uuid,uuid)', 'EXECUTE'),
+  'authenticated cannot call the internal eligibility helper'
+);
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.event_player_jersey_locks
+   WHERE team_id = current_setting('checkin_fixture.team_id')::uuid),
+  3,
+  'approved roster backfills one jersey lock per player'
+);
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.manager_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_team_jersey_locks_rpc(
+    current_setting('checkin_fixture.team_id')::uuid
+  )),
+  3,
+  'team manager reads only the authorized team jersey locks'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.province_admin_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_team_jersey_locks_rpc(
+    current_setting('checkin_fixture.team_id')::uuid
+  )),
+  3,
+  'provincial admin can inspect team jersey locks'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.regional_admin_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_team_jersey_locks_rpc(
+    current_setting('checkin_fixture.team_id')::uuid
+  )),
+  3,
+  'regional admin can inspect jersey locks in their region'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.organizer_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.get_team_jersey_locks_rpc(
+    current_setting('checkin_fixture.team_id')::uuid
+  )),
+  3,
+  'event organizer can inspect the event team jersey locks'
+);
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub', current_setting('checkin_fixture.remote_admin_id'), true
+);
+SET LOCAL ROLE authenticated;
+SELECT extensions.throws_ok(
+  $sql$SELECT * FROM public.get_team_jersey_locks_rpc(
+    current_setting('checkin_fixture.team_id')::uuid
+  )$sql$,
+  'P0001',
+  'Anda tidak berwenang melihat kunci nomor tim ini',
+  'regional admin cannot inspect locks outside their region'
+);
+RESET ROLE;
+
+SELECT extensions.throws_ok(
+  $sql$UPDATE public.event_team_rosters SET jersey_number = 9
+    WHERE team_id = current_setting('checkin_fixture.team_id')::uuid
+      AND player_id = current_setting('checkin_fixture.eligible_player_id')::uuid$sql$,
+  'P0001',
+  'JERSEY_NUMBER_LOCKED: nomor pemain sudah tetap untuk turnamen ini',
+  'an approved player cannot change their jersey number'
+);
+SELECT extensions.throws_ok(
+  $sql$INSERT INTO public.event_team_rosters (team_id, player_id, jersey_number, position)
+    VALUES (current_setting('checkin_fixture.team_id')::uuid,
+      current_setting('checkin_fixture.outside_match_player_id')::uuid, 1, 'FLANK')$sql$,
+  'P0001',
+  'JERSEY_NUMBER_LOCKED: nomor ini sudah dicadangkan untuk pemain lain',
+  'a replacement player cannot take a number reserved for another player'
 );
 
 SELECT pg_catalog.set_config(
@@ -650,6 +766,16 @@ SELECT extensions.throws_ok(
   'authenticated cannot read the check-in table directly'
 );
 RESET ROLE;
+
+UPDATE public.event_teams
+SET status = 'REJECTED'::public.event_team_status
+WHERE id = current_setting('checkin_fixture.team_id')::uuid;
+SELECT extensions.is(
+  (SELECT count(*)::integer FROM public.event_player_jersey_locks
+   WHERE team_id = current_setting('checkin_fixture.team_id')::uuid),
+  0,
+  'rejected team releases its jersey reservations'
+);
 
 SELECT * FROM extensions.finish();
 ROLLBACK;

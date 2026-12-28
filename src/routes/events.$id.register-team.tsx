@@ -27,12 +27,14 @@ import {
   useOrganizerTournamentRegistrationContext,
 } from "@/hooks/useOrganizationCompetitions";
 import { DocumentUpload } from "@/components/ui/document-upload";
+import { JerseyNumberField, RosterJerseySummary } from "@/components/tournament/RosterJerseyControls";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrganizationOfficials } from "@/hooks/useOrganizationOfficials";
 import {
   coachLicenseLevels,
   hasUniqueRequiredOfficials,
   calculateTournamentDepositAmount,
+  getJerseyNumberIssues,
   isPlayerWithinBirthCutoff,
   validateFutsalRoster,
   type RegistrationOfficial,
@@ -180,6 +182,7 @@ function RegisterTeam() {
   const registrationRosterLoading = organizerRegistration ? organizerRoster.isLoading : squad.isLoading;
   const roster = useMemo(() => Object.values(selected), [selected]);
   const composition = useMemo(() => validateFutsalRoster(roster, category?.min_players ?? 10, category?.max_players ?? 14), [roster, category]);
+  const jerseyNumberIssues = getJerseyNumberIssues(roster);
   const optionalRoles = ["ASSISTANT_COACH", "MEDIC", "KITMAN"] as const;
   const selectedSchool = schoolOptions.find((school) => school.id === schoolId);
   const selectedClub = clubOptions.find((club) => club.id === clubId);
@@ -556,7 +559,13 @@ function RegisterTeam() {
                   <p className={`text-xs ${ageEligible ? "text-success" : "text-destructive"}`}>{ageEligible ? "Memenuhi cut-off usia" : "Di luar cut-off usia"} · Identitas terverifikasi</p>
                 </div>
                 {isSelected && selection && <>
-                  <Input type="number" min={1} max={99} aria-label={`Nomor punggung ${player.full_name}`} placeholder="Nomor" value={selection.jerseyNumber || ""} onChange={(event) => setSelected((current) => ({ ...current, [player.id]: { ...selection, jerseyNumber: Number(event.target.value) } }))} />
+                    <JerseyNumberField
+                      playerName={player.full_name}
+                      value={selection.jerseyNumber}
+                      disabled={false}
+                      issue={jerseyNumberIssues.get(player.id)}
+                      onChange={(jerseyNumber) => setSelected((current) => ({ ...current, [player.id]: { ...selection, jerseyNumber } }))}
+                    />
                   <Select value={selection.position} onValueChange={(position: FutsalPosition) => setSelected((current) => ({ ...current, [player.id]: { ...selection, position } }))}>
                     <SelectTrigger aria-label={`Posisi ${player.full_name}`}><SelectValue /></SelectTrigger>
                     <SelectContent>{positions.map((position) => <SelectItem key={position} value={position}>{position}</SelectItem>)}</SelectContent>
@@ -646,6 +655,10 @@ function RegisterTeam() {
               <div><dt className="text-muted-foreground">Warna jersey</dt><dd>{primaryColor} / {secondaryColor}</dd></div>
               <div><dt className="text-muted-foreground">Biaya pendaftaran</dt><dd className="font-medium">{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(category?.registration_fee ?? 0)}</dd></div>
             </dl>
+            <RosterJerseySummary roster={roster.map((player) => ({
+              ...player,
+              fullName: registrationPlayers.find((candidate) => candidate.id === player.playerId)?.full_name ?? "Pemain",
+            }))} />
             <div className="border-l-2 border-muted pl-3 text-sm text-muted-foreground">Rekening tujuan panitia belum tersedia pada konfigurasi kategori. Silakan konfirmasi kanal pembayaran resmi kepada panitia sebelum melakukan transfer.</div>
             <label className="flex items-start gap-3 text-sm"><Checkbox checked={acknowledged} onCheckedChange={(checked) => setAcknowledged(checked === true)} /><span>Saya menyatakan data tim, pemain, afiliasi, dan lisensi ofisial benar serta sesuai regulasi turnamen dan FFI.</span></label>
           </CardContent>

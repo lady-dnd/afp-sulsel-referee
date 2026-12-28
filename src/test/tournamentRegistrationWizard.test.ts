@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   hasUniqueRequiredOfficials,
+  getJerseyNumberIssues,
   isPlayerWithinBirthCutoff,
   toTournamentEntryRpcArgs,
   validateFutsalRoster,
@@ -74,6 +75,14 @@ describe("tournament registration wizard", () => {
     const roster = validRoster();
     roster[1] = { ...roster[1], jerseyNumber: roster[0].jerseyNumber };
     expect(validateFutsalRoster(roster, 10, 14).errors).toContain("Nomor punggung tidak boleh duplikat.");
+    expect(getJerseyNumberIssues(roster).get(roster[0].playerId)).toContain("kembar");
+    expect(getJerseyNumberIssues(roster).get(roster[1].playerId)).toContain("kembar");
+  });
+
+  it("marks an unassigned jersey number on its player row", () => {
+    const roster = validRoster();
+    roster[4] = { ...roster[4], jerseyNumber: 0 };
+    expect(getJerseyNumberIssues(roster).get(roster[4].playerId)).toBe("Nomor wajib diisi dari 1 sampai 99.");
   });
 
   it.each([
