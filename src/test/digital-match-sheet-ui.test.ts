@@ -17,29 +17,30 @@ describe("digital match sheet operator and print contracts", () => {
     expect(printStyles).toContain("size: A4 landscape");
     expect(printStyles).toContain("page: match-summary");
     expect(route).toContain('window.addEventListener("beforeprint", fitToOneLandscapePage)');
-    expect(route).toContain("getOnePagePrintScale(contentHeight, availableHeight)");
-    expect(route).toContain("match.incidents.map((incident) => (");
+    expect(route).toMatch(
+      /getOnePagePrintScale\(\s*contentWidth,\s*contentHeight,\s*availableWidth,\s*availableHeight,\s*\)/,
+    );
     expect(printStyles).toContain("page: match-summary");
     expect(route).toContain("className=\"official-match-print\"");
-    expect(route).toContain("className=\"match-print-upper\"");
     expect(route).toContain("className=\"match-print-lineups\"");
+    expect(route).toContain("className=\"match-print-roster-table\"");
+    expect(route).toContain("TIDAK BERMAIN / TIDAK ELIGIBLE");
+    expect(printStyles).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
     expect(route).toContain("AFP SULAWESI SELATAN");
-    expect(route).toContain("Skor per Babak");
-    expect(route).toContain("firstHalfScore.scoreA");
-    expect(route).toContain("secondHalfScore.scoreB");
-    expect(route).toContain("extraTime1Score.scoreA");
-    expect(route).toContain("penaltyShootoutScore.scoreA");
-    expect(route).toContain("Susunan Pemain DSP");
-    expect(route).toContain('["Wasit 1", match.referee_1]');
-    expect(route).toContain('["Wasit 2", match.referee_2]');
-    expect(route).toContain('["Pengawas Pertandingan", match.match_commissioner]');
-    expect(route).toContain('["Timekeeper", match.timekeeper]');
+    expect(route).toContain("MATCH SUMMARY");
+    expect(route).toContain("Nama Pemain");
+    expect(route).toContain('incident.incident_type_code === "goal"');
+    expect(route).toContain("[\"Wasit 1\", match.referee_1]");
+    expect(route).toContain("[\"Wasit 2\", match.referee_2]");
+    expect(route).toContain("[\"Pengawas Pertandingan\", match.match_commissioner]");
+    expect(route).toContain("[\"Timekeeper\", match.timekeeper]");
     expect(route).toContain('["Kapten Tim A"');
-    expect(printStyles).toContain("body:has(.official-match-print) *");
-    expect(printStyles).toContain(".match-print-incidents thead");
-    expect(printStyles).toContain(".match-print-period-scores thead");
-    expect(printStyles).toContain("grid-template-columns: repeat(5, minmax(0, 1fr))");
-    expect(route).toContain("match-print-period-scores match-print-lineup-table");
+    expect(printStyles).toContain(
+      "body:has(.official-match-print) main > :not(.official-match-print)",
+    );
+    expect(printStyles).not.toContain("body:has(.official-match-print) * {");
+    expect(printStyles).toContain(".match-print-roster-table");
+    expect(printStyles).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
   });
 
   it("requires client confirmation and authorizes only lead referee or regional admin server-side", () => {

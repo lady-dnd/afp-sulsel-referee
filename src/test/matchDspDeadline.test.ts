@@ -27,9 +27,10 @@ describe("DSP submission deadline", () => {
     expect(getDspSubmissionState("invalid-date", kickoff, "scheduled")).toBe("CLOSED");
   });
 
-  it("scales a dense match report to one page without increasing scale for short reports", () => {
-    expect(getOnePagePrintScale(800, 700)).toBeCloseTo(0.875);
-    expect(getOnePagePrintScale(600, 700)).toBe(1);
-    expect(getOnePagePrintScale(0, 700)).toBe(1);
+  it("fits both page dimensions with one uniform scale", () => {
+    expect(getOnePagePrintScale(800, 700, 900, 600)).toBeCloseTo(600 / 700);
+    expect(getOnePagePrintScale(1200, 900, 900, 1000)).toBe(0.75);
+    expect(getOnePagePrintScale(600, 500, 900, 700)).toBe(1);
+    expect(getOnePagePrintScale(0, 500, 900, 700)).toBe(1);
   });
 });

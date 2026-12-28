@@ -259,12 +259,22 @@
     border: 0 !important;
     box-shadow: none !important;
   }
-  body:has(.official-match-print) * {
-    visibility: hidden !important;
+  body:has(.official-match-print) .min-h-screen {
+    display: block !important;
+    min-height: 0 !important;
   }
-  body:has(.official-match-print) .official-match-print,
-  body:has(.official-match-print) .official-match-print * {
-    visibility: visible !important;
+  body:has(.official-match-print) aside,
+  body:has(.official-match-print) nav,
+  body:has(.official-match-print) header:not(.match-print-header),
+  body:has(.official-match-print) main > :not(.official-match-print) {
+    display: none !important;
+  }
+  body:has(.official-match-print) main {
+    display: block !important;
+    flex: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .official-match-print {
     display: block !important;
@@ -281,172 +291,127 @@
     padding: 0 !important;
     background: white !important;
     color: #111827 !important;
-    font: 8pt/1.12 Arial, sans-serif !important;
+    font: 7pt/1.1 Arial, sans-serif !important;
   }
   .match-print-header {
-    margin-bottom: 2mm;
+    margin-bottom: 1mm;
     text-align: center;
+    line-height: 1.05;
   }
-  .match-print-header p,
+  .match-print-header strong,
   .match-print-header h1,
   .match-print-header span {
     display: block;
-    margin: 0 0 0.5mm;
+    margin: 0 0 0.4mm;
   }
   .match-print-header h1 {
-    font-size: 12pt;
-  }
-  .match-print-upper {
-    display: grid;
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 1.5mm;
-    align-items: start;
+    font-size: 10pt;
   }
   .match-print-details,
-  .match-print-incidents,
-  .match-print-period-scores {
+  .match-print-roster-table {
     width: 100%;
     border-collapse: collapse;
   }
   .match-print-details {
-    grid-column: 1 / -1;
     table-layout: fixed;
   }
   .match-print-details th,
   .match-print-details td,
-  .match-print-incidents th,
-  .match-print-incidents td,
-  .match-print-period-scores th,
-  .match-print-period-scores td {
+  .match-print-roster-table th,
+  .match-print-roster-table td {
     border: 1px solid #6b7280;
-    padding: 0.7mm 1mm;
+    padding: 0.65mm 1mm;
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
   }
-  .match-print-score-panel,
-  .match-print-period-panel,
-  .match-print-foul-panel {
-    min-width: 0;
-  }
-  .match-print-score-panel h2,
-  .match-print-period-panel h2,
-  .match-print-foul-panel h2,
-  .match-print-lineup-section > h2,
-  .match-print-events-section > h2 {
-    margin: 0 0 0.8mm;
-    font-size: 7pt;
-    line-height: 1.1;
-  }
-  .match-print-period-scores,
-  .match-print-details,
-  .match-print-incidents {
-    font-size: 6pt;
-    line-height: 1.05;
-  }
-  .match-print-period-scores th,
-  .match-print-period-scores td {
-    padding: 0.5mm 0.7mm;
-  }
-  .match-print-period-scores th:first-child {
+  .match-print-details th {
+    width: 9%;
     white-space: nowrap;
+    background: #e5e7eb;
   }
-  .match-print-score {
-    gap: 1mm;
-    margin: 1mm 0 0;
-    font-size: 6pt;
+  .match-print-final-score {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 3mm;
+    margin: 1mm 0;
+    text-align: center;
   }
-  .match-print-score div {
-    gap: 1mm;
-    padding: 1mm;
-  }
-  .match-print-score strong {
-    overflow-wrap: anywhere;
-  }
-  .match-print-score b {
-    font-size: 14pt;
-  }
-  .match-print-legend {
-    margin-top: 0.6mm;
-    font-size: 5pt;
-  }
-  .match-print-lineup-section,
-  .match-print-events-section {
-    margin-top: 1.5mm;
-  }
-  .match-print-incidents thead,
-  .match-print-period-scores thead {
-    display: table-header-group;
-  }
-  .match-print-incidents tr,
-  .match-print-period-scores tr,
-  .match-print-signatures > div,
-  .match-print-lineup-team tr {
-    break-inside: avoid;
+  .match-print-final-score b {
+    min-width: 27mm;
+    padding: 0.7mm 2mm;
+    border: 1px solid #111827;
+    font-size: 10pt;
   }
   .match-print-lineups {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2mm;
   }
-  .match-print-lineup-team h3 {
-    margin: 0 0 0.5mm;
-    padding: 0.6mm 1mm;
+  .match-print-lineup-team {
+    min-width: 0;
+  }
+  .match-print-lineup-team h2 {
+    margin: 0;
+    padding: 0.8mm;
+    border: 1px solid #6b7280;
+    border-bottom: 0;
     background: #e5e7eb;
-    font-size: 6.3pt;
+    font-size: 7pt;
+    text-align: center;
   }
-  .match-print-lineup-team p {
-    margin: 0.5mm 0;
-    font-size: 5.2pt;
-  }
-  .match-print-lineup-table {
+  .match-print-roster-table {
     table-layout: fixed;
+    font-size: 6pt;
   }
-  .match-print-lineup-table th,
-  .match-print-lineup-table td {
-    padding: 0.45mm 0.7mm;
+  .match-print-roster-table th {
+    background: #dbeafe;
+    text-align: center;
   }
-  .match-print-lineup-table th:first-child,
-  .match-print-lineup-table td:first-child {
-    width: 9%;
+  .match-print-roster-table td {
+    height: 5mm;
   }
-  .match-print-lineup-table th:nth-child(2),
-  .match-print-lineup-table td:nth-child(2) {
-    width: 48%;
+  .match-print-roster-table th:first-child,
+  .match-print-roster-table td:first-child { width: 8%; text-align: center; }
+  .match-print-roster-table th:nth-child(2),
+  .match-print-roster-table td:nth-child(2) { width: 46%; }
+  .match-print-roster-table th:nth-child(3),
+  .match-print-roster-table th:nth-child(4),
+  .match-print-roster-table th:nth-child(5),
+  .match-print-roster-table th:nth-child(6) { width: 11.5%; text-align: center; }
+  .match-print-roster-table td:nth-child(n+3) { text-align: center; }
+  .match-print-lineup-team > p {
+    min-height: 4mm;
+    margin: 0;
+    padding: 0.7mm 1mm;
+    border: 1px solid #6b7280;
+    border-top: 0;
+    font-size: 5.5pt;
   }
-  .match-print-lineup-table th:nth-child(3),
-  .match-print-lineup-table td:nth-child(3) {
-    width: 21%;
+  .match-print-ineligible {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2mm;
+    margin-top: 1.5mm;
   }
-  .match-print-lineup-table th:nth-child(4),
-  .match-print-lineup-table td:nth-child(4) {
-    width: 22%;
+  .match-print-ineligible section {
+    border: 1px solid #6b7280;
   }
-  .match-print-incidents {
-    table-layout: fixed;
+  .match-print-ineligible strong {
+    display: block;
+    padding: 0.7mm 1mm;
+    border-bottom: 1px solid #6b7280;
+    font-size: 5.5pt;
   }
-  .match-print-incidents th,
-  .match-print-incidents td {
-    padding: 0.45mm 0.7mm;
-    overflow-wrap: anywhere;
-  }
-  .match-print-incidents th:nth-child(1) { width: 7%; }
-  .match-print-incidents th:nth-child(2) { width: 13%; }
-  .match-print-incidents th:nth-child(3) { width: 18%; }
-  .match-print-incidents th:nth-child(4) { width: 28%; }
-  .match-print-incidents th:nth-child(5) { width: 34%; }
-  .match-print-incidents tbody tr:empty {
-    display: none;
-  }
-  .match-print-omitted-incidents {
-    margin: 0.6mm 0 0;
-    font-size: 5.2pt;
-    font-style: italic;
+  .match-print-ineligible div {
+    height: 4mm;
+    border-bottom: 1px solid #9ca3af;
   }
   .match-print-signatures {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 1.5mm;
-    margin-top: 2mm;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1mm;
+    margin-top: 1.5mm;
     text-align: center;
   }
   .match-print-signatures span,
@@ -456,7 +421,7 @@
     margin-top: 0.5mm;
   }
   .match-print-signatures div div {
-    height: 5mm;
+    height: 7mm;
     border-bottom: 1px solid #111827;
   }
   .match-print-signatures strong,

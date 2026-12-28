@@ -40,7 +40,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
 import {
   calculateMatchScore,
-  calculatePenaltyShootoutScore,
   countAccumulatedFouls,
   getMaximumIncidentMinute,
   isMatchSheetLocked,
@@ -78,6 +77,12 @@ const periodLabels: Record<MatchPeriod, string> = {
   extra_time_2: "Perpanjangan 2",
   penalty_shootout: "Adu Penalti",
 };
+
+const PRINT_PAGE_WIDTH_MM = 297;
+const PRINT_PAGE_HEIGHT_MM = 210;
+const PRINT_PAGE_MARGIN_MM = 4;
+const CSS_PIXELS_PER_MM = 96 / 25.4;
+
 function officialDisplay(official: MatchSheet["referee_1"]) {
   if (!official) return "Belum ditentukan";
   return official.license_level
@@ -134,20 +139,44 @@ function DigitalMatchSheet() {
   useEffect(() => {
     const printSheet = printSheetRef.current;
     if (!printSheet) return;
-    const originalZoom = printSheet.style.zoom;
-    const originalWidth = printSheet.style.width;
+    const originalStyles = {
+      display: printSheet.style.display,
+      position: printSheet.style.position,
+      left: printSheet.style.left,
+      top: printSheet.style.top,
+      width: printSheet.style.width,
+      zoom: printSheet.style.zoom,
+    };
     const fitToOneLandscapePage = () => {
-      printSheet.style.zoom = "1";
-      printSheet.style.width = "100%";
-      const contentHeight = printSheet.scrollHeight || printSheet.getBoundingClientRect().height;
-      const availableHeight = ((210 - 8) * 96) / 25.4;
-      const scale = getOnePagePrintScale(contentHeight, availableHeight);
+      const availableWidth =
+        (PRINT_PAGE_WIDTH_MM - PRINT_PAGE_MARGIN_MM * 2) * CSS_PIXELS_PER_MM;
+      const availableHeight =
+        (PRINT_PAGE_HEIGHT_MM - PRINT_PAGE_MARGIN_MM * 2) * CSS_PIXELS_PER_MM;
+
+      Object.assign(printSheet.style, {
+        display: "block",
+        position: "fixed",
+        left: "-100000px",
+        top: "0",
+        width: `${availableWidth}px`,
+        zoom: "1",
+      });
+      const bounds = printSheet.getBoundingClientRect();
+      const contentWidth = Math.max(printSheet.scrollWidth, bounds.width);
+      const contentHeight = Math.max(printSheet.scrollHeight, bounds.height);
+      Object.assign(printSheet.style, originalStyles);
+
+      const scale = getOnePagePrintScale(
+        contentWidth,
+        contentHeight,
+        availableWidth,
+        availableHeight,
+      );
       printSheet.style.zoom = String(scale);
       printSheet.style.width = `${100 / scale}%`;
     };
     const restorePrintScale = () => {
-      printSheet.style.zoom = originalZoom;
-      printSheet.style.width = originalWidth;
+      Object.assign(printSheet.style, originalStyles);
     };
     window.addEventListener("beforeprint", fitToOneLandscapePage);
     window.addEventListener("afterprint", restorePrintScale);
@@ -284,22 +313,6 @@ function DigitalMatchSheet() {
     incident_type: incident.incident_type_code,
   }));
   const score = calculateMatchScore(domainIncidents);
-  const firstHalfScore = calculateMatchScore(
-    domainIncidents.filter((incident) => incident.period === "half_1"),
-  );
-  const secondHalfScore = calculateMatchScore(
-    domainIncidents.filter((incident) => incident.period === "half_2"),
-  );
-  const extraTime1Score = calculateMatchScore(
-    domainIncidents.filter((incident) => incident.period === "extra_time_1"),
-  );
-  const extraTime2Score = calculateMatchScore(
-    domainIncidents.filter((incident) => incident.period === "extra_time_2"),
-  );
-  const extraTimeScore = calculateMatchScore(
-    domainIncidents.filter((incident) => incident.period === "extra_time_1" || incident.period === "extra_time_2"),
-  );
-  const penaltyShootoutScore = calculatePenaltyShootoutScore(domainIncidents);
   const fouls = countAccumulatedFouls(domainIncidents, match.current_period);
   const recentPlayers = Array.from(
     new Map(
@@ -1174,135 +1187,86 @@ function DigitalMatchSheet() {
       </div>
       <section ref={printSheetRef} className="official-match-print" aria-label="Lembar pertandingan untuk dicetak">
         <header className="match-print-header">
-          <p>AFP SULAWESI SELATAN</p>
-          <h1>LEMBAR PERTANDINGAN FUTSAL</h1>
+          <strong>AFP SULAWESI SELATAN</strong>
+          <h1>MATCH SUMMARY</h1>
           <span>{event?.name ?? "Kompetisi"}</span>
         </header>
-        <div className="match-print-upper">
-          <table className="match-print-details">
-            <tbody>
-              <tr>
-                <th>Pertandingan</th>
-                <td>{match.match_number}{match.stage_round ? ` · ${match.stage_round}` : ""}</td>
-                <th>Lapangan</th>
-                <td>{match.venue_court || "-"}</td>
-                <th>Tanggal</th>
-                <td>{new Date(`${match.match_date}T00:00:00`).toLocaleDateString("id-ID")}</td>
-                <th>Kick-off</th>
-                <td>{match.kickoff_time.slice(0, 5)}</td>
-              </tr>
-              <tr>
-                <th>Babak</th>
-                <td>{periodLabels[match.current_period]}</td>
-                <th>Status</th>
-                <td colSpan={5}>{match.status}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div className="match-print-score-panel">
-            <h2>Skor Akhir</h2>
-            <div className="match-print-score">
-              <div><strong>{match.team_a_name}</strong><b>{score.scoreA}</b></div>
-              <span>VS</span>
-              <div><strong>{match.team_b_name}</strong><b>{score.scoreB}</b></div>
-            </div>
-          </div>
-          <div className="match-print-period-panel">
-            <h2>Skor per Babak</h2>
-            <table className="match-print-period-scores">
-              <thead><tr><th>Fase</th><th>{match.team_a_name}</th><th>{match.team_b_name}</th></tr></thead>
-              <tbody>
-                <tr><th>Babak 1</th><td>{firstHalfScore.scoreA}</td><td>{firstHalfScore.scoreB}</td></tr>
-                <tr><th>Babak 2</th><td>{secondHalfScore.scoreA}</td><td>{secondHalfScore.scoreB}</td></tr>
-                <tr><th>Perpanjangan 1</th><td>{extraTime1Score.scoreA}</td><td>{extraTime1Score.scoreB}</td></tr>
-                <tr><th>Perpanjangan 2</th><td>{extraTime2Score.scoreA}</td><td>{extraTime2Score.scoreB}</td></tr>
-                <tr><th>Total waktu bermain</th><td>{score.scoreA}</td><td>{score.scoreB}</td></tr>
-                <tr><th>Adu penalti</th><td>{penaltyShootoutScore.scoreA}</td><td>{penaltyShootoutScore.scoreB}</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div className="match-print-foul-panel">
-            <h2>Foul Akumulasi / Timeout</h2>
-            <table className="match-print-period-scores">
-              <thead><tr><th>Fase</th><th>{match.team_a_name}</th><th>{match.team_b_name}</th></tr></thead>
-              <tbody>
-                {([
-                  ["half_1", "Babak 1"],
-                  ["half_2", "Babak 2"],
-                  ["extra_time_1", "Perpanjangan 1"],
-                  ["extra_time_2", "Perpanjangan 2"],
-                ] as const).map(([period, label]) => {
-                  const periodFouls = countAccumulatedFouls(domainIncidents, period);
-                  const timeoutMinutes = (team: "team_a" | "team_b") => match.incidents
-                    .filter((incident) => incident.team === team && incident.period === period && incident.incident_type_code === "timeout")
-                    .map((incident) => `${incident.minute}\u2032`)
-                    .join(", ") || "-";
-                  return <tr key={period}><th>{label}</th><td>{periodFouls.foulsA} / {timeoutMinutes("team_a")}</td><td>{periodFouls.foulsB} / {timeoutMinutes("team_b")}</td></tr>;
-                })}
-              </tbody>
-            </table>
-            <p className="match-print-legend">Angka menunjukkan foul; waktu menunjukkan timeout.</p>
-          </div>
+        <table className="match-print-details">
+          <tbody>
+            <tr>
+              <th>No. Pertandingan</th>
+              <td>{match.match_number}{match.stage_round ? ` · ${match.stage_round}` : ""}</td>
+              <th>Tanggal</th>
+              <td>{new Date(`${match.match_date}T00:00:00`).toLocaleDateString("id-ID")}</td>
+              <th>Kick-off</th>
+              <td>{match.kickoff_time.slice(0, 5)}</td>
+              <th>Lapangan</th>
+              <td>{match.venue_court || "-"}</td>
+            </tr>
+            <tr>
+              <th>Wasit 1</th><td>{officialDisplay(match.referee_1)}</td>
+              <th>Wasit 2</th><td>{officialDisplay(match.referee_2)}</td>
+              <th>Timekeeper</th><td>{officialDisplay(match.timekeeper)}</td>
+              <th>Pengawas</th><td>{officialDisplay(match.match_commissioner)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="match-print-final-score">
+          <strong>{match.team_a_name}</strong>
+          <b>{score.scoreA} - {score.scoreB}</b>
+          <strong>{match.team_b_name}</strong>
         </div>
-        <section className="match-print-lineup-section">
-          <h2>Susunan Pemain DSP</h2>
-          <div className="match-print-lineups">
+        <div className="match-print-lineups">
           {([
-            { section: dspDocument.data?.team_a, expectedId: match.home_team_id, fallback: match.team_a_name },
-            { section: dspDocument.data?.team_b, expectedId: match.away_team_id, fallback: match.team_b_name },
-          ] as const).map(({ section, expectedId, fallback }) => (
+            { side: "team_a", section: dspDocument.data?.team_a, expectedId: match.home_team_id, fallback: match.team_a_name },
+            { side: "team_b", section: dspDocument.data?.team_b, expectedId: match.away_team_id, fallback: match.team_b_name },
+          ] as const).map(({ side, section, expectedId, fallback }) => {
+            const lineup = section?.id === expectedId ? section.lineup : [];
+            const rowCount = Math.max(14, lineup.length);
+            return (
             <section className="match-print-lineup-team" key={expectedId ?? fallback}>
-              <h3>{section?.id === expectedId ? section.name : fallback}</h3>
-              {section && section.id === expectedId ? (
-                <>
-                  <table className="match-print-period-scores match-print-lineup-table">
-                    <thead><tr><th>No.</th><th>Nama</th><th>Posisi</th><th>Peran</th></tr></thead>
-                    <tbody>
-                      {section.lineup.map((player) => (
-                        <tr key={player.lineup_id}>
-                          <td>{player.jersey_number}</td>
-                          <td>{player.player_name}{player.is_captain ? " (C)" : ""}</td>
-                          <td>{player.position}</td>
-                          <td>{player.lineup_role === "STARTER" ? "Starter" : "Cadangan"}</td>
-                        </tr>
-                      ))}
-                      {section.lineup.length === 0 && <tr><td colSpan={4}>Susunan DSP belum tersedia.</td></tr>}
-                    </tbody>
-                  </table>
-                  <p>Manajer: {section.manager_name || "-"}</p>
-                  <p>Ofisial: {section.officials.map((official) => `${official.role.replaceAll("_", " ")} · ${official.full_name}`).join("; ") || "-"}</p>
-                </>
-              ) : <p>Susunan DSP belum tersedia.</p>}
+              <h2>{section?.id === expectedId ? section.name : fallback}</h2>
+              <table className="match-print-roster-table">
+                <thead><tr><th>No.</th><th>Nama Pemain</th><th>Gol</th><th>Kuning</th><th>Merah</th><th>Paraf</th></tr></thead>
+                <tbody>
+                  {Array.from({ length: rowCount }, (_, index) => {
+                    const player = lineup[index];
+                    const playerIncidents = player
+                      ? match.incidents.filter((incident) =>
+                          incident.team === side && (incident.player_id
+                            ? incident.player_id === player.player_id
+                            : incident.player_number === String(player.jersey_number)),
+                        )
+                      : [];
+                    return (
+                      <tr key={player?.lineup_id ?? `blank-${index}`}>
+                        <td>{player?.jersey_number ?? ""}</td>
+                        <td>{player ? `${player.player_name}${player.is_captain ? " (C)" : ""}` : ""}</td>
+                        <td>{playerIncidents.filter((incident) => incident.incident_type_code === "goal").length || ""}</td>
+                        <td>{playerIncidents.filter((incident) => incident.incident_type_code === "yellow_card").length || ""}</td>
+                        <td>{playerIncidents.filter((incident) => incident.incident_type_code === "red_card").length || ""}</td>
+                        <td />
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p>Ofisial / pelatih: {section?.id === expectedId
+                ? [section.manager_name, ...section.officials.map((official) => official.full_name)].filter(Boolean).join(" · ") || " "
+                : " "}</p>
             </section>
-          ))}
-          </div>
-        </section>
-        <section className="match-print-events-section">
-          <h2>Catatan Kejadian</h2>
-          <table className="match-print-incidents">
-            <thead>
-              <tr><th>Menit</th><th>Babak</th><th>Kejadian</th><th>Tim / Pemain</th><th>Catatan</th></tr>
-            </thead>
-            <tbody>
-              {match.incidents.map((incident) => (
-                <tr key={incident.id}>
-                  <td>{incident.minute}&prime;</td>
-                  <td>{periodLabels[incident.period]}</td>
-                  <td>{incidentActions.find((item) => item.type === incident.incident_type_code)?.label ?? incident.incident_type_code}</td>
-                  <td>{incident.team_name}{incident.player_number ? ` · #${incident.player_number}` : ""}{incident.player_name ? ` ${incident.player_name}` : ""}</td>
-                  <td>{incident.notes || ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+            );
+          })}
+        </div>
+        <div className="match-print-ineligible">
+          <section><strong>TIDAK BERMAIN / TIDAK ELIGIBLE · {match.team_a_name}</strong><div /><div /></section>
+          <section><strong>TIDAK BERMAIN / TIDAK ELIGIBLE · {match.team_b_name}</strong><div /><div /></section>
+        </div>
         <div className="match-print-signatures">
           {(
             [
               ["Kapten Tim A", dspDocument.data?.team_a.lineup.find((player) => player.is_captain)?.player_name ?? ""],
-              ["Ofisial Tim A", dspDocument.data?.team_a.manager_name ?? ""],
               ["Kapten Tim B", dspDocument.data?.team_b.lineup.find((player) => player.is_captain)?.player_name ?? ""],
-              ["Ofisial Tim B", dspDocument.data?.team_b.manager_name ?? ""],
               ["Wasit 1", match.referee_1],
               ["Wasit 2", match.referee_2],
               ["Wasit 3", match.referee_3],
