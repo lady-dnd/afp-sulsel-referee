@@ -2,6 +2,68 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { computeDocumentHash } from "@/lib/officialDocument";
 
+export interface MatchSheetPublicSnapshot {
+  event_name: string;
+  match_number: number;
+  stage_round: string | null;
+  match_date: string;
+  kickoff_time: string;
+  venue_court: string | null;
+  team_a: string;
+  team_b: string;
+  score_a: number;
+  score_b: number;
+  finalized_at: string;
+  match_hash: string;
+  officials: Array<{
+    role: string;
+    name: string | null;
+    license_level: string | null;
+  }>;
+  approvals: Array<{
+    role: string;
+    name: string;
+    license_level: string | null;
+    approved_at: string;
+    snapshot_hash: string;
+  }>;
+}
+
+export interface MatchSheetPublicVerification {
+  valid: boolean;
+  status: "issued" | "revoked" | "not_found" | "integrity_failed";
+  message: string;
+  document?: {
+    document_number: string;
+    issued_at: string;
+    status: string;
+    content_hash?: string;
+    snapshot?: MatchSheetPublicSnapshot;
+  };
+}
+
+const matchSheetVerifyRpcClient = supabase as unknown as {
+  rpc(name: string, args: Record<string, unknown>): Promise<{
+    data: unknown;
+    error: { message: string } | null;
+  }>;
+};
+
+export function useVerifyMatchSheetDocument(token: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["match-sheet-document-verify", token],
+    queryFn: async () => {
+      const { data, error } = await matchSheetVerifyRpcClient.rpc(
+        "verify_match_sheet_document",
+        { p_verification_token: token },
+      );
+      if (error) throw new Error(error.message);
+      return data as MatchSheetPublicVerification;
+    },
+    enabled: Boolean(token) && enabled,
+  });
+}
+
 export type OfficialDocumentIssueInput = {
   documentType: string;
   sourceEntityType: string;

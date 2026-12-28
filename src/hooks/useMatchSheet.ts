@@ -164,6 +164,66 @@ const matchOfficialsRpcClient = supabase as unknown as {
   }>;
 };
 
+export type MatchSheetApprovalRole = "referee_1" | "referee_2";
+
+export interface MatchSheetRefereeApproval {
+  role: MatchSheetApprovalRole;
+  name: string;
+  license_level: string | null;
+  approved_at: string;
+}
+
+export interface MatchSheetApprovalStatus {
+  status: "not_finalized" | "awaiting_approvals" | "issued" | "revoked";
+  approval_count: number;
+  approvals: MatchSheetRefereeApproval[];
+  both_referees_assigned: boolean;
+  can_approve: boolean;
+  document_number: string | null;
+  verification_token: string | null;
+  issued_at: string | null;
+}
+
+export function useMatchSheetApprovalStatus(matchId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["match-sheet-approval-status", matchId],
+    queryFn: async () => {
+      const { data, error } = await matchOfficialsRpcClient.rpc(
+        "get_match_sheet_approval_status",
+        { p_match_id: matchId },
+      );
+      if (error) throw new Error(error.message);
+      return data as MatchSheetApprovalStatus;
+    },
+    enabled: Boolean(matchId) && enabled,
+    refetchInterval: (query) =>
+      query.state.status === "error"
+      || query.state.data?.status === "issued"
+      || query.state.data?.status === "revoked"
+        ? false
+        : 10_000,
+  });
+}
+
+export function useApproveMatchSheet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (matchId: string) => {
+      const { data, error } = await matchOfficialsRpcClient.rpc(
+        "approve_match_sheet",
+        { p_match_id: matchId },
+      );
+      if (error) throw new Error(error.message);
+      return data as MatchSheetApprovalStatus;
+    },
+    onSuccess: async (_data, matchId) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["match-sheet-approval-status", matchId],
+      });
+    },
+  });
+}
+
 export interface MatchOfficial {
   id: string;
   full_name: string;

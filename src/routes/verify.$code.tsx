@@ -17,7 +17,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useVerifyCard } from "@/hooks/useRefereeCard";
-import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
+import {
+  useVerifyMatchSheetDocument,
+  useVerifyOfficialDocument,
+} from "@/hooks/useOfficialDocument";
 import { formatLicenseLevel } from "@/lib/formatters";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
@@ -28,7 +31,13 @@ function PublicVerification() {
   const { code } = useParams<{ code: string }>();
   const { data: cardResult, isLoading: cardLoading, error: cardError } = useVerifyCard(code || "");
   const { data: officialResult, isLoading: officialLoading, error: officialError } = useVerifyOfficialDocument(code || "");
-  const isLoading = cardLoading || officialLoading;
+  const isMatchSheetDocument = officialResult?.document?.document_type === "digital_match_sheet";
+  const {
+    data: matchSheetResult,
+    isLoading: matchSheetLoading,
+    error: matchSheetError,
+  } = useVerifyMatchSheetDocument(code || "", Boolean(isMatchSheetDocument));
+  const isLoading = cardLoading || officialLoading || (isMatchSheetDocument && matchSheetLoading);
 
   if (isLoading) {
     return (
@@ -132,6 +141,112 @@ function PublicVerification() {
             <p>Diverifikasi pada {format(new Date(), "dd MMMM yyyy, HH:mm", { locale: id })}</p>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (isMatchSheetDocument) {
+    if (!matchSheetResult?.valid || !matchSheetResult.document?.snapshot) {
+      const message = matchSheetError instanceof Error
+        ? "Verifikasi lembar pertandingan gagal dimuat."
+        : matchSheetResult?.message ?? officialResult?.message ?? "Dokumen tidak dapat diverifikasi.";
+      const isRevokedMatchSheet = matchSheetResult?.status === "revoked"
+        || officialResult?.status === "revoked";
+
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-destructive/5 to-background p-4">
+          <Card className="max-w-sm w-full">
+            <CardContent className="pt-8 pb-6 text-center">
+              <div className="w-20 h-20 rounded-full bg-destructive/10 mx-auto mb-4 flex items-center justify-center">
+                <XCircle className="h-10 w-10 text-destructive" />
+              </div>
+              <h1 className="text-xl font-bold text-destructive mb-2">
+                {isRevokedMatchSheet ? "Dokumen Dicabut" : "Lembar Tidak Valid"}
+              </h1>
+              <p className="text-muted-foreground text-sm">{message}</p>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    const document = matchSheetResult.document;
+    const snapshot = document.snapshot;
+    return (
+      <div className="min-h-screen bg-background p-4 sm:p-8">
+        <main className="mx-auto max-w-3xl space-y-5 pt-4 sm:pt-8">
+          <header className="text-center">
+            <img src={ffiLogo} alt="Logo Federasi Futsal Indonesia" className="h-10 w-auto mx-auto mb-2" />
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground">AFP SULAWESI SELATAN</p>
+            <h1 className="mt-2 text-xl font-bold text-success">LEMBAR PERTANDINGAN TERVERIFIKASI</h1>
+          </header>
+          <Card className="border-success/20">
+            <CardContent className="space-y-5 p-5 sm:p-7">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Nomor dokumen</p>
+                  <p className="font-mono text-sm font-semibold">{document.document_number}</p>
+                </div>
+                <StatusBadge status="success">VALID</StatusBadge>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs text-muted-foreground">Turnamen / Event</p>
+                  <p className="font-medium">{snapshot.event_name}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Pertandingan</p>
+                  <p className="font-medium">{snapshot.match_number}{snapshot.stage_round ? ` · ${snapshot.stage_round}` : ""}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Tanggal & kick-off</p>
+                  <p className="font-medium">
+                    {new Date(`${snapshot.match_date}T00:00:00`).toLocaleDateString("id-ID", { dateStyle: "long" })}
+                    {` · ${snapshot.kickoff_time.slice(0, 5)}`}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Lapangan</p>
+                  <p className="font-medium">{snapshot.venue_court || "-"}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-y py-5 text-center">
+                <p className="break-words font-semibold">{snapshot.team_a}</p>
+                <p className="whitespace-nowrap font-mono text-xl font-bold">{snapshot.score_a} - {snapshot.score_b}</p>
+                <p className="break-words font-semibold">{snapshot.team_b}</p>
+              </div>
+              <section>
+                <h2 className="mb-3 font-semibold">Pejabat yang menyetujui</h2>
+                <div className="divide-y rounded-sm border">
+                  {snapshot.approvals.map((approval) => (
+                    <div className="flex flex-wrap justify-between gap-3 p-3" key={approval.role}>
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          {approval.role === "referee_1" ? "Wasit 1" : "Wasit 2"}
+                        </p>
+                        <p className="font-medium">{approval.name}</p>
+                        {approval.license_level && (
+                          <p className="text-xs text-muted-foreground">
+                            {formatLicenseLevel(approval.license_level)}
+                          </p>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {format(new Date(approval.approved_at), "dd MMM yyyy, HH:mm", { locale: id })}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <p className="border-t pt-3 text-xs text-muted-foreground">
+                Dokumen ini memuat ringkasan pertandingan dan persetujuan elektronik Wasit 1 serta Wasit 2.
+              </p>
+            </CardContent>
+          </Card>
+          <p className="text-center text-xs text-muted-foreground">
+            Diterbitkan {format(new Date(document.issued_at), "dd MMMM yyyy, HH:mm", { locale: id })}
+          </p>
+        </main>
       </div>
     );
   }

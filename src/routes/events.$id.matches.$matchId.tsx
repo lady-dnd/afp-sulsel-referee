@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { QRCodeSVG } from "qrcode.react";
+import afpStamp from "@/assets/afp-stamp.png";
+import ffiLogo from "@/assets/ffi-logo.png";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -33,6 +36,8 @@ import {
   useUpdateMatchIncident,
   useUpdateMatchPeriod,
   useUpdateMatchStatus,
+  useApproveMatchSheet,
+  useMatchSheetApprovalStatus,
   type MatchSheet,
 } from "@/hooks/useMatchSheet";
 import { useMatchPlayerCheckins } from "@/hooks/useMatchDiscipline";
@@ -96,6 +101,8 @@ function DigitalMatchSheet() {
   const { user, roles, kabupatenKotaId } = useAuth();
   const { data: event } = useEvent(eventId);
   const { data: match, isLoading, error, refetch } = useMatchSheet(matchId);
+  const approvalStatus = useMatchSheetApprovalStatus(matchId, Boolean(match && user));
+  const approveMatchSheet = useApproveMatchSheet();
   const canOperateCheckIn = Boolean(
     user && match && (
       (
@@ -313,6 +320,11 @@ function DigitalMatchSheet() {
     incident_type: incident.incident_type_code,
   }));
   const score = calculateMatchScore(domainIncidents);
+  const printVerificationUrl = approvalStatus.data?.status === "issued"
+    && approvalStatus.data.verification_token
+    && typeof window !== "undefined"
+    ? `${window.location.origin}/verify/${encodeURIComponent(approvalStatus.data.verification_token)}`
+    : null;
   const fouls = countAccumulatedFouls(domainIncidents, match.current_period);
   const recentPlayers = Array.from(
     new Map(
@@ -382,6 +394,7 @@ function DigitalMatchSheet() {
       if (finalizeError) throw finalizeError;
       setActiveIncident(null);
       await refetch();
+      await approvalStatus.refetch();
       toast.success("Pertandingan difinalisasi dan lembar dikunci");
     } catch (statusError) {
       toast.error(
@@ -389,6 +402,20 @@ function DigitalMatchSheet() {
       );
     } finally {
       setIsFinalizing(false);
+    }
+  };
+
+  const approveFinalizedMatch = async () => {
+    if (!window.confirm("Saya telah memeriksa dan menyetujui ringkasan pertandingan ini.")) return;
+    try {
+      const result = await approveMatchSheet.mutateAsync(matchId);
+      toast.success(result.status === "issued"
+        ? "Persetujuan lengkap. QR verifikasi lembar telah diterbitkan."
+        : "Persetujuan elektronik Anda tercatat.");
+    } catch (approvalError) {
+      toast.error(
+        approvalError instanceof Error ? approvalError.message : "Persetujuan gagal dicatat",
+      );
     }
   };
 
@@ -637,6 +664,68 @@ function DigitalMatchSheet() {
             </div>
           </CardContent>
         </Card>
+
+        {approvalStatus.data && (
+          <Card>
+            <CardContent className="space-y-4 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold">Persetujuan Elektronik Wasit</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {approvalStatus.data.status === "issued"
+                      ? `Disetujui kedua wasit · ${approvalStatus.data.document_number}`
+                      : approvalStatus.data.status === "revoked"
+                        ? "Dokumen verifikasi telah dicabut."
+                        : approvalStatus.data.status === "not_finalized"
+                          ? "Persetujuan tersedia setelah pertandingan difinalisasi."
+                          : !approvalStatus.data.both_referees_assigned
+                            ? "Penugasan Wasit 1 dan Wasit 2 harus lengkap sebelum persetujuan."
+                          : `Menunggu persetujuan (${approvalStatus.data.approval_count}/2).`}
+                  </p>
+                </div>
+                {approvalStatus.data.can_approve && (
+                  <Button
+                    type="button"
+                    onClick={() => void approveFinalizedMatch()}
+                    disabled={approveMatchSheet.isPending}
+                  >
+                    {approveMatchSheet.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Setujui & tanda tangani
+                  </Button>
+                )}
+                {approvalStatus.data.verification_token && (
+                  <Link
+                    className="text-sm font-medium text-primary underline underline-offset-4"
+                    to={`/verify/${encodeURIComponent(approvalStatus.data.verification_token)}`}
+                  >
+                    Verifikasi dokumen
+                  </Link>
+                )}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["referee_1", "referee_2"] as const).map((role) => {
+                  const approval = approvalStatus.data.approvals.find((item) => item.role === role);
+                  const official = role === "referee_1" ? match.referee_1 : match.referee_2;
+                  return (
+                    <div className="rounded-sm border p-3" key={role}>
+                      <p className="text-xs text-muted-foreground">
+                        {role === "referee_1" ? "Wasit 1" : "Wasit 2"}
+                      </p>
+                      <p className="font-medium">
+                        {approval?.name ?? officialDisplay(official)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {approval
+                          ? `Disetujui ${new Date(approval.approved_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}`
+                          : "Menunggu persetujuan"}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {!canOperate && !isLocked && (
           <p className="text-sm text-muted-foreground">
@@ -1187,9 +1276,13 @@ function DigitalMatchSheet() {
       </div>
       <section ref={printSheetRef} className="official-match-print" aria-label="Lembar pertandingan untuk dicetak">
         <header className="match-print-header">
-          <strong>AFP SULAWESI SELATAN</strong>
-          <h1>MATCH SUMMARY</h1>
-          <span>{event?.name ?? "Kompetisi"}</span>
+          <img className="match-print-logo" src={afpStamp} alt="Logo AFP Sulawesi Selatan" />
+          <div className="match-print-heading">
+            <strong>AFP SULAWESI SELATAN</strong>
+            <h1>MATCH SUMMARY</h1>
+            <span>{event?.name ?? "Kompetisi"}</span>
+          </div>
+          <img className="match-print-ffi-logo" src={ffiLogo} alt="Logo Federasi Futsal Indonesia" />
         </header>
         <table className="match-print-details">
           <tbody>
@@ -1265,22 +1358,52 @@ function DigitalMatchSheet() {
         <div className="match-print-signatures">
           {(
             [
-              ["Kapten Tim A", dspDocument.data?.team_a.lineup.find((player) => player.is_captain)?.player_name ?? ""],
-              ["Kapten Tim B", dspDocument.data?.team_b.lineup.find((player) => player.is_captain)?.player_name ?? ""],
-              ["Wasit 1", match.referee_1],
-              ["Wasit 2", match.referee_2],
-              ["Wasit 3", match.referee_3],
-              ["Timekeeper", match.timekeeper],
-              ["Pengawas Pertandingan", match.match_commissioner],
+              ["Kapten Tim A", dspDocument.data?.team_a.lineup.find((player) => player.is_captain)?.player_name ?? "", null],
+              ["Kapten Tim B", dspDocument.data?.team_b.lineup.find((player) => player.is_captain)?.player_name ?? "", null],
+              ["Wasit 1", match.referee_1, "referee_1"],
+              ["Wasit 2", match.referee_2, "referee_2"],
+              ["Wasit 3", match.referee_3, null],
+              ["Timekeeper", match.timekeeper, null],
+              ["Pengawas Pertandingan", match.match_commissioner, null],
             ] as const
-          ).map(([label, official]) => (
-            <div key={label}>
-              <strong>{label}</strong>
-              <span>{typeof official === "string" ? official || "Belum ditentukan" : officialDisplay(official)}</span>
-              <div />
-              <small>Tanda tangan</small>
+          ).map(([label, official, approvalRole]) => {
+            const approval = approvalRole
+              ? approvalStatus.data?.approvals.find((item) => item.role === approvalRole)
+              : null;
+            return (
+              <div key={label}>
+                <strong>{label}</strong>
+                <span>{typeof official === "string" ? official || "Belum ditentukan" : officialDisplay(official)}</span>
+                {approval ? (
+                  <small>Disetujui elektronik · {new Date(approval.approved_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</small>
+                ) : (
+                  <>
+                    <div />
+                    <small>Tanda tangan</small>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="match-print-verification">
+          {printVerificationUrl && approvalStatus.data?.document_number ? (
+            <div className="match-print-verification-issued">
+              <QRCodeSVG
+                value={printVerificationUrl}
+                size={96}
+                includeMargin
+                title="QR verifikasi lembar pertandingan"
+              />
+              <div>
+                <strong>VERIFIKASI DOKUMEN</strong>
+                <span>{approvalStatus.data.document_number}</span>
+                <span>Scan untuk memeriksa ringkasan dan persetujuan wasit.</span>
+              </div>
             </div>
-          ))}
+          ) : (
+            <p>QR verifikasi terbit setelah Wasit 1 dan Wasit 2 menyetujui lembar.</p>
+          )}
         </div>
       </section>
     </AppLayout>

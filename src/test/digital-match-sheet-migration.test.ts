@@ -10,6 +10,14 @@ const integrityMigration = fs.readFileSync(
   path.join(process.cwd(), "database/migrations/0063_match_incident_integrity_and_referee_dsp.sql"),
   "utf8",
 );
+const matchSheetApprovalMigration = fs.readFileSync(
+  path.join(process.cwd(), "database/migrations/20261229140000_match_sheet_referee_approvals.sql"),
+  "utf8",
+);
+const matchSheetApprovalSupabaseMigration = fs.readFileSync(
+  path.join(process.cwd(), "supabase/migrations/20261229140000_match_sheet_referee_approvals.sql"),
+  "utf8",
+);
 
 describe("digital match sheet migration preflight and finalization", () => {
   it("checks enum existence before validating its labels", () => {
@@ -95,5 +103,26 @@ describe("digital match sheet migration preflight and finalization", () => {
     expect(integrityMigration).toContain("MATCH_NOT_IN_PROGRESS");
     expect(integrityMigration).toContain("Assigned crew and regional admins can delete incidents");
     expect(integrityMigration).toContain("Match crew and administrators can update lineups");
+  });
+
+  it("requires both assigned referees to approve the same immutable summary before issuing a QR document", () => {
+    expect(matchSheetApprovalMigration).toBe(matchSheetApprovalSupabaseMigration);
+    expect(matchSheetApprovalMigration.startsWith("BEGIN;")).toBe(true);
+    expect(matchSheetApprovalMigration.trimEnd().endsWith("COMMIT;")).toBe(true);
+    expect(matchSheetApprovalMigration).toContain("ALTER TABLE public.match_sheet_referee_approvals ENABLE ROW LEVEL SECURITY;");
+    expect(matchSheetApprovalMigration).toContain("REVOKE ALL ON TABLE public.match_sheet_referee_approvals FROM PUBLIC, anon, authenticated;");
+    expect(matchSheetApprovalMigration).toContain("v_actor = v_match.referee_1_id");
+    expect(matchSheetApprovalMigration).toContain("v_actor = v_match.referee_2_id");
+    expect(matchSheetApprovalMigration).toContain("v_actor IS NOT DISTINCT FROM v_match.referee_1_id");
+    expect(matchSheetApprovalMigration).toContain("v_actor IS NOT DISTINCT FROM v_match.referee_2_id");
+    expect(matchSheetApprovalMigration).toContain("BOTH_REFEREES_REQUIRED");
+    expect(matchSheetApprovalMigration).toContain("REFEREE_NAME_NOT_AVAILABLE");
+    expect(matchSheetApprovalMigration).toContain("public.has_role(v_actor, 'wasit'::public.app_role)");
+    expect(matchSheetApprovalMigration).toContain("v_approval_count = 2 AND v_role_count = 2 AND v_hash_count = 1");
+    expect(matchSheetApprovalMigration).toContain("'digital_match_sheet'");
+    expect(matchSheetApprovalMigration).toContain("extensions.gen_random_bytes(32)");
+    expect(matchSheetApprovalMigration).toContain("extensions.digest(pg_catalog.convert_to(v_document.snapshot::text, 'UTF8'), 'sha256')");
+    expect(matchSheetApprovalMigration).toContain("GRANT EXECUTE ON FUNCTION public.verify_match_sheet_document(text) TO anon, authenticated;");
+    expect(matchSheetApprovalMigration).not.toContain("match_incidents");
   });
 });
