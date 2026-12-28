@@ -25,6 +25,7 @@ import {
   Trophy,
   Wallet,
   User,
+  Milestone,
   type LucideIcon,
 } from "lucide-react";
 import { NavLink, useNavigate, useLocation } from "@/lib/navigation";
@@ -116,11 +117,15 @@ export const MobileNav = () => {
       ? [
           { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
           { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
+          { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
         ]
       : isClubManager || isSchoolOfficial
-        ? [{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }]
+        ? [
+            { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
+            { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
+          ]
         : isEvaluator
-          ? []
+          ? [{ icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" }]
           : [
               ...(isAdminProvinsi()
                 ? [
@@ -148,6 +153,7 @@ export const MobileNav = () => {
                       badge: pendingHonorCount,
                     },
                     { icon: Building2, label: "Organisasi", path: "/organization" },
+                    { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                     { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                     { icon: UserCog, label: "Manajemen User", path: "/users" },
                     { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
@@ -181,6 +187,7 @@ export const MobileNav = () => {
                         badge: pendingHonorCount,
                       },
                       { icon: Building2, label: "Organisasi", path: "/organization" },
+                      { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                       { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                       { icon: UserCog, label: "Manajemen User", path: "/users" },
                     ]

@@ -17,6 +17,7 @@ import { Route as ClubDashboardRouteImport } from './routes/club-dashboard'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyOrganizationRouteImport } from './routes/my-organization'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -135,6 +136,11 @@ const ExportRoute = ExportRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JourneyRoute = JourneyRouteImport.update({
+  id: '/journey',
+  path: '/journey',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -549,6 +555,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
@@ -638,6 +645,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
@@ -728,6 +736,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/journey': typeof JourneyRoute
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
@@ -819,6 +828,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/export'
     | '/forgot-password'
+    | '/journey'
     | '/login'
     | '/my-organization'
     | '/notifications'
@@ -908,6 +918,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/export'
     | '/forgot-password'
+    | '/journey'
     | '/login'
     | '/my-organization'
     | '/notifications'
@@ -997,6 +1008,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/export'
     | '/forgot-password'
+    | '/journey'
     | '/login'
     | '/my-organization'
     | '/notifications'
@@ -1087,6 +1099,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   ExportRoute: typeof ExportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  JourneyRoute: typeof JourneyRoute
   LoginRoute: typeof LoginRoute
   MyOrganizationRoute: typeof MyOrganizationRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -1224,6 +1237,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/journey': {
+      id: '/journey'
+      path: '/journey'
+      fullPath: '/journey'
+      preLoaderRoute: typeof JourneyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1791,6 +1811,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   ExportRoute: ExportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  JourneyRoute: JourneyRoute,
   LoginRoute: LoginRoute,
   MyOrganizationRoute: MyOrganizationRoute,
   NotificationsRoute: NotificationsRoute,

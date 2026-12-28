@@ -14,6 +14,7 @@ import {
   IdCard,
   LayoutDashboard,
   LogOut,
+  Milestone,
   MessageSquare,
   PlusCircle,
   Ticket,
@@ -78,12 +79,14 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
     { icon: MessageSquare, label: "Forum Diskusi", path: "/referee/discussions" },
     { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
+    { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
   ];
   const evaluatorNavItems: SidebarNavItem[] = [
     { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
     { icon: PlusCircle, label: "Input Evaluasi Wasit", path: "/referee-assessments/new" },
     { icon: TrendingUp, label: "Peringkat Kinerja", path: "/admin/referee-performance" },
     { icon: CalendarDays, label: "Jadwal Event & Laga", path: "/events" },
+    { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
   ];
   const mainItems: SidebarNavItem[] = isClubManager
     ? [
@@ -91,6 +94,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
         { icon: Users, label: "Pemain Futsal", path: "/players" },
         { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
         { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
+        { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
       ]
     : isSchoolOfficial
       ? [
@@ -98,6 +102,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           { icon: Users, label: "Siswa Binaan", path: "/players" },
           { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
           { icon: Calendar, label: "Turnamen Futsal", path: "/events" },
+          { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
         ]
       : isWasit
         ? wasitNavItems
@@ -154,6 +159,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   badge: pendingHonorCount,
                 },
                 { icon: Building2, label: "Organisasi", path: "/organization" },
+                { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                 { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                 { icon: UserCog, label: "Manajemen User", path: "/users" },
                 { icon: BookOpen, label: "Kelola Materi", path: "/admin/learning" },
@@ -187,6 +193,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                     badge: pendingHonorCount,
                   },
                   { icon: Building2, label: "Organisasi", path: "/organization" },
+                  { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                   { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                   { icon: UserCog, label: "Manajemen User", path: "/users" },
                 ]
