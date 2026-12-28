@@ -15,6 +15,7 @@ import { useOrganizationVerifications, useVerifiedSchools, useVerifyEntity, type
 import { OrganizationVerificationDetailsDialog } from "@/components/organization/OrganizationVerificationDetailsDialog";
 import { OrganizationDirectoryTable, type OrganizationDirectoryItem } from "@/components/organization/OrganizationDirectoryTable";
 import type { OrganizationVerificationItem } from "@/hooks/useOrganizations";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 
 function SchoolsPage() {
   const { isAdminProvinsi, role, kabupatenKotaId } = useAuth();
@@ -83,10 +84,27 @@ function SchoolsPage() {
                 <TabsTrigger value="rejected">Ditolak</TabsTrigger>
               </TabsList>
               {(["pending", "rejected"] as const).map((status) => <TabsContent key={status} value={status} className="space-y-3">
-                {verifications.isLoading && <p role="status" className="text-sm text-muted-foreground">Memuat antrean verifikasi sekolah...</p>}
-                {verifications.isError && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Antrean verifikasi sekolah gagal dimuat.</p>}
-                {(verifications.data ?? []).map((school) => <Card key={school.id}><CardContent className="grid gap-3 pt-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto]"><div><p className="font-medium">{school.name}</p><p className="text-sm text-muted-foreground">{school.npsn ?? "NPSN belum tersedia"}</p></div><Input value={notes[school.id] ?? school.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [school.id]: event.target.value }))} placeholder="Catatan verifikasi" /><Button variant="outline" onClick={() => setSelectedVerification(school)}><Eye className="mr-2 h-4 w-4" />Lihat detail</Button><Button disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, "verified")}>Setujui</Button><Button variant={status === "pending" ? "destructive" : "outline"} disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan ke antrean"}</Button></CardContent></Card>)}
-                {!verifications.isLoading && !verifications.isError && !verifications.data?.length && <p className="text-sm text-muted-foreground">{status === "pending" ? "Tidak ada sekolah menunggu verifikasi." : "Tidak ada sekolah yang ditolak."}</p>}
+                <ResponsiveDataTable
+                  ariaLabel="Antrean verifikasi sekolah"
+                  rows={verifications.data ?? []}
+                  getRowId={(school) => school.id}
+                  isLoading={verifications.isLoading}
+                  isError={verifications.isError}
+                  errorMessage="Antrean verifikasi sekolah gagal dimuat."
+                  emptyMessage={status === "pending" ? "Tidak ada sekolah menunggu verifikasi." : "Tidak ada sekolah yang ditolak."}
+                  columns={[
+                    { key: "school", label: "Sekolah", className: "min-w-52", render: (school) => <div><p className="font-medium">{school.name}</p><p className="text-xs text-muted-foreground">{school.npsn ?? "NPSN belum tersedia"}</p></div> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
+                    { key: "region", label: "Wilayah", render: (school) => <span>{regions.find((region) => region.id === school.kabupaten_kota_id)?.name || "-"}</span> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
+                    { key: "notes", label: "Catatan", className: "min-w-56", render: (school) => <Input value={notes[school.id] ?? school.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [school.id]: event.target.value }))} placeholder="Catatan verifikasi" /> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
+                    { key: "status", label: "Status", render: () => <span className="text-sm">{status === "pending" ? "Menunggu" : "Ditolak"}</span> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
+                  ]}
+                  renderMobileCard={(school) => (
+                    <Card className="shadow-none"><CardContent className="space-y-3 p-4"><div><p className="font-semibold">{school.name}</p><p className="text-xs text-muted-foreground">{school.npsn ?? "NPSN belum tersedia"}</p></div><p className="text-sm text-muted-foreground">{regions.find((region) => region.id === school.kabupaten_kota_id)?.name || "Wilayah belum tersedia"}</p><Input value={notes[school.id] ?? school.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [school.id]: event.target.value }))} placeholder="Catatan verifikasi" /><div className="grid grid-cols-2 gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedVerification(school)}><Eye className="mr-1 h-4 w-4" />Detail</Button><Button size="sm" disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, "verified")}>Setujui</Button><Button size="sm" variant={status === "pending" ? "destructive" : "outline"} className="col-span-2" disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan"}</Button></div></CardContent></Card>
+                  )}
+                  rowActions={(school) => (
+                    <><Button size="sm" variant="outline" onClick={() => setSelectedVerification(school)}><Eye className="mr-1 h-4 w-4" />Detail</Button><Button size="sm" disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, "verified")}>Setujui</Button><Button size="sm" variant={status === "pending" ? "destructive" : "outline"} disabled={verifyEntity.isPending} onClick={() => void handleVerification(school.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan"}</Button></>
+                  )}
+                />
               </TabsContent>)}
             </Tabs>
           </TabsContent>}

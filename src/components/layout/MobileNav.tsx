@@ -61,6 +61,7 @@ export const MobileNav = () => {
   const panitiaMainNavItems = [
     { icon: LayoutDashboard, label: "Dashboard", path: "/organizer-dashboard" },
     { icon: Trophy, label: "Kendali", path: "/tournament-control-center" },
+    { icon: Calendar, label: "Jadwal", path: "/tournament-schedule" },
     { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
     { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
   ];
@@ -133,7 +134,7 @@ export const MobileNav = () => {
                   },
                   {
                     icon: UserCheck,
-                    label: "User Approval",
+                    label: "Persetujuan Pendaftaran",
                     path: "/user-approvals",
                     badge: pendingUserCount,
                   },
@@ -166,7 +167,7 @@ export const MobileNav = () => {
                         },
                         {
                           icon: UserCheck,
-                          label: "User Approval",
+                          label: "Persetujuan Pendaftaran",
                           path: "/user-approvals",
                           badge: pendingUserCount,
                         },

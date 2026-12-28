@@ -21,6 +21,7 @@ import {
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 
 function PlayersPage() {
   const { role } = useAuth();
@@ -123,34 +124,27 @@ function PlayersPage() {
                       : "Legalitas menunggu verifikasi"}
                   </Badge>
                 </header>
-                <Card>
-                  <CardContent className="p-0">
-                    {squad.isLoading ? (
-                      <p className="p-6 text-sm text-muted-foreground">Memuat skuad binaan...</p>
-                    ) : squad.isError ? (
-                      <p className="p-6 text-sm text-destructive" role="alert">
-                        Data skuad belum dapat dimuat. Coba muat ulang halaman.
-                      </p>
-                    ) : squad.data?.length ? (
-                      <div className="divide-y divide-border">
-                        {squad.data.map((player) => (
-                          <SquadPlayerRow key={player.id} player={player} isSchool={isSchool} />
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-8 text-center">
-                        <UsersRound className="mx-auto h-8 w-8 text-muted-foreground" />
-                        <h3 className="mt-3 font-medium">Belum ada pemain binaan</h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Daftarkan atlet pertama untuk mulai membangun skuad resmi.
-                        </p>
-                        <Button className="mt-4" onClick={() => setIsRegistering(true)}>
-                          + Daftarkan Pemain Binaan
-                        </Button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                <ResponsiveDataTable
+                  ariaLabel="Katalog skuad pemain binaan"
+                  rows={squad.data ?? []}
+                  getRowId={(player) => player.id}
+                  isLoading={squad.isLoading}
+                  isError={squad.isError}
+                  errorMessage="Data skuad belum dapat dimuat. Coba muat ulang halaman."
+                  emptyMessage="Belum ada pemain binaan. Daftarkan atlet pertama untuk membangun skuad resmi."
+                  columns={[
+                    { key: "name", label: "Pemain", className: "min-w-52", render: (player) => <div><p className="font-medium">{player.full_name}</p><p className="mt-1 text-xs text-muted-foreground">NIK {player.nik}</p></div> } satisfies ResponsiveDataTableColumn<PlayerRow>,
+                    { key: "nisn", label: "NISN", render: (player) => <span>{player.nisn || "-"}</span> } satisfies ResponsiveDataTableColumn<PlayerRow>,
+                    { key: "position", label: "Posisi", render: (player) => <span>{player.primary_position || "Belum diisi"}</span> } satisfies ResponsiveDataTableColumn<PlayerRow>,
+                    { key: "status", label: "Status", render: (player) => <Badge variant={player.verification_status === "verified" ? "default" : player.verification_status === "rejected" ? "destructive" : "secondary"}>{player.verification_status === "verified" ? "Terverifikasi" : player.verification_status === "pending" ? (isSchool ? "Menunggu verifikasi siswa" : "Menunggu verifikasi") : player.verification_status === "rejected" ? "Ditolak" : "Ditangguhkan"}</Badge> } satisfies ResponsiveDataTableColumn<PlayerRow>,
+                  ]}
+                  renderMobileCard={(player) => (
+                    <Card className="shadow-none"><CardContent className="p-4"><p className="font-semibold">{player.full_name}</p><p className="mt-1 text-xs text-muted-foreground">NIK {player.nik} - NISN {player.nisn || "-"}</p><p className="mt-2 text-sm text-muted-foreground">Posisi: {player.primary_position || "Belum diisi"}</p><div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" variant="outline" asChild><Link to={`/players/verify/${encodeURIComponent(player.barcode_value)}`}>Verifikasi</Link></Button><Button size="sm" variant="outline" asChild><Link to="/players/id-card">ID Card</Link></Button></div></CardContent></Card>
+                  )}
+                  rowActions={(player) => (
+                    <><Button size="sm" variant="outline" asChild><Link to={`/players/verify/${encodeURIComponent(player.barcode_value)}`}>Verifikasi</Link></Button><Button size="sm" variant="outline" asChild><Link to="/players/id-card">ID Card</Link></Button></>
+                  )}
+                />
               </>
             )}
           </div>
@@ -242,9 +236,7 @@ function SquadPlayerRow({ player, isSchool }: { player: PlayerRow; isSchool: boo
 
   useEffect(() => {
     let active = true;
-    if (player.verification_status === "verified") {
-      setPhotoUrl(`/api/public/players/${player.barcode_value}/photo`);
-    } else if (player.photo_url) {
+    if (player.photo_url) {
       void createPlayerPhotoSignedUrl(player.photo_url)
         .then((url) => {
           if (active) setPhotoUrl(url);
@@ -275,6 +267,7 @@ function SquadPlayerRow({ player, isSchool }: { player: PlayerRow; isSchool: boo
             src={photoUrl}
             alt={`Foto ${player.full_name}`}
             className="h-full w-full object-cover"
+            onError={() => setPhotoUrl(null)}
           />
         ) : (
           <UsersRound className="h-5 w-5 text-muted-foreground" />

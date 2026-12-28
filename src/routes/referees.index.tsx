@@ -20,6 +20,7 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 import {
   Pagination,
   PaginationContent,
@@ -36,7 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useReferees, useRefereesCount, useRefereeStats, LICENSE_LEVELS, getLicenseBadgeColor, exportRefereesToCSV } from "@/hooks/useReferees";
+import { useReferees, useRefereesCount, useRefereeStats, LICENSE_LEVELS, getLicenseBadgeColor, exportRefereesToCSV, type Referee } from "@/hooks/useReferees";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { formatLicenseLevel } from "@/lib/formatters";
 import { getEffectiveRefereeRegion, isRefereeRegionLocked } from "@/lib/refereeRegionAccess";
@@ -336,126 +337,45 @@ function Referees() {
           Menampilkan {((currentPage - 1) * pageSize) + 1}-{Math.min(currentPage * pageSize, totalCount || 0)} dari {totalCount || 0} wasit
         </p>
 
-        {/* Referee Grid/List */}
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          </div>
-        ) : referees && referees.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {referees.map((referee) => (
-              <Link key={referee.id} to={`/referees/${referee.id}`}>
-                <Card className="hover:shadow-md transition-shadow h-full">
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-3">
-                      <Avatar className="h-14 w-14">
-                        <AvatarImage src={referee.profile_photo_url || ""} />
-                        <AvatarFallback className="bg-primary/10 text-primary font-semibold text-lg">
-                          {referee.full_name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .slice(0, 2)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="font-semibold">{referee.full_name}</h3>
-                            {referee.license_level && (
-                              <Badge variant="outline" className={`text-xs ${getLicenseBadgeColor(referee.license_level)}`}>
-                                {formatLicenseLevel(referee.license_level)}
-                              </Badge>
-                            )}
-                          </div>
-                          <ChevronRight className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                        </div>
-                        {referee.kabupaten_kota_name && (
-                          <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3" />
-                            {referee.kabupaten_kota_name}
-                          </div>
-                        )}
-                        <div className="mt-2">
-                          <StatusBadge status={referee.is_active ? "success" : "neutral"}>
-                            {referee.is_active ? "Aktif" : "Non-Aktif"}
-                          </StatusBadge>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <p className="text-muted-foreground">
-                {searchQuery || activeFilterCount > 0 
-                  ? "Tidak ada wasit yang ditemukan" 
-                  : "Belum ada data wasit"}
-              </p>
-              {(searchQuery || activeFilterCount > 0) && (
-                <Button variant="link" onClick={handleResetFilters}>
-                  Reset filter
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious 
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                />
-              </PaginationItem>
-              
-              {[...Array(Math.min(5, totalPages))].map((_, i) => {
-                let pageNum;
-                if (totalPages <= 5) {
-                  pageNum = i + 1;
-                } else if (currentPage <= 3) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 2) {
-                  pageNum = totalPages - 4 + i;
-                } else {
-                  pageNum = currentPage - 2 + i;
-                }
-                
-                return (
-                  <PaginationItem key={pageNum}>
-                    <PaginationLink
-                      onClick={() => setCurrentPage(pageNum)}
-                      isActive={currentPage === pageNum}
-                      className="cursor-pointer"
-                    >
-                      {pageNum}
-                    </PaginationLink>
-                  </PaginationItem>
-                );
-              })}
-              
-              {totalPages > 5 && currentPage < totalPages - 2 && (
-                <PaginationItem>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              )}
-              
-              <PaginationItem>
-                <PaginationNext 
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  className={currentPage === totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        )}
+        {/* Referee Table/List */}
+        <ResponsiveDataTable
+          ariaLabel="Database wasit"
+          rows={referees ?? []}
+          getRowId={(referee) => referee.id}
+          isLoading={isLoading}
+          emptyMessage={searchQuery || activeFilterCount > 0 ? "Tidak ada wasit yang ditemukan." : "Belum ada data wasit."}
+          columns={[
+            {
+              key: "referee",
+              label: "Wasit",
+              className: "min-w-52",
+              render: (referee) => (
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-10 w-10"><AvatarImage src={referee.profile_photo_url || ""} /><AvatarFallback className="bg-primary/10 text-primary">{referee.full_name.split(" ").map((name) => name[0]).join("").slice(0, 2)}</AvatarFallback></Avatar>
+                  <div><p className="font-semibold">{referee.full_name}</p><p className="mt-1 text-xs text-muted-foreground">{referee.kabupaten_kota_name || "Wilayah belum tersedia"}</p></div>
+                </div>
+              ),
+            } satisfies ResponsiveDataTableColumn<Referee>,
+            {
+              key: "license",
+              label: "Lisensi",
+              render: (referee) => referee.license_level ? <Badge variant="outline" className={getLicenseBadgeColor(referee.license_level)}>{formatLicenseLevel(referee.license_level)}</Badge> : <span className="text-muted-foreground">Belum tersedia</span>,
+            } satisfies ResponsiveDataTableColumn<Referee>,
+            {
+              key: "status",
+              label: "Status",
+              render: (referee) => <StatusBadge status={referee.is_active ? "success" : "neutral"}>{referee.is_active ? "Aktif" : "Non-Aktif"}</StatusBadge>,
+            } satisfies ResponsiveDataTableColumn<Referee>,
+          ]}
+          renderMobileCard={(referee) => (
+            <Card className="shadow-none"><CardContent className="p-4"><div className="flex items-start gap-3"><Avatar className="h-12 w-12"><AvatarImage src={referee.profile_photo_url || ""} /><AvatarFallback className="bg-primary/10 text-primary">{referee.full_name.split(" ").map((name) => name[0]).join("").slice(0, 2)}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><p className="font-semibold">{referee.full_name}</p><p className="mt-1 text-xs text-muted-foreground">{referee.kabupaten_kota_name || "Wilayah belum tersedia"}</p></div><StatusBadge status={referee.is_active ? "success" : "neutral"}>{referee.is_active ? "Aktif" : "Non-Aktif"}</StatusBadge></div><div className="mt-3"><Button size="sm" variant="outline" className="w-full" asChild><Link to={`/referees/${referee.id}`}>Lihat Profil</Link></Button></div></CardContent></Card>
+          )}
+          rowActions={(referee) => <Button size="sm" variant="outline" asChild><Link to={`/referees/${referee.id}`}><ChevronRight className="mr-1 h-4 w-4" />Lihat Profil</Link></Button>}
+          page={currentPage}
+          pageSize={pageSize}
+          total={totalCount}
+          onPageChange={setCurrentPage}
+        />
 
         {/* FAB */}
         <Button

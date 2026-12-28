@@ -9,8 +9,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEvents } from "@/hooks/useEvents";
 import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
-import { CalendarDays, Copy, ExternalLink, Download, Layers3, Medal, ScanLine, ShieldCheck, Trophy } from "lucide-react";
+import { Copy, ExternalLink, Download, Layers3, Medal, ScanLine, ShieldCheck, Trophy } from "lucide-react";
 import { toast } from "sonner";
+import { useState } from "react";
+import { EventCategoriesTab } from "@/components/events/EventCategoriesTab";
 
 function TournamentControlCenter() {
   const { user } = useAuth();
@@ -24,6 +26,7 @@ function TournamentControlCenter() {
     ?? myEvents.find((event) => event.status === "DISETUJUI")
     ?? myEvents[0];
   const verification = useVerifyOfficialDocument(selectedEvent?.recommendation_token ?? "");
+  const [activeModule, setActiveModule] = useState<"categories" | null>(null);
 
   const selectEvent = (eventId: string) => {
     const next = new URLSearchParams(searchParams);
@@ -52,10 +55,9 @@ function TournamentControlCenter() {
   };
 
   const modules = selectedEvent ? [
-    { title: "Kategori & Kuota", description: "Ringkasan usia/kuota, rekening panitia, dan tautan registrasi mandiri.", icon: Layers3, action: "Kelola Kategori", href: `/events/${selectedEvent.id}?tab=categories` },
+    { title: "Kategori & Kuota", description: "Ringkasan usia/kuota, rekening panitia, dan tautan registrasi mandiri.", icon: Layers3, action: "Kelola Kategori", href: `/events/${selectedEvent.id}?tab=categories`, section: "categories" as const },
     { title: "Meja Keabsahan", description: "Review dokumen pemain dan penguncian roster turnamen.", icon: ScanLine, action: "Buka Screening", href: `/events/${selectedEvent.id}/screening` },
     { title: "Studio Undian & Bagan", description: "Drawing grup, Circle Method, dan bagan gugur.", icon: Trophy, action: "Buka Studio Undian", href: `/events/${selectedEvent.id}/tournament-draw` },
-    { title: "Jadwal & Lembar Laga", description: "Kickoff, lapangan, match sheet, dan penempatan perangkat.", icon: CalendarDays, action: "Kelola Jadwal", href: `/events/${selectedEvent.id}?tab=matches` },
     { title: "Klasemen & Top Scorer", description: "Klasemen otomatis, selisih gol, fair play, dan kartu.", icon: Medal, action: "Buka Klasemen", href: `/events/${selectedEvent.id}/standings` },
     { title: "Penerbitan E-Sertifikat", description: "Piagam peserta, juara, dan Top Scorer turnamen.", icon: ShieldCheck, action: "Buka E-Sertifikat", href: `/events/${selectedEvent.id}/certificates` },
   ] : [];
@@ -124,12 +126,26 @@ function TournamentControlCenter() {
                       {module.title === "Kategori & Kuota" && (
                         <Button size="sm" variant="ghost" className="mt-2 min-h-11 w-full whitespace-normal px-0" onClick={() => void copyRegistrationLink()}>Salin Tautan Pendaftaran</Button>
                       )}
-                      <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" asChild><Link to={module.href}>{module.action}</Link></Button>
+                      {module.section ? (
+                        <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" onClick={() => setActiveModule(module.section)}>{module.action}</Button>
+                      ) : (
+                        <Button size="sm" variant="outline" className="mt-3 min-h-11 w-full whitespace-normal" asChild><Link to={module.href}>{module.action}</Link></Button>
+                      )}
                     </CardContent>
                   </Card>
                 );
               })}
             </div>
+
+            {activeModule === "categories" && (
+              <Card>
+                <CardHeader><CardTitle>Kategori &amp; Kuota</CardTitle></CardHeader>
+                <CardContent>
+                  <EventCategoriesTab event={selectedEvent} canManage />
+                </CardContent>
+              </Card>
+            )}
+
           </>
         )}
       </div>

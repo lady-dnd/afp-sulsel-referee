@@ -57,7 +57,7 @@ export function PendingApprovalsWidget() {
               </Link>
             )}
 
-            {(pendingUsersCount || 0) > 0 && isAdminProvinsi() && (
+            {(pendingUsersCount || 0) > 0 && (
               <Link
                 to="/user-approvals"
                 className="flex items-center justify-between p-3 rounded-lg bg-background hover:bg-muted/50 transition-colors group"
@@ -85,7 +85,7 @@ export function PendingApprovalsWidget() {
                   </Link>
                 </Button>
               )}
-              {(pendingUsersCount || 0) > 0 && isAdminProvinsi() && (
+              {(pendingUsersCount || 0) > 0 && (
                 <Button asChild size="sm" variant="outline" className="flex-1">
                   <Link to="/user-approvals">
                     Review User

@@ -28,6 +28,7 @@ import { Route as SchoolDashboardRouteImport } from './routes/school-dashboard'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TournamentControlCenterRouteImport } from './routes/tournament-control-center'
+import { Route as TournamentScheduleRouteImport } from './routes/tournament-schedule'
 import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as AdminAuthLogsRouteImport } from './routes/admin.auth-logs'
@@ -186,6 +187,11 @@ const SignupRoute = SignupRouteImport.update({
 const TournamentControlCenterRoute = TournamentControlCenterRouteImport.update({
   id: '/tournament-control-center',
   path: '/tournament-control-center',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentScheduleRoute = TournamentScheduleRouteImport.update({
+  id: '/tournament-schedule',
+  path: '/tournament-schedule',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserApprovalsRoute = UserApprovalsRouteImport.update({
@@ -534,6 +540,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/tournament-control-center': typeof TournamentControlCenterRoute
+  '/tournament-schedule': typeof TournamentScheduleRoute
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
@@ -619,6 +626,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/tournament-control-center': typeof TournamentControlCenterRoute
+  '/tournament-schedule': typeof TournamentScheduleRoute
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
@@ -705,6 +713,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/tournament-control-center': typeof TournamentControlCenterRoute
+  '/tournament-schedule': typeof TournamentScheduleRoute
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
@@ -792,6 +801,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/tournament-control-center'
+    | '/tournament-schedule'
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
@@ -877,6 +887,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/tournament-control-center'
+    | '/tournament-schedule'
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
@@ -962,6 +973,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signup'
     | '/tournament-control-center'
+    | '/tournament-schedule'
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
@@ -1048,6 +1060,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   TournamentControlCenterRoute: typeof TournamentControlCenterRoute
+  TournamentScheduleRoute: typeof TournamentScheduleRoute
   UserApprovalsRoute: typeof UserApprovalsRoute
   UsersRoute: typeof UsersRoute
   AdminAuthLogsRoute: typeof AdminAuthLogsRoute
@@ -1247,6 +1260,13 @@ declare module '@tanstack/react-router' {
       path: '/tournament-control-center'
       fullPath: '/tournament-control-center'
       preLoaderRoute: typeof TournamentControlCenterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournament-schedule': {
+      id: '/tournament-schedule'
+      path: '/tournament-schedule'
+      fullPath: '/tournament-schedule'
+      preLoaderRoute: typeof TournamentScheduleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-approvals': {
@@ -1720,6 +1740,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   TournamentControlCenterRoute: TournamentControlCenterRoute,
+  TournamentScheduleRoute: TournamentScheduleRoute,
   UserApprovalsRoute: UserApprovalsRoute,
   UsersRoute: UsersRoute,
   AdminAuthLogsRoute: AdminAuthLogsRoute,

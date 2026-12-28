@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StatCard } from "@/components/ui/stat-card";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AppLayout } from "@/components/layout/AppLayout";
 import {
@@ -231,169 +232,33 @@ function AdminIDCards() {
           </CardContent>
         </Card>
 
-        {/* Cards List */}
+        {/* Cards Table */}
         <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Daftar ID Card</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {totalCount > 0 && `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, totalCount)} dari ${totalCount} kartu`}
-              </p>
-            </div>
-          </CardHeader>
+          <CardHeader><CardTitle className="text-base">Daftar ID Card</CardTitle></CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : !cards || cards.length === 0 ? (
-              <div className="text-center py-12">
-                <IdCard className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
-                <p className="text-muted-foreground">Belum ada ID Card</p>
-              </div>
-            ) : (
-              <>
-                <div className="space-y-3">
-                  {cards.map((card) => (
-                    <div
-                      key={card.id}
-                      className="flex items-center gap-4 p-4 rounded-xl border bg-card hover:bg-muted/50 transition-colors"
-                    >
-                      <Avatar className="h-12 w-12">
-                        <AvatarImage src={card.referee?.profile_photo_url || ""} />
-                        <AvatarFallback>
-                          {card.referee?.full_name
-                            ?.split(" ")
-                            .map((n) => n[0])
-                            .join("")
-                            .slice(0, 2) || "?"}
-                        </AvatarFallback>
-                      </Avatar>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <p className="font-medium truncate">
-                            {card.referee?.full_name}
-                          </p>
-                          {getStatusBadge(card.status)}
-                        </div>
-                        <p className="text-xs text-muted-foreground font-mono">
-                          {card.card_number}
-                        </p>
-                        <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
-                          <span>
-                            Verifikasi: {card.verification_count}x
-                          </span>
-                          <span>
-                            Berlaku:{" "}
-                            {card.expires_at
-                              ? format(new Date(card.expires_at), "dd/MM/yy")
-                              : "-"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() =>
-                              window.open(
-                                `/verify/${card.verification_code}`,
-                                "_blank"
-                              )
-                            }
-                          >
-                            <Eye className="h-4 w-4 mr-2" />
-                            Lihat Verifikasi
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleViewLogs(card)}>
-                            <QrCode className="h-4 w-4 mr-2" />
-                            Riwayat Scan
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => regenerateCard.mutate(card.id)}
-                          >
-                            <RefreshCw className="h-4 w-4 mr-2" />
-                            Regenerate
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          {card.status === "active" && (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                updateStatus.mutate({
-                                  cardId: card.id,
-                                  status: "suspended",
-                                })
-                              }
-                            >
-                              <ShieldOff className="h-4 w-4 mr-2" />
-                              Suspend
-                            </DropdownMenuItem>
-                          )}
-                          {card.status === "suspended" && (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                updateStatus.mutate({
-                                  cardId: card.id,
-                                  status: "active",
-                                })
-                              }
-                            >
-                              <ShieldCheck className="h-4 w-4 mr-2" />
-                              Aktifkan
-                            </DropdownMenuItem>
-                          )}
-                          {card.status !== "revoked" && (
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() =>
-                                updateStatus.mutate({
-                                  cardId: card.id,
-                                  status: "revoked",
-                                })
-                              }
-                            >
-                              <ShieldX className="h-4 w-4 mr-2" />
-                              Cabut Kartu
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-4 border-t">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      disabled={currentPage === 1}
-                    >
-                      Sebelumnya
-                    </Button>
-                    <span className="text-sm text-muted-foreground">
-                      Halaman {currentPage} dari {totalPages}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      disabled={currentPage === totalPages}
-                    >
-                      Selanjutnya
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
+            <ResponsiveDataTable
+              ariaLabel="Daftar ID Card wasit"
+              rows={cards ?? []}
+              getRowId={(card) => card.id}
+              isLoading={isLoading}
+              emptyMessage="Belum ada ID Card."
+              columns={[
+                { key: "referee", label: "Wasit", className: "min-w-52", render: (card) => <div className="flex items-center gap-3"><Avatar className="h-10 w-10"><AvatarImage src={card.referee?.profile_photo_url || ""} /><AvatarFallback>{card.referee?.full_name?.split(" ").map((name) => name[0]).join("").slice(0, 2) || "?"}</AvatarFallback></Avatar><div><p className="font-medium">{card.referee?.full_name || "-"}</p><p className="mt-1 text-xs text-muted-foreground font-mono">{card.card_number}</p></div></div> } satisfies ResponsiveDataTableColumn<RefereeCard>,
+                { key: "status", label: "Status", render: (card) => getStatusBadge(card.status) } satisfies ResponsiveDataTableColumn<RefereeCard>,
+                { key: "verification", label: "Verifikasi", render: (card) => <span>{card.verification_count}x</span> } satisfies ResponsiveDataTableColumn<RefereeCard>,
+                { key: "expiry", label: "Masa Berlaku", render: (card) => <span>{card.expires_at ? format(new Date(card.expires_at), "dd/MM/yy") : "-"}</span> } satisfies ResponsiveDataTableColumn<RefereeCard>,
+              ]}
+              renderMobileCard={(card) => (
+                <Card className="shadow-none"><CardContent className="p-4"><div className="flex items-start gap-3"><Avatar className="h-12 w-12"><AvatarImage src={card.referee?.profile_photo_url || ""} /><AvatarFallback>{card.referee?.full_name?.slice(0, 2).toUpperCase() || "?"}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><p className="font-semibold">{card.referee?.full_name || "-"}</p><p className="mt-1 text-xs text-muted-foreground font-mono">{card.card_number}</p></div>{getStatusBadge(card.status)}</div><p className="mt-3 text-xs text-muted-foreground">Verifikasi {card.verification_count}x - Berlaku {card.expires_at ? format(new Date(card.expires_at), "dd/MM/yy") : "-"}</p><div className="mt-3 grid grid-cols-2 gap-2"><Button size="sm" variant="outline" onClick={() => window.open(`/verify/${card.verification_code}`, "_blank")}>Lihat Verifikasi</Button><Button size="sm" variant="outline" onClick={() => handleViewLogs(card)}>Riwayat Scan</Button>{card.status === "active" && <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ cardId: card.id, status: "suspended" })}>Suspend</Button>}{card.status === "suspended" && <Button size="sm" onClick={() => updateStatus.mutate({ cardId: card.id, status: "active" })}>Aktifkan</Button>}{card.status !== "revoked" && <Button size="sm" variant="destructive" onClick={() => updateStatus.mutate({ cardId: card.id, status: "revoked" })}>Cabut</Button>}</div></CardContent></Card>
+              )}
+              rowActions={(card) => (
+                <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm"><MoreVertical className="mr-1 h-4 w-4" />Aksi</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onClick={() => window.open(`/verify/${card.verification_code}`, "_blank")}><Eye className="mr-2 h-4 w-4" />Lihat Verifikasi</DropdownMenuItem><DropdownMenuItem onClick={() => handleViewLogs(card)}><QrCode className="mr-2 h-4 w-4" />Riwayat Scan</DropdownMenuItem><DropdownMenuItem onClick={() => regenerateCard.mutate(card.id)}><RefreshCw className="mr-2 h-4 w-4" />Regenerate</DropdownMenuItem><DropdownMenuSeparator />{card.status === "active" && <DropdownMenuItem onClick={() => updateStatus.mutate({ cardId: card.id, status: "suspended" })}><ShieldOff className="mr-2 h-4 w-4" />Suspend</DropdownMenuItem>}{card.status === "suspended" && <DropdownMenuItem onClick={() => updateStatus.mutate({ cardId: card.id, status: "active" })}><ShieldCheck className="mr-2 h-4 w-4" />Aktifkan</DropdownMenuItem>}{card.status !== "revoked" && <DropdownMenuItem className="text-destructive" onClick={() => updateStatus.mutate({ cardId: card.id, status: "revoked" })}><ShieldX className="mr-2 h-4 w-4" />Cabut Kartu</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>
+              )}
+              page={currentPage}
+              pageSize={pageSize}
+              total={totalCount}
+              onPageChange={setCurrentPage}
+            />
           </CardContent>
         </Card>
 

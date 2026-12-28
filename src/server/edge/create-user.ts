@@ -111,7 +111,8 @@ export const handler = (async (req: Request): Promise<Response> => {
     // Only wasit needs to complete profile, others are auto-complete
     const isProfileComplete = role !== "wasit";
     
-    const profileUpdate: { kabupaten_kota_id?: string; is_profile_complete: boolean } = {
+    const profileUpdate: { email: string; kabupaten_kota_id?: string; is_profile_complete: boolean } = {
+      email,
       is_profile_complete: isProfileComplete,
     };
     

@@ -358,82 +358,6 @@ function EventDetail() {
             </p>
           )}
 
-          {role === "panitia" && isOrganizerOfEvent && event.status === "DISETUJUI" && (
-            <Card className="border-success/30 bg-success/5 shadow-none">
-              <CardContent className="p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-success">Pusat Kendali Turnamen</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Status dokumen dan modul operasional harian berada di sisi penyelenggara.
-                    </p>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {event.recommendation_token ? "Surat rekomendasi tersedia pada kartu legalitas." : "Surat resmi menunggu penerbitan asosiasi."}
-                  </span>
-                </div>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <Card className="shadow-none">
-                    <CardContent className="p-3">
-                      <p className="font-medium">Kategori &amp; Kuota Tim</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Kuota usia, biaya pendaftaran, rekening, dan tautan peserta.</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setActiveTab("categories")}>Kelola Kategori</Button>
-                        <Button size="sm" asChild><Link to={`/events/${event.id}/register-team`}>Tambah Tim Peserta</Link></Button>
-                        <Button size="sm" variant="ghost" onClick={async () => {
-                          const url = `${window.location.origin}/events/${event.id}/register-team`;
-                          await navigator.clipboard.writeText(url);
-                          toast.success("Tautan pendaftaran tim berhasil disalin");
-                        }}>Salin Tautan Pendaftaran Tim</Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-none">
-                    <CardContent className="p-3">
-                      <p className="font-medium">Meja Keabsahan</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Verifikasi berkas pemain dan kunci roster turnamen.</p>
-                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/screening`}>Buka Screening</Link></Button>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-none">
-                    <CardContent className="p-3">
-                      <p className="font-medium">Studio Undian</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Drawing grup dan susunan bagan gugur.</p>
-                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/tournament-draw`}>Buka Studio Undian</Link></Button>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-none">
-                    <CardContent className="p-3">
-                      <p className="font-medium">Jadwal &amp; Lembar Laga</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Atur kickoff, lapangan, dan lembar pertandingan digital.</p>
-                      <Button className="mt-3" size="sm" variant="outline" onClick={() => setActiveTab("matches")}>Kelola Jadwal</Button>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-none">
-                    <CardContent className="p-3">
-                      <p className="font-medium">Klasemen &amp; Top Scorer</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Pantau klasemen, pencetak gol, dan kartu pelanggaran.</p>
-                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/standings`}>Buka Klasemen</Link></Button>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="shadow-none">
-                    <CardContent className="p-3">
-                      <p className="font-medium">Penerbitan Sertifikat</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Kelola sertifikat peserta dan pejabat turnamen.</p>
-                      <Button className="mt-3" size="sm" variant="outline" asChild><Link to={`/events/${event.id}/certificates`}>Buka Sertifikat</Link></Button>
-                    </CardContent>
-                  </Card>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
           {(event.status === "DISETUJUI" || event.status === "SELESAI") && (
             <Card className="border-primary/20 bg-primary/[0.03] shadow-none">
               <CardContent className="space-y-3 p-4">
@@ -521,27 +445,6 @@ function EventDetail() {
             </Card>
           )}
 
-          {role === "panitia" && canManageTournament && (
-            <Card className="border-primary/20 bg-primary/5">
-              <CardContent className="p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium text-sm text-primary">Manajemen Turnamen &amp; Jadwal</p>
-                    <p className="text-xs text-muted-foreground">Kelola screening keabsahan berkas, kunci roster, dan undian jadwal pertandingan.</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to={`/events/${event.id}/screening`}>Meja Screening</Link>
-                    </Button>
-                    <Button size="sm" variant="default" asChild>
-                      <Link to={`/events/${event.id}/tournament-draw`}>Studio Undian &amp; Jadwal</Link>
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
           {canAssignReferees && (
             <Card className="border-info/20 bg-info/5">
               <CardContent className="p-4">
@@ -588,8 +491,8 @@ function EventDetail() {
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="matches">Jadwal &amp; Lembar Pertandingan</TabsTrigger>
-            {isOrganizerOfEvent && (
+            {!isPurePanitia && <TabsTrigger value="matches">Jadwal &amp; Lembar Pertandingan</TabsTrigger>}
+            {isOrganizerOfEvent && !isPurePanitia && (
               <TabsTrigger value="categories">
                 Kategori &amp; Kuota
                 <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
@@ -764,16 +667,18 @@ function EventDetail() {
             )}
           </TabsContent>
 
-          <TabsContent value="matches" className="mt-4">
-            <EventMatchesTab
-              eventId={event.id}
-              eventDate={event.start_date}
-              canManageSchedule={role === "panitia" && canManageTournament}
-              canAssignOfficials={canAssignReferees}
-            />
-          </TabsContent>
+          {!isPurePanitia && (
+            <TabsContent value="matches" className="mt-4">
+              <EventMatchesTab
+                eventId={event.id}
+                eventDate={event.start_date}
+                canManageSchedule={canManageTournament}
+                canAssignOfficials={canAssignReferees}
+              />
+            </TabsContent>
+          )}
 
-          {isOrganizerOfEvent && (
+          {isOrganizerOfEvent && !isPurePanitia && (
             <TabsContent value="categories" className="mt-4">
               <EventCategoriesTab event={event} canManage={canManageCategories} />
             </TabsContent>

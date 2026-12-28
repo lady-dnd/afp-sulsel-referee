@@ -70,9 +70,11 @@ import {
   UserCheck,
   Upload,
   Download,
-  X
+  X,
+  Building2,
+  Mail,
+  Phone
 } from "lucide-react";
-import { Link } from "@/lib/navigation";
 import {
   Pagination,
   PaginationContent,
@@ -83,6 +85,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { z } from "zod";
+import { Link } from "@/lib/navigation";
 import { createUserSchema, passwordSchema } from "@/lib/validations";
 import { usePendingCount } from "@/hooks/useRegistrations";
 import { BulkUserImportDialog } from "@/components/users/BulkUserImportDialog";
@@ -139,6 +142,7 @@ function UserManagement() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isResetPasswordDialogOpen, setIsResetPasswordDialogOpen] = useState(false);
   const [isBulkImportDialogOpen, setIsBulkImportDialogOpen] = useState(false);
+  const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -225,8 +229,8 @@ function UserManagement() {
     setFormError(null);
     const assignedKabupatenKotaId = isRegionalAdmin ? kabupatenKotaId ?? "" : formKabupatenKotaId;
 
-    if (isRegionalAdmin && !["wasit", "panitia"].includes(formRole)) {
-      setFormError("Admin Kab/Kota hanya dapat membuat akun Wasit atau Panitia");
+    if (isRegionalAdmin && !["wasit", "panitia", "manajer_klub", "official_sekolah"].includes(formRole)) {
+      setFormError("Admin Kab/Kota hanya dapat membuat akun Wasit, Panitia, Manajer Klub, atau Pembina Sekolah");
       return;
     }
 
@@ -344,6 +348,11 @@ function UserManagement() {
     }
   };
 
+  const handleShowDetail = (user: User) => {
+    setSelectedUser(user);
+    setIsDetailDialogOpen(true);
+  };
+
   const handleDeleteClick = (user: typeof users extends (infer T)[] ? T : never) => {
     if (!canManageUser(user)) return;
     setSelectedUser(user);
@@ -415,31 +424,20 @@ function UserManagement() {
   return (
     <AppLayout title="Manajemen User">
       <div className="space-y-4 p-4">
-        {/* Pending Approvals Banner */}
-        {pendingCount && pendingCount > 0 && (
-          <Card className="bg-warning/10 border-warning/30">
-            <CardContent className="p-4 flex items-center justify-between">
+        {pendingCount && pendingCount > 0 ? (
+          <Card className="border-warning/30 bg-warning/10">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-warning/20 rounded-lg">
-                  <UserCheck className="h-5 w-5 text-warning" />
-                </div>
+                <div className="rounded-lg bg-warning/20 p-2"><UserCheck className="h-5 w-5 text-warning" /></div>
                 <div>
-                  <p className="font-medium">
-                    {pendingCount} pendaftaran baru menunggu persetujuan
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Klik untuk meninjau dan menyetujui pendaftaran
-                  </p>
+                  <p className="font-medium">{pendingCount} pendaftaran menunggu persetujuan</p>
+                  <p className="text-sm text-muted-foreground">Kelola antrean pada halaman Persetujuan Pendaftaran.</p>
                 </div>
               </div>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/user-approvals">
-                  Lihat Pendaftaran
-                </Link>
-              </Button>
+              <Button asChild size="sm" variant="outline"><Link to="/user-approvals">Buka Persetujuan</Link></Button>
             </CardContent>
           </Card>
-        )}
+        ) : null}
 
         <Card>
           <CardHeader className="pb-4">
@@ -530,6 +528,8 @@ function UserManagement() {
                           <SelectItem value="panitia">Panitia</SelectItem>
                           <SelectItem value="wasit">Wasit</SelectItem>
                           {!isRegionalAdmin && <SelectItem value="evaluator">Evaluator</SelectItem>}
+                          <SelectItem value="manajer_klub">Manajer Klub</SelectItem>
+                          <SelectItem value="official_sekolah">Official / Pembina Sekolah</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -590,6 +590,8 @@ function UserManagement() {
                   <SelectItem value="panitia">Panitia</SelectItem>
                   <SelectItem value="wasit">Wasit</SelectItem>
                   <SelectItem value="evaluator">Evaluator</SelectItem>
+                  <SelectItem value="manajer_klub">Manajer Klub</SelectItem>
+                  <SelectItem value="official_sekolah">Official / Pembina Sekolah</SelectItem>
                 </SelectContent>
               </Select>
               {!isRegionalAdmin && (
@@ -656,22 +658,32 @@ function UserManagement() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="truncate font-medium">{user.full_name}</p>
-                          <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                          <p className="truncate text-sm text-muted-foreground">{user.email || "Email belum tersedia"}</p>
                           <p className="text-sm text-muted-foreground">{user.kabupaten_kota?.name || "-"}</p>
+                          {user.organizations?.length ? (
+                            <p className="truncate text-xs text-muted-foreground">
+                              {user.organizations.map((organization) => organization.name).join(" / ")}
+                            </p>
+                          ) : null}
                         </div>
-                        {canManageUser(user) && (
-                          <div className="flex shrink-0 items-center gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User">
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleResetPasswordClick(user)} title="Reset Password">
-                              <KeyRound className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteClick(user)} title="Hapus User" className="text-destructive hover:text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button variant="ghost" size="icon" onClick={() => handleShowDetail(user)} title="Detail User">
+                            <UserCheck className="h-4 w-4" />
+                          </Button>
+                          {canManageUser(user) && (
+                            <>
+                              <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User">
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => handleResetPasswordClick(user)} title="Reset Password">
+                                <KeyRound className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => handleDeleteClick(user)} title="Hapus User" className="text-destructive hover:text-destructive">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {user.roles?.length ? user.roles.map((userRole) => (
@@ -713,7 +725,12 @@ function UserManagement() {
                             </Avatar>
                             <div>
                               <div className="font-medium">{user.full_name}</div>
-                              <div className="text-sm text-muted-foreground">{user.email}</div>
+                              <div className="text-sm text-muted-foreground">{user.email || "Email belum tersedia"}</div>
+                              {user.organizations?.length ? (
+                                <div className="text-xs text-muted-foreground">
+                                  {user.organizations.map((organization) => organization.name).join(" / ")}
+                                </div>
+                              ) : null}
                             </div>
                           </div>
                         </TableCell>
@@ -739,6 +756,9 @@ function UserManagement() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
+                            <Button variant="ghost" size="icon" onClick={() => handleShowDetail(user)} title="Detail User">
+                              <UserCheck className="h-4 w-4" />
+                            </Button>
                             {canManageUser(user) && <Button
                               variant="ghost"
                               size="icon"
@@ -872,6 +892,89 @@ function UserManagement() {
           </CardContent>
         </Card>
 
+        <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Detail Pengguna</DialogTitle>
+              <DialogDescription>Informasi akun dan organisasi terhubung</DialogDescription>
+            </DialogHeader>
+            {selectedUser && (
+              <div className="space-y-5 py-2">
+                <div className="flex items-start gap-3">
+                  <Avatar className="h-12 w-12">
+                    <AvatarFallback>{selectedUser.full_name?.slice(0, 2).toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-semibold">{selectedUser.full_name}</p>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {selectedUser.roles?.map((userRole) => (
+                        <Badge key={userRole} className={ROLE_COLORS[userRole]} variant="secondary">
+                          {ROLE_LABELS[userRole]}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-md border p-3">
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground"><Mail className="h-3.5 w-3.5" />Email</p>
+                    <p className="mt-1 break-all text-sm font-medium">{selectedUser.email || "Belum tersedia"}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs text-muted-foreground">Kabupaten/Kota</p>
+                    <p className="mt-1 text-sm font-medium">{selectedUser.kabupaten_kota?.name || "Belum diatur"}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs text-muted-foreground">Status Akun</p>
+                    <p className="mt-1 text-sm font-medium">
+                      {selectedUser.registration_status === "approved" ? "Disetujui" : selectedUser.registration_status === "rejected" ? "Ditolak" : selectedUser.registration_status === "pending" ? "Menunggu Persetujuan" : "Aktif"}
+                    </p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs text-muted-foreground">Kelengkapan Profil</p>
+                    <p className="mt-1 text-sm font-medium">{selectedUser.is_profile_complete ? "Lengkap" : "Belum lengkap"}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs text-muted-foreground">Tanggal Lahir</p>
+                    <p className="mt-1 text-sm font-medium">{selectedUser.birth_date ? new Date(`${selectedUser.birth_date}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "Belum diisi"}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs text-muted-foreground">Pekerjaan</p>
+                    <p className="mt-1 text-sm font-medium">{selectedUser.occupation || "Belum diisi"}</p>
+                  </div>
+                  <div className="rounded-md border p-3 sm:col-span-2">
+                    <p className="text-xs text-muted-foreground">Tanggal Terdaftar</p>
+                    <p className="mt-1 text-sm font-medium">
+                      {selectedUser.created_at ? new Date(selectedUser.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "Tidak diketahui"}
+                    </p>
+                  </div>
+                </div>
+                {selectedUser.organizations?.length ? (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Organisasi Terhubung</p>
+                    {selectedUser.organizations.map((organization) => (
+                      <div key={organization.id} className="rounded-md border p-3">
+                        <div className="flex items-start gap-2">
+                          <Building2 className="mt-0.5 h-4 w-4 text-primary" />
+                          <div className="min-w-0">
+                            <p className="font-medium">{organization.name}</p>
+                            <p className="text-xs text-muted-foreground">{organization.type === "club" ? "Klub Futsal" : "Sekolah"}</p>
+                            {organization.email && <p className="mt-1 flex items-center gap-1 text-sm"><Mail className="h-3.5 w-3.5" />{organization.email}</p>}
+                            {organization.phone && <p className="mt-1 flex items-center gap-1 text-sm"><Phone className="h-3.5 w-3.5" />{organization.phone}</p>}
+                            {organization.address && <p className="mt-1 text-xs text-muted-foreground">{organization.address}</p>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Belum ada organisasi klub atau sekolah terhubung.</p>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
         {/* Edit User Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent>
@@ -899,6 +1002,8 @@ function UserManagement() {
                     "wasit",
                     "panitia",
                     ...(!isRegionalAdmin ? ["evaluator"] : []),
+                    "manajer_klub",
+                    "official_sekolah",
                   ] as AppRole[]).map((availableRole) => (
                     <label
                       key={availableRole}

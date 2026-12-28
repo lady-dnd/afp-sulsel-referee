@@ -18,6 +18,7 @@ import { useAutoCompleteEvents, useManualAutoComplete } from "@/hooks/useAutoCom
 import { useAuth } from "@/contexts/AuthContext";
 import { formatEventDateRange } from "@/lib/dateUtils";
 import { cn } from "@/lib/utils";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
 
@@ -58,29 +59,25 @@ function ParticipantCompetitions() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari turnamen atau liga" />
         </div>
-        {competitions.isLoading && <EventListSkeleton count={4} />}
-        {competitions.isError && <p role="alert" className="text-sm text-destructive">Daftar kompetisi tidak dapat dimuat.</p>}
-        {!competitions.isLoading && !competitions.isError && visibleCompetitions.map((competition) => (
-          <Card key={competition.id}>
-            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="font-semibold">{competition.name}</h2>
-                <p className="text-sm text-muted-foreground">{formatEventDateRange({ start_date: competition.start_date, end_date: competition.end_date, date: competition.date })}</p>
-                <p className="text-sm text-muted-foreground">{competition.location ?? "Venue belum ditentukan"} · {competition.kabupaten_kota_name ?? "Wilayah belum ditentukan"}</p>
-                {competition.region_eligibility === "NOT_ELIGIBLE" && <p className="mt-1 text-sm text-destructive">{competition.region_eligibility_reason}</p>}
-              </div>
-              <Button
-                disabled={!summary.data?.is_verified || competition.region_eligibility !== "ELIGIBLE"}
-                onClick={() => navigate(`/events/${competition.id}/register-team`)}
-              >
-                Daftarkan Tim
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-        {!competitions.isLoading && !competitions.isError && visibleCompetitions.length === 0 && (
-          <EventEmptyState hasSearchQuery={Boolean(searchQuery)} hasFilters={false} />
-        )}
+        <ResponsiveDataTable
+          ariaLabel="Daftar kompetisi terbuka"
+          rows={visibleCompetitions}
+          getRowId={(competition) => competition.id}
+          isLoading={competitions.isLoading}
+          isError={competitions.isError}
+          errorMessage="Daftar kompetisi tidak dapat dimuat."
+          emptyMessage={searchQuery ? "Tidak ada kompetisi yang cocok dengan pencarian." : "Belum ada kompetisi terbuka."}
+          columns={[
+            { key: "name", label: "Turnamen", className: "min-w-64", render: (competition) => <div><p className="font-semibold">{competition.name}</p><p className="mt-1 text-xs text-muted-foreground">{competition.location ?? "Venue belum ditentukan"}</p></div> } satisfies ResponsiveDataTableColumn<(typeof visibleCompetitions)[number]>,
+            { key: "date", label: "Tanggal", render: (competition) => <span>{formatEventDateRange({ start_date: competition.start_date, end_date: competition.end_date, date: competition.date })}</span> } satisfies ResponsiveDataTableColumn<(typeof visibleCompetitions)[number]>,
+            { key: "region", label: "Wilayah", render: (competition) => <span>{competition.kabupaten_kota_name ?? "Wilayah belum ditentukan"}</span> } satisfies ResponsiveDataTableColumn<(typeof visibleCompetitions)[number]>,
+            { key: "eligibility", label: "Kelayakan", render: (competition) => <Badge variant={competition.region_eligibility === "ELIGIBLE" ? "default" : "secondary"}>{competition.region_eligibility === "ELIGIBLE" ? "Dapat Mendaftar" : "Tidak Memenuhi Wilayah"}</Badge> } satisfies ResponsiveDataTableColumn<(typeof visibleCompetitions)[number]>,
+          ]}
+          renderMobileCard={(competition) => (
+            <Card className="shadow-none"><CardContent className="p-4"><p className="font-semibold">{competition.name}</p><p className="mt-1 text-sm text-muted-foreground">{formatEventDateRange({ start_date: competition.start_date, end_date: competition.end_date, date: competition.date })}</p><p className="mt-1 text-sm text-muted-foreground">{competition.location ?? "Venue belum ditentukan"} - {competition.kabupaten_kota_name ?? "Wilayah belum ditentukan"}</p>{competition.region_eligibility === "NOT_ELIGIBLE" && <p className="mt-2 text-sm text-destructive">{competition.region_eligibility_reason}</p>}<Button className="mt-3 w-full" disabled={!summary.data?.is_verified || competition.region_eligibility !== "ELIGIBLE"} onClick={() => navigate(`/events/${competition.id}/register-team`)}>Daftarkan Tim</Button></CardContent></Card>
+          )}
+          rowActions={(competition) => <Button size="sm" disabled={!summary.data?.is_verified || competition.region_eligibility !== "ELIGIBLE"} onClick={() => navigate(`/events/${competition.id}/register-team`)}>Daftarkan Tim</Button>}
+        />
       </div>
     </AppLayout>
   );
@@ -99,7 +96,7 @@ function Events() {
   const { isAdminProvinsi, role, user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState(searchParams.get("status") || "all");
-  const [scope, setScope] = useState(searchParams.get("scope") === "my_events" ? "my_events" : "all");
+  const [scope, setScope] = useState<"my_events">("my_events");
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [filters, setFilters] = useState<EventFilters>({
     kabupatenKotaId: searchParams.get("kabupatenKotaId") || null,
@@ -134,9 +131,9 @@ function Events() {
       const matchesKabKota = !filters.kabupatenKotaId || event.kabupaten_kota_id === filters.kabupatenKotaId;
       const matchesCategory = !filters.category || event.category === filters.category;
       const matchesScope = role !== "panitia"
-        || scope !== "my_events"
-        || event.organizer_user_id === user?.id
-        || event.created_by === user?.id;
+        ? true
+        : scope === "my_events"
+          && (event.organizer_user_id === user?.id || event.created_by === user?.id);
       return matchesSearch && matchesTab && matchesKabKota && matchesCategory && matchesScope;
     }) || [];
   }, [events, searchQuery, activeTab, filters, role, scope, user?.id]);
@@ -191,36 +188,6 @@ function Events() {
           </Button>
         </div>
 
-        {role === "panitia" && (
-          <ScrollArea className="w-full whitespace-nowrap">
-            <div className="flex gap-2 pb-2">
-              {[
-                { value: "all", label: "Semua Turnamen" },
-                { value: "my_events", label: "Turnamen Saya" },
-              ].map((scopeTab) => (
-                <button
-                  key={scopeTab.value}
-                  onClick={() => {
-                    setScope(scopeTab.value);
-                    const next = new URLSearchParams(searchParams);
-                    if (scopeTab.value === "all") next.delete("scope");
-                    else next.set("scope", scopeTab.value);
-                    setSearchParams(next, { replace: true });
-                  }}
-                  className={cn(
-                    "inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-colors min-h-[40px] min-w-[120px]",
-                    scope === scopeTab.value
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground hover:bg-muted/80",
-                  )}
-                >
-                  {scopeTab.label}
-                </button>
-              ))}
-            </div>
-            <ScrollBar orientation="horizontal" className="h-1" />
-          </ScrollArea>
-        )}
 
         {/* Scrollable Tabs */}
         <ScrollArea className="w-full whitespace-nowrap">
@@ -253,73 +220,82 @@ function Events() {
         </ScrollArea>
 
         {/* Event List */}
-        <div className="space-y-3">
-          {isLoading ? (
-            <EventListSkeleton count={5} />
-          ) : filteredEvents.length === 0 ? (
-            <EventEmptyState 
-              hasSearchQuery={!!searchQuery} 
-              hasFilters={hasActiveFilters || activeTab !== "all"} 
-            />
-          ) : (
-            filteredEvents.map((event) => {
-              const statusDisplay = getEventStatusDisplay(event.status as EventStatus);
-              const isMyEvent = role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id);
-
-              return (
-                <Link key={event.id} to={`/events/${event.id}`}>
-                  <Card className="hover:shadow-md active:bg-muted/50 transition-all">
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-sm mb-1 truncate">{event.name}</h3>
-                          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3 flex-shrink-0" />
-                              {formatEventDateRange(event)}
-                            </span>
-                            {event.location && (
-                              <span className="flex items-center gap-1">
-                                <MapPin className="h-3 w-3 flex-shrink-0" />
-                                <span className="truncate max-w-[120px]">{event.location}</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <ChevronRight className="h-5 w-5 text-muted-foreground flex-shrink-0 ml-2" />
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <StatusBadge status={statusDisplay.variant}>
-                            {statusDisplay.label}
-                          </StatusBadge>
-                          {isMyEvent && (
-                            <Badge variant="secondary" className="bg-primary/10 text-primary">
-                              Penyelenggara Anda
-                            </Badge>
-                          )}
-                          {event.kabupaten_kota && (
-                            <span className="text-xs text-muted-foreground truncate max-w-[100px]">
-                              {event.kabupaten_kota.name}
-                            </span>
-                          )}
-                        </div>
-                        {isMyEvent ? (
-                          <span className="text-xs font-medium text-primary">Pusat Kendali Turnamen</span>
-                        ) : event.category ? (
-                          <span className="text-xs text-muted-foreground capitalize">
-                            {event.category}
-                          </span>
-                        ) : null}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })
-          )}
-        </div>
+        <ResponsiveDataTable
+          ariaLabel="Daftar event"
+          rows={filteredEvents}
+          getRowId={(event) => event.id}
+          isLoading={isLoading}
+          emptyMessage={searchQuery || hasActiveFilters || activeTab !== "all" ? "Tidak ada event yang cocok dengan pencarian atau filter." : "Belum ada event tersedia."}
+          columns={[
+            {
+              key: "name",
+              label: "Turnamen",
+              className: "min-w-64",
+              render: (event) => (
+                <div>
+                  <p className="font-semibold">{event.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{event.location || "Lokasi belum ditentukan"}</p>
+                </div>
+              ),
+            } satisfies ResponsiveDataTableColumn<(typeof filteredEvents)[number]>,
+            {
+              key: "date",
+              label: "Tanggal",
+              className: "min-w-40",
+              render: (event) => <span>{formatEventDateRange(event)}</span>,
+            } satisfies ResponsiveDataTableColumn<(typeof filteredEvents)[number]>,
+            {
+              key: "region",
+              label: "Wilayah",
+              render: (event) => <span>{event.kabupaten_kota?.name || "Belum ditentukan"}</span>,
+            } satisfies ResponsiveDataTableColumn<(typeof filteredEvents)[number]>,
+            {
+              key: "status",
+              label: "Status",
+              render: (event) => {
+                const statusDisplay = getEventStatusDisplay(event.status as EventStatus);
+                return <StatusBadge status={statusDisplay.variant}>{statusDisplay.label}</StatusBadge>;
+              },
+            } satisfies ResponsiveDataTableColumn<(typeof filteredEvents)[number]>,
+            {
+              key: "category",
+              label: "Kategori",
+              render: (event) => <span className="capitalize">{event.category || "Umum"}</span>,
+            } satisfies ResponsiveDataTableColumn<(typeof filteredEvents)[number]>,
+          ]}
+          renderMobileCard={(event) => {
+            const statusDisplay = getEventStatusDisplay(event.status as EventStatus);
+            const isMyEvent = role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id);
+            return (
+              <Card className="shadow-none">
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{event.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{formatEventDateRange(event)}</p>
+                    </div>
+                    <StatusBadge status={statusDisplay.variant}>{statusDisplay.label}</StatusBadge>
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground">{event.location || "Lokasi belum ditentukan"} - {event.kabupaten_kota?.name || "Wilayah belum ditentukan"}</p>
+                  {isMyEvent && <Badge variant="secondary" className="mt-3 bg-primary/10 text-primary">Penyelenggara Anda</Badge>}
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {isMyEvent && <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>}
+                    <Button size="sm" variant="outline" className={isMyEvent ? undefined : "col-span-2"} asChild><Link to={`/events/${event.id}`}><ChevronRight className="mr-1 h-4 w-4" />Lihat Detail</Link></Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          }}
+          rowActions={(event) => {
+            const isMyEvent = role === "panitia" && (event.organizer_user_id === user?.id || event.created_by === user?.id);
+            return (
+              <>
+                {isMyEvent && <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>}
+                <Button size="sm" variant="outline" asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>
+              </>
+            );
+          }}
+        />
 
         {/* FAB */}
         <Button

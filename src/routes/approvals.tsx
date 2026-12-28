@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
  import { Checkbox } from "@/components/ui/checkbox";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
  import { BulkEventActionsDialog } from "@/components/events/BulkEventActionsDialog";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -417,58 +418,79 @@ function Approvals() {
                       <p className="text-sm">Semua pengajuan sudah diproses</p>
                     </div>
                   ) : (
-                    filteredPendingEvents.map((event) => (
-                      <Card
-                        key={event.id}
-                        className={`cursor-pointer transition-all hover:shadow-md ${
-                           selectedEvent?.id === event.id || selectedEventIds.has(event.id)
-                            ? "ring-2 ring-primary border-primary"
-                            : "hover:border-primary/50"
-                        }`}
-                      >
-                        <CardContent className="p-4">
-                           <div className="flex items-start gap-3 mb-2">
-                             <Checkbox
-                               checked={selectedEventIds.has(event.id)}
-                               onCheckedChange={() => handleToggleEvent(event.id)}
-                               onClick={(e) => e.stopPropagation()}
-                               disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}
-                               className="mt-1"
-                             />
-                             <div
-                               className="flex-1 min-w-0 cursor-pointer"
-                               onClick={() => setSelectedEvent(event)}
-                             >
-                               <div className="flex items-start justify-between mb-2">
-                                 <div className="flex-1 min-w-0">
-                                   <h3 className="font-semibold truncate">{event.name}</h3>
-                                   <p className="text-sm text-muted-foreground truncate">
-                                     {event.creator?.full_name || "Unknown"}
-                                   </p>
-                                 </div>
-                                 <ChevronRight className="h-5 w-5 text-muted-foreground flex-shrink-0 ml-2" />
-                               </div>
-                               <div className="flex flex-wrap gap-2 text-xs">
-                                 <span className="flex items-center gap-1 text-muted-foreground">
-                                   <MapPin className="h-3 w-3" />
-                                   {event.kabupaten_kota?.name || "-"}
-                                 </span>
-                                 <span className="flex items-center gap-1 text-muted-foreground">
-                                   <Calendar className="h-3 w-3" />
-                                   {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}
-                                 </span>
-                               </div>
-                               <div className="flex items-center justify-between mt-3">
-                                 <StatusBadge status="warning">Menunggu Review</StatusBadge>
-                                 <span className="text-xs text-muted-foreground">
-                                   {format(new Date(event.created_at || new Date()), "d MMM", { locale: localeId })}
-                                 </span>
-                               </div>
-                             </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))
+                    <ResponsiveDataTable
+                      ariaLabel="Antrean persetujuan event"
+                      rows={filteredPendingEvents}
+                      getRowId={(event) => event.id}
+                      emptyMessage="Tidak ada event menunggu persetujuan."
+                      selectedIds={selectedEventIds}
+                      onToggleRow={handleToggleEvent}
+                      onToggleAll={(rowIds) => {
+                        const allowedIds = rowIds.filter((rowId) => {
+                          const event = filteredPendingEvents.find((item) => item.id === rowId);
+                          return event ? canApproveEvent(role, profile?.kabupaten_kota_id, event) : false;
+                        });
+                        const allAllowedSelected = allowedIds.length > 0 && allowedIds.every((rowId) => selectedEventIds.has(rowId));
+                        allowedIds.forEach((rowId) => {
+                          if (allAllowedSelected ? selectedEventIds.has(rowId) : !selectedEventIds.has(rowId)) {
+                            handleToggleEvent(rowId);
+                          }
+                        });
+                      }}
+                      columns={[
+                        {
+                          key: "event",
+                          label: "Event",
+                          className: "min-w-52",
+                          render: (event) => (
+                            <div>
+                              <p className="font-semibold">{event.name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{event.creator?.full_name || "Pengaju tidak tersedia"}</p>
+                            </div>
+                          ),
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
+                        {
+                          key: "region",
+                          label: "Wilayah",
+                          render: (event) => <span>{event.kabupaten_kota?.name || "-"}</span>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
+                        {
+                          key: "date",
+                          label: "Tanggal",
+                          render: (event) => <span>{format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}</span>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
+                        {
+                          key: "status",
+                          label: "Status",
+                          render: () => <StatusBadge status="warning">Menunggu Review</StatusBadge>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
+                      ]}
+                      renderMobileCard={(event) => (
+                        <Card className={selectedEventIds.has(event.id) ? "ring-2 ring-primary" : "shadow-none"}>
+                          <CardContent className="p-4">
+                            <div className="flex items-start gap-3">
+                              <Checkbox checked={selectedEventIds.has(event.id)} onCheckedChange={() => handleToggleEvent(event.id)} disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)} />
+                              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedEvent(event)}>
+                                <p className="font-semibold">{event.name}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">{event.kabupaten_kota?.name || "-"} - {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}</p>
+                              </button>
+                            </div>
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              <Button size="sm" variant="outline" onClick={() => setSelectedEvent(event)}>Detail</Button>
+                              <Button size="sm" onClick={() => { setSelectedEvent(event); setShowApproveDialog(true); }} disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}>Setujui</Button>
+                              <Button size="sm" variant="destructive" className="col-span-2" onClick={() => { setSelectedEvent(event); setShowRejectDialog(true); }} disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}>Tolak</Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                      rowActions={(event) => (
+                        <>
+                          <Button size="sm" variant="outline" onClick={() => setSelectedEvent(event)}>Detail</Button>
+                          <Button size="sm" onClick={() => { setSelectedEvent(event); setShowApproveDialog(true); }} disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}>Setujui</Button>
+                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setSelectedEvent(event); setShowRejectDialog(true); }} disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}>Tolak</Button>
+                        </>
+                      )}
+                    />
                   )}
                 </>
               ) : (

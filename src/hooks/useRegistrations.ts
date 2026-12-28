@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { createNotification } from "@/hooks/useNotifications";
 import type { Database } from "@/integrations/supabase/types";
+import type { OrganizationMembership } from "@/hooks/useUsers";
 
 export type RegistrationApprovalRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
 
@@ -88,7 +89,7 @@ export async function rejectRegistrationWithRpc(
   if (error) throw error;
 }
 
-interface PendingRegistration {
+export interface PendingRegistration {
   id: string;
   full_name: string;
   email: string | null;
@@ -96,7 +97,11 @@ interface PendingRegistration {
   kabupaten_kota_name: string | null;
   requested_role: string | null;
   registration_status: string | null;
+  is_profile_complete: boolean | null;
+  birth_date: string | null;
+  occupation: string | null;
   created_at: string | null;
+  organizations: OrganizationMembership[];
 }
 
 interface RegistrationHistory {
@@ -114,14 +119,79 @@ interface RegistrationHistory {
   created_at: string | null;
 }
 
-export function usePendingRegistrations() {
+export interface PendingRegistrationsParams {
+  search?: string;
+  role?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function usePendingRegistrations(params: PendingRegistrationsParams = {}) {
+  const search = params.search?.trim() || undefined;
+  const role = params.role && params.role !== "all" ? params.role : undefined;
+  const limit = params.limit ?? 10;
+  const offset = params.offset ?? 0;
+
   return useQuery({
-    queryKey: ["pending-registrations"],
+    queryKey: ["pending-registrations", search, role, limit, offset],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_pending_registrations");
+      const { data, error } = await (supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown[] | null; error: unknown }>;
+      }).rpc("get_pending_registrations_page", {
+        _search: search ?? null,
+        _role: role ?? null,
+        _limit: limit,
+        _offset: offset,
+      });
 
       if (error) throw error;
-      return data as PendingRegistration[];
+      const registrations = (data || []) as PendingRegistration[];
+      const ids = registrations.map((registration) => registration.id);
+      if (ids.length === 0) return registrations.map((registration) => ({ ...registration, organizations: [] }));
+
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, email, is_profile_complete, birth_date, occupation")
+        .in("id", ids);
+      if (profilesError) throw profilesError;
+
+      const [{ data: clubManagers, error: clubManagersError }, { data: schoolManagers, error: schoolManagersError }] = await Promise.all([
+        supabase
+          .from("club_managers")
+          .select("user_id, clubs:club_id(id, name, email, phone, address, is_verified)")
+          .in("user_id", ids)
+          .eq("is_active", true),
+        supabase
+          .from("school_managers")
+          .select("user_id, schools:school_id(id, name, email, phone, address, is_verified)")
+          .in("user_id", ids)
+          .eq("is_active", true),
+      ]);
+      if (clubManagersError) throw clubManagersError;
+      if (schoolManagersError) throw schoolManagersError;
+
+      const profileById = new Map((profiles || []).map((profile) => [profile.id, profile]));
+      return registrations.map((registration) => {
+        const profile = profileById.get(registration.id);
+        const organizations: OrganizationMembership[] = [
+          ...(clubManagers || []).filter((membership) => membership.user_id === registration.id).flatMap((membership) => {
+            const club = membership.clubs as unknown as { id: string; name: string; email: string | null; phone: string | null; address: string | null; is_verified: boolean } | null;
+            return club ? [{ id: club.id, name: club.name, email: club.email, phone: club.phone, address: club.address, isVerified: club.is_verified, type: "club" as const }] : [];
+          }),
+          ...(schoolManagers || []).filter((membership) => membership.user_id === registration.id).flatMap((membership) => {
+            const school = membership.schools as unknown as { id: string; name: string; email: string | null; phone: string | null; address: string | null; is_verified: boolean } | null;
+            return school ? [{ id: school.id, name: school.name, email: school.email, phone: school.phone, address: school.address, isVerified: school.is_verified, type: "school" as const }] : [];
+          }),
+        ];
+        return {
+          ...registration,
+          email: profile?.email || registration.email,
+          is_profile_complete: profile?.is_profile_complete ?? null,
+          birth_date: profile?.birth_date ?? null,
+          occupation: profile?.occupation ?? null,
+          organizations,
+        };
+      });
     },
   });
 }
@@ -133,7 +203,41 @@ export function useRegistrationHistory() {
       const { data, error } = await supabase.rpc("get_registration_history");
 
       if (error) throw error;
-      return data as RegistrationHistory[];
+      const registrations = (data || []) as RegistrationHistory[];
+      const ids = registrations.map((registration) => registration.id);
+      if (ids.length === 0) return registrations;
+
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, email")
+        .in("id", ids);
+      if (profilesError) throw profilesError;
+
+      const emailById = new Map((profiles || []).map((profile) => [profile.id, profile.email]));
+      return registrations.map((registration) => ({
+        ...registration,
+        email: emailById.get(registration.id) || registration.email,
+      }));
+    },
+  });
+}
+
+export function usePendingRegistrationsCount(params: { search?: string; role?: string } = {}) {
+  const search = params.search?.trim() || undefined;
+  const role = params.role && params.role !== "all" ? params.role : undefined;
+
+  return useQuery({
+    queryKey: ["pending-registrations-count", search, role],
+    queryFn: async () => {
+      const { data, error } = await (supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: number | null; error: unknown }>;
+      }).rpc("get_pending_registrations_count", {
+        _search: search ?? null,
+        _role: role ?? null,
+      });
+
+      if (error) throw error;
+      return typeof data === "number" ? data : Number(data || 0);
     },
   });
 }
@@ -142,10 +246,12 @@ export function usePendingCount() {
   return useQuery({
     queryKey: ["pending-registrations-count"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_pending_registrations");
+      const { data, error } = await (supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: number | null; error: unknown }>;
+      }).rpc("get_pending_registrations_count", { _search: null, _role: null });
 
       if (error) throw error;
-      return data?.length || 0;
+      return typeof data === "number" ? data : Number(data || 0);
     },
   });
 }

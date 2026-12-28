@@ -82,9 +82,7 @@ function OrganizationPlayerPhoto({ player }: { player: PlayerRow }) {
 
   useEffect(() => {
     let active = true;
-    if (player.verification_status === "verified") {
-      setPhotoUrl(`/api/public/players/${player.barcode_value}/photo`);
-    } else if (player.photo_url) {
+    if (player.photo_url) {
       void createPlayerPhotoSignedUrl(player.photo_url)
         .then((url) => {
           if (active) setPhotoUrl(url);
@@ -103,7 +101,12 @@ function OrganizationPlayerPhoto({ player }: { player: PlayerRow }) {
   return (
     <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
       {photoUrl ? (
-        <img src={photoUrl} alt={`Foto ${player.full_name}`} className="h-full w-full object-cover" />
+        <img
+          src={photoUrl}
+          alt={`Foto ${player.full_name}`}
+          className="h-full w-full object-cover"
+          onError={() => setPhotoUrl(null)}
+        />
       ) : (
         <UsersRound className="h-5 w-5 text-muted-foreground" />
       )}

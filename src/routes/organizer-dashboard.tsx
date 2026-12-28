@@ -4,12 +4,14 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { useEvents, getEventStatusDisplay, type EventStatus } from "@/hooks/useEvents";
+import { useEvents, getEventStatusDisplay, type EventStatus, type Event } from "@/hooks/useEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
-import { CalendarDays, LayoutDashboard, PlusCircle, Trophy } from "lucide-react";
-import { useMemo } from "react";
+import { ArrowUpDown, CalendarDays, LayoutDashboard, PlusCircle, Search, Trophy } from "lucide-react";
+import { useMemo, useState } from "react";
 
 function OrganizerDashboard() {
   const { user, profile, registrationStatus } = useAuth();
@@ -20,10 +22,47 @@ function OrganizerDashboard() {
     event.organizer_user_id === user?.id || event.created_by === user?.id
   ), [events, user?.id]);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [eventStatusFilter, setEventStatusFilter] = useState("SEMUA");
+  const [recommendationFilter, setRecommendationFilter] = useState("SEMUA");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+
   const regionName = regions.find((region) => region.id === profile?.kabupaten_kota_id)?.name;
   const approvedCount = myEvents.filter((event) => event.status === "DISETUJUI").length;
   const pendingCount = myEvents.filter((event) => event.status === "DIAJUKAN").length;
   const completedCount = myEvents.filter((event) => event.status === "SELESAI").length;
+
+  const getEventTimeStatus = (event: Event) => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (event.status === "SELESAI" || (event.end_date && event.end_date < today)) return "Selesai";
+    if (event.start_date && event.start_date <= today && (!event.end_date || event.end_date >= today)) return "Sedang Berlangsung";
+    return "Akan Datang";
+  };
+
+  const formatEventDate = (event: Event) => {
+    if (!event.start_date) return "Tanggal belum ditentukan";
+    const formatDate = (value: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00`));
+    return event.end_date && event.end_date !== event.start_date
+      ? `${formatDate(event.start_date)} - ${formatDate(event.end_date)}`
+      : formatDate(event.start_date);
+  };
+
+  const filteredEvents = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return myEvents
+      .filter((event) => {
+        const matchesSearch = !query || `${event.name} ${event.location || ""}`.toLowerCase().includes(query);
+        const matchesEventStatus = eventStatusFilter === "SEMUA" || getEventTimeStatus(event) === eventStatusFilter;
+        const matchesRecommendation = recommendationFilter === "SEMUA"
+          || (recommendationFilter === "TERBIT" ? Boolean(event.recommendation_token) : !event.recommendation_token);
+        return matchesSearch && matchesEventStatus && matchesRecommendation;
+      })
+      .sort((a, b) => {
+        const aDate = a.start_date || "";
+        const bDate = b.start_date || "";
+        return sortDirection === "asc" ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
+      });
+  }, [myEvents, searchQuery, eventStatusFilter, recommendationFilter, sortDirection]);
 
   return (
     <AppLayout title="Dashboard Penyelenggara">
@@ -66,34 +105,102 @@ function OrganizerDashboard() {
         </div>
 
         <Card>
-          <CardHeader><CardTitle>Turnamen Saya</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {myEvents.map((event) => {
-              const status = getEventStatusDisplay(event.status as EventStatus);
-              return (
-                <Card key={event.id} className="shadow-none">
-                  <CardContent className="flex min-w-0 flex-col items-stretch justify-between gap-3 p-4 sm:flex-row sm:items-center">
-                    <div>
-                      <p className="break-words font-semibold">{event.name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{event.location || regionName || "Lokasi belum ditentukan"}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <Badge variant="outline">{status.label}</Badge>
-                        <Badge variant={event.recommendation_token ? "default" : "secondary"}>
-                          {event.recommendation_token ? "Rekomendasi Terbit" : "Menunggu Verifikasi"}
-                        </Badge>
+          <CardHeader>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <CardTitle>Turnamen Saya</CardTitle>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="relative min-w-56">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input className="pl-9" placeholder="Cari turnamen atau lokasi" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+                </div>
+                <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={eventStatusFilter} onChange={(event) => setEventStatusFilter(event.target.value)}>
+                  <option value="SEMUA">Semua Status Event</option>
+                  <option value="Akan Datang">Akan Datang</option>
+                  <option value="Sedang Berlangsung">Sedang Berlangsung</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+                <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={recommendationFilter} onChange={(event) => setRecommendationFilter(event.target.value)}>
+                  <option value="SEMUA">Semua Rekomendasi</option>
+                  <option value="TERBIT">Rekomendasi Terbit</option>
+                  <option value="MENUNGGU">Menunggu</option>
+                </select>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="hidden overflow-x-auto md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nama Turnamen &amp; Lokasi</TableHead>
+                    <TableHead>Status Event</TableHead>
+                    <TableHead>Status Pengajuan</TableHead>
+                    <TableHead>Status Rekomendasi</TableHead>
+                    <TableHead className="text-right">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isLoading ? (
+                    <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">Memuat turnamen...</TableCell></TableRow>
+                  ) : filteredEvents.map((event) => {
+                    const status = getEventStatusDisplay(event.status as EventStatus);
+                    const timeStatus = getEventTimeStatus(event);
+                    return (
+                      <TableRow key={event.id}>
+                        <TableCell className="min-w-64">
+                          <p className="font-semibold">{event.name}</p>
+                          <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground" onClick={() => setSortDirection((current) => current === "asc" ? "desc" : "asc")}>
+                            {formatEventDate(event)} <ArrowUpDown className="h-3 w-3" />
+                          </button>
+                          <p className="mt-1 text-xs text-muted-foreground">{event.location || regionName || "Lokasi belum ditentukan"}</p>
+                        </TableCell>
+                        <TableCell><Badge variant={timeStatus === "Sedang Berlangsung" ? "default" : timeStatus === "Selesai" ? "secondary" : "outline"}>{timeStatus}</Badge></TableCell>
+                        <TableCell><Badge variant="outline">{status.label}</Badge></TableCell>
+                        <TableCell><Badge variant={event.recommendation_token ? "default" : "secondary"}>{event.recommendation_token ? "Terbit" : "Menunggu"}</Badge></TableCell>
+                        <TableCell>
+                          <div className="flex justify-end gap-2">
+                            {event.status === "DISETUJUI" && <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>}
+                            <Button size="sm" variant="outline" asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {!isLoading && filteredEvents.length === 0 && (
+                    <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">{myEvents.length === 0 ? "Belum ada turnamen yang dikelola oleh akun ini." : "Tidak ada turnamen yang cocok dengan filter."}</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="grid gap-3 md:hidden">
+              {isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Memuat turnamen...</p> : filteredEvents.map((event) => {
+                const status = getEventStatusDisplay(event.status as EventStatus);
+                const timeStatus = getEventTimeStatus(event);
+                return (
+                  <Card key={event.id} className="shadow-none">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold">{event.name}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{formatEventDate(event)} - {event.location || regionName || "Lokasi belum ditentukan"}</p>
+                        </div>
+                        <Badge variant={timeStatus === "Sedang Berlangsung" ? "default" : "secondary"}>{timeStatus}</Badge>
                       </div>
-                    </div>
-                    <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
-                      <Button size="sm" className="min-h-11 whitespace-normal" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>
-                      <Button size="sm" variant="outline" asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-            {!isLoading && myEvents.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">Belum ada turnamen yang dikelola oleh akun ini.</p>
-            )}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Badge variant="outline">{status.label}</Badge>
+                        <Badge variant={event.recommendation_token ? "default" : "secondary"}>{event.recommendation_token ? "Rekomendasi Terbit" : "Menunggu"}</Badge>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        {event.status === "DISETUJUI" && <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>}
+                        <Button size="sm" variant="outline" className={event.status !== "DISETUJUI" ? "col-span-2" : undefined} asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              {!isLoading && filteredEvents.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{myEvents.length === 0 ? "Belum ada turnamen yang dikelola oleh akun ini." : "Tidak ada turnamen yang cocok dengan filter."}</p>}
+            </div>
           </CardContent>
         </Card>
       </div>

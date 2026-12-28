@@ -28,8 +28,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 import {
   usePendingRegistrations,
+  usePendingRegistrationsCount,
   useRegistrationHistory,
   useApproveRegistration,
   useRejectRegistration,
@@ -50,7 +52,11 @@ interface PendingUser {
   kabupaten_kota_name: string | null;
   requested_role: string | null;
   registration_status: string | null;
+  is_profile_complete: boolean | null;
+  birth_date: string | null;
+  occupation: string | null;
   created_at: string | null;
+  organizations: Array<{ id: string; name: string; email: string | null; phone: string | null; address: string | null; isVerified: boolean; type: "club" | "school" }>;
 }
 
 function UserApprovals() {
@@ -304,77 +310,77 @@ function UserApprovals() {
                       <p className="text-sm">Semua pendaftaran sudah diproses</p>
                     </div>
                   ) : (
-                    filteredPendingUsers.map((user) => (
-                      <Card
-                        key={user.id}
-                        className={`border-l-4 border-l-primary transition-all hover:shadow-md ${
-                          selectedUser?.id === user.id
-                            ? "ring-2 ring-primary"
-                            : ""
-                        }`}
-                        onClick={() => setSelectedUser(user)}
-                      >
-                        <CardContent className="p-4">
-                          <div className="mb-2">
-                            <h3 className="font-semibold text-base truncate">{user.full_name}</h3>
-                            <p className="text-xs text-muted-foreground truncate">{user.email || "-"}</p>
-                            <p className="text-sm text-primary">
-                              Ingin menjadi <span className="font-medium">{getRoleLabel(user.requested_role)}</span>
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mb-3">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />
-                              {user.kabupaten_kota_name || "-"}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {formatDate(user.created_at)}
-                            </span>
-                          </div>
-                          <div className="mb-4">
-                            <StatusBadge status="warning">Menunggu Review</StatusBadge>
-                          </div>
-                          {/* Inline Action Buttons */}
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                    <ResponsiveDataTable
+                      ariaLabel="Antrean persetujuan pengguna"
+                      rows={filteredPendingUsers}
+                      getRowId={(user) => user.id}
+                      emptyMessage="Tidak ada pendaftaran menunggu persetujuan."
+                      columns={[
+                        {
+                          key: "user",
+                          label: "Pengguna",
+                          className: "min-w-52",
+                          render: (user) => (
+                            <div>
+                              <p className="font-semibold">{user.full_name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{user.email || "-"}</p>
+                            </div>
+                          ),
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingUsers)[number]>,
+                        {
+                          key: "role",
+                          label: "Peran Diminta",
+                          render: (user) => <span className="text-sm">{getRoleLabel(user.requested_role)}</span>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingUsers)[number]>,
+                        {
+                          key: "region",
+                          label: "Wilayah",
+                          render: (user) => <span>{user.kabupaten_kota_name || "-"}</span>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingUsers)[number]>,
+                        {
+                          key: "date",
+                          label: "Tanggal Daftar",
+                          render: (user) => <span>{formatDate(user.created_at)}</span>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingUsers)[number]>,
+                        {
+                          key: "status",
+                          label: "Status",
+                          render: () => <StatusBadge status="warning">Menunggu Review</StatusBadge>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingUsers)[number]>,
+                      ]}
+                      renderMobileCard={(user) => (
+                        <Card className={selectedUser?.id === user.id ? "ring-2 ring-primary" : "shadow-none"}>
+                          <CardContent className="p-4">
+                            <button type="button" className="w-full text-left" onClick={() => setSelectedUser(user)}>
+                              <p className="font-semibold">{user.full_name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{user.email || "-"}</p>
+                              <p className="mt-2 text-sm text-primary">Ingin menjadi {getRoleLabel(user.requested_role)}</p>
+                              <p className="mt-2 text-xs text-muted-foreground">{user.kabupaten_kota_name || "-"} - {formatDate(user.created_at)}</p>
+                            </button>
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              <Button size="sm" variant="outline" onClick={() => setSelectedUser(user)}>Detail</Button>
+                              <Button size="sm" onClick={() => {
                                 setSelectedUser(user);
-                                setShowRejectDialog(true);
-                              }}
-                            >
-                              <XCircle className="h-4 w-4 mr-1" />
-                              Tolak
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="flex-1 bg-success hover:bg-success/90 text-success-foreground"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedUser(user);
-                                setSelectedApprovalRole(
-                                  (() => {
-                                    try {
-                                      return normalizeRegistrationApprovalRole(user.requested_role);
-                                    } catch {
-                                      return "wasit";
-                                    }
-                                  })()
-                                );
+                                try { setSelectedApprovalRole(normalizeRegistrationApprovalRole(user.requested_role)); } catch { setSelectedApprovalRole("wasit"); }
                                 setShowApproveDialog(true);
-                              }}
-                            >
-                              <CheckCircle className="h-4 w-4 mr-1" />
-                              Setujui
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))
+                              }}>Setujui</Button>
+                              <Button size="sm" variant="destructive" className="col-span-2" onClick={() => { setSelectedUser(user); setShowRejectDialog(true); }}>Tolak</Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                      rowActions={(user) => (
+                        <>
+                          <Button size="sm" variant="outline" onClick={() => setSelectedUser(user)}>Detail</Button>
+                          <Button size="sm" onClick={() => {
+                            setSelectedUser(user);
+                            try { setSelectedApprovalRole(normalizeRegistrationApprovalRole(user.requested_role)); } catch { setSelectedApprovalRole("wasit"); }
+                            setShowApproveDialog(true);
+                          }}>Setujui</Button>
+                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setSelectedUser(user); setShowRejectDialog(true); }}>Tolak</Button>
+                        </>
+                      )}
+                    />
                   )}
                 </>
               )}
@@ -609,6 +615,222 @@ function UserApprovals() {
   );
 }
 
+function PaginatedUserApprovals() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterRole, setFilterRole] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selectedUser, setSelectedUser] = useState<PendingUser | null>(null);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [selectedApprovalRole, setSelectedApprovalRole] = useState<RegistrationApprovalRole | "">("");
+
+  const offset = (page - 1) * pageSize;
+  const { data: pendingUsers = [], isLoading, isError } = usePendingRegistrations({
+    search: searchQuery,
+    role: filterRole,
+    limit: pageSize,
+    offset,
+  });
+  const { data: total = 0 } = usePendingRegistrationsCount({
+    search: searchQuery,
+    role: filterRole,
+  });
+  const approveRegistration = useApproveRegistration();
+  const rejectRegistration = useRejectRegistration();
+
+  const openApprove = (user: PendingUser) => {
+    setSelectedUser(user);
+    try {
+      setSelectedApprovalRole(normalizeRegistrationApprovalRole(user.requested_role));
+    } catch {
+      setSelectedApprovalRole("wasit");
+    }
+    setShowApproveDialog(true);
+  };
+
+  const handleApprove = async () => {
+    if (!selectedUser || !selectedApprovalRole) return;
+    await approveRegistration.mutateAsync({
+      userId: selectedUser.id,
+      role: selectedApprovalRole,
+      userKabupatenKotaId: selectedUser.kabupaten_kota_id,
+    });
+    setShowApproveDialog(false);
+    setSelectedUser(null);
+  };
+
+  const handleReject = async () => {
+    if (!selectedUser || !rejectReason.trim()) return;
+    await rejectRegistration.mutateAsync({
+      userId: selectedUser.id,
+      reason: rejectReason.trim(),
+      userKabupatenKotaId: selectedUser.kabupaten_kota_id,
+    });
+    setShowRejectDialog(false);
+    setRejectReason("");
+    setSelectedUser(null);
+  };
+
+  const roleLabel = (role: string | null) => {
+    switch (role) {
+      case "wasit": return "Wasit";
+      case "panitia": return "Panitia";
+      case "manajer_klub": return "Manajer Klub Futsal";
+      case "official_sekolah": return "Official / Pembina Tim Sekolah";
+      default: return role || "-";
+    }
+  };
+
+  const formatDate = (value: string | null) => value
+    ? format(new Date(value), "d MMM yyyy, HH:mm", { locale: localeId })
+    : "-";
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filterRole, pageSize]);
+
+  return (
+    <AppLayout title="Persetujuan Pendaftaran">
+      <div className="space-y-4 p-4 animate-fade-in">
+        <Card>
+          <CardContent className="space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-semibold">Persetujuan Pendaftaran</h1>
+                <p className="text-sm text-muted-foreground">{total} pendaftar menunggu persetujuan</p>
+              </div>
+              <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
+                <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="10">10 per halaman</SelectItem>
+                  <SelectItem value="25">25 per halaman</SelectItem>
+                  <SelectItem value="50">50 per halaman</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari nama atau email..." className="pl-9" />
+              </div>
+              <Select value={filterRole} onValueChange={setFilterRole}>
+                <SelectTrigger className="w-full sm:w-[220px]"><SelectValue placeholder="Semua peran" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Peran</SelectItem>
+                  <SelectItem value="wasit">Wasit</SelectItem>
+                  <SelectItem value="panitia">Panitia</SelectItem>
+                  <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
+                  <SelectItem value="official_sekolah">Official / Pembina Sekolah</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <ResponsiveDataTable
+              ariaLabel="Daftar persetujuan pendaftaran"
+              rows={pendingUsers as PendingUser[]}
+              getRowId={(user) => user.id}
+              isLoading={isLoading}
+              isError={isError}
+              emptyMessage="Tidak ada pendaftaran menunggu persetujuan."
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              columns={[
+                { key: "name", label: "Pendaftar", className: "min-w-56", render: (user) => (
+                  <div><p className="font-semibold">{user.full_name}</p><p className="text-sm text-muted-foreground">{user.email || "Email belum tersedia"}</p></div>
+                ) },
+                { key: "role", label: "Peran", render: (user) => <Badge variant="secondary">{roleLabel(user.requested_role)}</Badge> },
+                { key: "region", label: "Wilayah", render: (user) => <span>{user.kabupaten_kota_name || "Belum diatur"}</span> },
+                { key: "date", label: "Tanggal Daftar", render: (user) => <span>{formatDate(user.created_at)}</span> },
+              ]}
+              renderMobileCard={(user) => (
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="font-semibold">{user.full_name}</p>
+                    <p className="text-sm text-muted-foreground">{user.email || "Email belum tersedia"}</p>
+                    <p className="mt-2 text-sm">{roleLabel(user.requested_role)}</p>
+                    <p className="text-xs text-muted-foreground">{user.kabupaten_kota_name || "Belum diatur"} - {formatDate(user.created_at)}</p>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setSelectedUser(user)}>Detail</Button>
+                      <Button size="sm" onClick={() => openApprove(user)} disabled={approveRegistration.isPending}>Setujui</Button>
+                      <Button size="sm" variant="destructive" className="col-span-2" onClick={() => { setSelectedUser(user); setShowRejectDialog(true); }}>Tolak</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+              rowActions={(user) => (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setSelectedUser(user)}>Detail</Button>
+                  <Button size="sm" onClick={() => openApprove(user)} disabled={approveRegistration.isPending}>Setujui</Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setSelectedUser(user); setShowRejectDialog(true); }}>Tolak</Button>
+                </>
+              )}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Dialog open={Boolean(selectedUser) && !showApproveDialog && !showRejectDialog} onOpenChange={(open) => { if (!open) setSelectedUser(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Detail Pendaftar</DialogTitle><DialogDescription>Informasi akun dan organisasi</DialogDescription></DialogHeader>
+          {selectedUser && (
+            <div className="grid gap-3 py-2 sm:grid-cols-2">
+              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Nama</p><p className="mt-1 font-medium">{selectedUser.full_name}</p></div>
+              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Email</p><p className="mt-1 break-all font-medium">{selectedUser.email || "Belum tersedia"}</p></div>
+              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Peran</p><p className="mt-1 font-medium">{roleLabel(selectedUser.requested_role)}</p></div>
+              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Wilayah</p><p className="mt-1 font-medium">{selectedUser.kabupaten_kota_name || "Belum diatur"}</p></div>
+              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Tanggal Lahir</p><p className="mt-1 font-medium">{selectedUser.birth_date ? format(new Date(`${selectedUser.birth_date}T00:00:00`), "d MMM yyyy", { locale: localeId }) : "Belum diisi"}</p></div>
+              <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Pekerjaan</p><p className="mt-1 font-medium">{selectedUser.occupation || "Belum diisi"}</p></div>
+              {selectedUser.organizations?.map((organization) => (
+                <div key={organization.id} className="rounded-md border p-3 sm:col-span-2">
+                  <p className="font-medium">{organization.name}</p>
+                  <p className="text-xs text-muted-foreground">{organization.type === "club" ? "Klub Futsal" : "Sekolah"}</p>
+                  {organization.email && <p className="mt-1 text-sm">{organization.email}</p>}
+                  {organization.phone && <p className="mt-1 text-sm">{organization.phone}</p>}
+                  {organization.address && <p className="mt-1 text-xs text-muted-foreground">{organization.address}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showApproveDialog} onOpenChange={setShowApproveDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Setujui Pendaftaran</DialogTitle><DialogDescription>Pilih peran final untuk {selectedUser?.full_name}.</DialogDescription></DialogHeader>
+          <Select value={selectedApprovalRole || undefined} onValueChange={(value) => setSelectedApprovalRole(value as RegistrationApprovalRole)}>
+            <SelectTrigger><SelectValue placeholder="Pilih peran" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="wasit">Wasit</SelectItem>
+              <SelectItem value="panitia">Panitia</SelectItem>
+              <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
+              <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
+            </SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowApproveDialog(false)}>Batal</Button>
+            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole}>{approveRegistration.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Setujui</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Tolak Pendaftaran</DialogTitle><DialogDescription>Berikan alasan penolakan untuk {selectedUser?.full_name}.</DialogDescription></DialogHeader>
+          <div className="space-y-2"><Label>Alasan Penolakan</Label><Textarea value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder="Masukkan alasan penolakan..." /></div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRejectDialog(false)}>Batal</Button>
+            <Button variant="destructive" onClick={handleReject} disabled={rejectRegistration.isPending || !rejectReason.trim()}>{rejectRegistration.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Tolak</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AppLayout>
+  );
+}
+
 export const Route = createFileRoute("/user-approvals")({
   ssr: false,
   head: () => ({
@@ -623,7 +845,7 @@ export const Route = createFileRoute("/user-approvals")({
   }),
   component: () => (
     <ProtectedRoute requireAdmin requireProfileComplete>
-      <UserApprovals />
+      <PaginatedUserApprovals />
     </ProtectedRoute>
   ),
 });

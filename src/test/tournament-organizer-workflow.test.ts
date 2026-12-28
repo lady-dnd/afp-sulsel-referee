@@ -7,6 +7,7 @@ const detailRoute = readFileSync(`${process.cwd()}/src/routes/events.$id.index.t
 const eventsRoute = readFileSync(`${process.cwd()}/src/routes/events.index.tsx`, "utf8");
 const sidebar = readFileSync(`${process.cwd()}/src/components/layout/DesktopSidebar.tsx`, "utf8");
 const controlCenter = readFileSync(`${process.cwd()}/src/routes/tournament-control-center.tsx`, "utf8");
+const schedulePage = readFileSync(`${process.cwd()}/src/routes/tournament-schedule.tsx`, "utf8");
 const eventSubmit = readFileSync(`${process.cwd()}/src/routes/events.submit.tsx`, "utf8");
 const organizerMigration = readFileSync(`${process.cwd()}/database/migrations/0043_panitia_organizer_auto_link_and_dossier_sync.sql`, "utf8");
 
@@ -27,30 +28,33 @@ describe("tournament organizer workflow", () => {
     expect(canManageTournamentOperations("panitia", "panitia-1", otherEvent)).toBe(false);
   });
 
-  it("provides recommendation download and all six operational modules to the organizer hub", () => {
-    expect(detailRoute).toContain("Pusat Kendali Turnamen");
+  it("keeps recommendation legal details and one control-center action on event detail", () => {
+    expect(detailRoute).toContain("Buka Pusat Kendali Turnamen");
     expect(detailRoute).not.toContain("Lihat Klasemen &amp; Top Scorer");
     expect(detailRoute).not.toContain("Match Center");
     expect(detailRoute).not.toContain("Pusat E-Sertifikat");
     expect(detailRoute).toContain("Unduh Surat Rekomendasi Resmi (PDF)");
-    expect(detailRoute).toContain("Kategori &amp; Kuota Tim");
-    expect(detailRoute).toContain("Meja Keabsahan");
-    expect(detailRoute).toContain("Studio Undian");
-    expect(detailRoute).toContain("Jadwal &amp; Lembar Laga");
-    expect(detailRoute).toContain("Klasemen &amp; Top Scorer");
-    expect(detailRoute).toContain("Penerbitan Sertifikat");
+    expect(detailRoute).not.toContain("Kategori &amp; Kuota Tim");
+    expect(detailRoute).not.toContain("Meja Keabsahan");
+    expect(detailRoute).not.toContain("Studio Undian");
+    expect(detailRoute).not.toContain("Jadwal &amp; Lembar Laga");
+    expect(detailRoute).not.toContain("Klasemen &amp; Top Scorer");
+    expect(detailRoute).not.toContain("Penerbitan Sertifikat");
   });
 
   it("routes Panitia to Organizer Dashboard and exposes dedicated navigation", () => {
     expect(getDefaultRouteByRole("panitia", false)).toBe("/organizer-dashboard");
     expect(sidebar).toContain('label: "Dashboard"');
     expect(sidebar).toContain('label: "Pusat Kendali Turnamen"');
+    expect(sidebar).toContain('label: "Jadwal & Lembar Laga"');
     expect(sidebar).toContain('label: "Ajukan Turnamen"');
     expect(sidebar).toContain('label: "Kalender Wilayah"');
     expect(controlCenter).toContain("Kategori & Kuota");
     expect(controlCenter).toContain("Meja Keabsahan");
     expect(controlCenter).toContain("Studio Undian & Bagan");
-    expect(controlCenter).toContain("Jadwal & Lembar Laga");
+    expect(controlCenter).not.toContain("Jadwal & Lembar Laga");
+    expect(schedulePage).toContain("Jadwal &amp; Lembar Laga");
+    expect(schedulePage).toContain("EventMatchesTab");
     expect(controlCenter).toContain("Klasemen & Top Scorer");
     expect(controlCenter).toContain("Penerbitan E-Sertifikat");
   });
@@ -58,7 +62,8 @@ describe("tournament organizer workflow", () => {
   it("hides association governance tabs and exposes panitia-specific event navigation", () => {
     expect(detailRoute).toContain("const isOrganizerOfEvent");
     expect(detailRoute).toContain("const isPurePanitia = role === \"panitia\"");
-    expect(eventsRoute).toContain('searchParams.get("scope") === "my_events"');
+    expect(eventsRoute).toContain("const [scope, setScope] = useState<\"my_events\">(\"my_events\")");
+    expect(eventsRoute).toContain("event.organizer_user_id === user?.id || event.created_by === user?.id");
     expect(eventsRoute).toContain("Penyelenggara Anda");
     expect(sidebar).toContain('label: "Ajukan Turnamen"');
     expect(sidebar).toContain('label: "Kalender Wilayah"');

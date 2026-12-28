@@ -109,6 +109,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   label: "Pusat Kendali Turnamen",
                   path: "/tournament-control-center",
                 },
+                { icon: CalendarDays, label: "Jadwal & Lembar Laga", path: "/tournament-schedule" },
                 { icon: PlusCircle, label: "Ajukan Turnamen", path: "/events/submit" },
                 { icon: CalendarDays, label: "Kalender Wilayah", path: "/events/calendar" },
                 { icon: Calendar, label: "Semua Turnamen", path: "/events" },
@@ -139,7 +140,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                 },
                 {
                   icon: UserCheck,
-                  label: "User Approval",
+                  label: "Persetujuan Pendaftaran",
                   path: "/user-approvals",
                   badge: pendingUserCount,
                 },
@@ -171,7 +172,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   },
                   {
                     icon: UserCheck,
-                    label: "User Approval",
+                    label: "Persetujuan Pendaftaran",
                     path: "/user-approvals",
                     badge: pendingUserCount,
                   },

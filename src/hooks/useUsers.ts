@@ -4,11 +4,24 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AppRole } from "@/contexts/AuthContext";
 import { escapeCsvCell } from "@/lib/csv";
 
+export interface OrganizationMembership {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  isVerified: boolean;
+  type: "club" | "school";
+}
+
 export interface User {
   id: string;
   full_name: string;
   kabupaten_kota_id: string | null;
   is_profile_complete: boolean | null;
+  registration_status?: string | null;
+  birth_date?: string | null;
+  occupation?: string | null;
   created_at: string | null;
   kabupaten_kota?: {
     id: string;
@@ -17,6 +30,7 @@ export interface User {
   role?: AppRole | null;
   roles?: AppRole[];
   email?: string;
+  organizations?: OrganizationMembership[];
 }
 
 export interface UserExportFilters {
@@ -83,8 +97,12 @@ export function useUsers(params?: UsersParams) {
         .select(`
           id,
           full_name,
+          email,
           kabupaten_kota_id,
           is_profile_complete,
+          registration_status,
+          birth_date,
+          occupation,
           created_at,
           kabupaten_kota:kabupaten_kota_id (
             id,
@@ -110,20 +128,53 @@ export function useUsers(params?: UsersParams) {
 
       if (rolesError) throw rolesError;
 
-      // Combine profiles with roles
+      const profileIds = (profiles || []).map((profile) => profile.id);
+      const [{ data: clubManagers, error: clubManagersError }, { data: schoolManagers, error: schoolManagersError }] = await Promise.all([
+        supabase
+          .from("club_managers")
+          .select("user_id, is_active, clubs:club_id(id, name, email, phone, address, is_verified)")
+          .in("user_id", profileIds)
+          .eq("is_active", true),
+        supabase
+          .from("school_managers")
+          .select("user_id, is_active, schools:school_id(id, name, email, phone, address, is_verified)")
+          .in("user_id", profileIds)
+          .eq("is_active", true),
+      ]);
+
+      if (clubManagersError) throw clubManagersError;
+      if (schoolManagersError) throw schoolManagersError;
+
+      // Combine profiles with roles and organization memberships
       const usersWithRoles = (profiles || []).map((profile) => {
         const userRoles = (roles || [])
           .filter((userRole) => userRole.user_id === profile.id)
           .map((userRole) => userRole.role as AppRole);
+        const organizations: OrganizationMembership[] = [
+          ...(clubManagers || []).filter((membership) => membership.user_id === profile.id).flatMap((membership) => {
+            const club = membership.clubs as unknown as { id: string; name: string; email: string | null; phone: string | null; address: string | null; is_verified: boolean } | null;
+            return club ? [{ id: club.id, name: club.name, email: club.email, phone: club.phone, address: club.address, isVerified: club.is_verified, type: "club" as const }] : [];
+          }),
+          ...(schoolManagers || []).filter((membership) => membership.user_id === profile.id).flatMap((membership) => {
+            const school = membership.schools as unknown as { id: string; name: string; email: string | null; phone: string | null; address: string | null; is_verified: boolean } | null;
+            return school ? [{ id: school.id, name: school.name, email: school.email, phone: school.phone, address: school.address, isVerified: school.is_verified, type: "school" as const }] : [];
+          }),
+        ];
+
         return {
           id: profile.id,
           full_name: profile.full_name,
+          email: profile.email || undefined,
           kabupaten_kota_id: profile.kabupaten_kota_id,
           is_profile_complete: profile.is_profile_complete,
+          registration_status: profile.registration_status,
+          birth_date: profile.birth_date,
+          occupation: profile.occupation,
           created_at: profile.created_at,
           kabupaten_kota: profile.kabupaten_kota,
           role: userRoles[0] || null,
           roles: userRoles,
+          organizations,
         };
       });
 
