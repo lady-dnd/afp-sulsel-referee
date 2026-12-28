@@ -50,7 +50,7 @@ describe("OneGate delivery resilience", () => {
 
     const result = await sendWhatsAppTemplate("onegate", request);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ ok: false, errorCode: "WHATSAPP_DELIVERY_FAILED" });
+    expect(result).toMatchObject({ ok: false, errorCode: "WHATSAPP_AUTH_FAILED" });
   });
 
   it("never stores a zero ledger request id", () => {

@@ -4,6 +4,7 @@ type Loader = () => Promise<{ handler: Handler }>;
 
 export const serverTasks: Record<string, Loader> = {
   "admin-reports": () => import("./admin-reports"),
+  "backup-database": () => import("./backup-database"),
   "auto-complete-events": () => import("./auto-complete-events"),
   "create-user": () => import("./create-user"),
   "create-users-bulk": () => import("./create-users-bulk"),

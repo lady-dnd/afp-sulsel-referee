@@ -136,6 +136,16 @@ function Settings() {
 
     setIsSendingWhatsappTest(true);
     try {
+      if (whatsappProvider === "onegate") {
+        const connection = await invokeServerTask("test-whatsapp-config", {
+          body: { provider: "onegate" },
+        });
+        if (connection.error) throw connection.error;
+        if (!connection.data?.success) {
+          throw new Error(connection.data?.error || "Device OneGate tidak terhubung");
+        }
+      }
+
       const { data, error } = await invokeServerTask("send-whatsapp", {
         body: {
           to: recipient,

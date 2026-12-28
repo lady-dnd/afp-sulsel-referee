@@ -64,6 +64,7 @@ import { Route as ReviewSuccessRouteImport } from './routes/review.success'
 import { Route as SchoolsIndexRouteImport } from './routes/schools.index'
 import { Route as VerifyCodeRouteImport } from './routes/verify.$code'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
+import { Route as ApiPublicBackupRunRouteImport } from './routes/api/public/backup-run'
 import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
 import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/public/meta-whatsapp-webhook'
 import { Route as ApiPublicOnegateWebhookRouteImport } from './routes/api/public/onegate-webhook'
@@ -369,6 +370,11 @@ const ApiFunctionsNameRoute = ApiFunctionsNameRouteImport.update({
   path: '/api/functions/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBackupRunRoute = ApiPublicBackupRunRouteImport.update({
+  id: '/api/public/backup-run',
+  path: '/api/public/backup-run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLicenseExpiryCheckRoute =
   ApiPublicLicenseExpiryCheckRouteImport.update({
     id: '/api/public/license-expiry-check',
@@ -564,6 +570,7 @@ export interface FileRoutesByFullPath {
   '/review/': typeof ReviewIndexRoute
   '/schools/': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
+  '/api/public/backup-run': typeof ApiPublicBackupRunRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
@@ -648,6 +655,7 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewIndexRoute
   '/schools': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
+  '/api/public/backup-run': typeof ApiPublicBackupRunRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
@@ -733,6 +741,7 @@ export interface FileRoutesById {
   '/review/': typeof ReviewIndexRoute
   '/schools/': typeof SchoolsIndexRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
+  '/api/public/backup-run': typeof ApiPublicBackupRunRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
@@ -819,6 +828,7 @@ export interface FileRouteTypes {
     | '/review/'
     | '/schools/'
     | '/api/functions/$name'
+    | '/api/public/backup-run'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/api/public/onegate-webhook'
@@ -903,6 +913,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/schools'
     | '/api/functions/$name'
+    | '/api/public/backup-run'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/api/public/onegate-webhook'
@@ -987,6 +998,7 @@ export interface FileRouteTypes {
     | '/review/'
     | '/schools/'
     | '/api/functions/$name'
+    | '/api/public/backup-run'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/api/public/onegate-webhook'
@@ -1072,6 +1084,7 @@ export interface RootRouteChildren {
   ReviewIndexRoute: typeof ReviewIndexRoute
   SchoolsIndexRoute: typeof SchoolsIndexRoute
   ApiFunctionsNameRoute: typeof ApiFunctionsNameRoute
+  ApiPublicBackupRunRoute: typeof ApiPublicBackupRunRoute
   ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
   ApiPublicOnegateWebhookRoute: typeof ApiPublicOnegateWebhookRoute
@@ -1488,6 +1501,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFunctionsNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/backup-run': {
+      id: '/api/public/backup-run'
+      path: '/api/public/backup-run'
+      fullPath: '/api/public/backup-run'
+      preLoaderRoute: typeof ApiPublicBackupRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/license-expiry-check': {
       id: '/api/public/license-expiry-check'
       path: '/api/public/license-expiry-check'
@@ -1736,6 +1756,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIndexRoute: ReviewIndexRoute,
   SchoolsIndexRoute: SchoolsIndexRoute,
   ApiFunctionsNameRoute: ApiFunctionsNameRoute,
+  ApiPublicBackupRunRoute: ApiPublicBackupRunRoute,
   ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,
   ApiPublicMetaWhatsappWebhookRoute: ApiPublicMetaWhatsappWebhookRoute,
   ApiPublicOnegateWebhookRoute: ApiPublicOnegateWebhookRoute,

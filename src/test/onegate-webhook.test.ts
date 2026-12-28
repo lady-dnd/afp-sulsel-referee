@@ -126,6 +126,53 @@ describe("OneGate webhook", () => {
     });
   });
 
+  it("ignores inbound Message events marked as sent by this device", async () => {
+    const body = {
+      deviceId: "64a8271e-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+      payload: {
+        event: "Message",
+        data: {
+          Info: { IsFromMe: true, ID: "3EB0OUTGOING", Type: "text" },
+          Message: { conversation: "Pesan keluar" },
+        },
+      },
+    };
+
+    const response = await handler(createRequest({ secret, body }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, event: "ignored" });
+    expect(adapter.insertAudit).not.toHaveBeenCalled();
+  });
+
+  it("reads extended text and SenderAlt from an inbound Message event", async () => {
+    const body = {
+      deviceId: "64a8271e-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+      payload: {
+        event: "Message",
+        data: {
+          Info: {
+            Chat: "1234567890@lid",
+            Sender: "1234567890@s.whatsapp.net",
+            SenderAlt: "6281234567890@s.whatsapp.net",
+            IsFromMe: false,
+            ID: "3EB0EXTENDED",
+            Type: "text",
+          },
+          Message: { extendedTextMessage: { text: "Pesan teks yang panjang" } },
+        },
+      },
+    };
+
+    const response = await handler(createRequest({ secret, body }));
+    expect(response.status).toBe(200);
+    expect(adapter.insertAudit).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({
+        sender: "6281234567890@s.whatsapp.net",
+        text: "Pesan teks yang panjang",
+      }),
+    }));
+  });
+
   it("processes an inbound Message event", async () => {
     const body = {
       deviceId: "64a8271e-xxxx-xxxx-xxxx-xxxxxxxxxxxx",

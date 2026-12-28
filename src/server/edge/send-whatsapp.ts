@@ -42,11 +42,13 @@ export function normalizeIndonesianPhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const input = value.trim();
   let digits = input.startsWith("+62")
-    ? input.slice(1)
+    ? `62${input.slice(3)}`
     : input.startsWith("08")
-      ? `628${input.slice(2)}`
-      : input;
-  return /^628\d{7,12}$/.test(digits) ? digits : null;
+      ? `62${input.slice(1)}`
+      : input.startsWith("62")
+        ? input
+        : input;
+  return /^62\d{9,13}$/.test(digits) ? digits : null;
 }
 
 export function parseRequest(body: unknown): { ok: true; request: SendWhatsappRequest } | { ok: false } {

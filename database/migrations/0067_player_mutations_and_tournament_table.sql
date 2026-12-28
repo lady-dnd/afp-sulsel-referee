@@ -333,7 +333,9 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_player_mutations_rpc() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_player_mutations_rpc() TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_my_tournament_registration_teams_rpc(
+DROP FUNCTION IF EXISTS public.get_my_tournament_registration_teams_rpc(text, uuid);
+
+CREATE FUNCTION public.get_my_tournament_registration_teams_rpc(
   p_entity_type text,
   p_entity_id uuid
 )
@@ -396,7 +398,9 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_tournament_registration_teams_rpc(text,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_tournament_registration_teams_rpc(text,uuid) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_my_organization_teams_rpc(
+DROP FUNCTION IF EXISTS public.get_my_organization_teams_rpc(text, uuid);
+
+CREATE FUNCTION public.get_my_organization_teams_rpc(
   p_entity_type text,
   p_entity_id uuid
 )

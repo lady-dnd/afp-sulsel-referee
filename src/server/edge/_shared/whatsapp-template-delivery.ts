@@ -158,29 +158,66 @@ function readField(source: unknown, keys: string[]): string | null {
 
 interface OneGateAttempt {
   sent: boolean;
-  /** True when OneGate answered with a client error, so nothing was delivered. */
-  rejected: boolean;
+  rejectedTemplate: boolean;
   messageId: string | null;
   logId: string | null;
+  errorCode: string;
+}
+
+function oneGateHttpErrorCode(status: number): string {
+  switch (status) {
+    case 401:
+    case 403:
+      return "WHATSAPP_AUTH_FAILED";
+    case 402:
+      return "WHATSAPP_QUOTA_EXCEEDED";
+    case 409:
+      return "WHATSAPP_DEVICE_OFFLINE";
+    case 422:
+      return "WHATSAPP_RECIPIENT_INVALID";
+    case 429:
+      return "WHATSAPP_RATE_LIMITED";
+    case 504:
+      return "WHATSAPP_GATEWAY_TIMEOUT";
+    default:
+      return "WHATSAPP_DELIVERY_FAILED";
+  }
 }
 
 async function postOneGate(url: URL, apiKey: string, payload: Record<string, unknown>): Promise<OneGateAttempt> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "X-API-Key": apiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  const body: unknown = await response.json().catch(() => null);
-  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
-  const data = record?.data;
-  const messageId = readField(data, ["messageId", "message_id", "id"]) ?? readField(record, ["messageId", "message_id"]);
-  const logId = readField(data, ["logId", "log_id"]) ?? readField(record, ["logId", "log_id"]);
-  const sent = response.ok && record?.success === true && Boolean(messageId);
-  const rejected = !sent && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403;
-  return { sent, rejected, messageId, logId };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45_000);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "X-API-Key": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const body: unknown = await response.json().catch(() => null);
+    const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+    const data = record?.data;
+    const messageId = readField(data, ["messageId", "message_id", "id"]) ?? readField(record, ["messageId", "message_id"]);
+    const logId = readField(data, ["logId", "log_id"]) ?? readField(record, ["logId", "log_id"]);
+    const sent = response.ok && record?.success === true && Boolean(messageId);
+    return {
+      sent,
+      rejectedTemplate: !sent && (response.status === 400 || response.status === 404),
+      messageId,
+      logId,
+      errorCode: sent ? "" : oneGateHttpErrorCode(response.status),
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return { sent: false, rejectedTemplate: false, messageId: null, logId: null, errorCode: "WHATSAPP_GATEWAY_TIMEOUT" };
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function sendOneGateTemplate(
@@ -188,7 +225,9 @@ async function sendOneGateTemplate(
 ): Promise<WhatsAppTemplateDeliveryResult> {
   const rawBaseUrl = process.env.ONEGATE_API_BASE_URL?.trim();
   const validatedUrl = validateOneGateBaseUrl(rawBaseUrl);
-  const apiKey = (process.env.ONEGATE_API_KEY?.trim() || process.env.ONEGATE_DEVICE_KEY?.trim());
+  const apiKey = (process.env.ONEGATE_API_KEY?.trim()
+    || process.env.ONEGAET_API_KEY?.trim()
+    || process.env.ONEGATE_DEVICE_KEY?.trim());
   if (!validatedUrl.ok || !apiKey) {
     return { ok: false, provider: "onegate", errorCode: "WHATSAPP_NOT_CONFIGURED" };
   }
@@ -204,8 +243,8 @@ async function sendOneGateTemplate(
         templateId,
         variables: request.onegateVariables ?? {},
       });
-      // A rejected template (unknown ID, missing variables) delivered nothing, so send the text version once.
-      if (!attempt.sent && attempt.rejected && request.text?.trim()) {
+      // Retry as text only for explicit template rejection (400/404). 422 may mean an unregistered number.
+      if (!attempt.sent && attempt.rejectedTemplate && request.text?.trim()) {
         attempt = await postOneGate(validatedUrl.url, apiKey, { to: request.phone, text: fallbackText });
       }
     } else {
@@ -213,7 +252,7 @@ async function sendOneGateTemplate(
     }
 
     if (!attempt.sent || !attempt.messageId) {
-      return { ok: false, provider: "onegate", errorCode: "WHATSAPP_DELIVERY_FAILED" };
+      return { ok: false, provider: "onegate", errorCode: attempt.errorCode || "WHATSAPP_DELIVERY_FAILED" };
     }
     return { ok: true, provider: "onegate", messageId: attempt.messageId, requestId: attempt.logId };
   } catch {

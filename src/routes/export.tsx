@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState, useRef } from "react";
-import { Download, Database, Calendar, FileJson, FileSpreadsheet, Loader2, CheckCircle2, ArrowLeft, Upload, AlertTriangle } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Download, Database, Calendar, FileJson, FileSpreadsheet, Loader2, CheckCircle2, ArrowLeft, Upload, AlertTriangle, Cloud, Trash2, RefreshCw, ExternalLink } from "lucide-react";
 import { Link } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,13 @@ import { useExportDatabase, EXPORTABLE_TABLES, ExportableTable, ExportFormat } f
 import { useImportDatabase, IMPORTABLE_TABLES, ConflictStrategy } from "@/hooks/useImportDatabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate } from "@/lib/navigation";
+import { useDatabaseBackup, type DatabaseBackupSettings } from "@/hooks/useDatabaseBackup";
 
 function DatabaseExport() {
   const { isAdminProvinsi } = useAuth();
   const { exportDatabase, downloadExport, isExporting, progress: exportProgress } = useExportDatabase();
+  const backup = useDatabaseBackup();
+  const [backupSettings, setBackupSettings] = useState<DatabaseBackupSettings | null>(null);
   const { importDatabase, isImporting, progress: importProgress } = useImportDatabase();
 
   // Export state
@@ -48,6 +51,10 @@ function DatabaseExport() {
     imported_at: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (backup.settings) setBackupSettings({ ...backup.settings });
+  }, [backup.settings]);
 
   // Only admin_provinsi can access this page
   if (!isAdminProvinsi()) {
@@ -161,10 +168,14 @@ function DatabaseExport() {
 
         {/* Tabs */}
         <Tabs defaultValue="export" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="export" className="flex items-center gap-2">
               <Download className="h-4 w-4" />
               Export
+            </TabsTrigger>
+            <TabsTrigger value="backup" className="flex items-center gap-2">
+              <Cloud className="h-4 w-4" />
+              Auto Backup
             </TabsTrigger>
             <TabsTrigger value="import" className="flex items-center gap-2">
               <Upload className="h-4 w-4" />
@@ -358,6 +369,191 @@ function DatabaseExport() {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          {/* Auto Backup Tab */}
+          <TabsContent value="backup" className="space-y-4">
+            {backup.error && (
+              <Card className="border-destructive/30 bg-destructive/5">
+                <CardContent className="p-4 text-sm text-destructive">{backup.error}</CardContent>
+              </Card>
+            )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Backup Sekarang</CardTitle>
+                <CardDescription>Menyimpan arsip database di penyimpanan privat aplikasi.</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+                <p className="text-sm text-muted-foreground">
+                  {backupSettings?.format === "csv" ? "Format CSV dalam arsip JSON" : "Format JSON lengkap"}
+                </p>
+                <Button onClick={() => void backup.runNow(backupSettings?.format === "csv" ? "csv" : "json")} disabled={backup.busy || backup.loading}>
+                  {backup.busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Database className="h-4 w-4 mr-2" />}
+                  Backup Sekarang
+                </Button>
+              </CardContent>
+            </Card>
+
+            {backupSettings && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Pengaturan Otomatis</CardTitle>
+                  <CardDescription>Pengaturan jadwal referensi, retensi, dan Google Drive.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="backup-enabled"
+                        checked={backupSettings.enabled}
+                        onCheckedChange={(checked) => setBackupSettings({ ...backupSettings, enabled: checked === true })}
+                      />
+                      <Label htmlFor="backup-enabled">Aktifkan backup otomatis</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="backup-drive"
+                        checked={backupSettings.google_drive_enabled}
+                        onCheckedChange={(checked) => setBackupSettings({ ...backupSettings, google_drive_enabled: checked === true })}
+                      />
+                      <Label htmlFor="backup-drive">Unggah otomatis ke Google Drive</Label>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="backup-format">Format</Label>
+                      <RadioGroup
+                        id="backup-format"
+                        value={backupSettings.format}
+                        onValueChange={(value) => setBackupSettings({ ...backupSettings, format: value as "json" | "csv" })}
+                        className="flex gap-4"
+                      >
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="json" id="backup-json" />
+                          <Label htmlFor="backup-json">JSON</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="csv" id="backup-csv" />
+                          <Label htmlFor="backup-csv">CSV</Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="backup-schedule">Jadwal referensi</Label>
+                      <Input
+                        id="backup-schedule"
+                        value={backupSettings.schedule_reference ?? ""}
+                        placeholder="Harian pukul 02:00 WIB"
+                        onChange={(event) => setBackupSettings({ ...backupSettings, schedule_reference: event.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="backup-count">Batas jumlah</Label>
+                      <Input
+                        id="backup-count"
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={backupSettings.retention_count}
+                        onChange={(event) => setBackupSettings({ ...backupSettings, retention_count: Number(event.target.value) })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="backup-days">Simpan maksimum (hari)</Label>
+                      <Input
+                        id="backup-days"
+                        type="number"
+                        min={1}
+                        max={3650}
+                        value={backupSettings.retention_days}
+                        onChange={(event) => setBackupSettings({ ...backupSettings, retention_days: Number(event.target.value) })}
+                      />
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="backup-folder">Folder Google Drive</Label>
+                      <Input
+                        id="backup-folder"
+                        value={backupSettings.google_drive_folder_id ?? ""}
+                        placeholder="ID folder Google Drive"
+                        onChange={(event) => setBackupSettings({ ...backupSettings, google_drive_folder_id: event.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button
+                      variant="outline"
+                      disabled={backup.busy}
+                      onClick={() => void backup.updateSettings(backupSettings)}
+                    >
+                      {backup.busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                      Simpan Pengaturan
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Riwayat Backup</CardTitle>
+                <CardDescription>Riwayat 100 backup terakhir.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {backup.loading ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Memuat riwayat...
+                  </div>
+                ) : backup.runs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Belum ada riwayat backup.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {backup.runs.map((run) => (
+                      <div key={run.id} className="border rounded-lg p-3 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                          <div>
+                            <p className="font-medium">{run.file_name ?? `Backup ${run.status}`}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(run.created_at).toLocaleString("id-ID")} · {run.backup_type} · {run.status}
+                              {run.file_size_bytes != null ? ` · ${(run.file_size_bytes / 1024).toFixed(1)} KB` : ""}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {run.table_count} tabel · {run.row_count} baris
+                            </p>
+                            {run.error_message && <p className="text-xs text-destructive mt-1">{run.error_message}</p>}
+                          </div>
+                          {run.google_drive_file_url && (
+                            <a href={run.google_drive_file_url} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
+                              Google Drive <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                        {run.status === "completed" && (
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" variant="outline" disabled={backup.busy} onClick={() => void backup.download(run.id)}>
+                              <Download className="h-4 w-4 mr-1" /> Unduh
+                            </Button>
+                            <Button size="sm" variant="outline" disabled={backup.busy} onClick={() => void backup.sendToDrive(run.id)}>
+                              <Cloud className="h-4 w-4 mr-1" /> Kirim ke Drive
+                            </Button>
+                            <Button size="sm" variant="destructive" disabled={backup.busy} onClick={() => void backup.removeRun(run.id)}>
+                              <Trash2 className="h-4 w-4 mr-1" /> Hapus
+                            </Button>
+                          </div>
+                        )}
+                        {run.status !== "completed" && run.status !== "deleted" && run.status !== "failed" && (
+                          <Button size="sm" variant="outline" onClick={() => void backup.refresh()}>
+                            <RefreshCw className="h-4 w-4 mr-1" /> Muat ulang
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Import Tab */}

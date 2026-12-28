@@ -1,11 +1,13 @@
 import { Deno, createClient } from "@/server/edge-runtime";
 
 export type OneGateWebhookStatus = "sent" | "delivered" | "read" | "failed";
-export type OneGateWebhookEvent = "receipt" | "inbound_message" | "device_event" | "flat";
+export type OneGateWebhookEvent = "receipt" | "inbound_message" | "device_event" | "flat" | "ignored";
 
 export interface OneGateWebhookPersistenceAdapter {
   upsertLedger: (row: Record<string, unknown>) => Promise<void>;
   insertAudit: (row: Record<string, unknown>) => Promise<void>;
+  syncAssignmentStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
+  syncCompletionStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
 }
 
 export interface ParsedOneGateWebhookEvent {
@@ -118,22 +120,48 @@ export function parseOneGateWebhookPayload(body: Record<string, unknown>): Parse
   }
 
   if (eventName === "Message") {
+    const isFromMe = nestedInfo?.IsFromMe === true;
+    if (isFromMe) {
+      return {
+        event: "ignored",
+        messageId: null,
+        status: null,
+        normalizedStatus: null,
+        sender: null,
+        chatId: null,
+        timestamp: null,
+        logId: null,
+        text: null,
+        deviceId: cleanString(body.deviceId),
+        deviceName: cleanString(body.deviceName),
+        providerEvent: eventName,
+        payload: body,
+      };
+    }
+
     const messageId = cleanString(nestedInfo?.ID);
     const timestamp = typeof nestedInfo?.Timestamp === "number"
       ? nestedInfo.Timestamp
       : typeof nestedInfo?.Timestamp === "string"
         ? nestedInfo.Timestamp
         : null;
-    const text = cleanString(nestedMessage?.conversation)
+    const extendedText = isRecord(nestedMessage?.extendedTextMessage)
+      ? cleanString(nestedMessage.extendedTextMessage.text)
+      : null;
+    const text = extendedText
+      ?? cleanString(nestedMessage?.conversation)
       ?? cleanString(nestedMessage?.text)
       ?? cleanString(nestedMessage?.caption);
+
+    const sender = cleanString(nestedInfo?.SenderAlt)
+      ?? cleanString(nestedInfo?.Sender);
 
     return {
       event: "inbound_message",
       messageId,
       status: null,
       normalizedStatus: null,
-      sender: cleanString(nestedInfo?.Sender),
+      sender,
       chatId: cleanString(nestedInfo?.Chat),
       timestamp,
       logId: null,
@@ -217,6 +245,29 @@ function createPersistenceAdapter(): OneGateWebhookPersistenceAdapter | null {
       const { error } = await supabase.from("audit_logs").insert(row);
       if (error) throw error;
     },
+    async syncAssignmentStatus(messageId, status, errorCode) {
+      const { error } = await supabase
+        .from("assignment_notifications")
+        .update({
+          whatsapp_status: status,
+          whatsapp_error_code: errorCode,
+          ...(status === "sent" ? { whatsapp_sent_at: new Date().toISOString() } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("whatsapp_message_id", messageId);
+      if (error) throw error;
+    },
+    async syncCompletionStatus(messageId, status, errorCode) {
+      const { error } = await supabase
+        .from("event_completion_notifications")
+        .update({
+          status,
+          error_code: errorCode,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("provider_message_id", messageId);
+      if (error) throw error;
+    },
   };
 }
 
@@ -259,6 +310,10 @@ export const handler = async (req: Request): Promise<Response> => {
   if (!adapter) return jsonResponse({ success: false, error: "Webhook persistence unavailable" }, 503);
 
   try {
+    if (parsed.event === "ignored") {
+      return jsonResponse({ success: true, event: "ignored" });
+    }
+
     if (parsed.event === "receipt" || parsed.event === "flat") {
       if (!parsed.messageId || !parsed.status || !parsed.normalizedStatus) {
         return jsonResponse({ success: false, error: "Invalid OneGate event" }, 400);
@@ -301,6 +356,23 @@ export const handler = async (req: Request): Promise<Response> => {
         },
         created_at: new Date().toISOString(),
       });
+
+      const notificationStatus = parsed.normalizedStatus === "failed" ? "failed" : "sent";
+      const notificationError = notificationStatus === "failed" ? "ONEGATE_DELIVERY_FAILED" : null;
+      try {
+        if (adapter.syncAssignmentStatus) {
+          await adapter.syncAssignmentStatus(parsed.messageId, notificationStatus, notificationError);
+        }
+        if (adapter.syncCompletionStatus) {
+          await adapter.syncCompletionStatus(parsed.messageId, notificationStatus, notificationError);
+        }
+      } catch (error) {
+        console.error("onegate_webhook_notification_sync_failed", {
+          messageId: parsed.messageId,
+          status: notificationStatus,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+      }
 
       return jsonResponse({ success: true, event: "receipt", status: parsed.normalizedStatus });
     }

@@ -82,7 +82,19 @@ export function getWhatsAppErrorHint(errorCode: string | null | undefined): stri
     case "WHATSAPP_CONTACT_MISSING":
       return "Nomor WhatsApp wasit belum diisi atau format tidak valid. Minta wasit melengkapi profilnya.";
     case "WHATSAPP_NOT_CONFIGURED":
-      return "Kredensial Meta WhatsApp belum dikonfigurasi di sistem.";
+      return "Kredensial provider WhatsApp aktif belum dikonfigurasi di sistem.";
+    case "WHATSAPP_AUTH_FAILED":
+      return "API key OneGate ditolak. Periksa ONEGATE_API_KEY dan putar key jika perlu.";
+    case "WHATSAPP_QUOTA_EXCEEDED":
+      return "Kuota atau langganan OneGate habis. Periksa paket dan saldo layanan.";
+    case "WHATSAPP_DEVICE_OFFLINE":
+      return "Device WhatsApp OneGate belum terhubung atau tidak ada device online.";
+    case "WHATSAPP_RECIPIENT_INVALID":
+      return "Nomor tujuan tidak terdaftar WhatsApp atau payload lampiran tidak valid.";
+    case "WHATSAPP_RATE_LIMITED":
+      return "Batas pengiriman OneGate tercapai. Tunggu sebelum mengirim ulang.";
+    case "WHATSAPP_GATEWAY_TIMEOUT":
+      return "OneGate tidak merespons dalam 45 detik. Status pengiriman belum pasti; jangan kirim ulang otomatis.";
     case "WHATSAPP_DELIVERY_FAILED":
       return "Pengiriman ditolak oleh penyedia WhatsApp. Periksa template/nomor lalu coba kirim ulang.";
     case "WHATSAPP_NETWORK_ERROR":
