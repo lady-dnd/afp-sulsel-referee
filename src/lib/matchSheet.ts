@@ -37,6 +37,17 @@ export function calculateMatchScore(incidents: MatchIncident[]): {
   scoreA: number;
   scoreB: number;
 } {
+  return calculateScore(incidents.filter((incident) => incident.period !== "penalty_shootout"));
+}
+
+export function calculatePenaltyShootoutScore(incidents: MatchIncident[]): {
+  scoreA: number;
+  scoreB: number;
+} {
+  return calculateScore(incidents.filter((incident) => incident.period === "penalty_shootout"));
+}
+
+function calculateScore(incidents: MatchIncident[]): { scoreA: number; scoreB: number } {
   return incidents.reduce(
     (score, incident) => {
       if (
@@ -46,7 +57,6 @@ export function calculateMatchScore(incidents: MatchIncident[]): {
       ) {
         return score;
       }
-
       const scoringTeam =
         incident.incident_type === "own_goal"
           ? incident.team === "team_a"

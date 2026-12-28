@@ -18,6 +18,8 @@ type EventMatchRow = {
   kickoff_time: string;
   scheduled_kickoff: string;
   venue_court: string | null;
+  home_team_id: string | null;
+  away_team_id: string | null;
   team_a_name: string;
   team_b_name: string;
   score_team_a: number;
@@ -75,6 +77,8 @@ type EventMatchTable = {
   Insert: Omit<
     EventMatchRow,
     | "id"
+    | "home_team_id"
+    | "away_team_id"
     | "stage_round"
     | "scheduled_kickoff"
     | "score_team_a"
@@ -103,6 +107,8 @@ type EventMatchTable = {
     | "updated_at"
   > & {
     id?: string;
+    home_team_id?: string | null;
+    away_team_id?: string | null;
     score_team_a?: number;
     score_team_b?: number;
     stage_round?: string | null;

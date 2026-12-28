@@ -48,6 +48,18 @@ export function useSaveMatchTeamLineup(matchId: string) {
       });
       if (result.error) {
         const rpcError = result.error as { message: string; details?: string; hint?: string };
+        if (rpcError.message.includes("DSP_APPROVAL_REQUIRED")) {
+          const requestResult = await client.rpc("request_match_lineup_change_rpc", {
+            p_match_id: matchId,
+            p_team_id: input.teamId,
+            p_players: input.players,
+          });
+          if (requestResult.error) {
+            const requestError = requestResult.error as { message: string; details?: string; hint?: string };
+            throw new Error([requestError.message, requestError.details, requestError.hint].filter(Boolean).join(" - "));
+          }
+          return requestResult.data;
+        }
         throw new Error([rpcError.message, rpcError.details, rpcError.hint].filter(Boolean).join(" - "));
       }
       return result.data;
@@ -56,6 +68,8 @@ export function useSaveMatchTeamLineup(matchId: string) {
       void queryClient.invalidateQueries({ queryKey: ["match-team-lineup-editor", matchId] });
       void queryClient.invalidateQueries({ queryKey: ["organization-matches"] });
       void queryClient.invalidateQueries({ queryKey: ["match-discipline"] });
+      void queryClient.invalidateQueries({ queryKey: ["match-lineup-change-status", matchId] });
+      void queryClient.invalidateQueries({ queryKey: ["pending-match-lineup-changes", matchId] });
     },
   });
 }

@@ -220,6 +220,10 @@
     size: A4 portrait;
     margin: 14mm;
   }
+  @page match-summary {
+    size: A4 landscape;
+    margin: 4mm;
+  }
   body {
     background: white !important;
     color: #111827 !important;
@@ -264,31 +268,49 @@
   }
   .official-match-print {
     display: block !important;
-    position: fixed !important;
-    inset: 0 !important;
-    padding: 14mm !important;
+    position: static !important;
+    page: match-summary;
+    zoom: 1;
+    width: 100%;
+    max-height: none !important;
+    overflow: visible !important;
+    break-inside: avoid-page !important;
+    break-after: avoid-page !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
+    padding: 0 !important;
     background: white !important;
     color: #111827 !important;
-    font: 10pt/1.35 Georgia, serif !important;
+    font: 8pt/1.12 Arial, sans-serif !important;
   }
   .match-print-header {
-    margin-bottom: 8mm;
+    margin-bottom: 2mm;
     text-align: center;
   }
   .match-print-header p,
   .match-print-header h1,
   .match-print-header span {
     display: block;
-    margin: 0 0 2mm;
+    margin: 0 0 0.5mm;
   }
   .match-print-header h1 {
-    font-size: 15pt;
+    font-size: 12pt;
+  }
+  .match-print-upper {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 1.5mm;
+    align-items: start;
   }
   .match-print-details,
   .match-print-incidents,
   .match-print-period-scores {
     width: 100%;
     border-collapse: collapse;
+  }
+  .match-print-details {
+    grid-column: 1 / -1;
+    table-layout: fixed;
   }
   .match-print-details th,
   .match-print-details td,
@@ -297,56 +319,149 @@
   .match-print-period-scores th,
   .match-print-period-scores td {
     border: 1px solid #6b7280;
-    padding: 2mm;
+    padding: 0.7mm 1mm;
     text-align: left;
     vertical-align: top;
   }
-  .match-print-incidents thead {
+  .match-print-score-panel,
+  .match-print-period-panel,
+  .match-print-foul-panel {
+    min-width: 0;
+  }
+  .match-print-score-panel h2,
+  .match-print-period-panel h2,
+  .match-print-foul-panel h2,
+  .match-print-lineup-section > h2,
+  .match-print-events-section > h2 {
+    margin: 0 0 0.8mm;
+    font-size: 7pt;
+    line-height: 1.1;
+  }
+  .match-print-period-scores,
+  .match-print-details,
+  .match-print-incidents {
+    font-size: 6pt;
+    line-height: 1.05;
+  }
+  .match-print-period-scores th,
+  .match-print-period-scores td {
+    padding: 0.5mm 0.7mm;
+  }
+  .match-print-period-scores th:first-child {
+    white-space: nowrap;
+  }
+  .match-print-score {
+    gap: 1mm;
+    margin: 1mm 0 0;
+    font-size: 6pt;
+  }
+  .match-print-score div {
+    gap: 1mm;
+    padding: 1mm;
+  }
+  .match-print-score strong {
+    overflow-wrap: anywhere;
+  }
+  .match-print-score b {
+    font-size: 14pt;
+  }
+  .match-print-legend {
+    margin-top: 0.6mm;
+    font-size: 5pt;
+  }
+  .match-print-lineup-section,
+  .match-print-events-section {
+    margin-top: 1.5mm;
+  }
+  .match-print-incidents thead,
+  .match-print-period-scores thead {
     display: table-header-group;
   }
   .match-print-incidents tr,
   .match-print-period-scores tr,
-  .match-print-signatures > div {
+  .match-print-signatures > div,
+  .match-print-lineup-team tr {
     break-inside: avoid;
   }
-  .match-print-score {
+  .match-print-lineups {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 5mm;
-    margin: 8mm 0;
-    text-align: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2mm;
   }
-  .match-print-score div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 3mm;
-    border: 1px solid #374151;
-    padding: 4mm;
+  .match-print-lineup-team h3 {
+    margin: 0 0 0.5mm;
+    padding: 0.6mm 1mm;
+    background: #e5e7eb;
+    font-size: 6.3pt;
   }
-  .match-print-score b {
-    font-size: 24pt;
+  .match-print-lineup-team p {
+    margin: 0.5mm 0;
+    font-size: 5.2pt;
   }
-  .official-match-print h2 {
-    margin: 6mm 0 2mm;
-    font-size: 11pt;
+  .match-print-lineup-table {
+    table-layout: fixed;
+  }
+  .match-print-lineup-table th,
+  .match-print-lineup-table td {
+    padding: 0.45mm 0.7mm;
+  }
+  .match-print-lineup-table th:first-child,
+  .match-print-lineup-table td:first-child {
+    width: 9%;
+  }
+  .match-print-lineup-table th:nth-child(2),
+  .match-print-lineup-table td:nth-child(2) {
+    width: 48%;
+  }
+  .match-print-lineup-table th:nth-child(3),
+  .match-print-lineup-table td:nth-child(3) {
+    width: 21%;
+  }
+  .match-print-lineup-table th:nth-child(4),
+  .match-print-lineup-table td:nth-child(4) {
+    width: 22%;
+  }
+  .match-print-incidents {
+    table-layout: fixed;
+  }
+  .match-print-incidents th,
+  .match-print-incidents td {
+    padding: 0.45mm 0.7mm;
+    overflow-wrap: anywhere;
+  }
+  .match-print-incidents th:nth-child(1) { width: 7%; }
+  .match-print-incidents th:nth-child(2) { width: 13%; }
+  .match-print-incidents th:nth-child(3) { width: 18%; }
+  .match-print-incidents th:nth-child(4) { width: 28%; }
+  .match-print-incidents th:nth-child(5) { width: 34%; }
+  .match-print-incidents tbody tr:empty {
+    display: none;
+  }
+  .match-print-omitted-incidents {
+    margin: 0.6mm 0 0;
+    font-size: 5.2pt;
+    font-style: italic;
   }
   .match-print-signatures {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8mm;
-    margin-top: 18mm;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.5mm;
+    margin-top: 2mm;
     text-align: center;
   }
   .match-print-signatures span,
   .match-print-signatures small {
     display: block;
-    min-height: 7mm;
-    margin-top: 2mm;
+    min-height: 3mm;
+    margin-top: 0.5mm;
   }
   .match-print-signatures div div {
-    height: 18mm;
+    height: 5mm;
     border-bottom: 1px solid #111827;
+  }
+  .match-print-signatures strong,
+  .match-print-signatures span,
+  .match-print-signatures small {
+    font-size: 5pt;
   }
 }

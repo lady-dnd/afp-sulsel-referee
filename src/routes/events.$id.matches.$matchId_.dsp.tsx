@@ -18,8 +18,10 @@ function DspPage() {
   const dsp = useMatchDsp(matchId);
   const organizationTeams = (teams.data ?? []).filter((item) => item.event_id === eventId);
   const team = organizationTeams.find((item) =>
+    item.team_id === dsp.data?.team_a.id || item.team_id === dsp.data?.team_b.id
+  ) ?? organizationTeams.find((item) =>
     item.team_name === dsp.data?.team_a.name || item.team_name === dsp.data?.team_b.name
-  ) ?? organizationTeams.find((item) => item.team_id === dsp.data?.team_a.id || item.team_id === dsp.data?.team_b.id);
+  );
 
   const printDsp = () => {
     if (!dsp.data) return;
@@ -32,7 +34,7 @@ function DspPage() {
   };
 
   return <AppLayout title="Susun DSP"><div className="mx-auto max-w-5xl space-y-4 p-4 pb-10 sm:p-6"><Button variant="ghost" size="sm" asChild><a href={`/events/${eventId}/standings?tab=schedule`}><ArrowLeft className="mr-2 h-4 w-4" />Kembali ke jadwal tim</a></Button>
-    {!team ? <Card><CardContent className="p-5 text-sm text-muted-foreground">{teams.isLoading ? <><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Memuat tim...</> : "Tim organisasi tidak ditemukan pada pertandingan ini."}</CardContent></Card> : <MatchLineupEditor matchId={matchId} teamId={team.team_id} onPrint={printDsp} />}
+    {!team ? <Card><CardContent className="p-5 text-sm text-muted-foreground">{teams.isLoading || dsp.isLoading ? <><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Memuat tim...</> : "Tim organisasi tidak ditemukan pada pertandingan ini."}</CardContent></Card> : <MatchLineupEditor matchId={matchId} teamId={team.team_id} onPrint={printDsp} />}
   </div></AppLayout>;
 }
 

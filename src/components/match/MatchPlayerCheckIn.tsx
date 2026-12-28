@@ -6,6 +6,7 @@ import {
   CircleCheck,
   Info,
   LoaderCircle,
+  Printer,
   QrCode,
   RefreshCw,
   Search,
@@ -28,15 +29,17 @@ import {
   type MatchPlayerCheckinResult,
 } from "@/hooks/useMatchDiscipline";
 import { normalizePlayerCheckinCode } from "@/lib/playerCheckIn";
+import { generateMatchCheckinPrintHtml, type MatchCheckinPrintContext } from "@/lib/matchPrintDocuments";
 
 interface MatchPlayerCheckInProps {
   matchId: string;
   isCheckInOpen: boolean;
   isLateCheckInOpen: boolean;
   canApproveLateEntry: boolean;
+  reportContext: MatchCheckinPrintContext;
 }
 
-export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, canApproveLateEntry }: MatchPlayerCheckInProps) {
+export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, canApproveLateEntry, reportContext }: MatchPlayerCheckInProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [lastResult, setLastResult] = useState<MatchPlayerCheckinResult | null>(null);
@@ -131,6 +134,15 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, 
     players: rows.filter((row) => row.team_side === side && row.dsp_status !== null && matchesFilters(row)),
     outsideDsp: rows.filter((row) => row.team_side === side && row.dsp_status === null && matchesFilters(row)),
   }));
+  const printCheckinReport = () => {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      toast.error("Pop-up cetak diblokir browser.");
+      return;
+    }
+    printWindow.document.write(generateMatchCheckinPrintHtml(reportContext, rows));
+    printWindow.document.close();
+  };
 
   const submitUndo = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -156,12 +168,17 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, 
             Pindai QR pada ID Card untuk memastikan pemain terdaftar pada pertandingan ini.
           </p>
         </div>
-        <div
-          className="flex items-center gap-2 text-sm tabular-nums text-muted-foreground"
-          aria-live="polite"
-        >
-          <UserRoundCheck className="h-4 w-4" aria-hidden="true" />
-          {preMatchCount}/{dspRows.length} pra-laga · {lateCount} terlambat
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="flex items-center gap-2 text-sm tabular-nums text-muted-foreground"
+            aria-live="polite"
+          >
+            <UserRoundCheck className="h-4 w-4" aria-hidden="true" />
+            {preMatchCount}/{dspRows.length} pra-laga · {lateCount} terlambat
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={printCheckinReport} disabled={checkins.isLoading || checkins.isError || dspRows.length === 0}>
+            <Printer className="mr-2 h-4 w-4" aria-hidden="true" />Cetak Laporan Check-In
+          </Button>
         </div>
       </header>
 

@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { generateFineReceiptPrintHtml, generateMatchCheckinPrintHtml } from "@/lib/matchPrintDocuments";
+import type { MatchPlayerCheckinRow } from "@/hooks/useMatchDiscipline";
 
 const root = process.cwd();
 const route = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
@@ -8,20 +10,36 @@ const matchCenter = readFileSync(`${root}/src/routes/events.$id.match-center.tsx
 const matchSheetHook = readFileSync(`${root}/src/hooks/useMatchSheet.ts`, "utf8");
 const printStyles = readFileSync(`${root}/src/styles.css`, "utf8");
 const finalizer = readFileSync(`${root}/src/server/edge/finalize-match-sheet.ts`, "utf8");
+const checkinComponent = readFileSync(`${root}/src/components/match/MatchPlayerCheckIn.tsx`, "utf8");
 
 describe("digital match sheet operator and print contracts", () => {
   it("prints an A4 score sheet with both regulation halves and official signatures", () => {
-    expect(printStyles).toContain("size: A4 portrait");
+    expect(printStyles).toContain("size: A4 landscape");
+    expect(printStyles).toContain("page: match-summary");
+    expect(route).toContain('window.addEventListener("beforeprint", fitToOneLandscapePage)');
+    expect(route).toContain("getOnePagePrintScale(contentHeight, availableHeight)");
+    expect(route).toContain("match.incidents.map((incident) => (");
+    expect(printStyles).toContain("page: match-summary");
     expect(route).toContain("className=\"official-match-print\"");
+    expect(route).toContain("className=\"match-print-upper\"");
+    expect(route).toContain("className=\"match-print-lineups\"");
     expect(route).toContain("AFP SULAWESI SELATAN");
     expect(route).toContain("Skor per Babak");
     expect(route).toContain("firstHalfScore.scoreA");
     expect(route).toContain("secondHalfScore.scoreB");
+    expect(route).toContain("extraTime1Score.scoreA");
+    expect(route).toContain("penaltyShootoutScore.scoreA");
+    expect(route).toContain("Susunan Pemain DSP");
     expect(route).toContain('["Wasit 1", match.referee_1]');
     expect(route).toContain('["Wasit 2", match.referee_2]');
     expect(route).toContain('["Pengawas Pertandingan", match.match_commissioner]');
+    expect(route).toContain('["Timekeeper", match.timekeeper]');
+    expect(route).toContain('["Kapten Tim A"');
     expect(printStyles).toContain("body:has(.official-match-print) *");
     expect(printStyles).toContain(".match-print-incidents thead");
+    expect(printStyles).toContain(".match-print-period-scores thead");
+    expect(printStyles).toContain("grid-template-columns: repeat(5, minmax(0, 1fr))");
+    expect(route).toContain("match-print-period-scores match-print-lineup-table");
   });
 
   it("requires client confirmation and authorizes only lead referee or regional admin server-side", () => {
@@ -59,6 +77,9 @@ describe("digital match sheet operator and print contracts", () => {
     expect(route).toContain("readOnly={!canManageDsp || isLocked}");
     expect(route).not.toContain("saveLineups");
     expect(route).toContain("fine.payment_status === \"UNPAID\" && canSettleFines");
+    expect(route).toContain("Cetak Kuitansi Denda");
+    expect(route).toContain("generateFineReceiptPrintHtml");
+    expect(checkinComponent).toContain("Cetak Laporan Check-In");
     expect(matchSheetHook).toContain("officialIds.length > 0");
   });
 
@@ -79,5 +100,51 @@ describe("digital match sheet operator and print contracts", () => {
     expect(route).toContain("aria-label={`Hapus");
     expect(route).toContain("canOperate && !isLocked");
     expect(route).toContain("Hapus kejadian ini dari log pertandingan?");
+  });
+
+  it("generates isolated, escaped check-in and fine receipt print documents", () => {
+    const report = generateMatchCheckinPrintHtml({
+      eventName: "Cup <Sulsel>",
+      matchNumber: 8,
+      matchDate: "2026-12-29",
+      kickoffTime: "09:00",
+      courtName: "GOR A",
+      stageRound: "Final",
+      teamAName: "Tim A",
+      teamBName: "Tim B",
+      referee1: "Wasit 1",
+      timekeeper: "Timekeeper",
+      matchCommissioner: "Komisaris",
+    }, [{
+      team_side: "team_a",
+      dsp_status: "STARTER",
+      player_name: "Pemain <A>",
+      jersey_number: 10,
+      position: "PIVOT",
+      checked_in_at: null,
+      checkin_phase: null,
+      late_entry_approved_at: null,
+      late_entry_replaced_player_name: null,
+    } as unknown as MatchPlayerCheckinRow]);
+    const receipt = generateFineReceiptPrintHtml({
+      receiptNumber: "KWT-008",
+      eventName: "Cup",
+      matchNumber: 8,
+      matchDate: "2026-12-29",
+      teamName: "Tim A",
+      playerName: "Pemain A",
+      jerseyNumber: 10,
+      cardLabel: "Kartu Kuning",
+      amount: 50000,
+      paidAt: "2026-12-29",
+      receivedBy: "Petugas",
+    });
+
+    expect(report).toContain("LAPORAN CHECK-IN PERTANDINGAN");
+    expect(report).toContain("Belum hadir");
+    expect(report).toContain("Pemain &lt;A&gt;");
+    expect(report).not.toContain("Pemain <A>");
+    expect(receipt).toContain("KUITANSI PEMBAYARAN DENDA");
+    expect(receipt).not.toContain("LEMBAR PERTANDINGAN FUTSAL");
   });
 });

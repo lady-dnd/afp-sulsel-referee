@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateMatchScore,
+  calculatePenaltyShootoutScore,
   canManageMatchSheet,
   countAccumulatedFouls,
   isMatchSheetLocked,
@@ -34,6 +35,16 @@ describe("digital match sheet domain", () => {
         incident("team_b", "yellow_card"),
       ]),
     ).toEqual({ scoreA: 1, scoreB: 2 });
+  });
+
+  it("keeps penalty shootout goals separate from the match score", () => {
+    const incidents = [
+      incident("team_a", "goal", "extra_time_2"),
+      incident("team_b", "goal", "penalty_shootout"),
+      incident("team_b", "goal", "penalty_shootout"),
+    ];
+    expect(calculateMatchScore(incidents)).toEqual({ scoreA: 1, scoreB: 0 });
+    expect(calculatePenaltyShootoutScore(incidents)).toEqual({ scoreA: 0, scoreB: 2 });
   });
 
   it("counts accumulated fouls per period and warns at five", () => {

@@ -11,6 +11,13 @@ const repairMigration = readFileSync(`${root}/database/migrations/0071_repair_ma
 const tournamentFlowMigration = readFileSync(`${root}/database/migrations/0072_tournament_jersey_roster_dsp_checkin.sql`, "utf8");
 const matchRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
 const kickoffReadiness = readFileSync(`${root}/src/lib/matchKickoffReadiness.ts`, "utf8");
+const dspDeadlineMigration = readFileSync(`${root}/database/migrations/0074_match_lineup_submission_deadline.sql`, "utf8");
+const approvalHook = readFileSync(`${root}/src/hooks/useMatchLineupChangeApproval.ts`, "utf8");
+const lineupHook = readFileSync(`${root}/src/hooks/useMatchTeamLineup.ts`, "utf8");
+const approvalPanel = readFileSync(`${root}/src/components/match/MatchLineupChangeApprovals.tsx`, "utf8");
+const matchLineupEditorRoute = readFileSync(`${root}/src/routes/events.$id.matches.$matchId.tsx`, "utf8");
+const dspDeadlinePreflight = readFileSync(`${root}/database/scripts/preflight_0074_match_lineup_submission_deadline.sql`, "utf8");
+const dspDeadlineVerify = readFileSync(`${root}/database/scripts/verify_0074_match_lineup_submission_deadline.sql`, "utf8");
 
 describe("team DSP and organization match workflow", () => {
   it("defines atomic per-team lineup RPC and direct-write revoke", () => {
@@ -34,7 +41,13 @@ describe("team DSP and organization match workflow", () => {
     expect(lineupEditor).toContain("Starter");
     expect(lineupEditor).toContain("Cadangan");
     expect(lineupEditor).toContain("Tidak dibawa");
+    expect(lineupEditor).toContain("overflow-x-auto rounded-md border");
+    expect(lineupEditor).toContain("<table className=\"w-full min-w-[760px] text-sm\">");
+    expect(lineupEditor).toContain("aria-label={`Susunan DSP ${row.player_name}`}");
     expect(lineupEditor).toContain("Kirim DSP");
+    expect(lineupEditor).toContain("Kirim atau ubah DSP langsung paling lambat");
+    expect(lineupEditor).toContain("Batas pengiriman mandiri terlewati");
+    expect(lineupEditor).toContain("Menunggu persetujuan petugas");
     expect(lineupEditor).toContain("canApproveEmergencyGoalkeeper");
     expect(organizationTab).toContain("Akan Datang");
     expect(organizationTab).toContain("Hasil");
@@ -59,6 +72,10 @@ describe("team DSP and organization match workflow", () => {
     expect(matchRoute).toContain("getMatchKickoffReadiness");
     expect(kickoffReadiness).toContain("row.dsp_status !== null");
     expect(kickoffReadiness).toContain('row.checkin_phase !== "LATE"');
+    expect(matchRoute).toContain("match.home_team_id");
+    expect(matchRoute).toContain("match.away_team_id");
+    expect(matchRoute).toContain("Buka Editor DSP Tim Saya");
+    expect(matchRoute).not.toContain('teams.find((item) => item.team_name === teamName)');
   });
 
   it("locks tournament jersey assignments and preserves roster row identities", () => {
@@ -74,5 +91,27 @@ describe("team DSP and organization match workflow", () => {
     expect(tournamentFlowMigration).toContain("prior_match.event_id = v_match.event_id");
     expect(tournamentFlowMigration).toContain("DSP diubah: pemain dikeluarkan dari susunan.");
     expect(tournamentFlowMigration).toContain("'dsp_submitted'");
+  });
+
+  it("requires staff approval for every lineup mutation at or after T-30", () => {
+    expect(dspDeadlineMigration).toContain("interval '30 minutes'");
+    expect(dspDeadlineMigration).toContain("DSP_APPROVAL_REQUIRED");
+    expect(dspDeadlineMigration).toContain("request_match_lineup_change_rpc");
+    expect(dspDeadlineMigration).toContain("review_match_lineup_change_rpc");
+    expect(dspDeadlineMigration).toContain("public.can_operate_match_checkin(v_actor, v_request.match_id)");
+    expect(dspDeadlineMigration).toContain("DSP_SELF_APPROVAL_BLOCKED");
+    expect(dspDeadlineMigration).toContain("clock_timestamp()");
+    expect(dspDeadlineMigration).toContain("IF NOT coalesce((");
+    expect(dspDeadlineMigration).toContain("public.save_match_team_lineup_rpc(");
+    expect(dspDeadlineMigration).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(dspDeadlineMigration).toContain("REVOKE ALL ON TABLE public.match_lineup_change_requests FROM PUBLIC, anon, authenticated");
+    expect(dspDeadlineMigration).toContain("WHERE status = 'PENDING'");
+    expect(lineupHook).toContain('"request_match_lineup_change_rpc"');
+    expect(approvalHook).toContain('"get_pending_match_lineup_change_requests_rpc"');
+    expect(approvalPanel).toContain("Setujui &amp; terapkan");
+    expect(approvalPanel).toContain("Alasan penolakan");
+    expect(matchLineupEditorRoute).toContain("const canManageDsp = canOperateCheckIn;");
+    expect(dspDeadlinePreflight).toContain("SET TRANSACTION READ ONLY");
+    expect(dspDeadlineVerify).toContain("authenticated_select");
   });
 });
