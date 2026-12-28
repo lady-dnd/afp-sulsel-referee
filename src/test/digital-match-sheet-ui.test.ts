@@ -33,6 +33,8 @@ describe("digital match sheet operator and print contracts", () => {
     expect(route).toContain('import ffiLogo from "@/assets/ffi-logo.png";');
     expect(route).toContain('className="match-print-logo"');
     expect(route).toContain('className="match-print-ffi-logo"');
+    expect(printStyles).toMatch(/\.match-print-header\s*\{[^}]*grid-template-columns: 20mm minmax\(0, 1fr\) 34mm;/);
+    expect(printStyles).toMatch(/\.match-print-ffi-logo\s*\{[^}]*width: 32mm;\s*height: 17mm;/);
     expect(printStyles).toMatch(/\.match-print-header strong\s*\{\s*font-size: 11pt;/);
     expect(printStyles).toMatch(/\.match-print-header h1\s*\{\s*font-size: 16pt;/);
     expect(printStyles).toMatch(/\.match-print-header span\s*\{\s*font-size: 10pt;/);

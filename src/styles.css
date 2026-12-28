@@ -295,7 +295,7 @@
   }
   .match-print-header {
     display: grid;
-    grid-template-columns: 20mm minmax(0, 1fr) 26mm;
+    grid-template-columns: 20mm minmax(0, 1fr) 34mm;
     align-items: center;
     min-height: 18mm;
     margin-bottom: 1mm;
@@ -316,8 +316,8 @@
   .match-print-ffi-logo {
     grid-column: 3;
     grid-row: 1;
-    width: 24mm;
-    height: 14mm;
+    width: 32mm;
+    height: 17mm;
     justify-self: end;
     object-fit: contain;
   }
