@@ -30,6 +30,16 @@ describe("quiz package builder stage 5", () => {
     expect(migration).toContain("Package must contain at least one published question");
   });
 
+  it("requires both LOTG and Video Test content before publishing a combined package", () => {
+    const primary = readFileSync(`${root}/supabase/migrations/20261230150000_require_mixed_quiz_package.sql`, "utf8");
+    const mirror = readFileSync(`${root}/database/migrations/20261230150000_require_mixed_quiz_package.sql`, "utf8");
+    expect(primary).toBe(mirror);
+    expect(primary).toContain("question_type <> 'video_test'");
+    expect(primary).toContain("question_type = 'video_test'");
+    expect(primary).toContain("Package must contain at least one published LOTG question");
+    expect(primary).toContain("Package must contain at least one published Video Test question");
+  });
+
   it("contains package builder route and LOTG/Video distribution controls", () => {
     const component = readFileSync(`${root}/src/components/quiz/QuizPackageBuilder.tsx`, "utf8");
     const route = readFileSync(`${root}/src/routes/admin.quiz-packages.tsx`, "utf8");

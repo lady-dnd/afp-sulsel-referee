@@ -43,4 +43,16 @@ describe("event two-stage approval", () => {
     expect(migration).toBe(mirror);
     expect(migration).toContain("admin_kab_kota");
   });
+
+  it("requires explicit stages for approval notifications and sends issued stage from recommendation callers", () => {
+    const notification = readFileSync(`${root}/src/server/edge/send-event-notification.ts`, "utf8");
+    const hooks = readFileSync(`${root}/src/hooks/useEvents.ts`, "utf8");
+    const finalizer = readFileSync(`${root}/src/server/edge/finalize-event-referee-assignment.ts`, "utf8");
+
+    expect(notification).toContain("notificationStage is required for approval notifications");
+    expect(notification).toContain("success: notificationSent");
+    expect(hooks.match(/type: "approval", notificationStage: "issued"/g)).toHaveLength(2);
+    expect(finalizer).toContain("ONEGATE_REFEREE_ASSIGNMENT_LETTER_TEMPLATE_ID");
+    expect(finalizer).toContain('from("assignment_notifications").upsert');
+  });
 });

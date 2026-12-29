@@ -1,6 +1,7 @@
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import { isWhatsAppProvider, type WhatsAppProvider } from "@/lib/whatsappProvider.ts";
+import { buildAssignmentFallbackText } from "@/lib/notificationOrchestrator.ts";
 import {
   sendWhatsAppTemplate,
   type WhatsAppTemplateDeliveryRequest,
@@ -140,7 +141,7 @@ function buildDeliveryRequest(request: SendWhatsappRequest): WhatsAppTemplateDel
     onegateVariables: variables,
     text: isTestMessage
       ? ONEGATE_TEST_MESSAGE
-      : parameters.filter(Boolean).join(" - ") || "Pesan notifikasi dari AFP Sulsel OS",
+      : buildAssignmentFallbackText(parameters),
   };
 }
 

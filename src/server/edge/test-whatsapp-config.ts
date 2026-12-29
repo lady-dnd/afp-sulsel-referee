@@ -34,7 +34,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (!caller) {
       return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    if (!hasAnyRole(caller, ["admin_provinsi"])) {
+    if (!hasAnyRole(caller, ["super_admin"])) {
       return new Response(JSON.stringify({ success: false, error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

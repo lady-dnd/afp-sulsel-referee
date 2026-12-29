@@ -41,6 +41,7 @@ import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
 import { Route as AdminLearningRouteImport } from './routes/admin.learning'
 import { Route as AdminLearningQuizzesRouteImport } from './routes/admin.learning-quizzes'
+import { Route as AdminOnegateWhatsappRouteImport } from './routes/admin.onegate-whatsapp'
 import { Route as AdminQuizAssignmentsRouteImport } from './routes/admin.quiz-assignments'
 import { Route as AdminQuizPackagesRouteImport } from './routes/admin.quiz-packages'
 import { Route as AdminQuizResultsRouteImport } from './routes/admin.quiz-results'
@@ -74,6 +75,15 @@ import { Route as ReviewIndexRouteImport } from './routes/review.index'
 import { Route as ReviewSuccessRouteImport } from './routes/review.success'
 import { Route as SchoolsIndexRouteImport } from './routes/schools.index'
 import { Route as VerifyCodeRouteImport } from './routes/verify.$code'
+import { Route as AdminOnegateWhatsappApiRouteImport } from './routes/admin.onegate-whatsapp.api'
+import { Route as AdminOnegateWhatsappDeviceRouteImport } from './routes/admin.onegate-whatsapp.device'
+import { Route as AdminOnegateWhatsappHealthRouteImport } from './routes/admin.onegate-whatsapp.health'
+import { Route as AdminOnegateWhatsappLogsRouteImport } from './routes/admin.onegate-whatsapp.logs'
+import { Route as AdminOnegateWhatsappMessagesRouteImport } from './routes/admin.onegate-whatsapp.messages'
+import { Route as AdminOnegateWhatsappPairingRouteImport } from './routes/admin.onegate-whatsapp.pairing'
+import { Route as AdminOnegateWhatsappQueueRouteImport } from './routes/admin.onegate-whatsapp.queue'
+import { Route as AdminOnegateWhatsappSecurityRouteImport } from './routes/admin.onegate-whatsapp.security'
+import { Route as AdminOnegateWhatsappTemplatesRouteImport } from './routes/admin.onegate-whatsapp.templates'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
 import { Route as ApiPublicBackupRunRouteImport } from './routes/api/public/backup-run'
 import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
@@ -268,6 +278,11 @@ const AdminLearningQuizzesRoute = AdminLearningQuizzesRouteImport.update({
   path: '/admin/learning-quizzes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminOnegateWhatsappRoute = AdminOnegateWhatsappRouteImport.update({
+  id: '/admin/onegate-whatsapp',
+  path: '/admin/onegate-whatsapp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminQuizAssignmentsRoute = AdminQuizAssignmentsRouteImport.update({
   id: '/admin/quiz-assignments',
   path: '/admin/quiz-assignments',
@@ -435,6 +450,59 @@ const VerifyCodeRoute = VerifyCodeRouteImport.update({
   path: '/verify/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminOnegateWhatsappApiRoute = AdminOnegateWhatsappApiRouteImport.update({
+  id: '/api',
+  path: '/api',
+  getParentRoute: () => AdminOnegateWhatsappRoute,
+} as any)
+const AdminOnegateWhatsappDeviceRoute =
+  AdminOnegateWhatsappDeviceRouteImport.update({
+    id: '/device',
+    path: '/device',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappHealthRoute =
+  AdminOnegateWhatsappHealthRouteImport.update({
+    id: '/health',
+    path: '/health',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappLogsRoute =
+  AdminOnegateWhatsappLogsRouteImport.update({
+    id: '/logs',
+    path: '/logs',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappMessagesRoute =
+  AdminOnegateWhatsappMessagesRouteImport.update({
+    id: '/messages',
+    path: '/messages',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappPairingRoute =
+  AdminOnegateWhatsappPairingRouteImport.update({
+    id: '/pairing',
+    path: '/pairing',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappQueueRoute =
+  AdminOnegateWhatsappQueueRouteImport.update({
+    id: '/queue',
+    path: '/queue',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappSecurityRoute =
+  AdminOnegateWhatsappSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
+const AdminOnegateWhatsappTemplatesRoute =
+  AdminOnegateWhatsappTemplatesRouteImport.update({
+    id: '/templates',
+    path: '/templates',
+    getParentRoute: () => AdminOnegateWhatsappRoute,
+  } as any)
 const ApiFunctionsNameRoute = ApiFunctionsNameRouteImport.update({
   id: '/api/functions/$name',
   path: '/api/functions/$name',
@@ -640,6 +708,7 @@ export interface FileRoutesByFullPath {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/onegate-whatsapp': typeof AdminOnegateWhatsappRouteWithChildren
   '/admin/quiz-assignments': typeof AdminQuizAssignmentsRoute
   '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/quiz-results': typeof AdminQuizResultsRoute
@@ -673,6 +742,15 @@ export interface FileRoutesByFullPath {
   '/referees/': typeof RefereesIndexRoute
   '/review/': typeof ReviewIndexRoute
   '/schools/': typeof SchoolsIndexRoute
+  '/admin/onegate-whatsapp/api': typeof AdminOnegateWhatsappApiRoute
+  '/admin/onegate-whatsapp/device': typeof AdminOnegateWhatsappDeviceRoute
+  '/admin/onegate-whatsapp/health': typeof AdminOnegateWhatsappHealthRoute
+  '/admin/onegate-whatsapp/logs': typeof AdminOnegateWhatsappLogsRoute
+  '/admin/onegate-whatsapp/messages': typeof AdminOnegateWhatsappMessagesRoute
+  '/admin/onegate-whatsapp/pairing': typeof AdminOnegateWhatsappPairingRoute
+  '/admin/onegate-whatsapp/queue': typeof AdminOnegateWhatsappQueueRoute
+  '/admin/onegate-whatsapp/security': typeof AdminOnegateWhatsappSecurityRoute
+  '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
@@ -740,6 +818,7 @@ export interface FileRoutesByTo {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/onegate-whatsapp': typeof AdminOnegateWhatsappRouteWithChildren
   '/admin/quiz-assignments': typeof AdminQuizAssignmentsRoute
   '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/quiz-results': typeof AdminQuizResultsRoute
@@ -773,6 +852,15 @@ export interface FileRoutesByTo {
   '/referees': typeof RefereesIndexRoute
   '/review': typeof ReviewIndexRoute
   '/schools': typeof SchoolsIndexRoute
+  '/admin/onegate-whatsapp/api': typeof AdminOnegateWhatsappApiRoute
+  '/admin/onegate-whatsapp/device': typeof AdminOnegateWhatsappDeviceRoute
+  '/admin/onegate-whatsapp/health': typeof AdminOnegateWhatsappHealthRoute
+  '/admin/onegate-whatsapp/logs': typeof AdminOnegateWhatsappLogsRoute
+  '/admin/onegate-whatsapp/messages': typeof AdminOnegateWhatsappMessagesRoute
+  '/admin/onegate-whatsapp/pairing': typeof AdminOnegateWhatsappPairingRoute
+  '/admin/onegate-whatsapp/queue': typeof AdminOnegateWhatsappQueueRoute
+  '/admin/onegate-whatsapp/security': typeof AdminOnegateWhatsappSecurityRoute
+  '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
@@ -841,6 +929,7 @@ export interface FileRoutesById {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/onegate-whatsapp': typeof AdminOnegateWhatsappRouteWithChildren
   '/admin/quiz-assignments': typeof AdminQuizAssignmentsRoute
   '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/quiz-results': typeof AdminQuizResultsRoute
@@ -874,6 +963,15 @@ export interface FileRoutesById {
   '/referees/': typeof RefereesIndexRoute
   '/review/': typeof ReviewIndexRoute
   '/schools/': typeof SchoolsIndexRoute
+  '/admin/onegate-whatsapp/api': typeof AdminOnegateWhatsappApiRoute
+  '/admin/onegate-whatsapp/device': typeof AdminOnegateWhatsappDeviceRoute
+  '/admin/onegate-whatsapp/health': typeof AdminOnegateWhatsappHealthRoute
+  '/admin/onegate-whatsapp/logs': typeof AdminOnegateWhatsappLogsRoute
+  '/admin/onegate-whatsapp/messages': typeof AdminOnegateWhatsappMessagesRoute
+  '/admin/onegate-whatsapp/pairing': typeof AdminOnegateWhatsappPairingRoute
+  '/admin/onegate-whatsapp/queue': typeof AdminOnegateWhatsappQueueRoute
+  '/admin/onegate-whatsapp/security': typeof AdminOnegateWhatsappSecurityRoute
+  '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
@@ -943,6 +1041,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/onegate-whatsapp'
     | '/admin/quiz-assignments'
     | '/admin/quiz-packages'
     | '/admin/quiz-results'
@@ -976,6 +1075,15 @@ export interface FileRouteTypes {
     | '/referees/'
     | '/review/'
     | '/schools/'
+    | '/admin/onegate-whatsapp/api'
+    | '/admin/onegate-whatsapp/device'
+    | '/admin/onegate-whatsapp/health'
+    | '/admin/onegate-whatsapp/logs'
+    | '/admin/onegate-whatsapp/messages'
+    | '/admin/onegate-whatsapp/pairing'
+    | '/admin/onegate-whatsapp/queue'
+    | '/admin/onegate-whatsapp/security'
+    | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
     | '/api/public/license-expiry-check'
@@ -1043,6 +1151,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/onegate-whatsapp'
     | '/admin/quiz-assignments'
     | '/admin/quiz-packages'
     | '/admin/quiz-results'
@@ -1076,6 +1185,15 @@ export interface FileRouteTypes {
     | '/referees'
     | '/review'
     | '/schools'
+    | '/admin/onegate-whatsapp/api'
+    | '/admin/onegate-whatsapp/device'
+    | '/admin/onegate-whatsapp/health'
+    | '/admin/onegate-whatsapp/logs'
+    | '/admin/onegate-whatsapp/messages'
+    | '/admin/onegate-whatsapp/pairing'
+    | '/admin/onegate-whatsapp/queue'
+    | '/admin/onegate-whatsapp/security'
+    | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
     | '/api/public/license-expiry-check'
@@ -1143,6 +1261,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/onegate-whatsapp'
     | '/admin/quiz-assignments'
     | '/admin/quiz-packages'
     | '/admin/quiz-results'
@@ -1176,6 +1295,15 @@ export interface FileRouteTypes {
     | '/referees/'
     | '/review/'
     | '/schools/'
+    | '/admin/onegate-whatsapp/api'
+    | '/admin/onegate-whatsapp/device'
+    | '/admin/onegate-whatsapp/health'
+    | '/admin/onegate-whatsapp/logs'
+    | '/admin/onegate-whatsapp/messages'
+    | '/admin/onegate-whatsapp/pairing'
+    | '/admin/onegate-whatsapp/queue'
+    | '/admin/onegate-whatsapp/security'
+    | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
     | '/api/public/license-expiry-check'
@@ -1244,6 +1372,7 @@ export interface RootRouteChildren {
   AdminIdCardsRoute: typeof AdminIdCardsRoute
   AdminLearningRoute: typeof AdminLearningRoute
   AdminLearningQuizzesRoute: typeof AdminLearningQuizzesRoute
+  AdminOnegateWhatsappRoute: typeof AdminOnegateWhatsappRouteWithChildren
   AdminQuizAssignmentsRoute: typeof AdminQuizAssignmentsRoute
   AdminQuizPackagesRoute: typeof AdminQuizPackagesRoute
   AdminQuizResultsRoute: typeof AdminQuizResultsRoute
@@ -1538,6 +1667,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLearningQuizzesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/onegate-whatsapp': {
+      id: '/admin/onegate-whatsapp'
+      path: '/admin/onegate-whatsapp'
+      fullPath: '/admin/onegate-whatsapp'
+      preLoaderRoute: typeof AdminOnegateWhatsappRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/quiz-assignments': {
       id: '/admin/quiz-assignments'
       path: '/admin/quiz-assignments'
@@ -1768,6 +1904,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/verify/$code'
       preLoaderRoute: typeof VerifyCodeRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/onegate-whatsapp/api': {
+      id: '/admin/onegate-whatsapp/api'
+      path: '/api'
+      fullPath: '/admin/onegate-whatsapp/api'
+      preLoaderRoute: typeof AdminOnegateWhatsappApiRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/device': {
+      id: '/admin/onegate-whatsapp/device'
+      path: '/device'
+      fullPath: '/admin/onegate-whatsapp/device'
+      preLoaderRoute: typeof AdminOnegateWhatsappDeviceRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/health': {
+      id: '/admin/onegate-whatsapp/health'
+      path: '/health'
+      fullPath: '/admin/onegate-whatsapp/health'
+      preLoaderRoute: typeof AdminOnegateWhatsappHealthRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/logs': {
+      id: '/admin/onegate-whatsapp/logs'
+      path: '/logs'
+      fullPath: '/admin/onegate-whatsapp/logs'
+      preLoaderRoute: typeof AdminOnegateWhatsappLogsRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/messages': {
+      id: '/admin/onegate-whatsapp/messages'
+      path: '/messages'
+      fullPath: '/admin/onegate-whatsapp/messages'
+      preLoaderRoute: typeof AdminOnegateWhatsappMessagesRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/pairing': {
+      id: '/admin/onegate-whatsapp/pairing'
+      path: '/pairing'
+      fullPath: '/admin/onegate-whatsapp/pairing'
+      preLoaderRoute: typeof AdminOnegateWhatsappPairingRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/queue': {
+      id: '/admin/onegate-whatsapp/queue'
+      path: '/queue'
+      fullPath: '/admin/onegate-whatsapp/queue'
+      preLoaderRoute: typeof AdminOnegateWhatsappQueueRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/security': {
+      id: '/admin/onegate-whatsapp/security'
+      path: '/security'
+      fullPath: '/admin/onegate-whatsapp/security'
+      preLoaderRoute: typeof AdminOnegateWhatsappSecurityRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
+    }
+    '/admin/onegate-whatsapp/templates': {
+      id: '/admin/onegate-whatsapp/templates'
+      path: '/templates'
+      fullPath: '/admin/onegate-whatsapp/templates'
+      preLoaderRoute: typeof AdminOnegateWhatsappTemplatesRouteImport
+      parentRoute: typeof AdminOnegateWhatsappRoute
     }
     '/api/functions/$name': {
       id: '/api/functions/$name'
@@ -2003,6 +2202,33 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminOnegateWhatsappRouteChildren {
+  AdminOnegateWhatsappApiRoute: typeof AdminOnegateWhatsappApiRoute
+  AdminOnegateWhatsappDeviceRoute: typeof AdminOnegateWhatsappDeviceRoute
+  AdminOnegateWhatsappHealthRoute: typeof AdminOnegateWhatsappHealthRoute
+  AdminOnegateWhatsappLogsRoute: typeof AdminOnegateWhatsappLogsRoute
+  AdminOnegateWhatsappMessagesRoute: typeof AdminOnegateWhatsappMessagesRoute
+  AdminOnegateWhatsappPairingRoute: typeof AdminOnegateWhatsappPairingRoute
+  AdminOnegateWhatsappQueueRoute: typeof AdminOnegateWhatsappQueueRoute
+  AdminOnegateWhatsappSecurityRoute: typeof AdminOnegateWhatsappSecurityRoute
+  AdminOnegateWhatsappTemplatesRoute: typeof AdminOnegateWhatsappTemplatesRoute
+}
+
+const AdminOnegateWhatsappRouteChildren: AdminOnegateWhatsappRouteChildren = {
+  AdminOnegateWhatsappApiRoute: AdminOnegateWhatsappApiRoute,
+  AdminOnegateWhatsappDeviceRoute: AdminOnegateWhatsappDeviceRoute,
+  AdminOnegateWhatsappHealthRoute: AdminOnegateWhatsappHealthRoute,
+  AdminOnegateWhatsappLogsRoute: AdminOnegateWhatsappLogsRoute,
+  AdminOnegateWhatsappMessagesRoute: AdminOnegateWhatsappMessagesRoute,
+  AdminOnegateWhatsappPairingRoute: AdminOnegateWhatsappPairingRoute,
+  AdminOnegateWhatsappQueueRoute: AdminOnegateWhatsappQueueRoute,
+  AdminOnegateWhatsappSecurityRoute: AdminOnegateWhatsappSecurityRoute,
+  AdminOnegateWhatsappTemplatesRoute: AdminOnegateWhatsappTemplatesRoute,
+}
+
+const AdminOnegateWhatsappRouteWithChildren =
+  AdminOnegateWhatsappRoute._addFileChildren(AdminOnegateWhatsappRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyticsRoute: AnalyticsRoute,
@@ -2036,6 +2262,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIdCardsRoute: AdminIdCardsRoute,
   AdminLearningRoute: AdminLearningRoute,
   AdminLearningQuizzesRoute: AdminLearningQuizzesRoute,
+  AdminOnegateWhatsappRoute: AdminOnegateWhatsappRouteWithChildren,
   AdminQuizAssignmentsRoute: AdminQuizAssignmentsRoute,
   AdminQuizPackagesRoute: AdminQuizPackagesRoute,
   AdminQuizResultsRoute: AdminQuizResultsRoute,

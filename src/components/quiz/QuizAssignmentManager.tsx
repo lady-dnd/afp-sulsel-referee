@@ -39,6 +39,26 @@ export function QuizAssignmentManager() {
       toast.error("Pilih minimal satu wasit");
       return;
     }
+    if (form.scope === "afk" && form.afkIds.length === 0) {
+      toast.error("Pilih minimal satu AFK");
+      return;
+    }
+    if (form.scope === "license_level" && form.licenseLevels.length === 0) {
+      toast.error("Pilih minimal satu level lisensi");
+      return;
+    }
+    if (form.scope === "category" && form.categories.length === 0) {
+      toast.error("Pilih minimal satu kategori lisensi");
+      return;
+    }
+    if (form.startAt && form.deadlineAt && new Date(form.deadlineAt) <= new Date(form.startAt)) {
+      toast.error("Deadline harus setelah waktu mulai");
+      return;
+    }
+    if (form.deadlineAt && new Date(form.deadlineAt) <= new Date()) {
+      toast.error("Deadline harus berada di masa depan");
+      return;
+    }
     try {
       await createAssignment.mutateAsync({
         packageId: form.packageId,

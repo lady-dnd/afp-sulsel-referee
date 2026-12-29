@@ -2,6 +2,7 @@ import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
 import { handler as sendAssignmentNotificationHandler } from "./send-assignment-notification";
 import {
+  buildAssignmentFallbackText,
   buildOneGateTemplateParameters,
   createChannelOutcome,
   isTerminalStatus,
@@ -9,6 +10,7 @@ import {
   parseAssignmentNotificationRequest,
   type NotificationChannelOutcome,
 } from "@/lib/notificationOrchestrator.ts";
+export { buildAssignmentFallbackText } from "@/lib/notificationOrchestrator.ts";
 import {
   getActiveWhatsAppProvider,
   sendWhatsAppTemplate,
@@ -334,17 +336,6 @@ function buildWhatsAppTemplatePayload(
       parameters,
     },
   };
-}
-
-export function buildAssignmentFallbackText(parameters: string[]): string {
-  const [name, role, competition, kickoff, date, venue, status] = parameters;
-  return [
-    `Halo ${name || "Wasit"}, Anda ditugaskan sebagai ${role || "wasit"} pada ${competition || "kompetisi"}.`,
-    `Jadwal: ${date || "-"}${kickoff ? `, pukul ${kickoff}` : ""}.`,
-    `Lokasi: ${venue || "-"}.`,
-    `Status: ${status || "-"}.`,
-    "AFP Sulsel",
-  ].join("\n");
 }
 
 async function invokeWhatsAppDelivery(

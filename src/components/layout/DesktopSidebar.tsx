@@ -16,7 +16,9 @@ import {
   Milestone,
   MessageSquare,
   PlusCircle,
+  Send,
   Settings2,
+  ShieldCheck,
   Ticket,
   TrendingUp,
   Trophy,
@@ -51,6 +53,7 @@ interface SidebarNavItem {
 export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const navigate = useNavigate();
   const [teamManagementOpen, setTeamManagementOpen] = useState(true);
+  const [oneGateOpen, setOneGateOpen] = useState(true);
   const { profile, signOut, isAdmin, isAdminProvinsi, kabupatenKotaId, role } = useAuth();
   const { data: regions = [] } = useKabupatenKotaList();
   const { data: pendingUserCount } = usePendingCount();
@@ -202,6 +205,21 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
           ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),
         ];
 
+  const oneGateItems: SidebarNavItem[] = role === "super_admin"
+    ? [
+        { icon: MessageSquare, label: "Ringkasan", path: "/admin/onegate-whatsapp" },
+        { icon: Settings2, label: "Perangkat", path: "/admin/onegate-whatsapp/device" },
+        { icon: ShieldCheck, label: "Pairing", path: "/admin/onegate-whatsapp/pairing" },
+        { icon: TrendingUp, label: "Kesehatan", path: "/admin/onegate-whatsapp/health" },
+        { icon: Send, label: "Pusat Pesan", path: "/admin/onegate-whatsapp/messages" },
+        { icon: BookOpen, label: "Template", path: "/admin/onegate-whatsapp/templates" },
+        { icon: ClipboardCheck, label: "Antrean", path: "/admin/onegate-whatsapp/queue" },
+        { icon: FileText, label: "Log Kirim", path: "/admin/onegate-whatsapp/logs" },
+        { icon: UserCog, label: "Keamanan", path: "/admin/onegate-whatsapp/security" },
+        { icon: Settings2, label: "Konfigurasi API", path: "/admin/onegate-whatsapp/api" },
+      ]
+    : [];
+
   const teamManagementItems: SidebarNavItem[] = isAssociationAdmin
     ? [
         { icon: GraduationCap, label: "Sekolah", path: "/schools" },
@@ -290,6 +308,37 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
             </p>
           )}
           {[...mainItems, ...moreItems].map(renderNavItem)}
+          {oneGateItems.length > 0 && (
+            <div className="pt-2">
+              <button
+                type="button"
+                aria-expanded={oneGateOpen}
+                aria-label="OneGate WhatsApp Management"
+                title={collapsed ? "OneGate WhatsApp" : undefined}
+                onClick={() => setOneGateOpen((open) => !open)}
+                className={cn(
+                  "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground hover:bg-muted",
+                  collapsed && "justify-center px-0",
+                )}
+              >
+                <MessageSquare className="h-5 w-5 shrink-0" aria-hidden="true" />
+                {!collapsed && (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-left">OneGate WhatsApp</span>
+                    <ChevronDown
+                      className={cn("h-4 w-4 transition-transform", oneGateOpen && "rotate-180")}
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+              </button>
+              {oneGateOpen && (
+                <div className={cn("space-y-1", !collapsed && "ml-4 border-l border-border pl-2")}>
+                  {oneGateItems.map(renderNavItem)}
+                </div>
+              )}
+            </div>
+          )}
           {teamManagementItems.length > 0 && (
             <div className="pt-2">
               <button

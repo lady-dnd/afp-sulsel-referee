@@ -11,7 +11,7 @@ interface BulkUserData {
   email: string;
   password: string;
   full_name: string;
-  role: "admin_provinsi" | "admin_kab_kota" | "panitia" | "wasit" | "evaluator";
+  role: "super_admin" | "admin_provinsi" | "admin_kab_kota" | "panitia" | "wasit" | "evaluator" | "manajer_klub" | "official_sekolah";
   kabupaten_kota_name?: string;
 }
 
@@ -41,9 +41,9 @@ export const handler = (async (req: Request): Promise<Response> => {
     });
     const caller = await resolveCaller(req, supabaseAdmin);
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    if (!hasAnyRole(caller, ["admin_provinsi"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!hasAnyRole(caller, ["super_admin", "admin_provinsi"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    // Verify the requesting user is an admin_provinsi
+    // Verify the requesting user is authorized
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(
@@ -59,21 +59,6 @@ export const handler = (async (req: Request): Promise<Response> => {
       return new Response(
         JSON.stringify({ error: "Invalid token" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Check if requesting user is admin_provinsi
-    const { data: roleData } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", requestingUser.id)
-      .eq("role", "admin_provinsi")
-      .maybeSingle();
-
-    if (!roleData) {
-      return new Response(
-        JSON.stringify({ error: "Only admin_provinsi can bulk create users" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -115,6 +100,11 @@ export const handler = (async (req: Request): Promise<Response> => {
       const { email, password, full_name, role, kabupaten_kota_name } = userData;
 
       try {
+        if (role === "super_admin" && !caller.roles.includes("super_admin")) {
+          results.push({ email: email || "unknown", status: "error", message: "Only Super Admin can create Super Admin accounts" });
+          failedCount++;
+          continue;
+        }
         // Validate required fields
         if (!email || !password || !full_name || !role) {
           results.push({

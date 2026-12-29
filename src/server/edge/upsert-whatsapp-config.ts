@@ -21,8 +21,8 @@ interface UpsertWhatsappConfigRequest {
 
 function isSafeConfig(payload: UpsertWhatsappConfigRequest) {
   if (!payload.provider) return false;
-  if (payload.enabled && (!payload.apiBaseUrl || !payload.apiKey || !payload.senderNumber)) {
-    return false;
+  if (payload.provider === "onegate") {
+    if (payload.enabled && (!payload.baseUrl && !payload.apiBaseUrl)) return false;
   }
   return true;
 }
@@ -44,7 +44,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (!caller) {
       return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    if (!hasAnyRole(caller, ["admin_provinsi"])) {
+    if (!hasAnyRole(caller, ["super_admin"])) {
       return new Response(JSON.stringify({ success: false, error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
@@ -60,7 +60,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     const { data: existing, error: readError } = await supabase
       .from("private_whatsapp_settings")
-      .select("id")
+      .select("id, api_key_ciphertext")
       .limit(1)
       .maybeSingle();
 
@@ -70,7 +70,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     const secretValue = payload.secretValue?.trim()
       ? await encryptWhatsappSecret(payload.secretValue.trim(), Deno.env.get("WHATSAPP_ENCRYPTION_KEY"))
-      : null;
+      : existing?.api_key_ciphertext ?? null;
     const row = {
       provider,
       api_base_url: apiBaseUrl,

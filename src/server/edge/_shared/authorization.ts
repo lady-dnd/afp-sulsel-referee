@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient, User } from "@/server/edge-runtime";
 
 export type CanonicalRole =
+  | "super_admin"
   | "admin_provinsi"
   | "admin_kab_kota"
   | "panitia"
@@ -40,6 +41,7 @@ export async function resolveCaller(
   const roles = (roleRows ?? [])
     .map((row) => row.role)
     .filter((role): role is CanonicalRole =>
+      role === "super_admin" ||
       role === "admin_provinsi" ||
       role === "admin_kab_kota" ||
       role === "panitia" ||
@@ -56,4 +58,8 @@ export async function resolveCaller(
 
 export function hasAnyRole(caller: AuthorizedCaller, allowedRoles: CanonicalRole[]): boolean {
   return allowedRoles.some((role) => caller.roles.includes(role));
+}
+
+export function isSuperAdmin(caller: AuthorizedCaller): boolean {
+  return caller.roles.includes("super_admin");
 }

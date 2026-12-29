@@ -59,6 +59,11 @@ describe("OneGate webhook", () => {
     adapter = {
       upsertLedger: vi.fn(async () => undefined),
       insertAudit: vi.fn(async () => undefined),
+      syncAssignmentStatus: vi.fn(async () => undefined),
+      syncCompletionStatus: vi.fn(async () => undefined),
+      syncAccountRegistrationStatus: vi.fn(async () => undefined),
+      syncAccountApprovalStatus: vi.fn(async () => undefined),
+      syncHonorStatus: vi.fn(async () => undefined),
     };
     setOneGateWebhookPersistenceAdapter(adapter);
   });
@@ -124,6 +129,21 @@ describe("OneGate webhook", () => {
       entity_type: "message_delivery_ledger",
       entity_id: "3EB0A1B2C3D4E5F6",
     });
+    expect(adapter.syncAccountRegistrationStatus).toHaveBeenCalledWith(
+      "3EB0A1B2C3D4E5F6",
+      normalizedStatus,
+      normalizedStatus === "failed" ? "ONEGATE_DELIVERY_FAILED" : null,
+    );
+    expect(adapter.syncAccountApprovalStatus).toHaveBeenCalledWith(
+      "3EB0A1B2C3D4E5F6",
+      normalizedStatus,
+      normalizedStatus === "failed" ? "ONEGATE_DELIVERY_FAILED" : null,
+    );
+    expect(adapter.syncHonorStatus).toHaveBeenCalledWith(
+      "3EB0A1B2C3D4E5F6",
+      normalizedStatus,
+      normalizedStatus === "failed" ? "ONEGATE_DELIVERY_FAILED" : null,
+    );
   });
 
   it("ignores inbound Message events marked as sent by this device", async () => {
@@ -239,6 +259,29 @@ describe("OneGate webhook", () => {
     expect(ledger.provider_request_id).toBe(12345);
     expect(ledger.provider_send_id).toBe(12345);
     expect(ledger.provider_message_id).toBe("MSG123");
+  });
+
+  it("continues syncing other notification tables when one table update fails", async () => {
+    vi.mocked(adapter.syncAssignmentStatus!).mockRejectedValueOnce(new Error("assignment table unavailable"));
+
+    const response = await handler(createRequest({ secret, body: receipt("Delivered") }));
+
+    expect(response.status).toBe(200);
+    expect(adapter.syncAccountRegistrationStatus).toHaveBeenCalledWith(
+      "3EB0A1B2C3D4E5F6",
+      "sent",
+      null,
+    );
+    expect(adapter.syncAccountApprovalStatus).toHaveBeenCalledWith(
+      "3EB0A1B2C3D4E5F6",
+      "sent",
+      null,
+    );
+    expect(adapter.syncHonorStatus).toHaveBeenCalledWith(
+      "3EB0A1B2C3D4E5F6",
+      "sent",
+      null,
+    );
   });
 
   it("rejects malformed JSON", async () => {

@@ -72,6 +72,17 @@ export function buildOneGateTemplateParameters(
   ];
 }
 
+export function buildAssignmentFallbackText(parameters: string[]): string {
+  const [name, role, competition, kickoff, date, venue, status] = parameters;
+  return [
+    `Halo ${name || "Wasit"}, Anda ditugaskan sebagai ${role || "wasit"} pada ${competition || "kompetisi"}.`,
+    `Jadwal: ${date || "-"}${kickoff ? `, pukul ${kickoff}` : ""}.`,
+    `Lokasi: ${venue || "-"}.`,
+    `Status: ${status || "-"}.`,
+    "AFP Sulsel",
+  ].join("\n");
+}
+
 export function isTerminalStatus(status: string | null | undefined): boolean {
   return ["sent", "failed", "skipped"].includes((status ?? "").toLowerCase());
 }

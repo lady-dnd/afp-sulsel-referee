@@ -21,6 +21,14 @@ const approvalSupabaseMigration = readFileSync(
   `${process.cwd()}/supabase/migrations/20261229170000_account_approval_whatsapp_notification.sql`,
   "utf8",
 );
+const approvalProviderDatabaseMigration = readFileSync(
+  `${process.cwd()}/database/migrations/20261230130000_allow_active_provider_for_account_approval.sql`,
+  "utf8",
+);
+const approvalProviderSupabaseMigration = readFileSync(
+  `${process.cwd()}/supabase/migrations/20261230130000_allow_active_provider_for_account_approval.sql`,
+  "utf8",
+);
 const pendingApprovalRoute = readFileSync(
   `${process.cwd()}/src/routes/pending-approval.tsx`,
   "utf8",
@@ -104,5 +112,9 @@ describe("account registration notifications", () => {
     );
     expect(approvalNotificationHandler).toContain("profile.approved_by !== caller.user.id");
     expect(approvalNotificationHandler).toContain("ONEGATE_ACCOUNT_APPROVAL_TEMPLATE_ID");
+    expect(approvalNotificationHandler).toContain("getActiveWhatsAppProvider(supabase)");
+    expect(approvalNotificationHandler).not.toContain('sendWhatsAppTemplate("onegate"');
+    expect(approvalProviderDatabaseMigration).toBe(approvalProviderSupabaseMigration);
+    expect(approvalProviderDatabaseMigration).toContain("IN ('meta', 'onegate')");
   });
 });

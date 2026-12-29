@@ -525,6 +525,7 @@ function UserManagement() {
                           <SelectValue placeholder="Pilih role" />
                         </SelectTrigger>
                         <SelectContent>
+                          {role === "super_admin" && <SelectItem value="super_admin">Super Admin</SelectItem>}
                           {!isRegionalAdmin && <SelectItem value="admin_provinsi">Admin Provinsi</SelectItem>}
                           {!isRegionalAdmin && <SelectItem value="admin_kab_kota">Admin Kab/Kota</SelectItem>}
                           <SelectItem value="panitia">Panitia</SelectItem>

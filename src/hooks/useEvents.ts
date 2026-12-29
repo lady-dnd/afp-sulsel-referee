@@ -485,7 +485,7 @@ export function useIssueEventRecommendation() {
     onSuccess: async (_, variables) => {
       try {
         const { error } = await invokeServerTask("send-event-notification", {
-          body: { eventId: variables.eventId, type: "approval" },
+          body: { eventId: variables.eventId, type: "approval", notificationStage: "issued" },
         });
         if (error) console.error("Recovered recommendation notification failed:", error);
       } catch (error) {
@@ -637,7 +637,7 @@ export function useCreateEvent() {
 
         try {
           const { error: approvalNotificationError } = await invokeServerTask("send-event-notification", {
-            body: { eventId: eventData.id, type: "approval" },
+            body: { eventId: eventData.id, type: "approval", notificationStage: "issued" },
           });
           if (approvalNotificationError) console.error("Direct-approval notification failed:", approvalNotificationError);
         } catch (error) {

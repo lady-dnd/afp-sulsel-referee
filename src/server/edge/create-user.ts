@@ -11,7 +11,7 @@ interface CreateUserRequest {
   email: string;
   password: string;
   full_name: string;
-  role: "admin_provinsi" | "admin_kab_kota" | "panitia" | "wasit" | "evaluator";
+  role: "super_admin" | "admin_provinsi" | "admin_kab_kota" | "panitia" | "wasit" | "evaluator" | "manajer_klub" | "official_sekolah";
   kabupaten_kota_id?: string;
 }
 
@@ -34,7 +34,7 @@ export const handler = (async (req: Request): Promise<Response> => {
     });
     const caller = await resolveCaller(req, supabaseAdmin);
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    if (!hasAnyRole(caller, ["admin_provinsi"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!hasAnyRole(caller, ["super_admin", "admin_provinsi"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     // Verify the requesting user is an admin_provinsi
     const authHeader = req.headers.get("Authorization");
@@ -55,23 +55,12 @@ export const handler = (async (req: Request): Promise<Response> => {
       );
     }
 
-    // Check if requesting user is admin_provinsi
-    const { data: roleData } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", requestingUser.id)
-      .eq("role", "admin_provinsi")
-      .maybeSingle();
-
-    if (!roleData) {
-      return new Response(
-        JSON.stringify({ error: "Only admin_provinsi can create users" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
     // Parse request body
     const { email, password, full_name, role, kabupaten_kota_id }: CreateUserRequest = await req.json();
+    const isSuperAdmin = caller.roles.includes("super_admin");
+    if (role === "super_admin" && !isSuperAdmin) {
+      return new Response(JSON.stringify({ error: "Only Super Admin can create Super Admin accounts" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Validate required fields
     if (!email || !password || !full_name || !role) {

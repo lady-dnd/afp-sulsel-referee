@@ -213,14 +213,43 @@ export const handler = async (req: Request): Promise<Response> => {
     for (const assignment of assignments ?? []) {
       if (assignment.deleted_at != null || !["confirmed", "pending"].includes(assignment.status)) continue;
       const referee = assignment.referee as { id?: string; full_name?: string; license_level?: string; kabupaten_kota?: { name?: string } } | null;
-      if (!referee?.full_name) { whatsappSkipped++; continue; }
+      if (!referee?.full_name) {
+        whatsappSkipped++;
+        refereeResults.push({ assignment_id: assignment.id, status: "skipped", reason: "REFEREE_NAME_MISSING" });
+        const { error: persistError } = await supabase.from("assignment_notifications").upsert({
+          assignment_id: assignment.id,
+          whatsapp_status: "skipped",
+          whatsapp_provider: provider,
+          whatsapp_message_id: null,
+          whatsapp_request_id: null,
+          whatsapp_error_code: "REFEREE_NAME_MISSING",
+          whatsapp_sent_at: null,
+        }, { onConflict: "assignment_id" });
+        if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
+        continue;
+      }
       const { data: contact } = await supabase.from("referee_contacts").select("whatsapp_number").eq("referee_id", assignment.referee_id).maybeSingle();
       const phone = normalizeWhatsAppNumber(contact?.whatsapp_number);
       if (!phone) {
         whatsappSkipped++;
         refereeResults.push({ referee_name: referee.full_name, status: "skipped", reason: "WHATSAPP_CONTACT_MISSING" });
+        const { error: persistError } = await supabase.from("assignment_notifications").upsert({
+          assignment_id: assignment.id,
+          whatsapp_status: "skipped",
+          whatsapp_provider: provider,
+          whatsapp_message_id: null,
+          whatsapp_request_id: null,
+          whatsapp_error_code: "WHATSAPP_CONTACT_MISSING",
+          whatsapp_sent_at: null,
+        }, { onConflict: "assignment_id" });
+        if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
         continue;
       }
+      let deliveryStatus: "sent" | "failed" = "failed";
+      let deliveryMessageId: string | null = null;
+      let deliveryRequestId: number | null = null;
+      let deliveryErrorCode: string | null = null;
+      let deliveryProvider = provider;
       try {
         const template = buildEventAssignmentWhatsApp({
           refereeName: referee.full_name,
@@ -231,20 +260,37 @@ export const handler = async (req: Request): Promise<Response> => {
           documentNumber: assignmentLetterNumber,
           confirmationStatus: assignment.status,
           verificationUrl: assignmentLetterVerificationUrl,
-          onegateTemplateId: Deno.env.get("ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID")?.trim() || undefined,
+          onegateTemplateId: Deno.env.get("ONEGATE_REFEREE_ASSIGNMENT_LETTER_TEMPLATE_ID")?.trim() || undefined,
         });
         const result = await sendWhatsAppTemplate(provider, { phone, ...template });
         if (result.ok) {
           whatsappSent++;
-          refereeResults.push({ referee_name: referee.full_name, status: "sent", provider: result.provider });
+          deliveryStatus = "sent";
+          deliveryMessageId = result.messageId;
+          deliveryRequestId = result.requestId && /^\d+$/.test(result.requestId) ? Number(result.requestId) : null;
+          deliveryProvider = result.provider;
+          refereeResults.push({ referee_name: referee.full_name, status: "sent", provider: result.provider, message_id: result.messageId, request_id: result.requestId });
         } else {
           whatsappFailed++;
+          deliveryErrorCode = result.errorCode;
+          deliveryProvider = result.provider;
           refereeResults.push({ referee_name: referee.full_name, status: "failed", error_code: result.errorCode });
         }
       } catch (error) {
         whatsappFailed++;
+        deliveryErrorCode = "WHATSAPP_DELIVERY_FAILED";
         refereeResults.push({ referee_name: referee.full_name, status: "failed", error: error instanceof Error ? error.message : "unknown" });
       }
+      const { error: persistError } = await supabase.from("assignment_notifications").upsert({
+        assignment_id: assignment.id,
+        whatsapp_status: deliveryStatus,
+        whatsapp_provider: deliveryProvider,
+        whatsapp_message_id: deliveryMessageId,
+        whatsapp_request_id: deliveryRequestId,
+        whatsapp_error_code: deliveryErrorCode,
+        whatsapp_sent_at: deliveryStatus === "sent" ? new Date().toISOString() : null,
+      }, { onConflict: "assignment_id" });
+      if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
     }
 
     await supabase.from("audit_logs").insert({

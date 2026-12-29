@@ -2,7 +2,7 @@ import { createClient } from "@/server/edge-runtime";
 import { buildAccountApprovalNotification } from "@/lib/accountRegistration";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator.ts";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
-import { sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
+import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
 
 const TEMPLATE_NAME = "afp_sulsel_account_approved";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -114,6 +114,7 @@ export const handler = async (request: Request): Promise<Response> => {
   let messageId: string | null = null;
   let requestId: string | null = null;
   let errorCode: string | null = null;
+  let whatsappProvider: string | null = null;
   try {
     const regionResult = profile.kabupaten_kota_id
       ? await supabase
@@ -130,7 +131,8 @@ export const handler = async (request: Request): Promise<Response> => {
       requestedRole: profile.requested_role ?? "",
       regionName: regionResult.data?.name ?? "belum ditentukan",
     });
-    const result = await sendWhatsAppTemplate("onegate", {
+    const provider = await getActiveWhatsAppProvider(supabase);
+    const result = await sendWhatsAppTemplate(provider, {
       phone,
       metaTemplateName: TEMPLATE_NAME,
       metaTemplateLanguage: "id",
@@ -139,6 +141,7 @@ export const handler = async (request: Request): Promise<Response> => {
       onegateVariables: content.variables,
       text: content.text,
     });
+    whatsappProvider = result.provider;
     if (result.ok) {
       messageId = result.messageId;
       requestId = result.requestId;
@@ -153,7 +156,7 @@ export const handler = async (request: Request): Promise<Response> => {
     .from("account_approval_whatsapp_notifications")
     .update({
       whatsapp_status: messageId ? "sent" : "failed",
-      whatsapp_provider: "onegate",
+      whatsapp_provider: whatsappProvider,
       whatsapp_message_id: messageId,
       whatsapp_request_id: requestId,
       whatsapp_error_code: errorCode,

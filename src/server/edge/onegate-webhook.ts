@@ -8,6 +8,9 @@ export interface OneGateWebhookPersistenceAdapter {
   insertAudit: (row: Record<string, unknown>) => Promise<void>;
   syncAssignmentStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
   syncCompletionStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
+  syncAccountRegistrationStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
+  syncAccountApprovalStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
+  syncHonorStatus?: (messageId: string, status: "sent" | "failed", errorCode: string | null) => Promise<void>;
 }
 
 export interface ParsedOneGateWebhookEvent {
@@ -268,6 +271,43 @@ function createPersistenceAdapter(): OneGateWebhookPersistenceAdapter | null {
         .eq("provider_message_id", messageId);
       if (error) throw error;
     },
+    async syncAccountRegistrationStatus(messageId, status, errorCode) {
+      const { error } = await supabase
+        .from("account_registration_whatsapp_notifications")
+        .update({
+          whatsapp_status: status,
+          whatsapp_error_code: errorCode,
+          sent_at: status === "sent" ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("whatsapp_message_id", messageId);
+      if (error) throw error;
+    },
+    async syncAccountApprovalStatus(messageId, status, errorCode) {
+      const { error } = await supabase
+        .from("account_approval_whatsapp_notifications")
+        .update({
+          whatsapp_status: status,
+          whatsapp_error_code: errorCode,
+          sent_at: status === "sent" ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("whatsapp_message_id", messageId);
+      if (error) throw error;
+    },
+    async syncHonorStatus(messageId, status, errorCode) {
+      const { error } = await supabase
+        .from("honor_status_notification_outbox")
+        .update({
+          delivery_status: status,
+          error_code: errorCode,
+          sent_at: status === "sent" ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("channel", "whatsapp")
+        .eq("provider_message_id", messageId);
+      if (error) throw error;
+    },
   };
 }
 
@@ -359,19 +399,22 @@ export const handler = async (req: Request): Promise<Response> => {
 
       const notificationStatus = parsed.normalizedStatus === "failed" ? "failed" : "sent";
       const notificationError = notificationStatus === "failed" ? "ONEGATE_DELIVERY_FAILED" : null;
-      try {
-        if (adapter.syncAssignmentStatus) {
-          await adapter.syncAssignmentStatus(parsed.messageId, notificationStatus, notificationError);
+      const statusSyncs = [
+        adapter.syncAssignmentStatus?.(parsed.messageId, notificationStatus, notificationError),
+        adapter.syncCompletionStatus?.(parsed.messageId, notificationStatus, notificationError),
+        adapter.syncAccountRegistrationStatus?.(parsed.messageId, notificationStatus, notificationError),
+        adapter.syncAccountApprovalStatus?.(parsed.messageId, notificationStatus, notificationError),
+        adapter.syncHonorStatus?.(parsed.messageId, notificationStatus, notificationError),
+      ].filter((sync): sync is Promise<void> => sync !== undefined);
+      const statusResults = await Promise.allSettled(statusSyncs);
+      for (const result of statusResults) {
+        if (result.status === "rejected") {
+          console.error("onegate_webhook_notification_sync_failed", {
+            messageId: parsed.messageId,
+            status: notificationStatus,
+            error: result.reason instanceof Error ? result.reason.message : "unknown",
+          });
         }
-        if (adapter.syncCompletionStatus) {
-          await adapter.syncCompletionStatus(parsed.messageId, notificationStatus, notificationError);
-        }
-      } catch (error) {
-        console.error("onegate_webhook_notification_sync_failed", {
-          messageId: parsed.messageId,
-          status: notificationStatus,
-          error: error instanceof Error ? error.message : "unknown",
-        });
       }
 
       return jsonResponse({ success: true, event: "receipt", status: parsed.normalizedStatus });

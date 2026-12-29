@@ -59,6 +59,11 @@ export function LotgQuestionBank() {
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const pagedRows = useMemo(() => rows.slice((page - 1) * pageSize, page * pageSize), [rows, page]);
 
+  function updateFilter<Key extends keyof LotgQuestionFilters>(key: Key, value: LotgQuestionFilters[Key]) {
+    setFilters((current) => ({ ...current, [key]: value }));
+    setPage(1);
+  }
+
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm);
@@ -184,12 +189,14 @@ export function LotgQuestionBank() {
 
       <Card>
         <CardHeader><CardTitle className="text-base">Filter &amp; pencarian</CardTitle></CardHeader>
-        <CardContent className="grid gap-2 md:grid-cols-3 lg:grid-cols-6">
-          <div className="relative md:col-span-2"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><Input className="pl-9" placeholder="Cari kode, judul, isi" value={filters.search || ""} onChange={(event) => { setFilters({ ...filters, search: event.target.value }); setPage(1); }}/></div>
-          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.sport || ""} onChange={(event) => setFilters({ ...filters, sport: event.target.value as LotgQuestionFilters["sport"] })}><option value="">Semua olahraga</option><option value="football">Sepak Bola</option><option value="futsal">Futsal</option></select>
-          <Input placeholder="Rujukan law" value={filters.law || ""} onChange={(event) => setFilters({ ...filters, law: event.target.value })}/>
-          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.difficulty || ""} onChange={(event) => setFilters({ ...filters, difficulty: event.target.value as LotgQuestionFilters["difficulty"] })}><option value="">Semua kesulitan</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select>
-          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.status || ""} onChange={(event) => setFilters({ ...filters, status: event.target.value as LotgQuestionFilters["status"] })}><option value="">Semua status</option><option value="draft">Draft</option><option value="published">Terbit</option><option value="archived">Arsip</option></select>
+        <CardContent className="grid gap-2 md:grid-cols-3 lg:grid-cols-8">
+          <div className="relative md:col-span-2"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><Input className="pl-9" placeholder="Cari kode, judul, isi" value={filters.search || ""} onChange={(event) => updateFilter("search", event.target.value)}/></div>
+          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.sport || ""} onChange={(event) => updateFilter("sport", event.target.value as LotgQuestionFilters["sport"])}><option value="">Semua olahraga</option><option value="football">Sepak Bola</option><option value="futsal">Futsal</option></select>
+          <Input placeholder="Rujukan law" value={filters.law || ""} onChange={(event) => updateFilter("law", event.target.value)}/>
+          <Input placeholder="Kategori" value={filters.category || ""} onChange={(event) => updateFilter("category", event.target.value)}/>
+          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.questionType || ""} onChange={(event) => updateFilter("questionType", event.target.value as LotgQuestionFilters["questionType"])}><option value="">Semua tipe soal</option><option value="single_select">Single select</option><option value="multiple_select">Multiple select</option><option value="true_false">Benar/Salah</option><option value="case_study">Studi kasus</option><option value="scenario_based">Skenario</option><option value="video_test">Video test</option></select>
+          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.difficulty || ""} onChange={(event) => updateFilter("difficulty", event.target.value as LotgQuestionFilters["difficulty"])}><option value="">Semua kesulitan</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select>
+          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.status || ""} onChange={(event) => updateFilter("status", event.target.value as LotgQuestionFilters["status"])}><option value="">Semua status</option><option value="draft">Draft</option><option value="published">Terbit</option><option value="archived">Arsip</option></select>
         </CardContent>
       </Card>
 

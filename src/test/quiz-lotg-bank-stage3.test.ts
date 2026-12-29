@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import Papa from "papaparse";
 
 const root = process.cwd();
 
@@ -36,5 +37,28 @@ describe("LOTG quiz bank stage 3", () => {
     expect(component).toContain("Impor CSV");
     expect(component).toContain("Cari kode, judul, isi");
     expect(component).toContain("Duplikat");
+    expect(component).toContain('updateFilter("category"');
+    expect(component).toContain('updateFilter("questionType"');
+  });
+
+  it("provides 48 import-ready futsal questions balanced across four difficulty levels", () => {
+    const csv = readFileSync(`${root}/database/seeds/quiz_lotg_futsal_questions.csv`, "utf8");
+    const parsed = Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: "greedy" });
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.data).toHaveLength(48);
+    expect(new Set(parsed.data.map((row) => row.code)).size).toBe(48);
+    expect(parsed.data.every((row) => row.sport === "futsal" && row.question_type === "single_select")).toBe(true);
+    expect(parsed.data.every((row) => row.is_subjective === "false")).toBe(true);
+
+    for (const difficulty of ["easy", "medium", "hard", "expert"]) {
+      const questions = parsed.data.filter((row) => row.difficulty === difficulty);
+      expect(questions).toHaveLength(12);
+      for (const question of questions) {
+        const options = JSON.parse(question.options) as Array<{ is_correct: boolean }>;
+        expect(options).toHaveLength(4);
+        expect(options.filter((option) => option.is_correct)).toHaveLength(1);
+      }
+    }
   });
 });

@@ -164,8 +164,24 @@ const handler = async (req: Request): Promise<Response> => {
       hasAssociationEmail: Boolean(emailSettings.association_email),
     });
 
-    const { eventId, type = "submission", approvalNotes, rejectionReason, notificationStage = "waiting_referee_assignment" }: EventNotificationRequest = await req.json();
+    const { eventId, type = "submission", approvalNotes, rejectionReason, notificationStage }: EventNotificationRequest = await req.json();
     console.log("Processing event notification:", { eventId, type });
+
+    if (type === "approval" && notificationStage !== "waiting_referee_assignment" && notificationStage !== "issued") {
+      return new Response(JSON.stringify({ success: false, error: "notificationStage is required for approval notifications" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (type === "approval_pending_referees" && notificationStage && notificationStage !== "waiting_referee_assignment") {
+      return new Response(JSON.stringify({ success: false, error: "Invalid notificationStage for pending-referee approval" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const effectiveNotificationStage = type === "approval_pending_referees"
+      ? "waiting_referee_assignment"
+      : notificationStage;
 
     if ((type === "approval" || type === "approval_pending_referees" || type === "rejection") && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
@@ -216,7 +232,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (
       type === "approval"
-      && notificationStage === "issued"
+      && effectiveNotificationStage === "issued"
       && (!eventWithRecommendation.recommendation_token || !eventWithRecommendation.recommendation_number)
     ) {
       return new Response(JSON.stringify({ error: "Recommendation document is not issued" }), {
@@ -377,7 +393,7 @@ const handler = async (req: Request): Promise<Response> => {
         recipientEmail = userData?.user?.email ?? null;
       }
 
-      emailSubject = notificationStage === "waiting_referee_assignment"
+      emailSubject = effectiveNotificationStage === "waiting_referee_assignment"
         ? `[Disetujui - Menunggu Penugasan Wasit] ${event.name}`
         : `[Surat Rekomendasi Terbit] ${event.name}`;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
@@ -385,7 +401,7 @@ const handler = async (req: Request): Promise<Response> => {
         ? new URL(`/verify/${encodeURIComponent(eventWithRecommendation.recommendation_token)}`, resolveNotificationAppOrigin(req)).toString()
         : "";
       const safeVerificationUrl = escapeHtml(verificationUrl);
-      emailHtml = notificationStage === "waiting_referee_assignment" ? `
+      emailHtml = effectiveNotificationStage === "waiting_referee_assignment" ? `
         <!DOCTYPE html>
         <html lang="id">
         <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -488,7 +504,7 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const normalizedPhone = normalizeWhatsAppNumber(applicantPhone);
-      if (normalizedPhone && (type === "approval_pending_referees" || notificationStage === "waiting_referee_assignment")) {
+      if (normalizedPhone && effectiveNotificationStage === "waiting_referee_assignment") {
         try {
           const provider = await getActiveWhatsAppProvider(supabase);
           const startDate = event.start_date || event.date;
@@ -567,13 +583,15 @@ const handler = async (req: Request): Promise<Response> => {
       });
       if (auditError) console.error("Event recommendation notification audit failed:", auditError.message);
 
+      const notificationSent = emailStatus === "sent" || whatsappStatus === "sent";
       return new Response(JSON.stringify({
-        success: true,
+        success: notificationSent,
         emailStatus,
         emailSent: emailStatus === "sent",
         emailId,
         whatsappStatus,
         whatsappProvider,
+        ...(!notificationSent ? { warning: "All configured notification channels failed or were skipped." } : {}),
       }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

@@ -29,7 +29,7 @@ export const createUserSchema = z.object({
     .trim()
     .min(1, "Nama lengkap tidak boleh kosong")
     .max(100, "Nama maksimal 100 karakter"),
-  role: z.enum(["admin_provinsi", "admin_kab_kota", "panitia", "wasit", "evaluator"]),
+  role: z.enum(["super_admin", "admin_provinsi", "admin_kab_kota", "panitia", "wasit", "evaluator", "manajer_klub", "official_sekolah"]),
   kabupaten_kota_id: z.string().optional(),
 });
 
