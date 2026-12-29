@@ -25,6 +25,27 @@ interface EmailSettings {
   sender_email_address: string;
 }
 
+async function sendWithSMTP(
+  settings: EmailSettings,
+  to: string,
+  subject: string,
+  html: string
+) {
+  const client = new SMTPClient({
+    connection: {
+      hostname: settings.smtp_host,
+      port: parseInt(settings.smtp_port) || 587,
+      tls: settings.smtp_secure === "ssl" || settings.smtp_secure === "true",
+      auth: { username: settings.smtp_user, password: settings.smtp_password },
+    },
+  });
+  try {
+    return await client.send({ from: `${settings.sender_email_name} <${settings.sender_email_address}>`, to, subject, html });
+  } finally {
+    await client.close();
+  }
+}
+
 async function sendWithResend(
   apiKey: string,
   from: string,
@@ -41,36 +62,6 @@ async function sendWithResend(
   });
   if (error) throw new Error(error.message);
   return data;
-}
-
-async function sendWithSMTP(
-  settings: EmailSettings,
-  to: string,
-  subject: string,
-  html: string
-) {
-  const client = new SMTPClient({
-    connection: {
-      hostname: settings.smtp_host,
-      port: parseInt(settings.smtp_port) || 587,
-      tls: settings.smtp_secure === "ssl",
-      auth: {
-        username: settings.smtp_user,
-        password: settings.smtp_password,
-      },
-    },
-  });
-
-  await client.send({
-    from: `${settings.sender_email_name} <${settings.sender_email_address}>`,
-    to: to,
-    subject: subject,
-    content: "auto",
-    html: html,
-  });
-
-  await client.close();
-  return { id: `smtp-${Date.now()}` };
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -115,7 +106,7 @@ const handler = async (req: Request): Promise<Response> => {
     }, {} as Record<string, string>) || {};
 
     const emailSettings: EmailSettings = {
-      email_provider: settingsMap.email_provider || "resend",
+      email_provider: settingsMap.email_provider === "smtp" ? "smtp" : "resend",
       resend_api_key: Deno.env.get("RESEND_API_KEY") || "",
       smtp_host: Deno.env.get("SMTP_HOST") || "",
       smtp_port: Deno.env.get("SMTP_PORT") || "587",
@@ -134,7 +125,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (!isEmailConfigured) {
       const missingConfig = emailSettings.email_provider === "resend"
         ? "Resend API Key belum dikonfigurasi"
-        : "Konfigurasi SMTP belum lengkap";
+        : "Konfigurasi SMTP belum lengkap (SMTP_HOST, SMTP_USER, SMTP_PASSWORD)";
       
       return new Response(
         JSON.stringify({ success: false, error: missingConfig }),
@@ -186,18 +177,9 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log("Sending test email via", emailSettings.email_provider);
 
-    let emailResult;
-    if (emailSettings.email_provider === "smtp") {
-      emailResult = await sendWithSMTP(emailSettings, testEmail, subject, html);
-    } else {
-      emailResult = await sendWithResend(
-        emailSettings.resend_api_key,
-        senderEmail,
-        testEmail,
-        subject,
-        html
-      );
-    }
+    const emailResult = emailSettings.email_provider === "smtp"
+      ? await sendWithSMTP(emailSettings, testEmail, subject, html)
+      : await sendWithResend(emailSettings.resend_api_key, senderEmail, testEmail, subject, html);
 
     console.log("Test email sent successfully:", emailResult);
 

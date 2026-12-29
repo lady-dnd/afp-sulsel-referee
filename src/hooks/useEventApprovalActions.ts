@@ -196,7 +196,7 @@ export interface FinalizeRefereeAssignmentInput {
     referee_id: string;
     status: "pending" | "confirmed" | "declined" | "cancelled";
     role: string;
-    referee: {
+    referee?: {
       full_name?: string | null;
       license_level?: string | null;
       kabupaten_kota?: { name?: string | null } | null;

@@ -66,7 +66,7 @@ function Settings() {
   useEffect(() => {
     if (settingsMap && !didInit.current) {
       didInit.current = true;
-      setEmailProvider(settingsMap.email_provider || "resend");
+      setEmailProvider(settingsMap.email_provider === "smtp" ? "smtp" : "resend");
       setWhatsappProvider(resolveWhatsAppProvider(settingsMap.whatsapp_provider));
       setAssociationEmail(settingsMap.association_email || "");
       setSenderEmailName(settingsMap.sender_email_name || "");
@@ -284,9 +284,9 @@ function Settings() {
                   </div>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  {emailProvider === "resend" 
+                  {emailProvider === "resend"
                     ? "Alamat email harus menggunakan domain yang terverifikasi di Resend"
-                    : "Pastikan alamat email sesuai dengan konfigurasi SMTP server"}
+                    : "Gunakan alamat pengirim yang diizinkan server SMTP"}
                 </p>
 
                 <div className="space-y-2">

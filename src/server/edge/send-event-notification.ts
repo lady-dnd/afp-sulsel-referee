@@ -48,6 +48,34 @@ async function sendWithResend(
   return data;
 }
 
+async function sendWithSMTP(
+  settings: EmailSettings,
+  to: string,
+  subject: string,
+  html: string,
+  attachments?: { filename: string; content: string }[]
+) {
+  const client = new SMTPClient({
+    connection: {
+      hostname: settings.smtp_host,
+      port: parseInt(settings.smtp_port) || 587,
+      tls: settings.smtp_secure === "ssl" || settings.smtp_secure === "true",
+      auth: { username: settings.smtp_user, password: settings.smtp_password },
+    },
+  });
+  try {
+    return await client.send({
+      from: `${settings.sender_email_name} <${settings.sender_email_address}>`,
+      to,
+      subject,
+      html,
+      attachments,
+    });
+  } finally {
+    await client.close();
+  }
+}
+
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -55,36 +83,6 @@ function escapeHtml(value: unknown): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-async function sendWithSMTP(
-  settings: EmailSettings,
-  to: string,
-  subject: string,
-  html: string
-) {
-  const client = new SMTPClient({
-    connection: {
-      hostname: settings.smtp_host,
-      port: parseInt(settings.smtp_port) || 587,
-      tls: settings.smtp_secure === "ssl",
-      auth: {
-        username: settings.smtp_user,
-        password: settings.smtp_password,
-      },
-    },
-  });
-
-  await client.send({
-    from: `${settings.sender_email_name} <${settings.sender_email_address}>`,
-    to: to,
-    subject: subject,
-    content: "auto",
-    html: html,
-  });
-
-  await client.close();
-  return { id: `smtp-${Date.now()}` };
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -116,7 +114,7 @@ const handler = async (req: Request): Promise<Response> => {
     }, {} as Record<string, string>) || {};
 
     const emailSettings: EmailSettings = {
-      email_provider: settingsMap.email_provider || "resend",
+      email_provider: settingsMap.email_provider === "smtp" ? "smtp" : "resend",
       resend_api_key: Deno.env.get("RESEND_API_KEY") || "",
       smtp_host: Deno.env.get("SMTP_HOST") || "",
       smtp_port: Deno.env.get("SMTP_PORT") || "587",
@@ -425,7 +423,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (isEmailConfigured && recipientEmail) {
       try {
         const emailResult = emailSettings.email_provider === "smtp"
-          ? await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml)
+          ? await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml, attachments)
           : await sendWithResend(
               emailSettings.resend_api_key,
               senderEmail,

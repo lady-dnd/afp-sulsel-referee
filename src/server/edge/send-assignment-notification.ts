@@ -69,34 +69,25 @@ async function sendWithResend(
   return data;
 }
 
-async function sendWithSMTP(
-  settings: EmailSettings,
-  to: string,
-  subject: string,
-  html: string
-) {
+async function sendWithSMTP(settings: EmailSettings, to: string, subject: string, html: string) {
   const client = new SMTPClient({
     connection: {
       hostname: settings.smtp_host,
       port: parseInt(settings.smtp_port) || 587,
-      tls: settings.smtp_secure === "ssl",
-      auth: {
-        username: settings.smtp_user,
-        password: settings.smtp_password,
-      },
+      tls: settings.smtp_secure === "ssl" || settings.smtp_secure === "true",
+      auth: { username: settings.smtp_user, password: settings.smtp_password },
     },
   });
-
-  await client.send({
-    from: `${settings.sender_email_name} <${settings.sender_email_address}>`,
-    to: to,
-    subject: subject,
-    content: "auto",
-    html: html,
-  });
-
-  await client.close();
-  return { id: `smtp-${Date.now()}` };
+  try {
+    return await client.send({
+      from: `${settings.sender_email_name} <${settings.sender_email_address}>`,
+      to,
+      subject,
+      html,
+    });
+  } finally {
+    await client.close();
+  }
 }
 
 async function getEmailSettings(supabase: SupabaseClient): Promise<EmailSettings | null> {
@@ -111,7 +102,7 @@ async function getEmailSettings(supabase: SupabaseClient): Promise<EmailSettings
   }, {} as Record<string, string>) || {};
 
   const emailSettings: EmailSettings = {
-    email_provider: settingsMap.email_provider || "resend",
+    email_provider: settingsMap.email_provider === "smtp" ? "smtp" : "resend",
     resend_api_key: Deno.env.get("RESEND_API_KEY") || "",
     smtp_host: Deno.env.get("SMTP_HOST") || "",
     smtp_port: Deno.env.get("SMTP_PORT") || "587",
@@ -422,18 +413,15 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log("Sending assignment email via", emailSettings.email_provider, "for referee:", referee.id);
 
-    let emailResult;
-    if (emailSettings.email_provider === "smtp") {
-      emailResult = await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml);
-    } else {
-      emailResult = await sendWithResend(
-        emailSettings.resend_api_key,
-        senderEmail,
-        recipientEmail,
-        emailSubject,
-        emailHtml
-      );
-    }
+    const emailResult = emailSettings.email_provider === "smtp"
+      ? await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml)
+      : await sendWithResend(
+          emailSettings.resend_api_key,
+          senderEmail,
+          recipientEmail,
+          emailSubject,
+          emailHtml
+        );
 
     console.log("Email sent successfully:", emailResult);
 

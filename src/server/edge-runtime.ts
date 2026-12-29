@@ -4,6 +4,7 @@
  * running inside the app's own server routes.
  */
 import { createClient as createSupabaseClient, type SupabaseClientOptions } from "@supabase/supabase-js";
+import nodemailer, { type SendMailOptions } from "nodemailer";
 
 export type { SupabaseClient, User } from "@supabase/supabase-js";
 
@@ -81,11 +82,38 @@ async function invokeLocalTask(
   return { data: payload, error: null };
 }
 
-/** SMTP needs raw TCP sockets, which this hosting runtime does not provide. */
 export class SMTPClient {
-  constructor(_config: unknown) {}
-  async send(_message: unknown): Promise<never> {
-    throw new Error("Pengiriman email via SMTP tidak tersedia. Gunakan provider Resend di Pengaturan.");
+  private readonly transporter;
+
+  constructor(config: {
+    connection: {
+      hostname: string;
+      port: number;
+      tls: boolean;
+      auth: { username: string; password: string };
+    };
+  }) {
+    const secure = config.connection.tls && config.connection.port === 465;
+    this.transporter = nodemailer.createTransport({
+      host: config.connection.hostname,
+      port: config.connection.port,
+      secure,
+      auth: {
+        user: config.connection.auth.username,
+        pass: config.connection.auth.password,
+      },
+      tls: {
+        rejectUnauthorized: true,
+      },
+    });
   }
-  async close(): Promise<void> {}
+
+  async send(message: unknown): Promise<{ id: string }> {
+    const result = await this.transporter.sendMail(message as SendMailOptions);
+    return { id: result.messageId || `smtp-${Date.now()}` };
+  }
+
+  async close(): Promise<void> {
+    this.transporter.close();
+  }
 }
