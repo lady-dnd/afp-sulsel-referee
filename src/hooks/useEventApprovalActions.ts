@@ -204,83 +204,29 @@ export interface FinalizeRefereeAssignmentInput {
   }>;
 }
 
+export function useFinalizeEventRefereeAssignment() {
+  return useFinalizeEventRefereeAssignments();
+}
+
 export function useFinalizeEventRefereeAssignments() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ eventId, referees }: FinalizeRefereeAssignmentInput) => {
-      const eligible = referees.filter((item) => item.status === "confirmed" || item.status === "pending");
-      const { data: eventData, error: eventError } = await supabase
-        .from("events")
-        .select("*, kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey(name)")
-        .eq("id", eventId)
-        .single();
-      if (eventError || !eventData) throw eventError ?? new Error("Event tidak ditemukan");
-
-      const event = eventData as typeof eventData & {
-        applicant_name?: string | null;
-        applicant_organization?: string | null;
-        kabupaten_kota?: { name?: string | null } | null;
-      };
-      const snapshot = {
-        event_id: eventId,
-        name: event.name,
-        start_date: event.start_date,
-        end_date: event.end_date,
-        location: event.location,
-        category: event.category,
-        kabupaten_kota: event.kabupaten_kota?.name ?? null,
-        ...(event.applicant_name ? { applicant_name: event.applicant_name } : {}),
-        ...(event.applicant_organization ? { applicant_organization: event.applicant_organization } : {}),
-        referees: eligible
-          .map((item) => ({
-            name: item.referee?.full_name ?? "Nama belum tersedia",
-            role: item.role,
-            assignment_status: item.status,
-            ...(item.referee?.license_level ? { license_level: item.referee.license_level } : {}),
-            ...(item.referee?.kabupaten_kota?.name ? { kabupaten_kota: item.referee.kabupaten_kota.name } : {}),
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name, "id-ID")),
-      };
-      const contentHash = await computeDocumentHash(snapshot);
-      const completionKey = `event-referee-finalized:${eventId}:${contentHash}`;
-
-      const { data, error } = await approvalRpcClient.rpc("finalize_event_referee_assignments_rpc", {
-        p_event_id: eventId,
-        p_document_hash: contentHash,
-        p_completion_key: completionKey,
+    mutationFn: async ({ eventId }: FinalizeRefereeAssignmentInput) => {
+      const { data: finalizationResult, error: finalizationError } = await invokeServerTask("finalize-event-referee-assignment", {
+        body: { eventId },
       });
-      if (error) throw new Error(error.message);
-
-      const result = data as {
-        success?: boolean;
-        idempotent?: boolean;
-        document_number?: string;
-        verification_token?: string;
-        snapshot?: Record<string, unknown>;
-        referees?: unknown[];
-      };
-
-      await invokeServerTask("send-event-notification", {
-        body: { eventId, type: "approval", notificationStage: "issued" },
-      });
-
-      await Promise.all(eligible.map((item) =>
-        invokeServerTask("notification-orchestrator", {
-          body: { assignmentId: item.id },
-        }).catch((dispatchError) => {
-          console.error("Assignment notification dispatch failed:", dispatchError);
-        })
-      ));
-
-      return result;
+      if (finalizationError) throw new Error(finalizationError.message);
+      return finalizationResult;
     },
     onSuccess: async (_, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["events"] }),
         queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
         queryClient.invalidateQueries({ queryKey: ["official-document-verify"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-assignments"] }),
         queryClient.invalidateQueries({ queryKey: ["event-assignments", variables.eventId] }),
+        queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
       ]);
       toast.success("Penugasan selesai, Surat Rekomendasi dan notifikasi telah diproses.");
     },

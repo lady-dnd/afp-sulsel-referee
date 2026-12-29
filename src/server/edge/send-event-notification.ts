@@ -14,7 +14,7 @@ const corsHeaders = {
 
 interface EventNotificationRequest {
   eventId: string;
-  type: "submission" | "approval" | "rejection";
+  type: "submission" | "approval" | "approval_pending_referees" | "rejection";
   approvalNotes?: string;
   rejectionReason?: string;
   notificationStage?: "waiting_referee_assignment" | "issued";
@@ -141,7 +141,7 @@ const handler = async (req: Request): Promise<Response> => {
     const { eventId, type = "submission", approvalNotes, rejectionReason, notificationStage = "waiting_referee_assignment" }: EventNotificationRequest = await req.json();
     console.log("Processing event notification:", { eventId, type });
 
-    if ((type === "approval" || type === "rejection") && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
+    if ((type === "approval" || type === "approval_pending_referees" || type === "rejection") && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -167,7 +167,7 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    if (type === "approval" && (event.status !== "DISETUJUI" && event.status !== "SELESAI")) {
+    if ((type === "approval" || type === "approval_pending_referees") && (event.status !== "DISETUJUI" && event.status !== "SELESAI")) {
       return new Response(JSON.stringify({ error: "Event is not approved" }), {
         status: 409,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -217,7 +217,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     let applicantEmail: string | null = null;
     let applicantPhone: string | null = null;
-    if (type === "approval") {
+    if (type === "approval" || type === "approval_pending_referees") {
       const { data: contact, error: contactError } = await supabase
         .from("event_applicant_contacts" as never)
         .select("applicant_phone, applicant_email")
@@ -343,7 +343,7 @@ const handler = async (req: Request): Promise<Response> => {
         </body>
         </html>
       `;
-    } else if (type === "approval") {
+    } else if (type === "approval" || type === "approval_pending_referees") {
       recipientEmail = applicantEmail?.trim() || null;
       const recipientUserId = eventWithRecommendation.organizer_user_id || event.created_by;
       if (!recipientEmail && recipientUserId) {
@@ -440,7 +440,7 @@ const handler = async (req: Request): Promise<Response> => {
       }
     }
 
-    if (type === "approval") {
+    if (type === "approval" || type === "approval_pending_referees") {
       const verificationToken = eventWithRecommendation.recommendation_token;
       const documentNumber = eventWithRecommendation.recommendation_number;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
@@ -462,7 +462,7 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const normalizedPhone = normalizeWhatsAppNumber(applicantPhone);
-      if (normalizedPhone && notificationStage === "waiting_referee_assignment") {
+      if (normalizedPhone && (type === "approval_pending_referees" || notificationStage === "waiting_referee_assignment")) {
         try {
           const provider = await getActiveWhatsAppProvider(supabase);
           const startDate = event.start_date || event.date;
@@ -476,7 +476,7 @@ const handler = async (req: Request): Promise<Response> => {
             eventDates,
             venue: event.location || "Lokasi belum ditentukan",
             onegateTemplateId:
-              Deno.env.get("ONEGATE_EVENT_WAITING_REFEREE_TEMPLATE_ID")?.trim() ||
+              Deno.env.get("ONEGATE_EVENT_APPROVED_PENDING_REF_TEMPLATE_ID")?.trim() ||
               undefined,
           });
           const result = await sendWhatsAppTemplate(provider, {
@@ -525,7 +525,9 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const { error: auditError } = await supabase.from("audit_logs").insert({
-        action: "EVENT_RECOMMENDATION_NOTIFICATION_DISPATCHED",
+        action: type === "approval_pending_referees"
+          ? "EVENT_APPROVED_PENDING_REFEREE_NOTIFICATION_DISPATCHED"
+          : "EVENT_RECOMMENDATION_NOTIFICATION_DISPATCHED",
         entity_type: "event",
         entity_id: eventId,
         actor_id: caller.user.id,

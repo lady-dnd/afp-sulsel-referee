@@ -227,7 +227,7 @@ describe("event recommendation documents and notifications", () => {
     expect(eventHooks).toContain('rpc("approve_event_transactional_rpc"');
     expect(eventHooks).toContain("Surat rekomendasi sengaja ditahan sampai penugasan wasit selesai");
     expect(eventHooks).not.toContain("await issueEventRecommendation(eventId, userId, false)");
-    expect(recommendationPdfSource).toContain("Lampiran: 1 (satu) berkas daftar wasit");
+    expect(recommendationPdfSource).toContain("Lampiran: 1 (satu) lembar daftar perangkat wasit");
   });
 
   it("defines the finalization RPC and public referee appendix contract", () => {

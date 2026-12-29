@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
+import type { RecommendationRefereeAttachment } from "@/lib/eventRecommendation";
 
 export interface RecommendationRefereeAppendixItem {
   name: string;
@@ -29,6 +30,7 @@ export interface RecommendationPdfPayload {
   applicantPhone?: string | null;
   signatoryName: string;
   referees: RecommendationRefereeAppendixItem[];
+  assignedReferees?: RecommendationRefereeAttachment[];
 }
 
 export interface VerifiedRecommendationDocument {
@@ -124,17 +126,22 @@ export function buildRecommendationPdfPayload(
   const endDate = safeText(snapshot.end_date, startDate);
   const formattedStartDate = formatEventDate(startDate);
   const formattedEndDate = formatEventDate(endDate);
-  const rawReferees = Array.isArray(snapshot.referees) ? snapshot.referees : [];
+  const rawReferees = Array.isArray(snapshot.assigned_referees)
+    ? snapshot.assigned_referees
+    : Array.isArray(snapshot.referees)
+      ? snapshot.referees
+      : [];
   const referees = rawReferees
     .map((referee) => {
       if (!referee || typeof referee !== "object") return null;
       const item = referee as Record<string, unknown>;
+      const status = safeText(item.status ?? item.assignment_status, "pending");
       return {
-        name: safeText(item.name, "Nama belum tersedia"),
+        name: safeText(item.fullName ?? item.full_name ?? item.name, "Nama belum tersedia"),
         role: safeText(item.role, "CADANGAN"),
-        assignmentStatus: safeText(item.assignment_status, "pending"),
-        licenseLevel: safeText(item.license_level, "-"),
-        kabupatenKota: safeText(item.kabupaten_kota, "-"),
+        assignmentStatus: status === "confirmed" ? "confirmed" : "pending",
+        licenseLevel: safeText(item.licenseLevel ?? item.license_level, "-"),
+        kabupatenKota: safeText(item.kabupatenKotaName ?? item.kabupaten_kota_name ?? item.kabupaten_kota, "-"),
       };
     })
     .filter((item): item is RecommendationRefereeAppendixItem => item !== null);
@@ -157,6 +164,13 @@ export function buildRecommendationPdfPayload(
     applicantPhone: typeof snapshot.applicant_phone === "string" ? snapshot.applicant_phone : null,
     signatoryName: RECOMMENDATION_SIGNATORY,
     referees,
+    assignedReferees: referees.map((referee) => ({
+      fullName: referee.name,
+      licenseLevel: referee.licenseLevel === "-" ? null : referee.licenseLevel,
+      kabupatenKotaName: referee.kabupatenKota === "-" ? null : referee.kabupatenKota,
+      role: referee.role,
+      status: referee.assignmentStatus === "confirmed" ? "confirmed" : "pending",
+    })),
   };
 }
 
@@ -175,9 +189,11 @@ export function buildRecommendationPdfTextLines(payload: RecommendationPdfPayloa
   return [
     `Makassar, ${formatIssuedDate(payload.issuedAt)}`,
     `Nomor: ${payload.documentNumber}`,
-    payload.referees.length > 0
-      ? "Lampiran: 1 (satu) berkas daftar wasit"
-      : "Lampiran: -",
+    payload.assignedReferees && payload.assignedReferees.length > 0
+      ? "Lampiran: 1 (satu) lembar daftar perangkat wasit"
+      : payload.referees.length > 0
+        ? "Lampiran: 1 (satu) lembar daftar perangkat wasit"
+        : "Lampiran: -",
     "Perihal: Rekomendasi Penyelenggaraan Kegiatan",
     "Yth. Ketua Pelaksana",
     payload.eventName,
@@ -353,7 +369,9 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   page.drawText(numberText, { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
   page.drawText(rightText, { x: width - PAGE_MARGIN - rightWidth, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
   cursorY -= 14;
-  page.drawText("Lampiran: -", { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText(payload.assignedReferees?.length || payload.referees.length
+    ? "Lampiran: 1 (satu) lembar daftar perangkat wasit"
+    : "Lampiran: -", { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
   cursorY -= 14;
   page.drawText("Perihal: Rekomendasi Penyelenggaraan Kegiatan", { x: PAGE_MARGIN, y: cursorY, size: 9, font: bold, color: DARK_GRAY });
 

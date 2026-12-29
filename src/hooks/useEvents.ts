@@ -12,6 +12,7 @@ export { useEventApplicantContact, type EventApplicantContact } from "./useEvent
 export {
   useEventRecommendationDocument,
   useReissueEventRecommendation,
+  useFinalizeEventRefereeAssignment,
   useAddRegionalAdvisoryNote,
   type IssuedDocument,
 } from "./useEventApprovalActions";
@@ -805,10 +806,9 @@ export function useApproveEvent() {
         const { error: notifyError } = await invokeServerTask(
           "send-event-notification",
           {
-            body: { 
+            body: {
               eventId,
-              type: "approval",
-              notificationStage: "waiting_referee_assignment",
+              type: "approval_pending_referees",
               approvalNotes: notes
             },
           }

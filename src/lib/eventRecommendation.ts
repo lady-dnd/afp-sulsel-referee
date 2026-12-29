@@ -21,8 +21,46 @@ export interface EventRecommendationWaitingWhatsAppInput {
   onegateVariables?: Record<string, string>;
 }
 
+export interface RecommendationRefereeAttachment {
+  fullName: string;
+  licenseLevel: string | null;
+  kabupatenKotaName: string | null;
+  role: string;
+  status: "confirmed" | "pending";
+}
+
+export function buildEventApprovedPendingRefereeWhatsApp(input: EventRecommendationWaitingWhatsAppInput) {
+  return buildEventRecommendationWaitingWhatsApp(input);
+}
+
+export function filterEligibleRefereesForAttachment(assignments: unknown[]): RecommendationRefereeAttachment[] {
+  return assignments
+    .flatMap((assignment) => {
+      if (!assignment || typeof assignment !== "object") return [];
+      const item = assignment as Record<string, unknown>;
+      if (item.deleted_at != null) return [];
+      if (item.status !== "confirmed" && item.status !== "pending") return [];
+      const referee = item.referee && typeof item.referee === "object"
+        ? item.referee as Record<string, unknown>
+        : {};
+      const kabupaten = referee.kabupaten_kota && typeof referee.kabupaten_kota === "object"
+        ? referee.kabupaten_kota as Record<string, unknown>
+        : null;
+      const fullName = typeof referee.full_name === "string" ? referee.full_name.trim() : "";
+      if (!fullName) return [];
+      return [{
+        fullName,
+        licenseLevel: typeof referee.license_level === "string" ? referee.license_level : null,
+        kabupatenKotaName: typeof kabupaten?.name === "string" ? kabupaten.name : null,
+        role: typeof item.role === "string" && item.role.trim() ? item.role : "CADANGAN",
+        status: item.status as "confirmed" | "pending",
+      }];
+    })
+    .sort((a, b) => a.role.localeCompare(b.role, "id-ID") || a.fullName.localeCompare(b.fullName, "id-ID"));
+}
+
 export const EVENT_RECOMMENDATION_WAITING_MESSAGE =
-  'Halo {{1}}, Pengajuan kegiatan "{{2}}" telah DISETUJUI oleh Asosiasi Futsal Provinsi (AFP) Sulawesi Selatan. Pelaksanaan: {{3}} Lokasi: {{4}} Status: Menunggu Penugasan Wasit Saat ini kami sedang menyiapkan penetapan perangkat wasit untuk dilampirkan pada Surat Rekomendasi Resmi. Anda tidak perlu mengajukan ulang — surat beserta tautan unduh PDF akan dikirimkan otomatis ke WhatsApp dan email ini setelah penugasan wasit selesai. Terima kasih. AFP Sulawesi Selatan';
+  'Halo *{{1}}*,\n\nPengajuan kegiatan *"{{2}}"* telah **DISETUJUI** oleh Asosiasi Futsal Provinsi (AFP) Sulawesi Selatan.\n\nPelaksanaan: {{3}}\nLokasi: {{4}}\nStatus: **Menunggu Penugasan Wasit**\n\nSaat ini kami sedang menyiapkan penetapan perangkat wasit untuk dilampirkan pada Surat Rekomendasi Resmi. Anda tidak perlu mengajukan ulang — surat beserta tautan unduh PDF akan dikirimkan otomatis ke WhatsApp dan email ini setelah penugasan wasit selesai.\n\nTerima kasih.\n*AFP Sulawesi Selatan*';
 
 export function buildEventRecommendationWaitingWhatsApp(input: EventRecommendationWaitingWhatsAppInput) {
   const values = [input.applicantName, input.eventName, input.eventDates, input.venue];
@@ -41,6 +79,48 @@ export function buildEventRecommendationWaitingWhatsApp(input: EventRecommendati
       (message, value, index) => message.replace(`{{${index + 1}}}`, value),
       EVENT_RECOMMENDATION_WAITING_MESSAGE,
     ),
+  };
+}
+
+export interface EventAssignmentWhatsAppInput {
+  refereeName: string;
+  role: string;
+  eventName: string;
+  eventDates: string;
+  venue: string;
+  documentNumber: string;
+  confirmationStatus: "confirmed" | "pending";
+  verificationUrl: string;
+  onegateTemplateId?: string;
+}
+
+export function buildEventAssignmentWhatsApp(input: EventAssignmentWhatsAppInput) {
+  const text = `Halo *${input.refereeName}*, Anda tercatat sebagai *${input.role}* untuk kegiatan "${input.eventName}".\nPelaksanaan: ${input.eventDates}\nLokasi: ${input.venue}\nNomor Surat Rekomendasi: ${input.documentNumber}\nStatus Konfirmasi: ${input.confirmationStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu Konfirmasi"}\nVerifikasi/unduh surat: ${input.verificationUrl}`;
+  return {
+    metaTemplateName: "afp_sulsel_event_referee_assignment",
+    metaTemplateLanguage: "id",
+    metaParameters: [
+      { text: input.refereeName },
+      { text: input.role },
+      { text: input.eventName },
+      { text: input.eventDates },
+      { text: input.venue },
+      { text: input.documentNumber },
+      { text: input.confirmationStatus },
+      { text: input.verificationUrl },
+    ],
+    onegateTemplateId: input.onegateTemplateId,
+    onegateVariables: {
+      referee_name: input.refereeName,
+      role: input.role,
+      event_name: input.eventName,
+      event_dates: input.eventDates,
+      venue: input.venue,
+      document_number: input.documentNumber,
+      confirmation_status: input.confirmationStatus,
+      verify_url: input.verificationUrl,
+    },
+    text,
   };
 }
 
