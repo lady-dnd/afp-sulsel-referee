@@ -152,6 +152,7 @@ export const MobileNav = () => {
                     { icon: ClipboardCheck, label: "Bank Video Test", path: "/admin/video-tests" },
                     { icon: Settings2, label: "Susun Paket Kuis", path: "/admin/quiz-packages" },
                     { icon: ClipboardCheck, label: "Penugasan Kuis", path: "/admin/quiz-assignments" },
+                    { icon: TrendingUp, label: "Hasil & Analisis", path: "/admin/quiz-results" },
                     { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                     { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                     { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
@@ -172,6 +173,7 @@ export const MobileNav = () => {
                       { icon: ClipboardCheck, label: "Bank Video Test", path: "/admin/video-tests" },
                       { icon: Settings2, label: "Susun Paket Kuis", path: "/admin/quiz-packages" },
                       { icon: ClipboardCheck, label: "Penugasan Kuis", path: "/admin/quiz-assignments" },
+                      { icon: TrendingUp, label: "Hasil & Analisis", path: "/admin/quiz-results" },
                       { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                       {
                         icon: UserCheck,

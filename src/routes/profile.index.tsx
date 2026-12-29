@@ -14,6 +14,7 @@ import { OfficialSekolahProfileView } from "@/components/profile/roles/OfficialS
 import { useAuth } from "@/contexts/AuthContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CpdRefereeHistory } from "@/components/cpd/CpdRefereeHistory";
+import { QuizRefereeEducation } from "@/components/quiz/QuizRefereeEducation";
 
 function ActiveRoleProfile() {
   const { role } = useAuth();
@@ -44,9 +45,10 @@ export function ProfilePage() {
       <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:py-7">
         <ProfileHeaderCard />
         <Tabs defaultValue="overview" className="space-y-4">
-          <TabsList className={`grid h-auto w-full ${role === "wasit" ? "grid-cols-4 sm:max-w-2xl" : "grid-cols-3 sm:max-w-xl"}`}>
+          <TabsList className={`grid h-auto w-full ${role === "wasit" ? "grid-cols-5 sm:max-w-3xl" : "grid-cols-3 sm:max-w-xl"}`}>
             <TabsTrigger value="overview">Ringkasan</TabsTrigger>
             {role === "wasit" && <TabsTrigger value="cpd">Pendidikan &amp; CPD</TabsTrigger>}
+            {role === "wasit" && <TabsTrigger value="evaluation">Pendidikan &amp; Evaluasi</TabsTrigger>}
             <TabsTrigger value="security">Keamanan &amp; Akun</TabsTrigger>
             <TabsTrigger value="notifications">Notifikasi</TabsTrigger>
           </TabsList>
@@ -54,6 +56,7 @@ export function ProfilePage() {
             <ActiveRoleProfile />
           </TabsContent>
           {role === "wasit" && <TabsContent value="cpd"><CpdRefereeHistory /></TabsContent>}
+          {role === "wasit" && <TabsContent value="evaluation"><QuizRefereeEducation /></TabsContent>}
           <TabsContent value="security">
             <ProfileSecurityTab />
           </TabsContent>
