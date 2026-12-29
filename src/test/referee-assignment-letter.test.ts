@@ -90,6 +90,18 @@ describe("referee assignment letter", () => {
     expect(migration).toContain("pg_advisory_xact_lock");
   }, 60000);
 
+  it("uses electronic signature QR and document-number barcode in both official PDFs", () => {
+    const recommendationSource = readFileSync(`${root}/src/lib/pdf/eventRecommendationPdf.ts`, "utf8");
+    const assignmentSource = readFileSync(`${root}/src/lib/pdf/refereeAssignmentLetterPdf.ts`, "utf8");
+    for (const source of [recommendationSource, assignmentSource]) {
+      expect(source).toContain("Ditandatangani secara elektronik");
+      expect(source).toContain("value: payload.verificationUrl");
+      expect(source).toContain("renderCode128BarcodePngBytes(payload.documentNumber)");
+      expect(source).not.toContain("nursalam-" + "signature.png");
+      expect(source).not.toContain("loadNursalam" + "SignaturePngBytes");
+    }
+  });
+
   it("migration mirror has no private referee fields", () => {
     const primary = readFileSync(`${root}/supabase/migrations/20261229192000_event_request_letter_and_referee_assignment_letter.sql`, "utf8");
     const mirror = readFileSync(`${root}/database/migrations/20261229192000_event_request_letter_and_referee_assignment_letter.sql`, "utf8");

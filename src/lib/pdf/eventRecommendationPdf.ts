@@ -4,8 +4,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
-import nursalamSignatureUrl from "@/assets/nursalam-signature.png";
 import type { RecommendationRefereeAttachment } from "@/lib/eventRecommendation";
+import { renderCode128BarcodePngBytes } from "@/lib/pdf/documentCodes";
 
 export interface RecommendationRefereeAppendixItem {
   name: string;
@@ -69,27 +69,6 @@ export async function loadStampPngBytes(): Promise<Uint8Array | null> {
     }
   }
 
-  return null;
-}
-
-export async function loadNursalamSignaturePngBytes(): Promise<Uint8Array | null> {
-  if (typeof process !== "undefined" && process.versions?.node) {
-    try {
-      const { readFileSync } = await import("node:fs");
-      return new Uint8Array(readFileSync(`${process.cwd()}/src/assets/nursalam-signature.png`));
-    } catch {
-      return null;
-    }
-  }
-  if (typeof document !== "undefined") {
-    try {
-      const response = await fetch(nursalamSignatureUrl);
-      if (!response.ok) return null;
-      return new Uint8Array(await response.arrayBuffer());
-    } catch {
-      return null;
-    }
-  }
   return null;
 }
 
@@ -427,19 +406,30 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   drawBodyParagraph("Bilamana ketentuan di atas Tidak Dilaksanakan, maka dengan itu surat rekomendasi ini dianggap tidak berlaku.", regular, 9, 4);
   drawBodyParagraph("Demikian surat ini kami buat, atas perhatiannya kami ucapkan terima kasih. Wassalamu alaikum warahmatullahi wabarakatu.", regular, 9, 2);
 
-  const signaturesY = Math.max(190, cursorY - 12);
+  const signaturesY = Math.max(205, cursorY - 12);
   const signatureX = width - PAGE_MARGIN - 190;
+  const signatureQrSize = 52;
   drawWrappedText(page, "Asosiasi Futsal Provinsi Sulawesi Selatan", regular, 8.5, signatureX, signaturesY, 190, 11);
-  const signatureBytes = await loadNursalamSignaturePngBytes();
-  if (signatureBytes) {
-    const signature = await pdf.embedPng(signatureBytes);
-    const signatureSize = signature.scaleToFit(110, 42);
-    page.drawImage(signature, { x: signatureX + (190 - signatureSize.width) / 2, y: signaturesY - 49, width: signatureSize.width, height: signatureSize.height });
-  }
-  const signatoryWidth = bold.widthOfTextAtSize(payload.signatoryName, 8);
-  page.drawText(payload.signatoryName, { x: signatureX + (190 - signatoryWidth) / 2, y: signaturesY - 66, size: 8, font: bold, color: DARK_GRAY });
   const secretaryWidth = regular.widthOfTextAtSize("Sekretaris", 8);
   page.drawText("Sekretaris", { x: signatureX + (190 - secretaryWidth) / 2, y: signaturesY - 14, size: 8, font: regular, color: DARK_GRAY });
+
+  const signatureQrX = signatureX + (190 - signatureQrSize) / 2;
+  const signatureQrY = signaturesY - 18 - signatureQrSize;
+  if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
+    try {
+      const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload.verificationUrl, size: 256, level: "H", includeMargin: true }));
+      const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
+      page.drawImage(qrImage, { x: signatureQrX, y: signatureQrY, width: signatureQrSize, height: signatureQrSize });
+    } catch {
+      // QR remains optional in environments without Canvas.
+    }
+  }
+  const electronicText = "Ditandatangani secara elektronik";
+  const electronicWidth = regular.widthOfTextAtSize(electronicText, 6);
+  page.drawText(electronicText, { x: signatureX + (190 - electronicWidth) / 2, y: signatureQrY - 10, size: 6, font: regular, color: DARK_GRAY });
+  const signatoryName = payload.signatoryName || "Nursalam";
+  const signatoryWidth = bold.widthOfTextAtSize(signatoryName, 8.5);
+  page.drawText(signatoryName, { x: signatureX + (190 - signatoryWidth) / 2, y: signatureQrY - 24, size: 8.5, font: bold, color: DARK_GRAY });
 
   let copyY = signaturesY - 82;
   page.drawText("Tembusan:", { x: PAGE_MARGIN, y: copyY, size: 7.5, font: bold, color: DARK_GRAY });
@@ -447,8 +437,8 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
     page.drawText(line, { x: PAGE_MARGIN, y: copyY - (index + 1) * 10, size: 7.5, font: regular, color: DARK_GRAY });
   });
 
-  const stampCenterX = width / 2;
-  const stampCenterY = signaturesY - 30;
+  const stampCenterX = signatureX - 66;
+  const stampCenterY = signaturesY - 48;
   const stampBytes = await loadStampPngBytes();
   if (stampBytes) {
     const stamp = await pdf.embedPng(stampBytes);
@@ -464,13 +454,22 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
 
   if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
     try {
-      const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload.verificationUrl, size: 256, level: "H", includeMargin: true }));
-      const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
-      page.drawImage(qrImage, { x: PAGE_MARGIN, y: 58, width: 64, height: 64 });
-      const qrText = "Pindai untuk memeriksa keaslian dokumen elektronik";
-      page.drawText(qrText, { x: PAGE_MARGIN, y: 50, size: 6, font: regular, color: DARK_GRAY });
+      const barcodeBytes = await renderCode128BarcodePngBytes(payload.documentNumber);
+      if (barcodeBytes) {
+        const barcode = await pdf.embedPng(barcodeBytes);
+        const barcodeSize = barcode.scaleToFit(185, 30);
+        page.drawImage(barcode, { x: PAGE_MARGIN, y: 52, width: barcodeSize.width, height: barcodeSize.height });
+        const documentNumberWidth = regular.widthOfTextAtSize(payload.documentNumber, 6.5);
+        page.drawText(payload.documentNumber, {
+          x: PAGE_MARGIN + (185 - documentNumberWidth) / 2,
+          y: 44,
+          size: 6.5,
+          font: regular,
+          color: DARK_GRAY,
+        });
+      }
     } catch {
-      // Node and browsers without Canvas still receive the complete document.
+      // Barcode remains optional in environments without Canvas.
     }
   }
 

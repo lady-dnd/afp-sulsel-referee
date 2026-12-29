@@ -29,6 +29,7 @@ const organizerVerification = readFileSync(
 const eventSubmissionRoute = readFileSync(`${root}/src/routes/events.submit.tsx`, "utf8");
 const eventHooks = readFileSync(`${root}/src/hooks/useEvents.ts`, "utf8");
 const recommendationPdfSource = readFileSync(`${root}/src/lib/pdf/eventRecommendationPdf.ts`, "utf8");
+const refereeAssignmentPdfSource = readFileSync(`${root}/src/lib/pdf/refereeAssignmentLetterPdf.ts`, "utf8");
 const eventDetailRoute = readFileSync(`${root}/src/routes/events.$id.index.tsx`, "utf8");
 const eventNotificationTask = readFileSync(`${root}/src/server/edge/send-event-notification.ts`, "utf8");
 const recommendationNumberMigration = readFileSync(
@@ -202,7 +203,14 @@ describe("event recommendation documents and notifications", () => {
     expect(recommendationPdfSource).toContain("ffiLogoUrl");
     expect(recommendationPdfSource).toContain("afp-stamp.png");
     expect(recommendationPdfSource).not.toContain("const logoTitle = \"ASOSIASI FUTSAL PROVINSI SULAWESI SELATAN\"");
-    expect(recommendationPdfSource).toContain("Pindai untuk memeriksa keaslian dokumen elektronik");
+    expect(recommendationPdfSource).toContain("Ditandatangani secara elektronik");
+    expect(recommendationPdfSource).toContain("renderCode128BarcodePngBytes(payload.documentNumber)");
+    expect(recommendationPdfSource).toContain("value: payload.verificationUrl");
+    expect(recommendationPdfSource).not.toContain("nursalam-" + "signature.png");
+    expect(refereeAssignmentPdfSource).toContain("Ditandatangani secara elektronik");
+    expect(refereeAssignmentPdfSource).toContain("renderCode128BarcodePngBytes(payload.documentNumber)");
+    expect(refereeAssignmentPdfSource).toContain("value: payload.verificationUrl");
+    expect(refereeAssignmentPdfSource).not.toContain("nursalam-" + "signature.png");
   }, 15000);
 
   it("links Admin Provinsi-created events to an approved panitia account", () => {

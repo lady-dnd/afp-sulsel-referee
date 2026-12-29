@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
-import nursalamSignatureUrl from "@/assets/nursalam-signature.png";
+import { renderCode128BarcodePngBytes } from "@/lib/pdf/documentCodes";
 
 export interface RefereeAssignmentOfficial {
   name: string;
@@ -239,7 +239,6 @@ export async function generateRefereeAssignmentLetterPdf(payload: RefereeAssignm
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const logoBytes = await loadPng(ffiLogoUrl, "/src/assets/ffi-logo.png");
   const stampBytes = await loadPng(afpStampUrl, "/src/assets/afp-stamp.png");
-  const signatureBytes = await loadPng(nursalamSignatureUrl, "/src/assets/nursalam-signature.png");
 
   const page = pdf.addPage(PageSizes.A4);
   const { width, height } = page.getSize();
@@ -291,20 +290,39 @@ export async function generateRefereeAssignmentLetterPdf(payload: RefereeAssignm
   cursorY = drawWrappedText(page, "Demikian surat ini kami buat, atas perhatiannya kami ucapkan terima kasih. Wassalamu alaikum warahmatullahi wabarakatu.", regular, 9, PAGE_MARGIN, cursorY - 6, bodyWidth, 12) - 4;
 
   const signatureX = width - PAGE_MARGIN - 190;
-  const signaturesY = Math.max(190, cursorY - 8);
+  const signaturesY = Math.max(205, cursorY - 8);
+  const signatureQrSize = 52;
   page.drawText("Asosiasi Futsal Provinsi Sulawesi Selatan", { x: signatureX, y: signaturesY, size: 8.5, font: regular, color: DARK_GRAY });
-  page.drawText("Sekretaris", { x: signatureX + 68, y: signaturesY - 14, size: 8.5, font: regular, color: DARK_GRAY });
+  const secretaryWidth = regular.widthOfTextAtSize("Sekretaris", 8);
+  page.drawText("Sekretaris", { x: signatureX + (190 - secretaryWidth) / 2, y: signaturesY - 14, size: 8, font: regular, color: DARK_GRAY });
+
   if (stampBytes) {
     const stamp = await pdf.embedPng(stampBytes);
-    const size = stamp.scaleToFit(82, 82);
-    page.drawImage(stamp, { x: signatureX + 54, y: signaturesY - 67, width: size.width, height: size.height });
+    const size = stamp.scaleToFit(76, 76);
+    page.drawImage(stamp, {
+      x: signatureX - 66 - size.width / 2,
+      y: signaturesY - 48 - size.height / 2,
+      width: size.width,
+      height: size.height,
+    });
   }
-  if (signatureBytes) {
-    const signature = await pdf.embedPng(signatureBytes);
-    const size = signature.scaleToFit(110, 42);
-    page.drawImage(signature, { x: signatureX + 40, y: signaturesY - 52, width: size.width, height: size.height });
+
+  const signatureQrX = signatureX + (190 - signatureQrSize) / 2;
+  const signatureQrY = signaturesY - 18 - signatureQrSize;
+  if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
+    try {
+      const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload.verificationUrl, size: 256, level: "H", includeMargin: true }));
+      const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
+      page.drawImage(qrImage, { x: signatureQrX, y: signatureQrY, width: signatureQrSize, height: signatureQrSize });
+    } catch {
+      // QR remains optional.
+    }
   }
-  page.drawText("Nursalam", { x: signatureX + 67, y: signaturesY - 76, size: 9, font: bold, color: DARK_GRAY });
+  const electronicText = "Ditandatangani secara elektronik";
+  const electronicWidth = regular.widthOfTextAtSize(electronicText, 6);
+  page.drawText(electronicText, { x: signatureX + (190 - electronicWidth) / 2, y: signatureQrY - 10, size: 6, font: regular, color: DARK_GRAY });
+  const signatoryWidth = bold.widthOfTextAtSize("Nursalam", 8.5);
+  page.drawText("Nursalam", { x: signatureX + (190 - signatoryWidth) / 2, y: signatureQrY - 24, size: 8.5, font: bold, color: DARK_GRAY });
 
   let copyY = signaturesY - 82;
   page.drawText("Tembusan:", { x: PAGE_MARGIN, y: copyY, size: 7.5, font: bold, color: DARK_GRAY });
@@ -314,11 +332,22 @@ export async function generateRefereeAssignmentLetterPdf(payload: RefereeAssignm
 
   if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
     try {
-      const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload.verificationUrl, size: 256, level: "H", includeMargin: true }));
-      const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
-      page.drawImage(qrImage, { x: PAGE_MARGIN, y: 55, width: 64, height: 64 });
+      const barcodeBytes = await renderCode128BarcodePngBytes(payload.documentNumber);
+      if (barcodeBytes) {
+        const barcode = await pdf.embedPng(barcodeBytes);
+        const barcodeSize = barcode.scaleToFit(185, 30);
+        page.drawImage(barcode, { x: PAGE_MARGIN, y: 52, width: barcodeSize.width, height: barcodeSize.height });
+        const documentNumberWidth = regular.widthOfTextAtSize(payload.documentNumber, 6.5);
+        page.drawText(payload.documentNumber, {
+          x: PAGE_MARGIN + (185 - documentNumberWidth) / 2,
+          y: 44,
+          size: 6.5,
+          font: regular,
+          color: DARK_GRAY,
+        });
+      }
     } catch {
-      // QR remains optional.
+      // Barcode remains optional.
     }
   }
   drawFooter(page, regular, width);
