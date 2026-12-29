@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Plus, Settings2 } from "lucide-react";
 import { useNavigate } from "@/lib/navigation";
 import { useLearningMaterials } from "@/hooks/useLearning";
+import { LotgQuestionBank } from "@/components/quiz/LotgQuestionBank";
 import {
   useAddAdminLearningQuizQuestion,
   useAdminLearningQuizQuestions,
@@ -198,8 +199,12 @@ function AdminLearningQuizzes() {
 export const Route = createFileRoute("/admin/learning-quizzes")({
   ssr: false,
   component: () => (
-    <ProtectedRoute requireRole="admin_provinsi" requireProfileComplete>
-      <AdminLearningQuizzes />
+    <ProtectedRoute requireRole={["super_admin","admin_provinsi","admin_kab_kota"]} requireProfileComplete>
+      <AppLayout>
+        <div className="mx-auto max-w-7xl px-4 py-5">
+          <LotgQuestionBank />
+        </div>
+      </AppLayout>
     </ProtectedRoute>
   ),
 });

@@ -146,6 +146,7 @@ export const MobileNav = () => {
                       badge: pendingHonorCount,
                     },
                     { icon: Building2, label: "Organisasi", path: "/organization" },
+                    { icon: ClipboardCheck, label: "Bank Soal LOTG", path: "/admin/learning-quizzes" },
                     { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                     { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                     { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
@@ -162,6 +163,7 @@ export const MobileNav = () => {
                   ]
                 : role === "admin_kab_kota"
                   ? [
+                      { icon: ClipboardCheck, label: "Bank Soal LOTG", path: "/admin/learning-quizzes" },
                       { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                       {
                         icon: UserCheck,
