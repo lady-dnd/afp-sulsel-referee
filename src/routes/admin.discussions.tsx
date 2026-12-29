@@ -366,7 +366,10 @@ export const Route = createFileRoute("/admin/discussions")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole="admin_provinsi" requireProfileComplete>
+    <ProtectedRoute
+      requireRole={["super_admin", "admin_provinsi", "admin_kab_kota"]}
+      requireProfileComplete
+    >
       <AdminDiscussions />
     </ProtectedRoute>
   ),

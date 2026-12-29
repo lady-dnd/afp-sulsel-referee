@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { LOTG_CATEGORIES, LearningMaterial } from "@/hooks/useLearning";
 import { LearningMaterialInput } from "@/hooks/useAdminLearning";
+import { parseLearningVideoUrl } from "@/components/learning/LearningVideoPlayer";
 
 interface MaterialFormProps {
   defaultValues?: LearningMaterial;
@@ -32,6 +32,7 @@ export const MaterialForm = ({
     register,
     handleSubmit,
     setValue,
+    trigger,
     watch,
     formState: { errors },
   } = useForm<LearningMaterialInput>({
@@ -41,14 +42,19 @@ export const MaterialForm = ({
           description: defaultValues.description || "",
           category: defaultValues.category,
           law_number: defaultValues.law_number || undefined,
-          content: defaultValues.content,
+          content: defaultValues.content || "",
+          content_type: defaultValues.content_type || "document",
+          content_url: defaultValues.content_url || "",
           video_url: defaultValues.video_url || "",
           pdf_url: defaultValues.pdf_url || "",
-          difficulty_level: defaultValues.difficulty_level,
-          sort_order: defaultValues.sort_order,
+          thumbnail_url: defaultValues.thumbnail_url || "",
+          duration_minutes: defaultValues.duration_minutes || undefined,
+          difficulty_level: defaultValues.difficulty_level || undefined,
+          sort_order: defaultValues.sort_order || 0,
           is_published: defaultValues.is_published,
         }
       : {
+          content_type: "document",
           difficulty_level: "basic",
           is_published: false,
           sort_order: 0,
@@ -59,15 +65,38 @@ export const MaterialForm = ({
   const isPublished = watch("is_published");
 
   const handleCategoryChange = (value: string) => {
-    setValue("category", value);
+    setValue("category", value, { shouldValidate: true });
+    void trigger("category");
     const lotgCat = LOTG_CATEGORIES.find((c) => c.category === value);
     if (lotgCat) {
       setValue("law_number", String(lotgCat.law));
     }
   };
 
+  const validateHttpsUrl = (value?: string) => {
+    if (!value?.trim()) return true;
+    try {
+      return new URL(value).protocol === "https:" || "Gunakan URL HTTPS";
+    } catch {
+      return "Gunakan URL HTTPS yang valid";
+    }
+  };
+
+  const validateVideoUrl = (value?: string) => {
+    if (!value?.trim()) return true;
+    return Boolean(parseLearningVideoUrl(value)) || "Gunakan URL YouTube, Vimeo, MP4, WebM, atau OGG";
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form
+      onSubmit={handleSubmit(async (data) => {
+        if (!data.category) {
+          return;
+        }
+        await onSubmit(data as LearningMaterialInput);
+      })}
+      className="space-y-4"
+    >
       <div className="space-y-2">
         <Label htmlFor="title">Judul *</Label>
         <Input
@@ -92,6 +121,7 @@ export const MaterialForm = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
+          <input type="hidden" {...register("category", { required: "Kategori wajib dipilih" })} />
           <Label>Kategori LOTG *</Label>
           <Select value={category} onValueChange={handleCategoryChange}>
             <SelectTrigger>
@@ -105,6 +135,8 @@ export const MaterialForm = ({
               ))}
             </SelectContent>
           </Select>
+          {!category && <p className="text-sm text-destructive">Kategori wajib dipilih</p>}
+          {errors.category && <p className="text-sm text-destructive">{errors.category.message}</p>}
         </div>
 
         <div className="space-y-2">
@@ -140,21 +172,55 @@ export const MaterialForm = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
+          <Label>Jenis Konten</Label>
+          <Select value={watch("content_type") || "document"} onValueChange={(value) => setValue("content_type", value)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="document">Dokumen</SelectItem>
+              <SelectItem value="video">Video</SelectItem>
+              <SelectItem value="article">Artikel</SelectItem>
+              <SelectItem value="external">Eksternal</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="duration_minutes">Durasi (menit)</Label>
+          <Input id="duration_minutes" type="number" min={1} {...register("duration_minutes", { valueAsNumber: true })} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="content_url">URL Konten (opsional)</Label>
+          <Input id="content_url" {...register("content_url", { validate: validateHttpsUrl })} placeholder="https://..." />
+          {errors.content_url && <p className="text-sm text-destructive">{errors.content_url.message}</p>}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="thumbnail_url">URL Thumbnail (opsional)</Label>
+          <Input id="thumbnail_url" {...register("thumbnail_url", { validate: validateHttpsUrl })} placeholder="https://..." />
+          {errors.thumbnail_url && <p className="text-sm text-destructive">{errors.thumbnail_url.message}</p>}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
           <Label htmlFor="video_url">URL Video (opsional)</Label>
           <Input
             id="video_url"
-            {...register("video_url")}
+            {...register("video_url", { validate: validateVideoUrl })}
             placeholder="https://youtube.com/..."
           />
+          {errors.video_url && <p className="text-sm text-destructive">{errors.video_url.message}</p>}
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="pdf_url">URL PDF (opsional)</Label>
           <Input
             id="pdf_url"
-            {...register("pdf_url")}
+            {...register("pdf_url", { validate: validateHttpsUrl })}
             placeholder="https://..."
           />
+          {errors.pdf_url && <p className="text-sm text-destructive">{errors.pdf_url.message}</p>}
         </div>
       </div>
 

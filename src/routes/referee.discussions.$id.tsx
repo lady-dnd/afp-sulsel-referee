@@ -380,7 +380,17 @@ export const Route = createFileRoute("/referee/discussions/$id")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole="wasit" requireProfileComplete>
+    <ProtectedRoute
+      requireRole={[
+        "super_admin",
+        "admin_provinsi",
+        "admin_kab_kota",
+        "panitia",
+        "wasit",
+        "evaluator",
+      ]}
+      requireProfileComplete
+    >
       <DiscussionDetail />
     </ProtectedRoute>
   ),
