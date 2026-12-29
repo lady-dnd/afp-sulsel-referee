@@ -48,8 +48,10 @@ import {
   BookOpen,
   Video,
   FileText,
+  Settings2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "@/lib/navigation";
 import {
   useAdminLearningMaterials,
   useCreateMaterial,
@@ -152,10 +154,15 @@ const AdminLearningMaterials = () => {
               Tambah, edit, dan kelola materi LOTG Futsal
             </p>
           </div>
-          <Button onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            Tambah Materi
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/admin/learning-quizzes"><Settings2 className="mr-2 h-4 w-4" />Bank Soal &amp; Kuis</Link>
+            </Button>
+            <Button onClick={handleCreate}>
+              <Plus className="h-4 w-4 mr-2" />
+              Tambah Materi
+            </Button>
+          </div>
         </div>
 
         {/* Filters */}

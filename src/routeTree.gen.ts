@@ -39,6 +39,7 @@ import { Route as AdminDiscussionsRouteImport } from './routes/admin.discussions
 import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
 import { Route as AdminLearningRouteImport } from './routes/admin.learning'
+import { Route as AdminLearningQuizzesRouteImport } from './routes/admin.learning-quizzes'
 import { Route as AdminRefereePerformanceRouteImport } from './routes/admin.referee-performance'
 import { Route as AdministrationEventAssignmentsRouteImport } from './routes/administration.event-assignments'
 import { Route as ClubsIndexRouteImport } from './routes/clubs.index'
@@ -89,6 +90,7 @@ import { Route as RefereeLearningIndexRouteImport } from './routes/referee.learn
 import { Route as RefereeLearningIdRouteImport } from './routes/referee.learning.$id'
 import { Route as RefereeProfileIndexRouteImport } from './routes/referee.profile.index'
 import { Route as RefereeProfileCompleteRouteImport } from './routes/referee.profile.complete'
+import { Route as RefereeQuizIdRouteImport } from './routes/referee.quiz.$id'
 import { Route as ReviewIdIndexRouteImport } from './routes/review.$id.index'
 import { Route as ReviewIdDetailRouteImport } from './routes/review.$id.detail'
 import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/avatars.$'
@@ -246,6 +248,11 @@ const AdminIdCardsRoute = AdminIdCardsRouteImport.update({
 const AdminLearningRoute = AdminLearningRouteImport.update({
   id: '/admin/learning',
   path: '/admin/learning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLearningQuizzesRoute = AdminLearningQuizzesRouteImport.update({
+  id: '/admin/learning-quizzes',
+  path: '/admin/learning-quizzes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRefereePerformanceRoute = AdminRefereePerformanceRouteImport.update({
@@ -502,6 +509,11 @@ const RefereeProfileCompleteRoute = RefereeProfileCompleteRouteImport.update({
   path: '/referee/profile/complete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RefereeQuizIdRoute = RefereeQuizIdRouteImport.update({
+  id: '/referee/quiz/$id',
+  path: '/referee/quiz/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReviewIdIndexRoute = ReviewIdIndexRouteImport.update({
   id: '/review/$id/',
   path: '/review/$id/',
@@ -577,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
+  '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
   '/evaluations/$id': typeof EvaluationsIdRoute
@@ -623,6 +636,7 @@ export interface FileRoutesByFullPath {
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
   '/referee/profile/complete': typeof RefereeProfileCompleteRoute
+  '/referee/quiz/$id': typeof RefereeQuizIdRoute
   '/review/$id/detail': typeof ReviewIdDetailRoute
   '/events/$id/': typeof EventsIdIndexRoute
   '/referee/discussions/': typeof RefereeDiscussionsIndexRoute
@@ -667,6 +681,7 @@ export interface FileRoutesByTo {
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
+  '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
   '/evaluations/$id': typeof EvaluationsIdRoute
@@ -713,6 +728,7 @@ export interface FileRoutesByTo {
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
   '/referee/profile/complete': typeof RefereeProfileCompleteRoute
+  '/referee/quiz/$id': typeof RefereeQuizIdRoute
   '/review/$id/detail': typeof ReviewIdDetailRoute
   '/events/$id': typeof EventsIdIndexRoute
   '/referee/discussions': typeof RefereeDiscussionsIndexRoute
@@ -758,6 +774,7 @@ export interface FileRoutesById {
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
+  '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
   '/evaluations/$id': typeof EvaluationsIdRoute
@@ -804,6 +821,7 @@ export interface FileRoutesById {
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
   '/referee/profile/complete': typeof RefereeProfileCompleteRoute
+  '/referee/quiz/$id': typeof RefereeQuizIdRoute
   '/review/$id/detail': typeof ReviewIdDetailRoute
   '/events/$id/': typeof EventsIdIndexRoute
   '/referee/discussions/': typeof RefereeDiscussionsIndexRoute
@@ -850,6 +868,7 @@ export interface FileRouteTypes {
     | '/admin/honor'
     | '/admin/id-cards'
     | '/admin/learning'
+    | '/admin/learning-quizzes'
     | '/admin/referee-performance'
     | '/administration/event-assignments'
     | '/evaluations/$id'
@@ -896,6 +915,7 @@ export interface FileRouteTypes {
     | '/referee/discussions/new'
     | '/referee/learning/$id'
     | '/referee/profile/complete'
+    | '/referee/quiz/$id'
     | '/review/$id/detail'
     | '/events/$id/'
     | '/referee/discussions/'
@@ -940,6 +960,7 @@ export interface FileRouteTypes {
     | '/admin/honor'
     | '/admin/id-cards'
     | '/admin/learning'
+    | '/admin/learning-quizzes'
     | '/admin/referee-performance'
     | '/administration/event-assignments'
     | '/evaluations/$id'
@@ -986,6 +1007,7 @@ export interface FileRouteTypes {
     | '/referee/discussions/new'
     | '/referee/learning/$id'
     | '/referee/profile/complete'
+    | '/referee/quiz/$id'
     | '/review/$id/detail'
     | '/events/$id'
     | '/referee/discussions'
@@ -1030,6 +1052,7 @@ export interface FileRouteTypes {
     | '/admin/honor'
     | '/admin/id-cards'
     | '/admin/learning'
+    | '/admin/learning-quizzes'
     | '/admin/referee-performance'
     | '/administration/event-assignments'
     | '/evaluations/$id'
@@ -1076,6 +1099,7 @@ export interface FileRouteTypes {
     | '/referee/discussions/new'
     | '/referee/learning/$id'
     | '/referee/profile/complete'
+    | '/referee/quiz/$id'
     | '/review/$id/detail'
     | '/events/$id/'
     | '/referee/discussions/'
@@ -1121,6 +1145,7 @@ export interface RootRouteChildren {
   AdminHonorRoute: typeof AdminHonorRoute
   AdminIdCardsRoute: typeof AdminIdCardsRoute
   AdminLearningRoute: typeof AdminLearningRoute
+  AdminLearningQuizzesRoute: typeof AdminLearningQuizzesRoute
   AdminRefereePerformanceRoute: typeof AdminRefereePerformanceRoute
   AdministrationEventAssignmentsRoute: typeof AdministrationEventAssignmentsRoute
   EvaluationsIdRoute: typeof EvaluationsIdRoute
@@ -1167,6 +1192,7 @@ export interface RootRouteChildren {
   RefereeDiscussionsNewRoute: typeof RefereeDiscussionsNewRoute
   RefereeLearningIdRoute: typeof RefereeLearningIdRoute
   RefereeProfileCompleteRoute: typeof RefereeProfileCompleteRoute
+  RefereeQuizIdRoute: typeof RefereeQuizIdRoute
   ReviewIdDetailRoute: typeof ReviewIdDetailRoute
   EventsIdIndexRoute: typeof EventsIdIndexRoute
   RefereeDiscussionsIndexRoute: typeof RefereeDiscussionsIndexRoute
@@ -1391,6 +1417,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/learning'
       fullPath: '/admin/learning'
       preLoaderRoute: typeof AdminLearningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/learning-quizzes': {
+      id: '/admin/learning-quizzes'
+      path: '/admin/learning-quizzes'
+      fullPath: '/admin/learning-quizzes'
+      preLoaderRoute: typeof AdminLearningQuizzesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/referee-performance': {
@@ -1743,6 +1776,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RefereeProfileCompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/referee/quiz/$id': {
+      id: '/referee/quiz/$id'
+      path: '/referee/quiz/$id'
+      fullPath: '/referee/quiz/$id'
+      preLoaderRoute: typeof RefereeQuizIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/review/$id/': {
       id: '/review/$id/'
       path: '/review/$id'
@@ -1833,6 +1873,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminHonorRoute: AdminHonorRoute,
   AdminIdCardsRoute: AdminIdCardsRoute,
   AdminLearningRoute: AdminLearningRoute,
+  AdminLearningQuizzesRoute: AdminLearningQuizzesRoute,
   AdminRefereePerformanceRoute: AdminRefereePerformanceRoute,
   AdministrationEventAssignmentsRoute: AdministrationEventAssignmentsRoute,
   EvaluationsIdRoute: EvaluationsIdRoute,
@@ -1879,6 +1920,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeDiscussionsNewRoute: RefereeDiscussionsNewRoute,
   RefereeLearningIdRoute: RefereeLearningIdRoute,
   RefereeProfileCompleteRoute: RefereeProfileCompleteRoute,
+  RefereeQuizIdRoute: RefereeQuizIdRoute,
   ReviewIdDetailRoute: ReviewIdDetailRoute,
   EventsIdIndexRoute: EventsIdIndexRoute,
   RefereeDiscussionsIndexRoute: RefereeDiscussionsIndexRoute,

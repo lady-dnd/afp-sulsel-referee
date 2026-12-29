@@ -28,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { LearningVideoPlayer, parseLearningVideoUrl } from "@/components/learning/LearningVideoPlayer";
+import { useLearningQuizzes, useLearningQuizAttempts } from "@/hooks/useLearningQuiz";
 
 const LearningMaterialDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +39,8 @@ const LearningMaterialDetail = () => {
   const markComplete = useMarkComplete();
   const markIncomplete = useMarkIncomplete();
   const updateVideoProgress = useUpdateLearningVideoProgress();
+  const learningQuizzes = useLearningQuizzes(id);
+  const quizAttempts = useLearningQuizAttempts();
   const [watchPercentage, setWatchPercentage] = useState(0);
   const [seekSeconds, setSeekSeconds] = useState(0);
   const progressSaveTimer = useRef<number | null>(null);
@@ -318,6 +321,39 @@ const LearningMaterialDetail = () => {
             {renderContent(material.content || "")}
           </CardContent>
         </Card>
+
+        {learningQuizzes.data && learningQuizzes.data.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Kuis Pemahaman</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {learningQuizzes.data.map((quiz) => {
+                const attempts = quizAttempts.data?.filter((attempt) => attempt.quiz_id === quiz.id) || [];
+                const passed = attempts.some((attempt) => attempt.passed);
+                return (
+                  <div key={quiz.id} className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-medium">{quiz.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {quiz.passing_score}% untuk lulus · {attempts.length}/{quiz.max_attempts || "Tidak terbatas"} percobaan
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={passed ? "outline" : "default"}
+                      className="min-h-10"
+                      onClick={() => navigate(`/referee/quiz/${quiz.id}`)}
+                      disabled={!passed && Boolean(quiz.max_attempts) && attempts.length >= quiz.max_attempts!}
+                    >
+                      {passed ? "Lihat/Ikuti Lagi" : "Kerjakan Kuis"}
+                    </Button>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Complete button */}
         <Card>
