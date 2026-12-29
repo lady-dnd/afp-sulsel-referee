@@ -31,6 +31,14 @@ const eventHooks = readFileSync(`${root}/src/hooks/useEvents.ts`, "utf8");
 const recommendationPdfSource = readFileSync(`${root}/src/lib/pdf/eventRecommendationPdf.ts`, "utf8");
 const eventDetailRoute = readFileSync(`${root}/src/routes/events.$id.index.tsx`, "utf8");
 const eventNotificationTask = readFileSync(`${root}/src/server/edge/send-event-notification.ts`, "utf8");
+const recommendationNumberMigration = readFileSync(
+  `${root}/database/migrations/20261229180000_event_recommendation_number_format.sql`,
+  "utf8",
+);
+const recommendationNumberCliMigration = readFileSync(
+  `${root}/supabase/migrations/20261229180000_event_recommendation_number_format.sql`,
+  "utf8",
+);
 
 const snapshot = {
   event_id: "event-123",
@@ -94,8 +102,18 @@ describe("event recommendation documents and notifications", () => {
     }
   });
 
-  it("formats recommendation numbers with the AFP Sulsel registry prefix", () => {
-    expect(buildEventRecommendationNumber(2026, 12)).toBe("AFP-SULSEL/REK-EVENT/2026/000012");
+  it("formats recommendation numbers with the AFP Sulsel letter nomenclature", () => {
+    expect(buildEventRecommendationNumber(2026, 35, 5)).toBe("20.400/0035-AFPSulsel/V/2026");
+    expect(buildEventRecommendationNumber(2026, 1, 1)).toBe("20.400/0001-AFPSulsel/I/2026");
+    expect(buildEventRecommendationNumber(2026, 12, 12)).toBe("20.400/0012-AFPSulsel/XII/2026");
+  });
+
+  it("keeps the annual numbering migration mirrored and non-destructive", () => {
+    expect(recommendationNumberMigration).toBe(recommendationNumberCliMigration);
+    expect(recommendationNumberMigration).toContain("20.400/%s-AFPSulsel/%s/%s");
+    expect(recommendationNumberMigration).toContain("lpad(v_sequence::text, 4, '0')");
+    expect(recommendationNumberMigration).toContain("pg_advisory_xact_lock");
+    expect(recommendationNumberMigration).not.toMatch(/UPDATE\s+public\.issued_documents/i);
   });
 
   it("includes the official number, verification token, and organizer in the PDF text payload", () => {
@@ -112,6 +130,27 @@ describe("event recommendation documents and notifications", () => {
     expect(lines).toContain("Klub Futsal Selatan");
     expect(lines).toContain("Piala Sulsel");
     expect(lines).not.toContain("ayu@example.test");
+  });
+
+  it("follows the AFP letter nomenclature and keeps the verification barcode URL", () => {
+    const verificationUrl = "https://afpsulsel.example/verify/verify-token-123";
+    const payload = buildRecommendationPdfPayload({
+      document_number: "AFP-SULSEL/REK-EVENT/2026/000012",
+      issued_at: "2026-08-01T10:00:00.000Z",
+      content_hash: "ab".repeat(32),
+      snapshot,
+    }, "verify-token-123", verificationUrl);
+    const lines = buildRecommendationPdfTextLines(payload);
+
+    expect(lines).toContain("Nomor: AFP-SULSEL/REK-EVENT/2026/000012");
+    expect(lines).toContain("Lampiran: -");
+    expect(lines).toContain("Perihal: Rekomendasi Penyelenggaraan Kegiatan");
+    expect(lines).toContain("Hari/Tanggal: Kamis, 10 September 2026 s.d. Sabtu, 12 September 2026");
+    expect(lines).toContain("Dengan ketentuan:");
+    expect(lines).toContain("Tembusan:");
+    expect(lines).toContain("Sekretaris AFP Sulawesi Selatan: Nursalam");
+    expect(lines).toContain(`Barcode Verifikasi: ${verificationUrl}`);
+    expect(recommendationPdfSource).toContain("value: payload.verificationUrl");
   });
 
   it("includes the document number and public verification URL in Meta and OneGate payloads", () => {

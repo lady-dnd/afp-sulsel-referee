@@ -59,8 +59,12 @@ export function buildOfficialDocumentNumber(prefix: string, year: number, sequen
   return `${prefix}-${year}-${String(sequence).padStart(6, "0")}`;
 }
 
-export function buildEventRecommendationNumber(year: number, sequence: number): string {
-  return `AFP-SULSEL/REK-EVENT/${year}/${String(sequence).padStart(6, "0")}`;
+const ROMAN_MONTHS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+export function buildEventRecommendationNumber(year: number, sequence: number, month: number): string {
+  const romanMonth = ROMAN_MONTHS[month - 1];
+  if (!romanMonth) throw new RangeError("Month must be between 1 and 12");
+  return `20.400/${String(sequence).padStart(4, "0")}-AFPSulsel/${romanMonth}/${year}`;
 }
 
 export function generateVerificationToken(): string {

@@ -289,8 +289,8 @@ function PublicVerification() {
                   <div><p className="text-xs text-muted-foreground">Tanggal Pengesahan</p><p className="font-medium">{format(new Date(document.issued_at), "dd MMMM yyyy", { locale: id })}</p></div>
                 </div>
                 <div className="border-t border-border pt-4">
-                  <p className="text-xs text-muted-foreground">Pejabat Pengesah</p>
-                  <p className="font-medium">{payload.approverName}</p>
+                  <p className="text-xs text-muted-foreground">Sekretaris AFP Sulawesi Selatan</p>
+                  <p className="font-medium">{payload.signatoryName}</p>
                 </div>
                 <div className="border-t border-border pt-4">
                   <p className="text-xs text-muted-foreground">Hash Integritas SHA-256</p>

@@ -6,6 +6,10 @@ Folder ini menyimpan **draft SQL untuk database production eksternal** yang dike
 
 Workflow `.github/workflows/validate-database-sql.yml` menjalankan `database/scripts/validate_sql_syntax.py` pada draft migrasi dan skrip audit. Pemeriksaan memakai parser PostgreSQL `pglast`; ini hanya memvalidasi sintaks pernyataan SQL tingkat luar. Workflow tidak mengeksekusi SQL, memvalidasi referensi terhadap skema AFP, atau memeriksa sintaks di dalam body PL/pgSQL. Preflight, verifikasi metadata, pengujian RLS dengan sesi tiap role, dan uji aplikasi tetap harus dilakukan di staging sesuai prosedur di bawah.
 
+## Nomor rekomendasi event
+
+Draft `20261229180000_event_recommendation_number_format.sql` changes new event recommendation numbers to `20.400/NNNN-AFPSulsel/M/YYYY`. The sequence starts at `0001` for the first year of this format and increments only for event recommendations in the same year. Example: `20.400/0035-AFPSulsel/V/2026`. Already-issued document numbers are not rewritten; reissuing a document preserves its existing number. Apply only after staging preflight and approval, then verify the next generated number before deploying callers.
+
 ## Struktur dan sumber kebenaran
 
 ```text
