@@ -20,6 +20,7 @@ import {
 } from "@/hooks/useLearningCpd";
 import { useLearningCpdCompliance } from "@/hooks/useLearningCertificates";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { CpdAdminWorkspace } from "@/components/cpd/CpdAdminWorkspace";
 
 function AdminCpd() {
   const courses = useAdminLearningCourses();
@@ -196,8 +197,12 @@ function AdminCpd() {
 export const Route = createFileRoute("/admin/cpd")({
   ssr: false,
   component: () => (
-    <ProtectedRoute requireRole="admin_provinsi" requireProfileComplete>
-      <AdminCpd />
+    <ProtectedRoute requireRole={["super_admin","admin_provinsi","admin_kab_kota"]} requireProfileComplete>
+      <AppLayout>
+        <div className="mx-auto max-w-6xl px-4 py-5">
+          <CpdAdminWorkspace />
+        </div>
+      </AppLayout>
     </ProtectedRoute>
   ),
 });

@@ -2,6 +2,7 @@ import type { Session, User } from "@supabase/supabase-js";
 
 // Exactly mirrors public.app_role in CANONICAL-RUNTIME-BASELINE.sql.
 export const APP_ROLES = [
+  "super_admin",
   "admin_provinsi",
   "admin_kab_kota",
   "panitia",

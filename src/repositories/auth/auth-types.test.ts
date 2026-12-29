@@ -4,6 +4,7 @@ import { APP_ROLES, isAppRole } from "./auth-types";
 describe("Production role contract", () => {
   it("accepts exactly the roles verified in public.app_role", () => {
     expect(APP_ROLES).toEqual([
+      "super_admin",
       "admin_provinsi",
       "admin_kab_kota",
       "panitia",

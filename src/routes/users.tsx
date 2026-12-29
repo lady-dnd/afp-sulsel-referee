@@ -93,6 +93,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const ROLE_LABELS: Record<AppRole, string> = {
+  super_admin: "Super Admin",
   admin_provinsi: "Admin Provinsi",
   admin_kab_kota: "Admin Kab/Kota",
   panitia: "Panitia",
@@ -103,6 +104,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
 };
 
 const ROLE_COLORS: Record<AppRole, string> = {
+  super_admin: "bg-red-100 text-red-800",
   admin_provinsi: "bg-primary/10 text-primary",
   admin_kab_kota: "bg-accent text-accent-foreground",
   panitia: "bg-success/10 text-success",

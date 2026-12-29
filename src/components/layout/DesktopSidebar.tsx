@@ -64,7 +64,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const isSchoolOfficial = role === "official_sekolah";
   const isWasit = role === "wasit";
   const isEvaluator = role === "evaluator";
-  const isAssociationAdmin = role === "admin_provinsi" || role === "admin_kab_kota";
+  const isAssociationAdmin = role === "super_admin" || role === "admin_provinsi" || role === "admin_kab_kota";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
   const wasitNavItems: SidebarNavItem[] = [
     { icon: LayoutDashboard, label: "Dashboard Wasit", path: "/referee" },
@@ -132,7 +132,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     isClubManager || isSchoolOfficial || isWasit || isEvaluator
       ? []
       : [
-          ...(isAdminProvinsi()
+          ...((isAdminProvinsi() || role === "super_admin")
             ? [
                 {
                   icon: ClipboardCheck,
@@ -152,6 +152,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   badge: pendingHonorCount,
                 },
                 { icon: Building2, label: "Organisasi", path: "/organization" },
+                { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                 { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                 { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                 { icon: UserCog, label: "Manajemen User", path: "/users" },
@@ -167,6 +168,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
               ]
             : role === "admin_kab_kota"
               ? [
+                  { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                   {
                     icon: UserCheck,
                     label: "Persetujuan Pendaftaran",

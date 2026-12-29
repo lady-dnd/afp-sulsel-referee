@@ -126,7 +126,7 @@ export const MobileNav = () => {
         : isEvaluator
           ? [{ icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" }]
           : [
-              ...(isAdminProvinsi()
+              ...((isAdminProvinsi() || role === "super_admin")
                 ? [
                     {
                       icon: ClipboardCheck,
@@ -146,6 +146,7 @@ export const MobileNav = () => {
                       badge: pendingHonorCount,
                     },
                     { icon: Building2, label: "Organisasi", path: "/organization" },
+                    { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                     { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                     { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
                     { icon: UserCog, label: "Manajemen User", path: "/users" },
@@ -161,6 +162,7 @@ export const MobileNav = () => {
                   ]
                 : role === "admin_kab_kota"
                   ? [
+                      { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                       {
                         icon: UserCheck,
                         label: "Persetujuan Pendaftaran",

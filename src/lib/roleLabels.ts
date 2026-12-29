@@ -1,6 +1,7 @@
 import type { AppRole } from "@/repositories/auth/auth-types";
 
 export const ROLE_LABELS: Record<AppRole, string> = {
+  super_admin: "Super Administrator",
   admin_provinsi: "Admin Provinsi",
   admin_kab_kota: "Admin Kab/Kota",
   wasit: "Wasit Futsal",

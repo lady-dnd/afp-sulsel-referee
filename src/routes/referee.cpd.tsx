@@ -23,6 +23,7 @@ import { useIssueLearningCertificate, useLearningCertificates } from "@/hooks/us
 import { downloadLearningCertificatePdf } from "@/lib/pdf/learningCertificatePdf";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { CpdRefereeHistory } from "@/components/cpd/CpdRefereeHistory";
 
 function CourseCard({ course }: { course: LearningCourse }) {
   const courseId = course.id;
@@ -207,7 +208,11 @@ export const Route = createFileRoute("/referee/cpd")({
   ssr: false,
   component: () => (
     <ProtectedRoute requireRole="wasit" requireProfileComplete>
-      <RefereeCpd />
+      <AppLayout>
+        <div className="mx-auto max-w-5xl px-4 py-5">
+          <CpdRefereeHistory />
+        </div>
+      </AppLayout>
     </ProtectedRoute>
   ),
 });

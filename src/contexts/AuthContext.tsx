@@ -16,7 +16,7 @@ import { SupabaseUserRoleRepository } from "@/repositories/auth/user-role-reposi
 export type { AppRole } from "@/repositories/auth/auth-types";
 export type RegistrationStatus = "pending" | "approved" | "rejected" | null;
 
-const rolePrecedence: readonly AppRole[] = ["admin_provinsi", "admin_kab_kota", "evaluator", "panitia", "manajer_klub", "official_sekolah", "wasit"];
+const rolePrecedence: readonly AppRole[] = ["super_admin", "admin_provinsi", "admin_kab_kota", "evaluator", "panitia", "manajer_klub", "official_sekolah", "wasit"];
 const authRepository = new SupabaseAuthRepository(supabase);
 const profileRepository = new SupabaseUserProfileRepository(supabase);
 const roleRepository = new SupabaseUserRoleRepository(supabase);
@@ -202,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (user) await establishSession(session);
       },
       hasRole, hasAnyRole, hasAllRoles,
-      isAdmin: () => activeRole === "admin_provinsi" || activeRole === "admin_kab_kota",
+      isAdmin: () => activeRole === "super_admin" || activeRole === "admin_provinsi" || activeRole === "admin_kab_kota",
       isAdminProvinsi: () => activeRole === "admin_provinsi",
     };
   }, [activeRole, authError, establishSession, isLoading, isProfileComplete, kabupatenKotaId, profile, profileResolution, registrationStatus, requestedRole, roleResolution, roles, session, switchRole, user]);

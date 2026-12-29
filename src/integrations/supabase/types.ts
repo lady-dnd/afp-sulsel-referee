@@ -7088,6 +7088,7 @@ export type Database = {
     }
     Enums: {
       app_role:
+        | "super_admin"
         | "admin_provinsi"
         | "admin_kab_kota"
         | "panitia"
