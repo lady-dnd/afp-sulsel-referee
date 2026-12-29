@@ -41,6 +41,7 @@ import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
 import { Route as AdminLearningRouteImport } from './routes/admin.learning'
 import { Route as AdminLearningQuizzesRouteImport } from './routes/admin.learning-quizzes'
+import { Route as AdminQuizPackagesRouteImport } from './routes/admin.quiz-packages'
 import { Route as AdminRefereePerformanceRouteImport } from './routes/admin.referee-performance'
 import { Route as AdminVideoTestsRouteImport } from './routes/admin.video-tests'
 import { Route as AdministrationEventAssignmentsRouteImport } from './routes/administration.event-assignments'
@@ -261,6 +262,11 @@ const AdminLearningRoute = AdminLearningRouteImport.update({
 const AdminLearningQuizzesRoute = AdminLearningQuizzesRouteImport.update({
   id: '/admin/learning-quizzes',
   path: '/admin/learning-quizzes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminQuizPackagesRoute = AdminQuizPackagesRouteImport.update({
+  id: '/admin/quiz-packages',
+  path: '/admin/quiz-packages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRefereePerformanceRoute = AdminRefereePerformanceRouteImport.update({
@@ -609,6 +615,7 @@ export interface FileRoutesByFullPath {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/admin/video-tests': typeof AdminVideoTestsRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
@@ -704,6 +711,7 @@ export interface FileRoutesByTo {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/admin/video-tests': typeof AdminVideoTestsRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
@@ -800,6 +808,7 @@ export interface FileRoutesById {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/admin/video-tests': typeof AdminVideoTestsRoute
   '/administration/event-assignments': typeof AdministrationEventAssignmentsRoute
@@ -897,6 +906,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/quiz-packages'
     | '/admin/referee-performance'
     | '/admin/video-tests'
     | '/administration/event-assignments'
@@ -992,6 +1002,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/quiz-packages'
     | '/admin/referee-performance'
     | '/admin/video-tests'
     | '/administration/event-assignments'
@@ -1087,6 +1098,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/quiz-packages'
     | '/admin/referee-performance'
     | '/admin/video-tests'
     | '/administration/event-assignments'
@@ -1183,6 +1195,7 @@ export interface RootRouteChildren {
   AdminIdCardsRoute: typeof AdminIdCardsRoute
   AdminLearningRoute: typeof AdminLearningRoute
   AdminLearningQuizzesRoute: typeof AdminLearningQuizzesRoute
+  AdminQuizPackagesRoute: typeof AdminQuizPackagesRoute
   AdminRefereePerformanceRoute: typeof AdminRefereePerformanceRoute
   AdminVideoTestsRoute: typeof AdminVideoTestsRoute
   AdministrationEventAssignmentsRoute: typeof AdministrationEventAssignmentsRoute
@@ -1470,6 +1483,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/learning-quizzes'
       fullPath: '/admin/learning-quizzes'
       preLoaderRoute: typeof AdminLearningQuizzesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/quiz-packages': {
+      id: '/admin/quiz-packages'
+      path: '/admin/quiz-packages'
+      fullPath: '/admin/quiz-packages'
+      preLoaderRoute: typeof AdminQuizPackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/referee-performance': {
@@ -1935,6 +1955,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIdCardsRoute: AdminIdCardsRoute,
   AdminLearningRoute: AdminLearningRoute,
   AdminLearningQuizzesRoute: AdminLearningQuizzesRoute,
+  AdminQuizPackagesRoute: AdminQuizPackagesRoute,
   AdminRefereePerformanceRoute: AdminRefereePerformanceRoute,
   AdminVideoTestsRoute: AdminVideoTestsRoute,
   AdministrationEventAssignmentsRoute: AdministrationEventAssignmentsRoute,
