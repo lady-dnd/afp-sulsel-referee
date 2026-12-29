@@ -27,7 +27,7 @@ declare global {
 
 export function parseLearningVideoUrl(url: string):
   | { type: "youtube"; id: string }
-  | { type: "vimeo"; id: string }
+  | { type: "vimeo"; id: string; hash?: string }
   | { type: "mp4" }
   | null {
   const trimmed = url.trim();
@@ -44,8 +44,10 @@ export function parseLearningVideoUrl(url: string):
       return id ? { type: "youtube", id } : null;
     }
     if (host === "vimeo.com" || host.endsWith(".vimeo.com")) {
-      const id = parsed.pathname.split("/").filter(Boolean).pop();
-      return id && /^\d+$/.test(id) ? { type: "vimeo", id } : null;
+      const id = parsed.pathname.split("/").filter(Boolean).find((segment) => /^\d+$/.test(segment));
+      if (!id) return null;
+      const hash = parsed.searchParams.get("h") || undefined;
+      return hash ? { type: "vimeo", id, hash } : { type: "vimeo", id };
     }
   } catch {
     return null;
@@ -179,7 +181,7 @@ export function LearningVideoPlayer({ url, resumeSeconds = 0, seekSeconds = 0, o
         <div className="aspect-video overflow-hidden rounded-lg bg-muted">
           <iframe
             ref={iframeRef}
-            src={`https://player.vimeo.com/video/${parsed.id}?dnt=1&title=0&byline=0&portrait=0#t=${Math.floor(resumeSeconds)}s`}
+            src={`https://player.vimeo.com/video/${parsed.id}?${parsed.hash ? `h=${encodeURIComponent(parsed.hash)}&` : ""}dnt=1&title=0&byline=0&portrait=0#t=${Math.floor(resumeSeconds)}s`}
             className="h-full w-full"
             allow="autoplay; fullscreen; picture-in-picture"
             allowFullScreen

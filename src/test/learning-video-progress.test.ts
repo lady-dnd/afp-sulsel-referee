@@ -9,6 +9,7 @@ describe("learning video progress stage 1", () => {
     expect(parseLearningVideoUrl("https://youtu.be/abc123?si=test")).toEqual({ type: "youtube", id: "abc123" });
     expect(parseLearningVideoUrl("https://www.youtube.com/watch?v=xyz789")).toEqual({ type: "youtube", id: "xyz789" });
     expect(parseLearningVideoUrl("https://vimeo.com/123456789")).toEqual({ type: "vimeo", id: "123456789" });
+    expect(parseLearningVideoUrl("https://vimeo.com/123456789?h=8272103f6e")).toEqual({ type: "vimeo", id: "123456789", hash: "8272103f6e" });
     expect(parseLearningVideoUrl("https://cdn.example.com/lotg.mp4")).toEqual({ type: "mp4" });
     expect(parseLearningVideoUrl("https://example.com/page")).toBeNull();
   });
