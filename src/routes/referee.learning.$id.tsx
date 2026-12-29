@@ -1,7 +1,7 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useParams, useNavigate } from "@/lib/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +11,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   Circle,
-  Video,
   FileText,
+  Play,
   ExternalLink,
 } from "lucide-react";
 import {
@@ -20,12 +20,14 @@ import {
   useLearningProgress,
   useMarkComplete,
   useMarkIncomplete,
+  useUpdateLearningVideoProgress,
   getCategoryLabel,
   getDifficultyLabel,
   getDifficultyColor,
 } from "@/hooks/useLearning";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { LearningVideoPlayer, parseLearningVideoUrl } from "@/components/learning/LearningVideoPlayer";
 
 const LearningMaterialDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -35,13 +37,50 @@ const LearningMaterialDetail = () => {
   const { data: progress } = useLearningProgress();
   const markComplete = useMarkComplete();
   const markIncomplete = useMarkIncomplete();
+  const updateVideoProgress = useUpdateLearningVideoProgress();
+  const [watchPercentage, setWatchPercentage] = useState(0);
+  const [seekSeconds, setSeekSeconds] = useState(0);
+  const progressSaveTimer = useRef<number | null>(null);
 
-  const isCompleted = progress?.some(
-    (p) => p.material_id === id && p.is_completed
-  );
+  const materialProgress = progress?.find((p) => p.material_id === id);
+  const isCompleted = materialProgress?.is_completed;
+  const resumeSeconds = materialProgress?.last_position_seconds || 0;
+
+  useEffect(() => {
+    setWatchPercentage(materialProgress?.watch_percentage || 0);
+  }, [materialProgress?.watch_percentage]);
+
+  const chapters = useMemo(() => {
+    const matches = Array.from((material?.content || "").matchAll(/(?:^|\n)[*-]?\s*(\d{1,2}:\d{2})\s*[–-]\s*(.+)$/gm));
+    return matches.map((match) => {
+      const [minutes, seconds] = match[1].split(":").map(Number);
+      return { seconds: minutes * 60 + seconds, label: match[2].trim() };
+    });
+  }, [material?.content]);
+
+  const handleVideoProgress = (positionSeconds: number, durationSeconds: number, percentage: number) => {
+    setWatchPercentage(percentage);
+    if (progressSaveTimer.current) window.clearTimeout(progressSaveTimer.current);
+    progressSaveTimer.current = window.setTimeout(() => {
+      updateVideoProgress.mutate({
+        materialId: id || "",
+        lastPositionSeconds: positionSeconds,
+        durationSeconds,
+        watchPercentage: percentage,
+      });
+    }, 5000);
+  };
+
+  useEffect(() => () => {
+    if (progressSaveTimer.current) window.clearTimeout(progressSaveTimer.current);
+  }, []);
 
   const handleToggleComplete = async () => {
     if (!id) return;
+    if (!isCompleted && material?.video_url && parseLearningVideoUrl(material.video_url) && watchPercentage < 90) {
+      toast.error("Tonton video minimal 90% untuk menandai materi selesai.");
+      return;
+    }
 
     try {
       if (isCompleted) {
@@ -213,8 +252,8 @@ const LearningMaterialDetail = () => {
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">{getCategoryLabel(material.category)}</Badge>
-            <Badge className={getDifficultyColor(material.difficulty_level)}>
-              {getDifficultyLabel(material.difficulty_level)}
+            <Badge className={getDifficultyColor(material.difficulty_level || "basic")}>
+              {getDifficultyLabel(material.difficulty_level || "basic")}
             </Badge>
           </div>
           <h1 className="text-2xl md:text-3xl font-bold">{material.title}</h1>
@@ -223,22 +262,39 @@ const LearningMaterialDetail = () => {
           )}
         </div>
 
-        {/* Media links */}
+        {/* Media */}
         {(material.video_url || material.pdf_url) && (
-          <div className="flex flex-wrap gap-3">
+          <div className="space-y-4">
             {material.video_url && (
-              <Button variant="outline" asChild>
-                <a
-                  href={material.video_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Video className="h-4 w-4 mr-2" />
-                  Tonton Video
-                  <ExternalLink className="h-3 w-3 ml-1" />
-                </a>
-              </Button>
+              <LearningVideoPlayer
+                url={material.video_url}
+                resumeSeconds={resumeSeconds}
+                seekSeconds={seekSeconds}
+                onProgress={handleVideoProgress}
+              />
             )}
+            {chapters.length > 0 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Penanda Waktu</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-2 sm:grid-cols-2">
+                  {chapters.map((chapter) => (
+                    <Button
+                      key={`${chapter.seconds}-${chapter.label}`}
+                      variant="outline"
+                      size="sm"
+                      className="justify-start"
+                      onClick={() => setSeekSeconds(chapter.seconds)}
+                    >
+                      <Play className="mr-2 h-4 w-4" />
+                      {Math.floor(chapter.seconds / 60)}:{String(chapter.seconds % 60).padStart(2, "0")} — {chapter.label}
+                    </Button>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+            <div className="flex flex-wrap gap-3">
             {material.pdf_url && (
               <Button variant="outline" asChild>
                 <a
@@ -252,13 +308,14 @@ const LearningMaterialDetail = () => {
                 </a>
               </Button>
             )}
+            </div>
           </div>
         )}
 
         {/* Content */}
         <Card>
           <CardContent className="pt-6 prose prose-sm max-w-none">
-            {renderContent(material.content)}
+            {renderContent(material.content || "")}
           </CardContent>
         </Card>
 
@@ -279,14 +336,16 @@ const LearningMaterialDetail = () => {
                   <p className="text-sm text-muted-foreground">
                     {isCompleted
                       ? "Klik untuk membatalkan"
-                      : "Setelah Anda memahami materi ini"}
+                      : material?.video_url && watchPercentage < 90
+                        ? `Tonton video minimal 90% (${Math.round(watchPercentage)}%)`
+                        : "Setelah Anda memahami materi ini"}
                   </p>
                 </div>
               </div>
               <Button
                 onClick={handleToggleComplete}
                 variant={isCompleted ? "outline" : "default"}
-                disabled={markComplete.isPending || markIncomplete.isPending}
+                disabled={markComplete.isPending || markIncomplete.isPending || (!isCompleted && Boolean(material?.video_url) && watchPercentage < 90)}
               >
                 {isCompleted ? "Batalkan" : "Selesai"}
               </Button>

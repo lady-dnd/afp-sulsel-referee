@@ -27,6 +27,10 @@ export interface LearningProgress {
   material_id: string;
   is_completed: boolean;
   completed_at: string | null;
+  last_position_seconds?: number | null;
+  video_duration_seconds?: number | null;
+  watch_percentage?: number | null;
+  updated_at?: string | null;
 }
 
 // LOTG Categories mapping
@@ -169,6 +173,48 @@ export const useMarkComplete = () => {
           },
           { onConflict: "user_id,material_id" }
         )
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["learning-progress"] });
+    },
+  });
+};
+
+export interface LearningVideoProgressInput {
+  materialId: string;
+  lastPositionSeconds: number;
+  durationSeconds: number;
+  watchPercentage: number;
+}
+
+export const useUpdateLearningVideoProgress = () => {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: async (input: LearningVideoProgressInput) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      const position = Math.max(0, Math.round(input.lastPositionSeconds));
+      const duration = Math.max(0, Math.round(input.durationSeconds));
+      const percentage = Math.min(100, Math.max(0, input.watchPercentage));
+
+      const { data, error } = await supabase
+        .from("learning_progress")
+        .upsert({
+          user_id: user.id,
+          material_id: input.materialId,
+          is_completed: percentage >= 90,
+          completed_at: percentage >= 90 ? new Date().toISOString() : null,
+          last_position_seconds: position,
+          video_duration_seconds: duration,
+          watch_percentage: percentage,
+          updated_at: new Date().toISOString(),
+        } as never, { onConflict: "user_id,material_id" })
         .select()
         .single();
 

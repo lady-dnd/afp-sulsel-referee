@@ -25,6 +25,7 @@ const LearningModules = () => {
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState<string>("all");
   const [selectedLaw, setSelectedLaw] = useState<string>("all");
+  const [catalogType, setCatalogType] = useState<"all" | "video" | "case">("all");
 
   const { data: materials, isLoading } = useLearningMaterials({
     search: search || undefined,
@@ -40,20 +41,32 @@ const LearningModules = () => {
     );
   }, [progress]);
 
-  const totalMaterials = materials?.length || 0;
-  const completedCount = materials?.filter((m) => completedIds.has(m.id)).length || 0;
+  const catalogMaterials = useMemo(() => {
+    if (!materials) return [];
+    if (catalogType === "video") return materials.filter((material) => Boolean(material.video_url));
+    if (catalogType === "case") {
+      return materials.filter((material) => {
+        const haystack = `${material.category} ${material.title} ${material.description || ""}`.toLowerCase();
+        return haystack.includes("case") || haystack.includes("klip") || haystack.includes("studi kasus") || haystack.includes("insiden");
+      });
+    }
+    return materials;
+  }, [materials, catalogType]);
+
+  const totalMaterials = catalogMaterials.length;
+  const completedCount = catalogMaterials.filter((m) => completedIds.has(m.id)).length;
   const progressPercent = totalMaterials > 0 ? (completedCount / totalMaterials) * 100 : 0;
 
   // Group materials by law number
   const groupedMaterials = useMemo(() => {
-    if (!materials) return {};
-    return materials.reduce((acc, material) => {
+    if (!catalogMaterials) return {};
+    return catalogMaterials.reduce((acc, material) => {
       const law = material.law_number || 0;
       if (!acc[law]) acc[law] = [];
       acc[law].push(material);
       return acc;
     }, {} as Record<number, typeof materials>);
-  }, [materials]);
+  }, [catalogMaterials]);
 
   return (
     <AppLayout>
@@ -81,6 +94,15 @@ const LearningModules = () => {
           </div>
           <Progress value={progressPercent} className="h-2" />
         </div>
+
+        {/* Catalog tabs */}
+        <Tabs value={catalogType} onValueChange={(value) => setCatalogType(value as "all" | "video" | "case")}>
+          <TabsList className="grid h-auto w-full grid-cols-3 sm:w-[420px]">
+            <TabsTrigger value="all">Semua Materi</TabsTrigger>
+            <TabsTrigger value="video">Video Pembelajaran</TabsTrigger>
+            <TabsTrigger value="case">Klip Studi Kasus</TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {/* Filters */}
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -126,10 +148,10 @@ const LearningModules = () => {
               <Skeleton key={i} className="h-[180px]" />
             ))}
           </div>
-        ) : materials && materials.length > 0 ? (
+        ) : catalogMaterials.length > 0 ? (
           selectedLaw !== "all" ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {materials.map((material) => (
+              {catalogMaterials.map((material) => (
                 <MaterialCard
                   key={material.id}
                   material={material}
@@ -145,7 +167,7 @@ const LearningModules = () => {
               </TabsList>
               <TabsContent value="grid">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {materials.map((material) => (
+                  {catalogMaterials.map((material) => (
                     <MaterialCard
                       key={material.id}
                       material={material}
@@ -170,7 +192,7 @@ const LearningModules = () => {
                             : `Law ${lawNum}`}
                         </h3>
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                          {lawMaterials.map((material) => (
+                          {(lawMaterials || []).map((material) => (
                             <MaterialCard
                               key={material.id}
                               material={material}
