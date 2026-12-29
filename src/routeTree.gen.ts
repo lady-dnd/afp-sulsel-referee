@@ -41,6 +41,7 @@ import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
 import { Route as AdminLearningRouteImport } from './routes/admin.learning'
 import { Route as AdminLearningQuizzesRouteImport } from './routes/admin.learning-quizzes'
+import { Route as AdminQuizAssignmentsRouteImport } from './routes/admin.quiz-assignments'
 import { Route as AdminQuizPackagesRouteImport } from './routes/admin.quiz-packages'
 import { Route as AdminRefereePerformanceRouteImport } from './routes/admin.referee-performance'
 import { Route as AdminVideoTestsRouteImport } from './routes/admin.video-tests'
@@ -58,6 +59,7 @@ import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileCompleteRouteImport } from './routes/profile.complete'
 import { Route as RefereeAssessmentsNewRouteImport } from './routes/referee-assessments.new'
 import { Route as RefereeIndexRouteImport } from './routes/referee.index'
+import { Route as RefereeAssessmentsRouteImport } from './routes/referee.assessments'
 import { Route as RefereeCpdRouteImport } from './routes/referee.cpd'
 import { Route as RefereeEventsRouteImport } from './routes/referee.events'
 import { Route as RefereeHonorRouteImport } from './routes/referee.honor'
@@ -87,6 +89,7 @@ import { Route as EventsIdScreeningRouteImport } from './routes/events.$id.scree
 import { Route as EventsIdStandingsRouteImport } from './routes/events.$id.standings'
 import { Route as EventsIdTournamentDrawRouteImport } from './routes/events.$id.tournament-draw'
 import { Route as PlayersVerifyBarcodeRouteImport } from './routes/players/verify/$barcode'
+import { Route as RefereeAssessmentAssignmentIdRouteImport } from './routes/referee.assessment.$assignmentId'
 import { Route as RefereeDiscussionsIndexRouteImport } from './routes/referee.discussions.index'
 import { Route as RefereeDiscussionsIdRouteImport } from './routes/referee.discussions.$id'
 import { Route as RefereeDiscussionsNewRouteImport } from './routes/referee.discussions.new'
@@ -264,6 +267,11 @@ const AdminLearningQuizzesRoute = AdminLearningQuizzesRouteImport.update({
   path: '/admin/learning-quizzes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminQuizAssignmentsRoute = AdminQuizAssignmentsRouteImport.update({
+  id: '/admin/quiz-assignments',
+  path: '/admin/quiz-assignments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminQuizPackagesRoute = AdminQuizPackagesRouteImport.update({
   id: '/admin/quiz-packages',
   path: '/admin/quiz-packages',
@@ -348,6 +356,11 @@ const RefereeAssessmentsNewRoute = RefereeAssessmentsNewRouteImport.update({
 const RefereeIndexRoute = RefereeIndexRouteImport.update({
   id: '/referee/',
   path: '/referee/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefereeAssessmentsRoute = RefereeAssessmentsRouteImport.update({
+  id: '/referee/assessments',
+  path: '/referee/assessments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RefereeCpdRoute = RefereeCpdRouteImport.update({
@@ -498,6 +511,12 @@ const PlayersVerifyBarcodeRoute = PlayersVerifyBarcodeRouteImport.update({
   path: '/players/verify/$barcode',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RefereeAssessmentAssignmentIdRoute =
+  RefereeAssessmentAssignmentIdRouteImport.update({
+    id: '/referee/assessment/$assignmentId',
+    path: '/referee/assessment/$assignmentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const RefereeDiscussionsIndexRoute = RefereeDiscussionsIndexRouteImport.update({
   id: '/referee/discussions/',
   path: '/referee/discussions/',
@@ -615,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/quiz-assignments': typeof AdminQuizAssignmentsRoute
   '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/admin/video-tests': typeof AdminVideoTestsRoute
@@ -626,6 +646,7 @@ export interface FileRoutesByFullPath {
   '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
+  '/referee/assessments': typeof RefereeAssessmentsRoute
   '/referee/cpd': typeof RefereeCpdRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
@@ -660,6 +681,7 @@ export interface FileRoutesByFullPath {
   '/events/$id/standings': typeof EventsIdStandingsRoute
   '/events/$id/tournament-draw': typeof EventsIdTournamentDrawRoute
   '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
+  '/referee/assessment/$assignmentId': typeof RefereeAssessmentAssignmentIdRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
@@ -711,6 +733,7 @@ export interface FileRoutesByTo {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/quiz-assignments': typeof AdminQuizAssignmentsRoute
   '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/admin/video-tests': typeof AdminVideoTestsRoute
@@ -722,6 +745,7 @@ export interface FileRoutesByTo {
   '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
+  '/referee/assessments': typeof RefereeAssessmentsRoute
   '/referee/cpd': typeof RefereeCpdRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
@@ -756,6 +780,7 @@ export interface FileRoutesByTo {
   '/events/$id/standings': typeof EventsIdStandingsRoute
   '/events/$id/tournament-draw': typeof EventsIdTournamentDrawRoute
   '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
+  '/referee/assessment/$assignmentId': typeof RefereeAssessmentAssignmentIdRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
@@ -808,6 +833,7 @@ export interface FileRoutesById {
   '/admin/id-cards': typeof AdminIdCardsRoute
   '/admin/learning': typeof AdminLearningRoute
   '/admin/learning-quizzes': typeof AdminLearningQuizzesRoute
+  '/admin/quiz-assignments': typeof AdminQuizAssignmentsRoute
   '/admin/quiz-packages': typeof AdminQuizPackagesRoute
   '/admin/referee-performance': typeof AdminRefereePerformanceRoute
   '/admin/video-tests': typeof AdminVideoTestsRoute
@@ -819,6 +845,7 @@ export interface FileRoutesById {
   '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
+  '/referee/assessments': typeof RefereeAssessmentsRoute
   '/referee/cpd': typeof RefereeCpdRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
@@ -853,6 +880,7 @@ export interface FileRoutesById {
   '/events/$id/standings': typeof EventsIdStandingsRoute
   '/events/$id/tournament-draw': typeof EventsIdTournamentDrawRoute
   '/players/verify/$barcode': typeof PlayersVerifyBarcodeRoute
+  '/referee/assessment/$assignmentId': typeof RefereeAssessmentAssignmentIdRoute
   '/referee/discussions/$id': typeof RefereeDiscussionsIdRoute
   '/referee/discussions/new': typeof RefereeDiscussionsNewRoute
   '/referee/learning/$id': typeof RefereeLearningIdRoute
@@ -906,6 +934,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/quiz-assignments'
     | '/admin/quiz-packages'
     | '/admin/referee-performance'
     | '/admin/video-tests'
@@ -917,6 +946,7 @@ export interface FileRouteTypes {
     | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
+    | '/referee/assessments'
     | '/referee/cpd'
     | '/referee/events'
     | '/referee/honor'
@@ -951,6 +981,7 @@ export interface FileRouteTypes {
     | '/events/$id/standings'
     | '/events/$id/tournament-draw'
     | '/players/verify/$barcode'
+    | '/referee/assessment/$assignmentId'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
     | '/referee/learning/$id'
@@ -1002,6 +1033,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/quiz-assignments'
     | '/admin/quiz-packages'
     | '/admin/referee-performance'
     | '/admin/video-tests'
@@ -1013,6 +1045,7 @@ export interface FileRouteTypes {
     | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
+    | '/referee/assessments'
     | '/referee/cpd'
     | '/referee/events'
     | '/referee/honor'
@@ -1047,6 +1080,7 @@ export interface FileRouteTypes {
     | '/events/$id/standings'
     | '/events/$id/tournament-draw'
     | '/players/verify/$barcode'
+    | '/referee/assessment/$assignmentId'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
     | '/referee/learning/$id'
@@ -1098,6 +1132,7 @@ export interface FileRouteTypes {
     | '/admin/id-cards'
     | '/admin/learning'
     | '/admin/learning-quizzes'
+    | '/admin/quiz-assignments'
     | '/admin/quiz-packages'
     | '/admin/referee-performance'
     | '/admin/video-tests'
@@ -1109,6 +1144,7 @@ export interface FileRouteTypes {
     | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
+    | '/referee/assessments'
     | '/referee/cpd'
     | '/referee/events'
     | '/referee/honor'
@@ -1143,6 +1179,7 @@ export interface FileRouteTypes {
     | '/events/$id/standings'
     | '/events/$id/tournament-draw'
     | '/players/verify/$barcode'
+    | '/referee/assessment/$assignmentId'
     | '/referee/discussions/$id'
     | '/referee/discussions/new'
     | '/referee/learning/$id'
@@ -1195,6 +1232,7 @@ export interface RootRouteChildren {
   AdminIdCardsRoute: typeof AdminIdCardsRoute
   AdminLearningRoute: typeof AdminLearningRoute
   AdminLearningQuizzesRoute: typeof AdminLearningQuizzesRoute
+  AdminQuizAssignmentsRoute: typeof AdminQuizAssignmentsRoute
   AdminQuizPackagesRoute: typeof AdminQuizPackagesRoute
   AdminRefereePerformanceRoute: typeof AdminRefereePerformanceRoute
   AdminVideoTestsRoute: typeof AdminVideoTestsRoute
@@ -1206,6 +1244,7 @@ export interface RootRouteChildren {
   PlayersIdCardRoute: typeof PlayersIdCardRoute
   ProfileCompleteRoute: typeof ProfileCompleteRoute
   RefereeAssessmentsNewRoute: typeof RefereeAssessmentsNewRoute
+  RefereeAssessmentsRoute: typeof RefereeAssessmentsRoute
   RefereeCpdRoute: typeof RefereeCpdRoute
   RefereeEventsRoute: typeof RefereeEventsRoute
   RefereeHonorRoute: typeof RefereeHonorRoute
@@ -1240,6 +1279,7 @@ export interface RootRouteChildren {
   EventsIdStandingsRoute: typeof EventsIdStandingsRoute
   EventsIdTournamentDrawRoute: typeof EventsIdTournamentDrawRoute
   PlayersVerifyBarcodeRoute: typeof PlayersVerifyBarcodeRoute
+  RefereeAssessmentAssignmentIdRoute: typeof RefereeAssessmentAssignmentIdRoute
   RefereeDiscussionsIdRoute: typeof RefereeDiscussionsIdRoute
   RefereeDiscussionsNewRoute: typeof RefereeDiscussionsNewRoute
   RefereeLearningIdRoute: typeof RefereeLearningIdRoute
@@ -1485,6 +1525,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLearningQuizzesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/quiz-assignments': {
+      id: '/admin/quiz-assignments'
+      path: '/admin/quiz-assignments'
+      fullPath: '/admin/quiz-assignments'
+      preLoaderRoute: typeof AdminQuizAssignmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/quiz-packages': {
       id: '/admin/quiz-packages'
       path: '/admin/quiz-packages'
@@ -1602,6 +1649,13 @@ declare module '@tanstack/react-router' {
       path: '/referee'
       fullPath: '/referee/'
       preLoaderRoute: typeof RefereeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/referee/assessments': {
+      id: '/referee/assessments'
+      path: '/referee/assessments'
+      fullPath: '/referee/assessments'
+      preLoaderRoute: typeof RefereeAssessmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/referee/cpd': {
@@ -1807,6 +1861,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayersVerifyBarcodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/referee/assessment/$assignmentId': {
+      id: '/referee/assessment/$assignmentId'
+      path: '/referee/assessment/$assignmentId'
+      fullPath: '/referee/assessment/$assignmentId'
+      preLoaderRoute: typeof RefereeAssessmentAssignmentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/referee/discussions/': {
       id: '/referee/discussions/'
       path: '/referee/discussions'
@@ -1955,6 +2016,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIdCardsRoute: AdminIdCardsRoute,
   AdminLearningRoute: AdminLearningRoute,
   AdminLearningQuizzesRoute: AdminLearningQuizzesRoute,
+  AdminQuizAssignmentsRoute: AdminQuizAssignmentsRoute,
   AdminQuizPackagesRoute: AdminQuizPackagesRoute,
   AdminRefereePerformanceRoute: AdminRefereePerformanceRoute,
   AdminVideoTestsRoute: AdminVideoTestsRoute,
@@ -1966,6 +2028,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayersIdCardRoute: PlayersIdCardRoute,
   ProfileCompleteRoute: ProfileCompleteRoute,
   RefereeAssessmentsNewRoute: RefereeAssessmentsNewRoute,
+  RefereeAssessmentsRoute: RefereeAssessmentsRoute,
   RefereeCpdRoute: RefereeCpdRoute,
   RefereeEventsRoute: RefereeEventsRoute,
   RefereeHonorRoute: RefereeHonorRoute,
@@ -2000,6 +2063,7 @@ const rootRouteChildren: RootRouteChildren = {
   EventsIdStandingsRoute: EventsIdStandingsRoute,
   EventsIdTournamentDrawRoute: EventsIdTournamentDrawRoute,
   PlayersVerifyBarcodeRoute: PlayersVerifyBarcodeRoute,
+  RefereeAssessmentAssignmentIdRoute: RefereeAssessmentAssignmentIdRoute,
   RefereeDiscussionsIdRoute: RefereeDiscussionsIdRoute,
   RefereeDiscussionsNewRoute: RefereeDiscussionsNewRoute,
   RefereeLearningIdRoute: RefereeLearningIdRoute,

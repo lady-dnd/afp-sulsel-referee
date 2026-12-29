@@ -117,6 +117,7 @@ export const MobileNav = () => {
       ? [
           { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
           { icon: BookOpen, label: "Materi Belajar", path: "/referee/learning" },
+          { icon: ClipboardCheck, label: "Penugasan Kuis", path: "/referee/assessments" },
           { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
         ]
       : isClubManager || isSchoolOfficial
@@ -150,6 +151,7 @@ export const MobileNav = () => {
                     { icon: ClipboardCheck, label: "Bank Soal LOTG", path: "/admin/learning-quizzes" },
                     { icon: ClipboardCheck, label: "Bank Video Test", path: "/admin/video-tests" },
                     { icon: Settings2, label: "Susun Paket Kuis", path: "/admin/quiz-packages" },
+                    { icon: ClipboardCheck, label: "Penugasan Kuis", path: "/admin/quiz-assignments" },
                     { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                     { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                     { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
@@ -169,6 +171,7 @@ export const MobileNav = () => {
                       { icon: ClipboardCheck, label: "Bank Soal LOTG", path: "/admin/learning-quizzes" },
                       { icon: ClipboardCheck, label: "Bank Video Test", path: "/admin/video-tests" },
                       { icon: Settings2, label: "Susun Paket Kuis", path: "/admin/quiz-packages" },
+                      { icon: ClipboardCheck, label: "Penugasan Kuis", path: "/admin/quiz-assignments" },
                       { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
                       {
                         icon: UserCheck,
