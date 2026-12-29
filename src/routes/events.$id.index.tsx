@@ -17,6 +17,7 @@ import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useComple
 import { useEventAssignments, getRoleBadgeVariant, getStatusBadgeVariant, RefereeRole, AssignmentStatus, useCancelConfirmedAssignment, EventAssignment } from "@/hooks/useEventAssignments";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent } from "@/lib/eventPermissions";
+import { isEventRejectionReasonValid } from "@/lib/eventApprovalValidation";
 import { canManageTournamentOperations } from "@/lib/tournamentOperationsPermissions";
 import { useEventWhatsAppStatus } from "@/hooks/useEventWhatsAppStatus";
 import { EventWhatsAppStatusTab } from "@/components/events/EventWhatsAppStatusTab";
@@ -221,7 +222,7 @@ function EventDetail() {
   };
 
   const handleReject = async () => {
-    if (!user || !notes.trim()) return;
+    if (!user || !isEventRejectionReasonValid(notes)) return;
     await rejectEvent.mutateAsync({ eventId: event.id, notes, userId: user.id });
     setShowRejectDialog(false);
     setNotes("");
@@ -781,7 +782,7 @@ function EventDetail() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowRejectDialog(false)}>Batal</Button>
-            <Button variant="destructive" onClick={handleReject} disabled={rejectEvent.isPending || !notes.trim()}>
+            <Button variant="destructive" onClick={handleReject} disabled={rejectEvent.isPending || !isEventRejectionReasonValid(notes)}>
               {rejectEvent.isPending ? "Menolak..." : "Tolak Event"}
             </Button>
           </DialogFooter>

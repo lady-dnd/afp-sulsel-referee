@@ -16,6 +16,7 @@ import {
 
 const migration = readFileSync(resolve(process.cwd(), "database/migrations/0046_card_fines_category_sync_and_notification_audit.sql"), "utf8");
 const approvalsRoute = readFileSync(resolve(process.cwd(), "src/routes/approvals.tsx"), "utf8");
+const eventsRoute = readFileSync(resolve(process.cwd(), "src/routes/events.index.tsx"), "utf8");
 const dossier = readFileSync(resolve(process.cwd(), "src/components/events/EventApprovalDossier.tsx"), "utf8");
 const eventsHook = readFileSync(resolve(process.cwd(), "src/hooks/useEvents.ts"), "utf8");
 const categoriesHook = readFileSync(resolve(process.cwd(), "src/hooks/useEventCategories.ts"), "utf8");
@@ -51,6 +52,25 @@ describe("event approval batch and category card fines", () => {
     expect(result.failedItems).toEqual([{ id: "local-mks", name: "Event Lokal Makassar", reason: "RPC timeout" }]);
     expect([...remaining]).toEqual(["local-mks", "cross-gowa"]);
     expect(approvalsRoute).toContain("Promise.allSettled(");
+  });
+
+  it("keeps large approval queues searchable, prioritized, and paginated", () => {
+    expect(approvalsRoute).toContain("const APPROVAL_PAGE_SIZE = 25;");
+    expect(approvalsRoute).toContain("event.applicant_organization");
+    expect(eventsHook).toContain('filters.sort === "submission_oldest"');
+    expect(approvalsRoute.match(/pageSize=\{APPROVAL_PAGE_SIZE\}/g)).toHaveLength(2);
+    expect(approvalsRoute).toContain("Pilih halaman ini");
+    expect(approvalsRoute).toContain("filterStatus");
+  });
+
+  it("routes Event Review through the unified, role-scoped workspace with server pagination", () => {
+    expect(approvalsRoute).toContain('<Navigate to="/events?view=review" replace />');
+    expect(eventsRoute).toContain('searchParams.get("view") === "review"');
+    expect(eventsRoute).toContain('role === "admin_provinsi" || role === "admin_kab_kota"');
+    expect(approvalsRoute).toContain('searchParams.get("queue") === "all"');
+    expect(approvalsRoute).toContain('updateSearchParam("status", value === "all" ? null : value)');
+    expect(eventsHook).toContain("export function usePagedEvents(filters: PagedEventsFilters)");
+    expect(eventsHook).toContain("query.range(from, from + pageSize - 1)");
   });
 
   it("selects and executes bulk events only within the user's authority", () => {

@@ -172,6 +172,7 @@ const EventSubmission = () => {
     endDate &&
     (canCreateHistoricalEvent || (startDate >= today && endDate >= today)) &&
     formData.location.trim() !== "" &&
+    Boolean(formData.kabupatenKotaId) &&
     !rangeConflict
   );
   const normalizedApplicantPhone = formData.applicantPhone.replace(/[\s-]/g, "");
@@ -639,7 +640,7 @@ const EventSubmission = () => {
               </div>
 
               <div className="space-y-2">
-                <Label>Kabupaten/Kota</Label>
+                <Label>Kabupaten/Kota *</Label>
                 <Select
                   value={formData.kabupatenKotaId}
                   onValueChange={(v) => handleInputChange("kabupatenKotaId", v)}

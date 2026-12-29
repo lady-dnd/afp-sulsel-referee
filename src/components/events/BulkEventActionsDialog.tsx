@@ -11,6 +11,7 @@
  } from "@/components/ui/alert-dialog";
  import { Label } from "@/components/ui/label";
  import { Textarea } from "@/components/ui/textarea";
+ import { isEventRejectionReasonValid } from "@/lib/eventApprovalValidation";
  
  interface BulkEventActionsDialogProps {
    open: boolean;
@@ -32,9 +33,12 @@
    const [notes, setNotes] = useState("");
  
    const handleConfirm = () => {
-     onConfirm(notes || undefined);
+     if (action === "reject" && !isEventRejectionReasonValid(notes)) return;
+     onConfirm(action === "reject" ? notes.trim() : notes.trim() || undefined);
      setNotes("");
    };
+
+   const canConfirm = action !== "reject" || isEventRejectionReasonValid(notes);
  
    const handleCancel = () => {
      onOpenChange(false);
@@ -57,7 +61,7 @@
  
          <div className="space-y-2 py-4">
            <Label htmlFor="notes">
-             {action === "approve" ? "Catatan (opsional)" : "Alasan penolakan (opsional)"}
+             {action === "approve" ? "Catatan (opsional)" : "Alasan penolakan *"}
            </Label>
            <Textarea
              id="notes"
@@ -79,7 +83,7 @@
            </AlertDialogCancel>
            <AlertDialogAction
              onClick={handleConfirm}
-             disabled={isLoading}
+             disabled={isLoading || !canConfirm}
              className={
                action === "reject"
                  ? "bg-destructive hover:bg-destructive/90"

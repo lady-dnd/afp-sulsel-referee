@@ -11,7 +11,7 @@ const responsibilities = [
 ];
 
 const shortcuts = [
-  { label: "Event menunggu persetujuan", to: "/approvals" },
+  { label: "Event menunggu persetujuan", to: "/events?view=review" },
   { label: "Kelola honor", to: "/admin/honor" },
   { label: "Manajemen pengguna", to: "/users" },
   { label: "Audit log", to: "/audit-logs" },

@@ -14,7 +14,6 @@ import {
   BookOpen,
   MessageSquare,
   IdCard,
-  FileCheck,
   FileText,
   PlusCircle,
   Ticket,
@@ -69,7 +68,7 @@ export const MobileNav = () => {
   ];
   const adminMainNavItems = [
     { icon: Home, label: "Beranda", path: "/dashboard" },
-    { icon: Calendar, label: "Event", path: "/events" },
+    { icon: Calendar, label: "Event", path: "/events", badge: isAssociationAdmin ? pendingEventCount : undefined },
     { icon: Users, label: "Wasit", path: "/referees" },
     { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
   ];
@@ -130,12 +129,6 @@ export const MobileNav = () => {
               ...(isAdminProvinsi()
                 ? [
                     {
-                      icon: FileCheck,
-                      label: "Event Approval",
-                      path: "/approvals",
-                      badge: pendingEventCount,
-                    },
-                    {
                       icon: ClipboardCheck,
                       label: "Event Assignment",
                       path: "/administration/event-assignments",
@@ -168,12 +161,6 @@ export const MobileNav = () => {
                   ]
                 : role === "admin_kab_kota"
                   ? [
-                      {
-                        icon: FileCheck,
-                        label: "Event Approval",
-                        path: "/approvals",
-                        badge: pendingEventCount,
-                      },
                       {
                         icon: UserCheck,
                         label: "Persetujuan Pendaftaran",

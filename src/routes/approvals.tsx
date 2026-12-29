@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
  import { ArrowLeft, Search, Calendar, MapPin, CheckCircle, XCircle, Clock, Users, FileText, ChevronRight, Loader2, CheckSquare, Square } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -29,15 +28,19 @@ import {
 } from "@/components/ui/select";
  import { Checkbox } from "@/components/ui/checkbox";
 import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
+import { Link, Navigate, useSearchParams } from "@/lib/navigation";
  import { BulkEventActionsDialog } from "@/components/events/BulkEventActionsDialog";
 import { useToast } from "@/hooks/use-toast";
 import {
-  useEvents,
+  usePagedEvents,
+  usePendingEventsCount,
+  getEventStatusDisplay,
   useApproveEvent,
   useRejectEvent,
   useEventApprovals,
   useKabupatenBookedDates,
   type Event,
+  type EventStatus,
 } from "@/hooks/useEvents";
 import {
   useEventRecommendationDocument,
@@ -49,6 +52,7 @@ import { EventApprovalDossier } from "@/components/events/EventApprovalDossier";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAddRegionalAdvisory, canApproveEvent, canRejectEvent } from "@/lib/eventPermissions";
+import { isEventRejectionReasonValid } from "@/lib/eventApprovalValidation";
 import {
   getAuthorizedApprovalEvents,
   getSelectableApprovalEvents,
@@ -58,13 +62,23 @@ import {
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
-function Approvals() {
+const APPROVAL_PAGE_SIZE = 25;
+
+export function EventApprovalWorkspace() {
   const { toast } = useToast();
   const { user, role, profile, kabupatenKotaId, isAdminProvinsi } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   
-  const [activeTab, setActiveTab] = useState("pending");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterKabKota, setFilterKabKota] = useState("all");
+  const [activeTab, setActiveTab] = useState<"pending" | "all">(() => searchParams.get("queue") === "all" ? "all" : "pending");
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
+  const [filterKabKota, setFilterKabKota] = useState(() => searchParams.get("kabupatenKotaId") ?? "all");
+  const [filterStatus, setFilterStatus] = useState<"all" | EventStatus>(() => {
+    const status = searchParams.get("status");
+    return status && ["DIAJUKAN", "DISETUJUI", "DITOLAK", "SELESAI"].includes(status)
+      ? status as EventStatus
+      : "all";
+  });
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
@@ -73,22 +87,54 @@ function Approvals() {
    const [selectedEventIds, setSelectedEventIds] = useState<Set<string>>(new Set());
    const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null);
    const [showBulkDialog, setShowBulkDialog] = useState(false);
+  const deferredSearchQuery = useDeferredValue(searchQuery.trim());
+  const updateSearchParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next, { replace: true });
+  };
 
-  // Apply regional filter for admin kab/kota
-  const regionalFilter = isAdminProvinsi() ? undefined : kabupatenKotaId || undefined;
-  
-  const { data: pendingEvents, isLoading: pendingLoading } = useEvents({ 
-    status: "DIAJUKAN",
-    kabupatenKotaId: regionalFilter
+  const regionalFilter = isAdminProvinsi()
+    ? filterKabKota === "all" ? null : filterKabKota
+    : kabupatenKotaId;
+  const requestedStatus: EventStatus | undefined = activeTab === "pending"
+    ? "DIAJUKAN"
+    : filterStatus === "all" ? undefined : filterStatus;
+  const { data: eventPage, isLoading, isError } = usePagedEvents({
+    page: currentPage,
+    pageSize: APPROVAL_PAGE_SIZE,
+    status: requestedStatus,
+    kabupatenKotaId: regionalFilter,
+    search: deferredSearchQuery,
+    sort: activeTab === "pending" ? "submission_oldest" : "submission_newest",
   });
-  const { data: approvedEvents, isLoading: approvedLoading } = useEvents({ 
-    status: "DISETUJUI",
-    kabupatenKotaId: regionalFilter
-  });
-  const { data: rejectedEvents, isLoading: rejectedLoading } = useEvents({ 
-    status: "DITOLAK",
-    kabupatenKotaId: regionalFilter
-  });
+  const eventRows = eventPage?.events ?? [];
+  const totalCount = eventPage?.totalCount ?? 0;
+  const pageCount = Math.max(1, Math.ceil(totalCount / APPROVAL_PAGE_SIZE));
+  const activePage = Math.min(currentPage, pageCount);
+  const { data: pendingCount = 0, isLoading: pendingCountLoading } = usePendingEventsCount(regionalFilter ?? undefined);
+  const selectablePageEvents = activeTab === "pending"
+    ? getSelectableApprovalEvents(eventRows, role, profile?.kabupaten_kota_id)
+    : [];
+  const filteredPendingEvents = activeTab === "pending" ? eventRows : [];
+  const filteredHistoryEvents = activeTab === "all" ? eventRows : [];
+
+  useEffect(() => {
+    if (!isLoading && currentPage > pageCount) setCurrentPage(pageCount);
+  }, [currentPage, isLoading, pageCount]);
+
+  useEffect(() => {
+    setActiveTab(searchParams.get("queue") === "all" ? "all" : "pending");
+    setSearchQuery(searchParams.get("q") ?? "");
+    setFilterKabKota(searchParams.get("kabupatenKotaId") ?? "all");
+    const status = searchParams.get("status");
+    setFilterStatus(status && ["DIAJUKAN", "DISETUJUI", "DITOLAK", "SELESAI"].includes(status)
+      ? status as EventStatus
+      : "all");
+    setCurrentPage(1);
+    setSelectedEventIds(new Set());
+  }, [searchParams]);
   
   const { data: kabupatenKotaList } = useKabupatenKota();
   const approveEvent = useApproveEvent();
@@ -99,27 +145,6 @@ function Approvals() {
   const { data: eventApprovals } = useEventApprovals(selectedEvent?.id ?? "");
   const { data: recommendationDocument } = useEventRecommendationDocument(selectedEvent?.id ?? "");
   const { data: bookedRanges = [] } = useKabupatenBookedDates(selectedEvent?.kabupaten_kota_id ?? null, selectedEvent?.id);
-
-  const filteredPendingEvents = pendingEvents?.filter((event) => {
-    const matchesSearch = event.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesKabKota = !isAdminProvinsi() || filterKabKota === "all" || event.kabupaten_kota?.id === filterKabKota;
-    return matchesSearch && matchesKabKota;
-  }) || [];
-  const selectablePendingEvents = getSelectableApprovalEvents(
-    filteredPendingEvents,
-    role,
-    profile?.kabupaten_kota_id,
-  );
-
-  const historyEvents = [...(approvedEvents || []), ...(rejectedEvents || [])].sort(
-    (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-  );
-
-  const filteredHistoryEvents = historyEvents.filter((event) => {
-    const matchesSearch = event.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesKabKota = !isAdminProvinsi() || filterKabKota === "all" || event.kabupaten_kota?.id === filterKabKota;
-    return matchesSearch && matchesKabKota;
-  });
 
    const handleToggleEvent = (eventId: string) => {
      setSelectedEventIds(prev => {
@@ -134,14 +159,14 @@ function Approvals() {
    };
 
    const handleToggleAll = () => {
-     if (selectablePendingEvents.length > 0 && selectablePendingEvents.every((event) => selectedEventIds.has(event.id))) {
+     if (selectablePageEvents.length > 0 && selectablePageEvents.every((event) => selectedEventIds.has(event.id))) {
        setSelectedEventIds((previous) => {
          const next = new Set(previous);
-         selectablePendingEvents.forEach((event) => next.delete(event.id));
+         selectablePageEvents.forEach((event) => next.delete(event.id));
          return next;
        });
      } else {
-       setSelectedEventIds((previous) => new Set([...previous, ...selectablePendingEvents.map((event) => event.id)]));
+       setSelectedEventIds((previous) => new Set([...previous, ...selectablePageEvents.map((event) => event.id)]));
      }
    };
 
@@ -162,7 +187,7 @@ function Approvals() {
      if (!user || !bulkAction) return;
 
      try {
-       const selectedEvents = filteredPendingEvents.filter(e => selectedEventIds.has(e.id));
+      const selectedEvents = eventRows.filter((event) => selectedEventIds.has(event.id));
        const authorizedEvents = getAuthorizedApprovalEvents(
          selectedEvents,
          bulkAction,
@@ -252,7 +277,7 @@ function Approvals() {
   };
 
   const handleReject = async () => {
-    if (selectedEvent && user && canRejectEvent(role, profile?.kabupaten_kota_id, selectedEvent) && rejectReason.trim()) {
+    if (selectedEvent && user && canRejectEvent(role, profile?.kabupaten_kota_id, selectedEvent) && isEventRejectionReasonValid(rejectReason)) {
       try {
         await rejectEvent.mutateAsync({ 
           eventId: selectedEvent.id, 
@@ -282,38 +307,30 @@ function Approvals() {
     await reissueRecommendation.mutateAsync({ eventId: selectedEvent.id, userId: user.id });
   };
 
-  const pendingCount = filteredPendingEvents.length;
-  const approvedCount = approvedEvents?.length || 0;
-  const rejectedCount = rejectedEvents?.length || 0;
-  const isLoading = pendingLoading || approvedLoading || rejectedLoading;
-
   return (
-    <AppLayout title="Persetujuan Event">
+    <AppLayout title="Event">
       <div className="mobile-review-height flex min-h-0 flex-col lg:flex-row animate-fade-in">
         {/* Left Panel - Event List */}
         <div className={`min-h-0 w-full lg:w-[420px] xl:w-[480px] shrink-0 border-r border-border flex-col bg-muted/30 ${selectedEvent ? "hidden lg:flex" : "flex"}`}>
           {/* Summary Cards */}
           <div className="p-4 border-b border-border bg-background">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="mb-3 flex justify-end gap-2">
+              <Button size="sm" variant="outline" asChild><Link to="/events">Daftar Event</Link></Button>
+              <Button size="sm" asChild><Link to="/events/submit">Ajukan Event</Link></Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <Card className="bg-warning/10 border-warning/20">
                 <CardContent className="p-3 text-center">
                   <Clock className="h-5 w-5 mx-auto mb-1 text-warning" />
-                  <p className="text-2xl font-bold text-warning">{pendingCount}</p>
+                  <p className="text-2xl font-bold text-warning">{pendingCountLoading ? "…" : pendingCount}</p>
                   <p className="text-xs text-muted-foreground">Menunggu</p>
                 </CardContent>
               </Card>
-              <Card className="bg-success/10 border-success/20">
+              <Card>
                 <CardContent className="p-3 text-center">
-                  <CheckCircle className="h-5 w-5 mx-auto mb-1 text-success" />
-                  <p className="text-2xl font-bold text-success">{approvedCount}</p>
-                  <p className="text-xs text-muted-foreground">Disetujui</p>
-                </CardContent>
-              </Card>
-              <Card className="bg-destructive/10 border-destructive/20">
-                <CardContent className="p-3 text-center">
-                  <XCircle className="h-5 w-5 mx-auto mb-1 text-destructive" />
-                  <p className="text-2xl font-bold text-destructive">{rejectedCount}</p>
-                  <p className="text-xs text-muted-foreground">Ditolak</p>
+                  <FileText className="h-5 w-5 mx-auto mb-1 text-muted-foreground" />
+                  <p className="text-2xl font-bold">{totalCount}</p>
+                  <p className="text-xs text-muted-foreground">Hasil pada tampilan</p>
                 </CardContent>
               </Card>
             </div>
@@ -325,14 +342,15 @@ function Approvals() {
              {activeTab === "pending" && filteredPendingEvents.length > 0 && (
                <div className="flex flex-wrap items-center gap-2 p-3 bg-muted/50 rounded-lg border border-border">
                  <Checkbox
-                   checked={selectablePendingEvents.length > 0 && selectablePendingEvents.every((event) => selectedEventIds.has(event.id))}
+                   checked={selectablePageEvents.length > 0 && selectablePageEvents.every((event) => selectedEventIds.has(event.id))}
                    onCheckedChange={handleToggleAll}
-                   className="mt-0"
+                   className="mt-0 md:hidden"
+                   aria-label="Pilih semua pengajuan di halaman ini"
                  />
                  <span className="text-sm text-muted-foreground flex-1">
                    {selectedEventIds.size > 0 
                      ? `${selectedEventIds.size} event dipilih`
-                     : "Pilih semua"
+                     : `Pilih halaman ini (${selectablePageEvents.length})`
                    }
                  </span>
                  {selectedEventIds.size > 0 && (
@@ -364,30 +382,66 @@ function Approvals() {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Cari event..."
+                  placeholder="Cari event, pengaju, organisasi..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setCurrentPage(1);
+                    setSelectedEventIds(new Set());
+                    updateSearchParam("q", event.target.value || null);
+                  }}
                   className="pl-9"
                 />
               </div>
             </div>
-            <Select value={filterKabKota} onValueChange={setFilterKabKota}>
-              <SelectTrigger>
-                <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
-                <SelectValue placeholder="Filter Kab/Kota" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Kab/Kota</SelectItem>
-                {kabupatenKotaList?.map((kk) => (
-                  <SelectItem key={kk.id} value={kk.id}>{kk.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isAdminProvinsi() && (
+              <Select value={filterKabKota} onValueChange={(value) => {
+                setFilterKabKota(value);
+                setCurrentPage(1);
+                setSelectedEventIds(new Set());
+                  updateSearchParam("kabupatenKotaId", value === "all" ? null : value);
+              }}>
+                <SelectTrigger>
+                  <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+                  <SelectValue placeholder="Filter Kab/Kota" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Kab/Kota</SelectItem>
+                  {kabupatenKotaList?.map((kk) => (
+                    <SelectItem key={kk.id} value={kk.id}>{kk.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {activeTab === "all" && (
+              <Select value={filterStatus} onValueChange={(value) => {
+                setFilterStatus(value as typeof filterStatus);
+                setCurrentPage(1);
+                setSelectedEventIds(new Set());
+                updateSearchParam("status", value === "all" ? null : value);
+              }}>
+                <SelectTrigger aria-label="Filter status event">
+                  <SelectValue placeholder="Semua status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua status</SelectItem>
+                  <SelectItem value="DIAJUKAN">Diajukan</SelectItem>
+                  <SelectItem value="DISETUJUI">Disetujui</SelectItem>
+                  <SelectItem value="DITOLAK">Ditolak</SelectItem>
+                  <SelectItem value="SELESAI">Selesai</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           {/* Tabs */}
           <div className="px-4 pt-3 bg-background">
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <Tabs value={activeTab} onValueChange={(value) => {
+              setActiveTab(value as typeof activeTab);
+              setCurrentPage(1);
+              setSelectedEventIds(new Set());
+              updateSearchParam("queue", value === "all" ? "all" : null);
+            }}>
               <TabsList className="w-full grid grid-cols-2">
                 <TabsTrigger value="pending" className="relative">
                   Menunggu
@@ -397,7 +451,7 @@ function Approvals() {
                     </span>
                   )}
                 </TabsTrigger>
-                <TabsTrigger value="history">Riwayat</TabsTrigger>
+                <TabsTrigger value="all">Semua Event</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -414,20 +468,20 @@ function Approvals() {
                   {filteredPendingEvents.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground">
                       <Clock className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                      <p className="font-medium">Tidak ada event menunggu</p>
-                      <p className="text-sm">Semua pengajuan sudah diproses</p>
+                      <p className="font-medium">{pendingCount > 0 ? "Tidak ada hasil pengajuan" : "Tidak ada event menunggu"}</p>
+                      <p className="text-sm">{pendingCount > 0 ? "Ubah kata kunci pencarian untuk melihat pengajuan lain" : "Semua pengajuan sudah diproses"}</p>
                     </div>
                   ) : (
                     <ResponsiveDataTable
                       ariaLabel="Antrean persetujuan event"
-                      rows={filteredPendingEvents}
+                      rows={eventRows}
                       getRowId={(event) => event.id}
                       emptyMessage="Tidak ada event menunggu persetujuan."
                       selectedIds={selectedEventIds}
                       onToggleRow={handleToggleEvent}
                       onToggleAll={(rowIds) => {
                         const allowedIds = rowIds.filter((rowId) => {
-                          const event = filteredPendingEvents.find((item) => item.id === rowId);
+                          const event = eventRows.find((item) => item.id === rowId);
                           return event ? canApproveEvent(role, profile?.kabupaten_kota_id, event) : false;
                         });
                         const allAllowedSelected = allowedIds.length > 0 && allowedIds.every((rowId) => selectedEventIds.has(rowId));
@@ -445,7 +499,8 @@ function Approvals() {
                           render: (event) => (
                             <div>
                               <p className="font-semibold">{event.name}</p>
-                              <p className="mt-1 text-xs text-muted-foreground">{event.creator?.full_name || "Pengaju tidak tersedia"}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{event.applicant_name || event.creator?.full_name || "Pengaju tidak tersedia"}</p>
+                              {event.applicant_organization && <p className="text-xs text-muted-foreground">{event.applicant_organization}</p>}
                             </div>
                           ),
                         } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
@@ -455,8 +510,13 @@ function Approvals() {
                           render: (event) => <span>{event.kabupaten_kota?.name || "-"}</span>,
                         } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
                         {
+                          key: "submitted",
+                          label: "Diajukan",
+                          render: (event) => <span>{format(new Date(event.created_at), "d MMM yyyy, HH:mm", { locale: localeId })}</span>,
+                        } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
+                        {
                           key: "date",
-                          label: "Tanggal",
+                          label: "Mulai",
                           render: (event) => <span>{format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}</span>,
                         } satisfies ResponsiveDataTableColumn<(typeof filteredPendingEvents)[number]>,
                         {
@@ -490,6 +550,13 @@ function Approvals() {
                           <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setSelectedEvent(event); setShowRejectDialog(true); }} disabled={!canApproveEvent(role, profile?.kabupaten_kota_id, event)}>Tolak</Button>
                         </>
                       )}
+                      page={activePage}
+                      pageSize={APPROVAL_PAGE_SIZE}
+                      total={totalCount}
+                      onPageChange={(page) => {
+                        setCurrentPage(page);
+                        setSelectedEventIds(new Set());
+                      }}
                     />
                   )}
                 </>
@@ -498,40 +565,68 @@ function Approvals() {
                   {filteredHistoryEvents.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground">
                       <FileText className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                      <p className="font-medium">Tidak ada riwayat</p>
+                      <p className="font-medium">Tidak ada event yang cocok dengan filter.</p>
                     </div>
                   ) : (
-                    filteredHistoryEvents.map((event) => (
-                      <Card
-                        key={event.id}
-                        className="cursor-pointer transition-colors hover:border-primary/50"
-                        onClick={() => setSelectedEvent(event)}
-                      >
-                        <CardContent className="p-4">
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex-1 min-w-0">
-                              <h3 className="font-semibold text-sm truncate">{event.name}</h3>
-                              <p className="text-xs text-muted-foreground">
-                                {event.creator?.full_name || "Unknown"}
-                              </p>
+                    <ResponsiveDataTable
+                      ariaLabel="Semua event"
+                      rows={eventRows}
+                      getRowId={(event) => event.id}
+                      emptyMessage="Tidak ada event yang cocok dengan filter."
+                      columns={[
+                        {
+                          key: "event",
+                          label: "Event / Pengaju",
+                          className: "min-w-56",
+                          render: (event) => (
+                            <div>
+                              <p className="font-semibold">{event.name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{event.applicant_name || event.creator?.full_name || "Pengaju tidak tersedia"}</p>
                             </div>
-                            <StatusBadge status={event.status === "DISETUJUI" ? "success" : "error"}>
-                              {event.status === "DISETUJUI" ? "Disetujui" : "Ditolak"}
+                          ),
+                        },
+                        {
+                          key: "region",
+                          label: "Wilayah",
+                          render: (event) => <span>{event.kabupaten_kota?.name || "-"}</span>,
+                        },
+                        {
+                          key: "date",
+                          label: "Tanggal Event",
+                          render: (event) => <span>{format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}</span>,
+                        },
+                        {
+                          key: "status",
+                          label: "Status",
+                          render: (event) => (
+                            <StatusBadge status={getEventStatusDisplay(event.status).variant}>
+                              {getEventStatusDisplay(event.status).label}
                             </StatusBadge>
-                          </div>
-                          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />
-                              {event.kabupaten_kota?.name || "-"}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}
-                            </span>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))
+                          ),
+                        },
+                      ]}
+                      renderMobileCard={(event) => (
+                        <Card className="shadow-none">
+                          <CardContent className="flex items-start justify-between gap-3 p-4">
+                            <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedEvent(event)}>
+                              <p className="font-semibold">{event.name}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{event.applicant_name || event.creator?.full_name || "Pengaju tidak tersedia"}</p>
+                              <p className="mt-1 text-xs text-muted-foreground">{event.kabupaten_kota?.name || "-"} · {format(new Date(event.start_date ?? event.date), "d MMM yyyy", { locale: localeId })}</p>
+                            </button>
+                            <StatusBadge status={getEventStatusDisplay(event.status).variant}>
+                              {getEventStatusDisplay(event.status).label}
+                            </StatusBadge>
+                          </CardContent>
+                        </Card>
+                      )}
+                      rowActions={(event) => (
+                        <Button size="sm" variant="outline" onClick={() => setSelectedEvent(event)}>Detail</Button>
+                      )}
+                      page={activePage}
+                      pageSize={APPROVAL_PAGE_SIZE}
+                      total={totalCount}
+                      onPageChange={(page) => setCurrentPage(page)}
+                    />
                   )}
                 </>
               )}
@@ -660,7 +755,7 @@ function Approvals() {
             <Button 
               variant="destructive" 
               onClick={handleReject} 
-              disabled={rejectEvent.isPending || rejectReason.trim().length < 5}
+              disabled={rejectEvent.isPending || !isEventRejectionReasonValid(rejectReason)}
             >
               {rejectEvent.isPending ? "Menolak..." : "Tolak Event"}
             </Button>
@@ -683,19 +778,5 @@ function Approvals() {
 
 export const Route = createFileRoute("/approvals")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Persetujuan Event \u2014 AFP Sulsel" },
-      { name: "description", content: "Persetujuan Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
-      { property: "og:title", content: "Persetujuan Event \u2014 AFP Sulsel" },
-      { property: "og:description", content: "Persetujuan Event \u2014 Sistem manajemen wasit Asosiasi Futsal Provinsi Sulawesi Selatan." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: () => (
-    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota"]} requireProfileComplete>
-      <Approvals />
-    </ProtectedRoute>
-  ),
+  component: () => <Navigate to="/events?view=review" replace />,
 });

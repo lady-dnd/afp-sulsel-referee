@@ -12,12 +12,20 @@ const ticketingPreview = readFileSync(`${process.cwd()}/src/routes/ticketing-pre
 const schedulePage = readFileSync(`${process.cwd()}/src/routes/tournament-schedule.tsx`, "utf8");
 const eventSubmit = readFileSync(`${process.cwd()}/src/routes/events.submit.tsx`, "utf8");
 const organizerMigration = readFileSync(`${process.cwd()}/database/migrations/0043_panitia_organizer_auto_link_and_dossier_sync.sql`, "utf8");
+const organizerAssignmentMigration = readFileSync(`${process.cwd()}/database/migrations/0075_event_organizer_assignment_province_admin_only.sql`, "utf8");
 
 describe("tournament organizer workflow", () => {
   it("auto-links a panitia submission to the logged-in user", () => {
     expect(eventSubmit).toContain("const effectiveOrganizerUserId = isProvinceAdmin ? formData.organizerUserId || null : user.id;");
     expect(eventSubmit).toContain("organizer_user_id: effectiveOrganizerUserId");
     expect(organizerMigration).toContain("NEW.organizer_user_id := caller;");
+  });
+
+  it("restricts cross-account event organizer assignment to Admin Provinsi", () => {
+    expect(organizerAssignmentMigration).toContain("p_organizer_user_id IS DISTINCT FROM v_caller");
+    expect(organizerAssignmentMigration).toContain("NEW.organizer_user_id IS DISTINCT FROM caller");
+    expect(organizerAssignmentMigration.match(/Only Admin Provinsi may assign an event organizer/g)).toHaveLength(2);
+    expect(organizerAssignmentMigration).toContain("IF public.is_admin_provinsi(caller) THEN");
   });
 
   it("allows Panitia to manage only events they organize or created", () => {

@@ -114,8 +114,8 @@ function Dashboard() {
     },
     { 
       icon: FileCheck, 
-      label: "Persetujuan", 
-      path: "/approvals",
+      label: "Review Event",
+      path: "/events?view=review",
       iconBgClass: "bg-warning/10",
       iconColorClass: "text-warning"
     },

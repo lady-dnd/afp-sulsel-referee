@@ -76,7 +76,7 @@ export function AdminKabKotaProfileView() {
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button asChild>
-            <Link to="/approvals">
+            <Link to="/events?view=review">
               Persetujuan event wilayah
               <ArrowUpRight className="ml-2 h-4 w-4" />
             </Link>

@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ClipboardCheck,
   Database,
-  FileCheck,
   FileText,
   GraduationCap,
   Home,
@@ -124,7 +123,7 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
               ]
             : [
                 { icon: Home, label: "Beranda", path: "/dashboard" },
-                { icon: Calendar, label: "Event", path: "/events" },
+                { icon: Calendar, label: "Event", path: "/events", badge: isAssociationAdmin ? pendingEventCount : undefined },
                 { icon: Users, label: "Wasit", path: "/referees" },
                 { icon: ClipboardCheck, label: "Evaluasi", path: "/evaluations" },
               ];
@@ -135,12 +134,6 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
       : [
           ...(isAdminProvinsi()
             ? [
-                {
-                  icon: FileCheck,
-                  label: "Event Approval",
-                  path: "/approvals",
-                  badge: pendingEventCount,
-                },
                 {
                   icon: ClipboardCheck,
                   label: "Event Assignment",
@@ -174,12 +167,6 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
               ]
             : role === "admin_kab_kota"
               ? [
-                  {
-                    icon: FileCheck,
-                    label: "Event Approval",
-                    path: "/approvals",
-                    badge: pendingEventCount,
-                  },
                   {
                     icon: UserCheck,
                     label: "Persetujuan Pendaftaran",

@@ -10,6 +10,11 @@ describe("atomic event submission and proposal drafts", () => {
     expect(eventSubmitRoute).toContain("document_path: documentPath || null");
   });
 
+  it("requires a Kabupaten/Kota before allowing event submission", () => {
+    expect(eventSubmitRoute).toContain("Boolean(formData.kabupatenKotaId)");
+    expect(eventSubmitRoute).toContain("<Label>Kabupaten/Kota *</Label>");
+  });
+
   it("uses per-user draft keys and hydrates before autosave", () => {
     expect(eventSubmitRoute).toContain("const draftStorageKey = user ? `event_draft_${user.id}` : null;");
     expect(eventSubmitRoute).toContain("const [isDraftHydrated, setIsDraftHydrated] = useState(false);");

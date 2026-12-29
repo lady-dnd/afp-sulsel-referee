@@ -7,6 +7,7 @@ import {
   type EventPermissionTarget,
 } from "@/lib/eventPermissions";
 import { checkRecommendationDrift } from "@/lib/eventRecommendationDrift";
+import { isEventRejectionReasonValid } from "@/lib/eventApprovalValidation";
 
 const pendingEvent: EventPermissionTarget = {
   status: "DIAJUKAN",
@@ -15,6 +16,12 @@ const pendingEvent: EventPermissionTarget = {
 };
 
 describe("event approval authority", () => {
+  it("requires a meaningful rejection reason in every review flow", () => {
+    expect(isEventRejectionReasonValid(" jelas ")).toBe(true);
+    expect(isEventRejectionReasonValid("1234")).toBe(false);
+    expect(isEventRejectionReasonValid("   ")).toBe(false);
+  });
+
   it("allows Admin Provinsi to approve and reject any event scope and region", () => {
     for (const tournament_scope of ["LOKAL_KABUPATEN", "LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"] as const) {
       const event = { ...pendingEvent, kabupaten_kota_id: "makassar", tournament_scope };

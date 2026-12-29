@@ -39,7 +39,7 @@ export function PendingApprovalsWidget() {
           <>
             {(pendingEventsCount || 0) > 0 && (
               <Link
-                to="/approvals"
+                to="/events?view=review"
                 className="flex items-center justify-between p-3 rounded-lg bg-background hover:bg-muted/50 transition-colors group"
               >
                 <div className="flex items-center gap-3">
@@ -80,7 +80,7 @@ export function PendingApprovalsWidget() {
             <div className="flex gap-2 pt-2">
               {(pendingEventsCount || 0) > 0 && (
                 <Button asChild size="sm" className="flex-1">
-                  <Link to="/approvals">
+                  <Link to="/events?view=review">
                     Review Event
                   </Link>
                 </Button>

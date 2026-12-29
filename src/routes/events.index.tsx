@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState, useMemo, useEffect } from "react";
-import { Plus, Search, Filter, Calendar, MapPin, ChevronRight, CalendarDays, RefreshCw } from "lucide-react";
+import { lazy, Suspense, useDeferredValue, useState, useMemo, useEffect } from "react";
+import { Plus, Search, Filter, Calendar, MapPin, ChevronRight, CalendarDays, RefreshCw, FileCheck } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "@/lib/navigation";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { useEvents, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
+import { usePagedEvents, usePendingEventsCount, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
 import { EventFilterSheet, EventFilters } from "@/components/events/EventFilterSheet";
 import { EventListSkeleton } from "@/components/events/EventCardSkeleton";
 import { EventEmptyState } from "@/components/events/EventEmptyState";
@@ -21,6 +21,10 @@ import { cn } from "@/lib/utils";
 import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
+
+const EventApprovalWorkspace = lazy(() =>
+  import("./approvals").then((module) => ({ default: module.EventApprovalWorkspace })),
+);
 
 const statusTabs = [
   { value: "all", label: "Semua" },
@@ -43,6 +47,7 @@ function ParticipantCompetitions() {
     regionId: summary.data?.kabupaten_kota_id,
   });
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery.trim());
   const visibleCompetitions = useMemo(() =>
     (competitions.data ?? []).filter((competition) =>
       competition.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -85,6 +90,15 @@ function ParticipantCompetitions() {
 
 function ParticipantOrAdminEvents() {
   const { role } = useAuth();
+  const [searchParams] = useSearchParams();
+  const isAssociationAdmin = role === "admin_provinsi" || role === "admin_kab_kota";
+  if (isAssociationAdmin && searchParams.get("view") === "review") {
+    return (
+      <Suspense fallback={<div className="p-6 text-center text-sm text-muted-foreground">Memuat workspace event...</div>}>
+        <EventApprovalWorkspace />
+      </Suspense>
+    );
+  }
   return role === "manajer_klub" || role === "official_sekolah"
     ? <ParticipantCompetitions />
     : <Events />;
@@ -93,11 +107,13 @@ function ParticipantOrAdminEvents() {
 function Events() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAdminProvinsi, role, user } = useAuth();
+  const { isAdminProvinsi, role, user, kabupatenKotaId } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState(searchParams.get("status") || "all");
-  const [scope, setScope] = useState<"my_events">("my_events");
+  const [currentPage, setCurrentPage] = useState(1);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const deferredSearchQuery = useDeferredValue(searchQuery.trim());
+  const pageSize = 25;
   const [filters, setFilters] = useState<EventFilters>({
     kabupatenKotaId: searchParams.get("kabupatenKotaId") || null,
     category: null,
@@ -121,22 +137,28 @@ function Events() {
     }));
   }, [searchParams]);
   
-  const { data: events, isLoading } = useEvents();
+  const { data: pendingEventCount = 0 } = usePendingEventsCount(
+    isAdminProvinsi() ? undefined : kabupatenKotaId || undefined,
+  );
+  const { data: eventPage, isLoading, isError } = usePagedEvents({
+    page: currentPage,
+    pageSize,
+    status: activeTab === "all" ? undefined : activeTab as EventStatus,
+    kabupatenKotaId: filters.kabupatenKotaId,
+    category: filters.category,
+    search: deferredSearchQuery,
+    organizerUserId: role === "panitia" ? user?.id : null,
+    sort: "event_date_newest",
+  });
+  const filteredEvents = eventPage?.events ?? [];
+  const totalCount = eventPage?.totalCount ?? 0;
+  const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+  const activePage = Math.min(currentPage, pageCount);
   const { mutate: runAutoComplete, isPending: autoCompleting } = useManualAutoComplete();
 
-  const filteredEvents = useMemo(() => {
-    return events?.filter((event) => {
-      const matchesSearch = event.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesTab = activeTab === "all" || event.status === activeTab;
-      const matchesKabKota = !filters.kabupatenKotaId || event.kabupaten_kota_id === filters.kabupatenKotaId;
-      const matchesCategory = !filters.category || event.category === filters.category;
-      const matchesScope = role !== "panitia"
-        ? true
-        : scope === "my_events"
-          && (event.organizer_user_id === user?.id || event.created_by === user?.id);
-      return matchesSearch && matchesTab && matchesKabKota && matchesCategory && matchesScope;
-    }) || [];
-  }, [events, searchQuery, activeTab, filters, role, scope, user?.id]);
+  useEffect(() => {
+    if (!isLoading && currentPage > pageCount) setCurrentPage(pageCount);
+  }, [currentPage, isLoading, pageCount]);
 
   const activeFilterCount = [filters.kabupatenKotaId, filters.category].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
@@ -149,12 +171,32 @@ function Events() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Cari event..."
+              placeholder="Cari nama event atau pemohon..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-9 h-11"
             />
           </div>
+          {(role === "admin_provinsi" || role === "admin_kab_kota") && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => navigate("/events?view=review")}
+              title="Antrean review event"
+              aria-label="Buka antrean review event"
+              className="h-11 w-11 relative"
+            >
+              <FileCheck className="h-4 w-4" />
+              {pendingEventCount > 0 && (
+                <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 min-w-5 px-1 flex items-center justify-center text-xs">
+                  {pendingEventCount}
+                </Badge>
+              )}
+            </Button>
+          )}
           <Button variant="outline" size="icon" onClick={() => navigate("/events/calendar")} title="Lihat Kalender" className="h-11 w-11">
             <CalendarDays className="h-4 w-4" />
           </Button>
@@ -197,6 +239,7 @@ function Events() {
                 key={tab.value}
                 onClick={() => {
                   setActiveTab(tab.value);
+                  setCurrentPage(1);
                   const next = new URLSearchParams(searchParams);
                   if (tab.value === "all") {
                     next.delete("status");
@@ -225,6 +268,8 @@ function Events() {
           rows={filteredEvents}
           getRowId={(event) => event.id}
           isLoading={isLoading}
+          isError={isError}
+          errorMessage="Daftar event tidak dapat dimuat."
           emptyMessage={searchQuery || hasActiveFilters || activeTab !== "all" ? "Tidak ada event yang cocok dengan pencarian atau filter." : "Belum ada event tersedia."}
           columns={[
             {
@@ -295,6 +340,10 @@ function Events() {
               </>
             );
           }}
+          page={activePage}
+          pageSize={pageSize}
+          total={totalCount}
+          onPageChange={(page) => setCurrentPage(page)}
         />
 
         {/* FAB */}
@@ -312,7 +361,10 @@ function Events() {
           open={showFilterSheet}
           onOpenChange={setShowFilterSheet}
           filters={filters}
-          onApplyFilters={setFilters}
+          onApplyFilters={(nextFilters) => {
+            setFilters(nextFilters);
+            setCurrentPage(1);
+          }}
         />
       </div>
     </AppLayout>

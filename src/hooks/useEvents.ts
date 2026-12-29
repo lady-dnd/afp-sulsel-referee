@@ -140,6 +140,73 @@ export function useEvents(filters?: { status?: EventStatus; kabupatenKotaId?: st
   });
 }
 
+export interface PagedEventsFilters {
+  page: number;
+  pageSize: number;
+  status?: EventStatus;
+  statuses?: EventStatus[];
+  kabupatenKotaId?: string | null;
+  category?: string | null;
+  search?: string;
+  organizerUserId?: string | null;
+  sort?: "submission_oldest" | "submission_newest" | "event_date_newest";
+}
+
+export interface PagedEventsResult {
+  events: Event[];
+  totalCount: number;
+}
+
+export function usePagedEvents(filters: PagedEventsFilters) {
+  const page = Math.max(1, filters.page);
+  const pageSize = Math.max(1, filters.pageSize);
+  const safeSearch = filters.search?.trim().replace(/[^\p{L}\p{N}@._ -]/gu, " ").replace(/\s+/g, " ");
+
+  return useQuery({
+    queryKey: ["events-page", { ...filters, page, pageSize, search: safeSearch }],
+    queryFn: async (): Promise<PagedEventsResult> => {
+      let query = supabase
+        .from("events")
+        .select(`
+          *,
+          creator:profiles!events_created_by_fkey (id, full_name),
+          organizer:profiles!events_organizer_user_id_fkey (id, full_name),
+          kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey (id, name)
+        `, { count: "exact" })
+        .is("deleted_at", null);
+
+      if (filters.status) query = query.eq("status", filters.status);
+      if (filters.statuses?.length) query = query.in("status", filters.statuses);
+      if (filters.kabupatenKotaId) query = query.eq("kabupaten_kota_id", filters.kabupatenKotaId);
+      if (filters.category) query = query.eq("category", filters.category);
+      if (filters.organizerUserId) {
+        query = query.or(`organizer_user_id.eq.${filters.organizerUserId},created_by.eq.${filters.organizerUserId}`);
+      }
+      if (safeSearch) {
+        const pattern = `%${safeSearch}%`;
+        query = query.or(`name.ilike.${pattern},applicant_name.ilike.${pattern},applicant_organization.ilike.${pattern}`);
+      }
+
+      if (filters.sort === "submission_oldest") {
+        query = query.order("created_at", { ascending: true });
+      } else if (filters.sort === "event_date_newest") {
+        query = query.order("start_date", { ascending: false }).order("created_at", { ascending: false });
+      } else {
+        query = query.order("created_at", { ascending: false });
+      }
+
+      const from = (page - 1) * pageSize;
+      const { data, count, error } = await query.range(from, from + pageSize - 1);
+      if (error) throw error;
+
+      return {
+        events: (data ?? []) as Event[],
+        totalCount: count ?? 0,
+      };
+    },
+  });
+}
+
 export function useSearchEventOrganizers(search: string, enabled: boolean) {
   const searchTerm = search.trim();
   return useQuery({

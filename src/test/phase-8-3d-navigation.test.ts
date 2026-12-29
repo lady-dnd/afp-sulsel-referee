@@ -10,13 +10,13 @@ describe("F-002 and F-003 mobile navigation contracts", () => {
   });
 
   it("exposes approval navigation to admin roles and excludes it from Panitia primary nav", () => {
-    expect(source).toContain('path: "/approvals"');
+    expect(source).toContain('path: "/events", badge: isAssociationAdmin ? pendingEventCount : undefined');
     expect(source).toContain("isPanitia");
     const panitiaNavStart = source.indexOf("const panitiaMainNavItems");
     const panitiaNavEnd = source.indexOf("const adminMainNavItems");
     const panitiaBranch = panitiaNavStart >= 0 && panitiaNavEnd > panitiaNavStart
       ? source.slice(panitiaNavStart, panitiaNavEnd)
       : "";
-    expect(panitiaBranch).not.toContain('path: "/approvals"');
+    expect(panitiaBranch).not.toContain('path: "/events?view=review"');
   });
 });

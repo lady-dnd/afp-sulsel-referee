@@ -146,7 +146,9 @@ function PublicVerification() {
   }
 
   if (isMatchSheetDocument) {
-    if (!matchSheetResult?.valid || !matchSheetResult.document?.snapshot) {
+    const document = matchSheetResult?.document;
+    const snapshot = document?.snapshot;
+    if (!matchSheetResult?.valid || !document || !snapshot) {
       const message = matchSheetError instanceof Error
         ? "Verifikasi lembar pertandingan gagal dimuat."
         : matchSheetResult?.message ?? officialResult?.message ?? "Dokumen tidak dapat diverifikasi.";
@@ -170,8 +172,6 @@ function PublicVerification() {
       );
     }
 
-    const document = matchSheetResult.document;
-    const snapshot = document.snapshot;
     return (
       <div className="min-h-screen bg-background p-4 sm:p-8">
         <main className="mx-auto max-w-3xl space-y-5 pt-4 sm:pt-8">
