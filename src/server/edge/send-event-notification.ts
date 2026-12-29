@@ -5,7 +5,7 @@ import { Resend } from "resend";
 import { SMTPClient } from "@/server/edge-runtime";
 import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
-import { buildEventRecommendationApprovalWhatsApp } from "@/lib/eventRecommendation";
+import { buildEventRecommendationApprovalWhatsApp, buildEventRecommendationWaitingWhatsApp } from "@/lib/eventRecommendation";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +17,7 @@ interface EventNotificationRequest {
   type: "submission" | "approval" | "rejection";
   approvalNotes?: string;
   rejectionReason?: string;
+  notificationStage?: "waiting_referee_assignment" | "issued";
 }
 
 interface EmailSettings {
@@ -139,7 +140,7 @@ const handler = async (req: Request): Promise<Response> => {
       hasAssociationEmail: Boolean(emailSettings.association_email),
     });
 
-    const { eventId, type = "submission", approvalNotes, rejectionReason }: EventNotificationRequest = await req.json();
+    const { eventId, type = "submission", approvalNotes, rejectionReason, notificationStage = "waiting_referee_assignment" }: EventNotificationRequest = await req.json();
     console.log("Processing event notification:", { eventId, type });
 
     if ((type === "approval" || type === "rejection") && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
@@ -189,7 +190,11 @@ const handler = async (req: Request): Promise<Response> => {
       recommendation_number?: string | null;
     };
 
-    if (type === "approval" && (!eventWithRecommendation.recommendation_token || !eventWithRecommendation.recommendation_number)) {
+    if (
+      type === "approval"
+      && notificationStage === "issued"
+      && (!eventWithRecommendation.recommendation_token || !eventWithRecommendation.recommendation_number)
+    ) {
       return new Response(JSON.stringify({ error: "Recommendation document is not issued" }), {
         status: 409,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -348,13 +353,31 @@ const handler = async (req: Request): Promise<Response> => {
         recipientEmail = userData?.user?.email ?? null;
       }
 
-      emailSubject = `[Event Disetujui] ${event.name}`;
+      emailSubject = notificationStage === "waiting_referee_assignment"
+        ? `[Disetujui - Menunggu Penugasan Wasit] ${event.name}`
+        : `[Surat Rekomendasi Terbit] ${event.name}`;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
       const verificationUrl = eventWithRecommendation.recommendation_token
         ? new URL(`/verify/${encodeURIComponent(eventWithRecommendation.recommendation_token)}`, new URL(req.url).origin).toString()
         : "";
       const safeVerificationUrl = escapeHtml(verificationUrl);
-      emailHtml = `
+      emailHtml = notificationStage === "waiting_referee_assignment" ? `
+        <!DOCTYPE html>
+        <html lang="id">
+        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6;">
+          <main style="max-width: 600px; margin: 0 auto; padding: 24px;">
+            <h1>Event Disetujui · Menunggu Penugasan Wasit</h1>
+            <p>Halo <strong>${escapeHtml(applicantName)}</strong>,</p>
+            <p>Pengajuan kegiatan "<strong>${escapeHtml(event.name)}</strong>" telah <strong>DISETUJUI</strong> oleh Asosiasi Futsal Provinsi (AFP) Sulawesi Selatan.</p>
+            <p>Pelaksanaan: ${escapeHtml(eventDate)}<br>Lokasi: ${escapeHtml(event.location || "Lokasi belum ditentukan")}</p>
+            <p><strong>Status: Menunggu Penugasan Wasit</strong></p>
+            <p>Saat ini kami sedang menyiapkan penetapan perangkat wasit untuk dilampirkan pada Surat Rekomendasi Resmi. Anda tidak perlu mengajukan ulang — surat beserta tautan unduh PDF akan dikirimkan otomatis ke WhatsApp dan email ini setelah penugasan wasit selesai.</p>
+            <p>Terima kasih.<br>AFP Sulawesi Selatan</p>
+          </main>
+        </body>
+        </html>
+      ` : `
         <!DOCTYPE html>
         <html lang="id">
         <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -441,7 +464,36 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const normalizedPhone = normalizeWhatsAppNumber(applicantPhone);
-      if (normalizedPhone && verificationToken && documentNumber) {
+      if (normalizedPhone && notificationStage === "waiting_referee_assignment") {
+        try {
+          const provider = await getActiveWhatsAppProvider(supabase);
+          const startDate = event.start_date || event.date;
+          const endDate = event.end_date || startDate;
+          const eventDates = startDate === endDate
+            ? new Date(`${startDate}T12:00:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+            : `${new Date(`${startDate}T12:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })} s.d. ${new Date(`${endDate}T12:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}`;
+          const template = buildEventRecommendationWaitingWhatsApp({
+            applicantName,
+            eventName: event.name,
+            eventDates,
+            venue: event.location || "Lokasi belum ditentukan",
+            onegateTemplateId:
+              Deno.env.get("ONEGATE_EVENT_WAITING_REFEREE_TEMPLATE_ID")?.trim() ||
+              undefined,
+          });
+          const result = await sendWhatsAppTemplate(provider, {
+            phone: normalizedPhone,
+            ...template,
+          });
+          whatsappStatus = result.ok ? "sent" : "failed";
+          whatsappProvider = result.provider;
+          whatsappErrorCode = result.ok ? null : result.errorCode;
+        } catch (error) {
+          whatsappStatus = "failed";
+          whatsappErrorCode = "WHATSAPP_DELIVERY_FAILED";
+          console.error("Waiting referee assignment WhatsApp delivery failed:", error instanceof Error ? error.message : "unknown");
+        }
+      } else if (normalizedPhone && verificationToken && documentNumber) {
         try {
           const provider = await getActiveWhatsAppProvider(supabase);
           const template = buildEventRecommendationApprovalWhatsApp({

@@ -190,7 +190,11 @@ async function getAssignmentContext(supabase: any, assignmentId: string, caller:
         id,
         name,
         date,
+        start_date,
+        end_date,
         location,
+        recommendation_number,
+        recommendation_token,
         created_by,
         kabupaten_kota_id
       ),
@@ -289,14 +293,28 @@ function buildWhatsAppTemplatePayload(
 ): { to: string; type: "template"; template: { name: string; language: string; parameters: string[] } } {
   const rawEventDate = typeof assignment.event?.date === "string" ? assignment.event.date.trim() : "";
   const schedule = rawEventDate.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/);
-  const matchDate = schedule?.[1] ?? rawEventDate;
+  const startDate = typeof assignment.event?.start_date === "string" ? assignment.event.start_date.slice(0, 10) : "";
+  const endDate = typeof assignment.event?.end_date === "string" ? assignment.event.end_date.slice(0, 10) : "";
+  const matchDate = startDate && endDate && startDate !== endDate
+    ? `${startDate} s.d. ${endDate}`
+    : (startDate || schedule?.[1] || rawEventDate);
   const kickoffTime = schedule?.[2] ?? "Belum ditentukan";
   const assignmentRole = assignment.role === "UTAMA"
     ? "Wasit 1"
     : assignment.role === "CADANGAN"
       ? "Wasit Cadangan"
       : assignment.role ?? "Wasit Cadangan";
+  const documentNumber = typeof assignment.event?.recommendation_number === "string"
+    ? assignment.event.recommendation_number
+    : "";
+  const verificationToken = typeof assignment.event?.recommendation_token === "string"
+    ? assignment.event.recommendation_token
+    : "";
+  const verificationUrl = verificationToken
+    ? `${(process.env.PUBLIC_APP_URL || "").replace(/\/$/, "")}/verify/${encodeURIComponent(verificationToken)}`
+    : "";
   const assignmentStatus = assignment.status === "confirmed" ? "Resmi Ditugaskan" : assignment.status ?? "pending";
+  const enrichedStatus = [assignmentStatus, documentNumber ? `Surat ${documentNumber}` : "", verificationUrl].filter(Boolean).join(" | ");
   const parameters = buildOneGateTemplateParameters(
     assignment.referee?.full_name ?? "Referee",
     assignmentRole,
@@ -304,7 +322,7 @@ function buildWhatsAppTemplatePayload(
     kickoffTime,
     matchDate,
     assignment.event?.location ?? "",
-    assignmentStatus,
+    enrichedStatus,
   );
 
   return {

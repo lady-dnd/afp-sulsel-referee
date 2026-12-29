@@ -221,16 +221,24 @@ describe("event recommendation documents and notifications", () => {
     expect(eventDetailRoute).toContain("Akun penyelenggara:");
   });
 
-  it("uses explicit event profile foreign keys and keeps issuance after approval", () => {
+  it("uses explicit event profile foreign keys and waits for referee finalization", () => {
     expect(eventHooks).toContain("organizer:profiles!events_organizer_user_id_fkey");
     expect(eventHooks).toContain("creator:profiles!events_created_by_fkey");
-    expect(eventHooks).toContain('if (initialStatus === "DISETUJUI" && event.created_by)');
     expect(eventHooks).toContain('rpc("approve_event_transactional_rpc"');
-    expect(eventHooks).toContain("issueEventRecommendation(eventId, userId, false)");
-    expect(eventHooks).toContain('if (!allowPending && event.status !== "DISETUJUI"');
-    expect(eventDetailRoute).toContain("useIssueEventRecommendation");
-    expect(eventDetailRoute).toContain("canIssueRecommendation");
-    expect(eventDetailRoute).toContain("Terbitkan / Pulihkan Dokumen");
+    expect(eventHooks).toContain("Surat rekomendasi sengaja ditahan sampai penugasan wasit selesai");
+    expect(eventHooks).not.toContain("await issueEventRecommendation(eventId, userId, false)");
+    expect(recommendationPdfSource).toContain("Lampiran: 1 (satu) berkas daftar wasit");
+  });
+
+  it("defines the finalization RPC and public referee appendix contract", () => {
+    const finalizationMigration = readFileSync(
+      `${root}/database/migrations/0076_two_stage_referee_assignment_recommendation.sql`,
+      "utf8",
+    );
+    expect(finalizationMigration).toContain("WAITING_REFEREE_ASSIGNMENT");
+    expect(finalizationMigration).toContain("finalize_event_referee_assignments_rpc");
+    expect(finalizationMigration).toContain("status IN ('confirmed', 'pending')");
+    expect(finalizationMigration).toContain("referee_assignment_completion_key");
   });
 
   it("keeps the approved recommendation PDF verifiable with its QR code", () => {

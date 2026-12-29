@@ -67,6 +67,7 @@ import { SaveTemplateDialog, ApplyTemplateDialog } from "@/components/assignment
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
 import { useRefereeEligibility, type RefereeEligibilitySnapshot } from "@/hooks/useRefereeLogbook";
+import { useFinalizeEventRefereeAssignments } from "@/hooks/useEventApprovalActions";
 
 function matchesEligibilityFilters(
   refereeId: string,
@@ -98,6 +99,7 @@ function RefereeAssignment() {
   const [cancellationReason, setCancellationReason] = useState("");
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [applyTemplateOpen, setApplyTemplateOpen] = useState(false);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
     action: "assign" | "remove";
@@ -118,6 +120,7 @@ function RefereeAssignment() {
   const updateMutation = useUpdateAssignment();
   const removeMutation = useRemoveAssignment();
   const batchAssignMutation = useBatchAssignReferees();
+  const finalizeMutation = useFinalizeEventRefereeAssignments();
 
   const qualificationCandidates = useMemo(() => {
     const candidates = new Map<string, { id: string; license_level?: string | null }>();
@@ -339,10 +342,19 @@ function RefereeAssignment() {
           </div>
 
           {isApproved && (
-            <Button variant="outline" onClick={() => setApplyTemplateOpen(true)}>
-              <FileText className="h-4 w-4 mr-2" />
-              Template
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => setApplyTemplateOpen(true)}>
+                <FileText className="h-4 w-4 mr-2" />
+                Template
+              </Button>
+              <Button
+                onClick={() => setFinalizeOpen(true)}
+                disabled={finalizeMutation.isPending || assignmentsLoading}
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                Penugasan Selesai
+              </Button>
+            </div>
           )}
         </div>
       </header>
@@ -886,6 +898,34 @@ function RefereeAssignment() {
               {assignMutation.isPending || removeMutation.isPending
                 ? "Memproses..."
                 : confirmDialog.action === "assign" ? "Tugaskan" : "Batalkan Penugasan"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={finalizeOpen} onOpenChange={setFinalizeOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Selesaikan Penugasan Wasit?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Sistem akan menyimpan lampiran wasit berstatus terkonfirmasi dan menunggu konfirmasi,
+              menerbitkan atau memperbarui Surat Rekomendasi, lalu mengirim notifikasi akhir ke penyelenggara
+              dan WhatsApp pribadi wasit. Penugasan yang dibatalkan atau ditolak tidak dimasukkan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={finalizeMutation.isPending}
+              onClick={() => finalizeMutation.mutate({
+                eventId: eventId || "",
+                referees: (assignments ?? []).map((assignment) => ({
+                  ...assignment,
+                  referee_id: assignment.referee_id,
+                })),
+              })}
+            >
+              {finalizeMutation.isPending ? "Memproses..." : "Selesaikan & Kirim"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -5,6 +5,14 @@ import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont, type
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
 
+export interface RecommendationRefereeAppendixItem {
+  name: string;
+  role: string;
+  assignmentStatus: string;
+  licenseLevel: string;
+  kabupatenKota: string;
+}
+
 export interface RecommendationPdfPayload {
   documentNumber: string;
   verificationToken: string;
@@ -20,6 +28,7 @@ export interface RecommendationPdfPayload {
   applicantOrganization: string;
   applicantPhone?: string | null;
   signatoryName: string;
+  referees: RecommendationRefereeAppendixItem[];
 }
 
 export interface VerifiedRecommendationDocument {
@@ -115,6 +124,20 @@ export function buildRecommendationPdfPayload(
   const endDate = safeText(snapshot.end_date, startDate);
   const formattedStartDate = formatEventDate(startDate);
   const formattedEndDate = formatEventDate(endDate);
+  const rawReferees = Array.isArray(snapshot.referees) ? snapshot.referees : [];
+  const referees = rawReferees
+    .map((referee) => {
+      if (!referee || typeof referee !== "object") return null;
+      const item = referee as Record<string, unknown>;
+      return {
+        name: safeText(item.name, "Nama belum tersedia"),
+        role: safeText(item.role, "CADANGAN"),
+        assignmentStatus: safeText(item.assignment_status, "pending"),
+        licenseLevel: safeText(item.license_level, "-"),
+        kabupatenKota: safeText(item.kabupaten_kota, "-"),
+      };
+    })
+    .filter((item): item is RecommendationRefereeAppendixItem => item !== null);
 
   return {
     documentNumber: document.document_number,
@@ -133,6 +156,7 @@ export function buildRecommendationPdfPayload(
     applicantOrganization: safeText(snapshot.applicant_organization, "Organisasi penyelenggara"),
     applicantPhone: typeof snapshot.applicant_phone === "string" ? snapshot.applicant_phone : null,
     signatoryName: RECOMMENDATION_SIGNATORY,
+    referees,
   };
 }
 
@@ -151,7 +175,9 @@ export function buildRecommendationPdfTextLines(payload: RecommendationPdfPayloa
   return [
     `Makassar, ${formatIssuedDate(payload.issuedAt)}`,
     `Nomor: ${payload.documentNumber}`,
-    "Lampiran: -",
+    payload.referees.length > 0
+      ? "Lampiran: 1 (satu) berkas daftar wasit"
+      : "Lampiran: -",
     "Perihal: Rekomendasi Penyelenggaraan Kegiatan",
     "Yth. Ketua Pelaksana",
     payload.eventName,
@@ -413,6 +439,84 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   const footer = "Sekretariat: Jl. AP Pettarani No. 102 Makassar | Telp: 0811-4444-2222 | Instagram: @afpsulsel | Email: sulsel.afp@gmail.com";
   const footerWidth = regular.widthOfTextAtSize(footer, 6.5);
   page.drawText(footer, { x: (width - footerWidth) / 2, y: 24, size: 6.5, font: regular, color: ASSOCIATION_BLUE });
+
+  if (payload.referees.length > 0) {
+    const appendix = pdf.addPage(PageSizes.A4);
+    const appendixSize = appendix.getSize();
+    const appendixWidth = appendixSize.width - PAGE_MARGIN * 2;
+
+    if (logoBytes) {
+      const appendixLogo = await pdf.embedPng(logoBytes);
+      const appendixLogoSize = appendixLogo.scaleToFit(110, 35);
+      appendix.drawImage(appendixLogo, {
+        x: (appendixSize.width - appendixLogoSize.width) / 2,
+        y: appendixSize.height - 78,
+        width: appendixLogoSize.width,
+        height: appendixLogoSize.height,
+      });
+    }
+
+    appendix.drawLine({ start: { x: PAGE_MARGIN, y: appendixSize.height - 108 }, end: { x: appendixSize.width - PAGE_MARGIN, y: appendixSize.height - 108 }, thickness: 2, color: ASSOCIATION_BLUE });
+    appendix.drawText("LAMPIRAN SURAT REKOMENDASI", { x: PAGE_MARGIN, y: appendixSize.height - 145, size: 12, font: bold, color: DARK_GRAY });
+    appendix.drawText(`Nomor: ${payload.documentNumber}`, { x: PAGE_MARGIN, y: appendixSize.height - 165, size: 9, font: regular, color: DARK_GRAY });
+    appendix.drawText(`Event: ${payload.eventName}`, { x: PAGE_MARGIN, y: appendixSize.height - 180, size: 9, font: bold, color: DARK_GRAY });
+    appendix.drawText(`Tanggal: ${payload.eventDates}`, { x: PAGE_MARGIN, y: appendixSize.height - 195, size: 9, font: regular, color: DARK_GRAY });
+    appendix.drawText(`Lokasi: ${payload.eventLocation}`, { x: PAGE_MARGIN, y: appendixSize.height - 210, size: 9, font: regular, color: DARK_GRAY });
+
+    const tableTop = appendixSize.height - 240;
+    const columns = [26, 170, 88, 72, 62, 54];
+    const headers = ["No", "Nama Wasit", "AFK Kab/Kota", "Lisensi", "Peran", "Status"];
+    let tableX = PAGE_MARGIN;
+    headers.forEach((header, index) => {
+      appendix.drawRectangle({ x: tableX, y: tableTop - 24, width: columns[index], height: 24, borderWidth: 0.6, color: rgb(1, 1, 1), borderColor: DARK_GRAY });
+      appendix.drawText(header, { x: tableX + 4, y: tableTop - 16, size: 7.5, font: bold, color: DARK_GRAY });
+      tableX += columns[index];
+    });
+
+    let rowY = tableTop - 24;
+    payload.referees.forEach((referee, index) => {
+      const rowHeight = 30;
+      rowY -= rowHeight;
+      const values = [
+        String(index + 1),
+        referee.name,
+        referee.kabupatenKota,
+        referee.licenseLevel,
+        referee.role,
+        referee.assignmentStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu",
+      ];
+      let cellX = PAGE_MARGIN;
+      values.forEach((value, columnIndex) => {
+        appendix.drawRectangle({ x: cellX, y: rowY, width: columns[columnIndex], height: rowHeight, borderWidth: 0.5, borderColor: DARK_GRAY });
+        const lines = wrapText(value, regular, 7, columns[columnIndex] - 8);
+        lines.slice(0, 3).forEach((line, lineIndex) => {
+          appendix.drawText(line, { x: cellX + 4, y: rowY + rowHeight - 10 - lineIndex * 9, size: 7, font: regular, color: DARK_GRAY });
+        });
+        cellX += columns[columnIndex];
+      });
+    });
+
+    const signatureY = Math.max(120, rowY - 55);
+    const signatureX = appendixSize.width - PAGE_MARGIN - 190;
+    appendix.drawText("Asosiasi Futsal Provinsi Sulawesi Selatan", { x: signatureX, y: signatureY, size: 8.5, font: regular, color: DARK_GRAY });
+    appendix.drawText("Sekretaris AFP Sulawesi Selatan", { x: signatureX, y: signatureY - 12, size: 8.5, font: regular, color: DARK_GRAY });
+    appendix.drawText(payload.signatoryName, { x: signatureX + 55, y: signatureY - 62, size: 9, font: bold, color: DARK_GRAY });
+
+    if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
+      try {
+        const qrSvg = renderToStaticMarkup(createElement(QRCodeSVG, { value: payload.verificationUrl, size: 256, level: "H", includeMargin: true }));
+        const qrImage = await pdf.embedPng(await svgToPngBytes(qrSvg));
+        appendix.drawImage(qrImage, { x: PAGE_MARGIN, y: 55, width: 64, height: 64 });
+      } catch {
+        // QR remains optional in environments without Canvas.
+      }
+    }
+
+    appendix.drawLine({ start: { x: PAGE_MARGIN, y: 38 }, end: { x: appendixSize.width - PAGE_MARGIN, y: 38 }, thickness: 0.75, color: ASSOCIATION_BLUE });
+    const appendixFooter = "Lampiran daftar wasit · AFP Sulawesi Selatan · Verifikasi QR: dokumen elektronik resmi";
+    const appendixFooterWidth = regular.widthOfTextAtSize(appendixFooter, 7);
+    appendix.drawText(appendixFooter, { x: (appendixSize.width - appendixFooterWidth) / 2, y: 24, size: 7, font: regular, color: ASSOCIATION_BLUE });
+  }
 
   return pdf.save();
 }

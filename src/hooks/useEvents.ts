@@ -798,7 +798,7 @@ export function useApproveEvent() {
       });
       if (error) throw new Error(error.message);
 
-      await issueEventRecommendation(eventId, userId, false);
+      // Surat rekomendasi sengaja ditahan sampai penugasan wasit selesai.
 
       // Send approval notification email to event creator
       try {
@@ -806,9 +806,10 @@ export function useApproveEvent() {
           "send-event-notification",
           {
             body: { 
-              eventId, 
+              eventId,
               type: "approval",
-              approvalNotes: notes 
+              notificationStage: "waiting_referee_assignment",
+              approvalNotes: notes
             },
           }
         );
@@ -834,8 +835,8 @@ export function useApproveEvent() {
           userId,
           type: "event",
           action: "approved",
-          title: "Event Disetujui",
-          message: `Event "${event?.name ?? "Event"}" telah disetujui oleh admin.`,
+          title: "Event Disetujui · Menunggu Penugasan Wasit",
+          message: `Pengajuan "${event?.name ?? "Event"}" telah disetujui. Surat Rekomendasi Resmi beserta lampiran daftar wasit akan diterbitkan setelah penugasan wasit selesai.`,
           entityType: "events",
           entityId: variables.eventId,
         }).catch((error: unknown) => {

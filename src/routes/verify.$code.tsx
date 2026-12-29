@@ -292,6 +292,37 @@ function PublicVerification() {
                   <p className="text-xs text-muted-foreground">Sekretaris AFP Sulawesi Selatan</p>
                   <p className="font-medium">{payload.signatoryName}</p>
                 </div>
+                {payload.referees.length > 0 && (
+                  <section className="border-t border-border pt-4">
+                    <h2 className="text-sm font-semibold">Lampiran Daftar Wasit</h2>
+                    <div className="mt-3 overflow-x-auto rounded-sm border">
+                      <table className="w-full min-w-[620px] text-left text-xs">
+                        <thead className="bg-muted/50">
+                          <tr>
+                            <th className="px-3 py-2">No</th>
+                            <th className="px-3 py-2">Nama Wasit</th>
+                            <th className="px-3 py-2">AFK Kab/Kota</th>
+                            <th className="px-3 py-2">Lisensi</th>
+                            <th className="px-3 py-2">Peran</th>
+                            <th className="px-3 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {payload.referees.map((referee, index) => (
+                            <tr key={`${referee.name}-${index}`}>
+                              <td className="px-3 py-2">{index + 1}</td>
+                              <td className="px-3 py-2 font-medium">{referee.name}</td>
+                              <td className="px-3 py-2">{referee.kabupatenKota}</td>
+                              <td className="px-3 py-2">{referee.licenseLevel}</td>
+                              <td className="px-3 py-2">{referee.role}</td>
+                              <td className="px-3 py-2">{referee.assignmentStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu Konfirmasi"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
                 <div className="border-t border-border pt-4">
                   <p className="text-xs text-muted-foreground">Hash Integritas SHA-256</p>
                   <p className="break-all font-mono text-xs">{document.content_hash}</p>
