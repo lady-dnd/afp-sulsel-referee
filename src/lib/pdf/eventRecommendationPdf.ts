@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { PDFDocument, PageSizes, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import ffiLogoUrl from "@/assets/ffi-logo.png";
 import afpStampUrl from "@/assets/afp-stamp.png";
+import nursalamSignatureUrl from "@/assets/nursalam-signature.png";
 import type { RecommendationRefereeAttachment } from "@/lib/eventRecommendation";
 
 export interface RecommendationRefereeAppendixItem {
@@ -28,6 +29,7 @@ export interface RecommendationPdfPayload {
   applicantName: string;
   applicantOrganization: string;
   applicantPhone?: string | null;
+  requestLetterNumber?: string | null;
   signatoryName: string;
   referees: RecommendationRefereeAppendixItem[];
   assignedReferees?: RecommendationRefereeAttachment[];
@@ -67,6 +69,27 @@ export async function loadStampPngBytes(): Promise<Uint8Array | null> {
     }
   }
 
+  return null;
+}
+
+export async function loadNursalamSignaturePngBytes(): Promise<Uint8Array | null> {
+  if (typeof process !== "undefined" && process.versions?.node) {
+    try {
+      const { readFileSync } = await import("node:fs");
+      return new Uint8Array(readFileSync(`${process.cwd()}/src/assets/nursalam-signature.png`));
+    } catch {
+      return null;
+    }
+  }
+  if (typeof document !== "undefined") {
+    try {
+      const response = await fetch(nursalamSignatureUrl);
+      if (!response.ok) return null;
+      return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
   return null;
 }
 
@@ -162,6 +185,7 @@ export function buildRecommendationPdfPayload(
     applicantName: safeText(snapshot.applicant_name, "Pemohon"),
     applicantOrganization: safeText(snapshot.applicant_organization, "Organisasi penyelenggara"),
     applicantPhone: typeof snapshot.applicant_phone === "string" ? snapshot.applicant_phone : null,
+    requestLetterNumber: typeof snapshot.request_letter_number === "string" ? snapshot.request_letter_number : null,
     signatoryName: RECOMMENDATION_SIGNATORY,
     referees,
     assignedReferees: referees.map((referee) => ({
@@ -176,12 +200,10 @@ export function buildRecommendationPdfPayload(
 
 function buildRecommendationConditions(): string[] {
   return [
-    "Perangkat pertandingan yang ditugaskan selambat-lambatnya 1 (satu) hari sebelum pertandingan sudah berada di tempat pertandingan dan wajib mengikuti pertemuan teknik.",
-    "Melaksanakan pertandingan dengan benar demi kelancaran dan kesuksesan kegiatan yang dimaksud.",
-    "Tidak menjalankan pertandingan apabila pihak yang sedang dalam masa hukuman oleh AFP Sulsel memimpin atau mendampingi tim dan berada di dalam lapangan.",
-    "Memperhatikan dan melaksanakan ketentuan-ketentuan yang berkaitan dengan rekomendasi kegiatan.",
-    "Penyelenggara wajib berkoordinasi dengan AFK setempat, memperoleh izin kepolisian sesuai ketentuan, serta menggunakan perangkat wasit resmi berlisensi AFP/AFK Sulsel.",
-    "Membuat laporan kegiatan dan mengirimkannya ke email sulsel.afp@gmail.com setelah kegiatan selesai.",
+    "Menggunakan wasit yang ditugaskan oleh AFP Sulsel",
+    "Wajib menyiapkan tenaga medis dan pihak keamanan dari Kepolisian",
+    "Pertandingan dilaksanakan paling tidak melebihi Pukul 21.00 Wita",
+    "Tidak melibatkan dalam pertandingan baik dalam bentuk Administratif, Kegiatan, Hukum dan hal-hal lainnya kepada pihak yang dalam masa hukuman oleh AFP Sulsel",
   ];
 }
 
@@ -189,24 +211,21 @@ export function buildRecommendationPdfTextLines(payload: RecommendationPdfPayloa
   return [
     `Makassar, ${formatIssuedDate(payload.issuedAt)}`,
     `Nomor: ${payload.documentNumber}`,
-    payload.assignedReferees && payload.assignedReferees.length > 0
-      ? "Lampiran: 1 (satu) lembar daftar perangkat wasit"
-      : payload.referees.length > 0
-        ? "Lampiran: 1 (satu) lembar daftar perangkat wasit"
-        : "Lampiran: -",
-    "Perihal: Rekomendasi Penyelenggaraan Kegiatan",
-    "Yth. Ketua Pelaksana",
-    payload.eventName,
-    "Di Tempat",
-    `Sehubungan dengan akan diselenggarakannya kegiatan ${payload.eventName}, kami memberikan rekomendasi penyelenggaraan kegiatan tersebut dengan keterangan sebagai berikut:`,
+    "Lampiran: -",
+    "Perihal: Rekomendasi Kegiatan",
+    `Yth. ${payload.applicantOrganization}`,
+    `Cq. Ketua Panitia ${payload.eventName}`,
+    "di",
+    "Tempat",
+    `Sehubungan dengan surat nomor: ${payload.requestLetterNumber || "-"} terkait permohonan rekomendasi kegiatan turnamen futsal dengan tema "${payload.eventName}" ${payload.category} yang diselenggarakan oleh ${payload.applicantOrganization}, maka dengan ini kami memberikan Rekomendasi terkait kegiatan tersebut yang akan dilaksanakan pada:`,
     `Hari/Tanggal: ${payload.eventDates}`,
     `Tempat: ${payload.eventLocation}, ${payload.kabupatenKotaName}`,
     `Kategori: ${payload.category}`,
     `Penyelenggara: ${payload.applicantOrganization} (${payload.applicantName})`,
     "Dengan ketentuan:",
     ...buildRecommendationConditions().map((condition, index) => `${index + 1}. ${condition}`),
-    "Demikian surat ini kami buat. Atas perhatian dan kerja samanya kami ucapkan terima kasih.",
-    "Wassalamu alaikum warahmatullahi wabarakatu.",
+    "Bilamana ketentuan di atas Tidak Dilaksanakan, maka dengan itu surat rekomendasi ini dianggap tidak berlaku.",
+    "Demikian surat ini kami buat, atas perhatiannya kami ucapkan terima kasih. Wassalamu alaikum warahmatullahi wabarakatu.",
     "Asosiasi Futsal Provinsi Sulawesi Selatan",
     `Sekretaris AFP Sulawesi Selatan: ${payload.signatoryName}`,
     "Tembusan:",
@@ -369,20 +388,18 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   page.drawText(numberText, { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
   page.drawText(rightText, { x: width - PAGE_MARGIN - rightWidth, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
   cursorY -= 14;
-  page.drawText(payload.assignedReferees?.length || payload.referees.length
-    ? "Lampiran: 1 (satu) lembar daftar perangkat wasit"
-    : "Lampiran: -", { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
+  page.drawText("Lampiran: -", { x: PAGE_MARGIN, y: cursorY, size: 9, font: regular, color: DARK_GRAY });
   cursorY -= 14;
-  page.drawText("Perihal: Rekomendasi Penyelenggaraan Kegiatan", { x: PAGE_MARGIN, y: cursorY, size: 9, font: bold, color: DARK_GRAY });
+  page.drawText("Perihal: Rekomendasi Kegiatan", { x: PAGE_MARGIN, y: cursorY, size: 9, font: bold, color: DARK_GRAY });
 
   cursorY -= 30;
-  drawBodyParagraph("Yth.", regular, 9, 2);
-  drawBodyParagraph("Ketua Pelaksana", bold, 9, 2);
-  drawBodyParagraph(payload.eventName, bold, 9, 2);
-  drawBodyParagraph("Di Tempat", regular, 9, 12);
+  drawBodyParagraph(`Yth. ${payload.applicantOrganization}`, regular, 9, 2);
+  drawBodyParagraph(`Cq. Ketua Panitia ${payload.eventName}`, bold, 9, 2);
+  drawBodyParagraph("di", regular, 9, 2);
+  drawBodyParagraph("Tempat", regular, 9, 12);
 
   drawBodyParagraph(
-    `Sehubungan dengan akan diselenggarakannya kegiatan ${payload.eventName}, kami memberikan rekomendasi penyelenggaraan kegiatan tersebut dengan keterangan sebagai berikut:`,
+    `Sehubungan dengan surat nomor: ${payload.requestLetterNumber || "-"} terkait permohonan rekomendasi kegiatan turnamen futsal dengan tema "${payload.eventName}" ${payload.category} yang diselenggarakan oleh ${payload.applicantOrganization}, maka dengan ini kami memberikan Rekomendasi terkait kegiatan tersebut yang akan dilaksanakan pada:`,
   );
 
   const detailX = PAGE_MARGIN;
@@ -400,8 +417,6 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
 
   drawDetail("Hari/Tanggal", payload.eventDates);
   drawDetail("Tempat", `${payload.eventLocation}, ${payload.kabupatenKotaName}`);
-  drawDetail("Kategori", payload.category);
-  drawDetail("Penyelenggara", `${payload.applicantOrganization} (PIC: ${payload.applicantName})`);
   cursorY -= 5;
   drawBodyParagraph("Dengan ketentuan:", bold, 9, 3);
 
@@ -409,16 +424,22 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
     drawBodyParagraph(`${index + 1}. ${condition}`, regular, 8.5, 2);
   });
 
-  drawBodyParagraph("Demikian surat ini kami buat. Atas perhatian dan kerja samanya kami ucapkan terima kasih.", regular, 9, 2);
-  drawBodyParagraph("Wassalamu alaikum warahmatullahi wabarakatu.", regular, 9, 2);
+  drawBodyParagraph("Bilamana ketentuan di atas Tidak Dilaksanakan, maka dengan itu surat rekomendasi ini dianggap tidak berlaku.", regular, 9, 4);
+  drawBodyParagraph("Demikian surat ini kami buat, atas perhatiannya kami ucapkan terima kasih. Wassalamu alaikum warahmatullahi wabarakatu.", regular, 9, 2);
 
   const signaturesY = Math.max(190, cursorY - 12);
   const signatureX = width - PAGE_MARGIN - 190;
   drawWrappedText(page, "Asosiasi Futsal Provinsi Sulawesi Selatan", regular, 8.5, signatureX, signaturesY, 190, 11);
+  const signatureBytes = await loadNursalamSignaturePngBytes();
+  if (signatureBytes) {
+    const signature = await pdf.embedPng(signatureBytes);
+    const signatureSize = signature.scaleToFit(110, 42);
+    page.drawImage(signature, { x: signatureX + (190 - signatureSize.width) / 2, y: signaturesY - 49, width: signatureSize.width, height: signatureSize.height });
+  }
   const signatoryWidth = bold.widthOfTextAtSize(payload.signatoryName, 8);
-  page.drawText(payload.signatoryName, { x: signatureX + (190 - signatoryWidth) / 2, y: signaturesY - 50, size: 8, font: bold, color: DARK_GRAY });
+  page.drawText(payload.signatoryName, { x: signatureX + (190 - signatoryWidth) / 2, y: signaturesY - 66, size: 8, font: bold, color: DARK_GRAY });
   const secretaryWidth = regular.widthOfTextAtSize("Sekretaris", 8);
-  page.drawText("Sekretaris", { x: signatureX + (190 - secretaryWidth) / 2, y: signaturesY - 62, size: 8, font: regular, color: DARK_GRAY });
+  page.drawText("Sekretaris", { x: signatureX + (190 - secretaryWidth) / 2, y: signaturesY - 14, size: 8, font: regular, color: DARK_GRAY });
 
   let copyY = signaturesY - 82;
   page.drawText("Tembusan:", { x: PAGE_MARGIN, y: copyY, size: 7.5, font: bold, color: DARK_GRAY });
@@ -454,17 +475,17 @@ export async function generateEventRecommendationPdf(payload: RecommendationPdfP
   }
 
   page.drawLine({ start: { x: PAGE_MARGIN, y: 38 }, end: { x: width - PAGE_MARGIN, y: 38 }, thickness: 0.75, color: ASSOCIATION_BLUE });
-  const footer = "Sekretariat: Jl. AP Pettarani No. 102 Makassar | Telp: 0811-4444-2222 | Instagram: @afpsulsel | Email: sulsel.afp@gmail.com";
+  const footer = "Asosiasi Futsal Provinsi Sulawesi Selatan | Jl. Daeng Tata Raya No. 15 Makassar 90224 | Sulsel.afp@gmail.com | +62 812 22541996";
   const footerWidth = regular.widthOfTextAtSize(footer, 6.5);
   page.drawText(footer, { x: (width - footerWidth) / 2, y: 24, size: 6.5, font: regular, color: ASSOCIATION_BLUE });
 
-  if (payload.referees.length > 0) {
+  if (false && payload.referees.length > 0) {
     const appendix = pdf.addPage(PageSizes.A4);
     const appendixSize = appendix.getSize();
     const appendixWidth = appendixSize.width - PAGE_MARGIN * 2;
 
     if (logoBytes) {
-      const appendixLogo = await pdf.embedPng(logoBytes);
+      const appendixLogo = await pdf.embedPng(logoBytes as Uint8Array);
       const appendixLogoSize = appendixLogo.scaleToFit(110, 35);
       appendix.drawImage(appendixLogo, {
         x: (appendixSize.width - appendixLogoSize.width) / 2,

@@ -36,6 +36,9 @@ export interface Event {
   allowed_regency_ids?: string[] | null;
   applicant_name?: string | null;
   applicant_organization?: string | null;
+  request_letter_number?: string | null;
+  referee_assignment_letter_number?: string | null;
+  referee_assignment_letter_token?: string | null;
   recommendation_token?: string | null;
   recommendation_number?: string | null;
   yellow_card_fine?: number;
@@ -397,6 +400,7 @@ async function issueEventRecommendation(
     applicant_organization: event.applicant_organization ?? null,
     applicant_phone: contact?.applicant_phone ?? null,
     applicant_email: contact?.applicant_email ?? null,
+    request_letter_number: (event as typeof event & { request_letter_number?: string | null }).request_letter_number ?? null,
     approved_at: new Date().toISOString(),
     approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
   };
@@ -517,6 +521,7 @@ export function useCreateEvent() {
       applicant_phone?: string | null;
       applicant_email?: string | null;
       applicant_organization?: string | null;
+      request_letter_number?: string | null;
       tournament_scope?: "LOKAL_KABUPATEN" | "LINTAS_WILAYAH" | "PROVINSI";
       allowed_regency_ids?: string[] | null;
       document_path?: string | null;
@@ -537,6 +542,7 @@ export function useCreateEvent() {
         ...(event.applicant_organization ? { p_applicant_organization: event.applicant_organization } : {}),
         ...(event.applicant_phone ? { p_applicant_phone: event.applicant_phone } : {}),
         ...(event.applicant_email ? { p_applicant_email: event.applicant_email } : {}),
+        ...(event.request_letter_number ? { p_request_letter_number: event.request_letter_number } : {}),
       });
 
       if (!rpcResult.error) {
@@ -567,6 +573,7 @@ export function useCreateEvent() {
           status: initialStatus,
           applicant_name: event.applicant_name,
           applicant_organization: event.applicant_organization,
+          request_letter_number: event.request_letter_number,
         } as never)
         .select()
         .single();

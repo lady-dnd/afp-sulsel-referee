@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEvents } from "@/hooks/useEvents";
 import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
+import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
 import { Copy, ExternalLink, Download, Layers3, Medal, ScanLine, ShieldCheck, Ticket, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -26,12 +27,26 @@ function TournamentControlCenter() {
     ?? myEvents.find((event) => event.status === "DISETUJUI")
     ?? myEvents[0];
   const verification = useVerifyOfficialDocument(selectedEvent?.recommendation_token ?? "");
+  const assignmentLetterVerification = useVerifyOfficialDocument(selectedEvent?.referee_assignment_letter_token ?? "");
   const [activeModule, setActiveModule] = useState<"categories" | null>(null);
 
   const selectEvent = (eventId: string) => {
     const next = new URLSearchParams(searchParams);
     next.set("eventId", eventId);
     setSearchParams(next, { replace: true });
+  };
+
+  const downloadAssignmentLetter = async () => {
+    const document = assignmentLetterVerification.data?.document;
+    const token = selectedEvent?.referee_assignment_letter_token;
+    if (!document || !token) return;
+    try {
+      const verificationUrl = new URL(`/verify/${encodeURIComponent(token)}`, window.location.origin).toString();
+      const payload = buildRefereeAssignmentLetterPayload(document, token, verificationUrl);
+      await downloadRefereeAssignmentLetterPdf(payload, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Surat Tugas Wasit gagal diunduh");
+    }
   };
 
   const downloadRecommendation = async () => {
@@ -110,6 +125,11 @@ function TournamentControlCenter() {
                       await navigator.clipboard.writeText(`${window.location.origin}/verify/${selectedEvent.recommendation_token}`);
                       toast.success("Tautan verifikasi berhasil disalin");
                     }}><Copy className="mr-2 h-4 w-4" />Salin Tautan Verifikasi</Button>
+                    {selectedEvent.referee_assignment_letter_token && (
+                      <Button size="sm" variant="outline" onClick={() => void downloadAssignmentLetter()} disabled={!assignmentLetterVerification.data?.document}>
+                        <Download className="mr-2 h-4 w-4" />Unduh Surat Tugas Wasit (PDF)
+                      </Button>
+                    )}
                   </div>
                 )}
               </CardContent>

@@ -4,6 +4,7 @@ import { computeDocumentHash } from "@/lib/officialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 import { toast } from "sonner";
 import { invokeServerTask } from "@/lib/server-tasks";
+import { filterEligibleOfficialsForAssignmentLetter, buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
 
 export interface IssuedDocument {
   id: string;
@@ -56,6 +57,78 @@ export function useEventRecommendationDocument(eventId: string) {
   });
 }
 
+export function useRefereeAssignmentLetterDocument(eventId: string) {
+  return useQuery({
+    queryKey: ["referee-assignment-letter-document", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("issued_documents")
+        .select("*")
+        .eq("source_entity_type", "events")
+        .eq("source_entity_id", eventId)
+        .eq("document_type", "referee_assignment_letter")
+        .maybeSingle();
+      if (error) throw error;
+      return data as IssuedDocument | null;
+    },
+    enabled: Boolean(eventId),
+  });
+}
+
+export function useIssueRefereeAssignmentLetter() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ eventId }: { eventId: string }) => {
+      const { data: eventData, error: eventError } = await supabase
+        .from("events")
+        .select("name, start_date, end_date, location, kabupaten_kota:kabupaten_kota_id(name)")
+        .eq("id", eventId)
+        .single();
+      if (eventError || !eventData) throw eventError ?? new Error("Event tidak ditemukan");
+      const { data: assignments, error: assignmentsError } = await supabase
+        .from("event_assignments")
+        .select("role, status, deleted_at, referee:referee_id(full_name, kabupaten_kota:kabupaten_kota_id(name))")
+        .eq("event_id", eventId)
+        .in("status", ["confirmed", "pending"])
+        .is("deleted_at", null);
+      if (assignmentsError) throw assignmentsError;
+      const officials = filterEligibleOfficialsForAssignmentLetter(assignments ?? []);
+      const snapshot = {
+        name: eventData.name,
+        start_date: eventData.start_date,
+        end_date: eventData.end_date,
+        location: eventData.location,
+        kabupaten_kota: (eventData.kabupaten_kota as { name?: string } | null)?.name ?? null,
+        assigned_officials: officials.map((official) => ({
+          name: official.name,
+          role: official.role,
+          kabupaten_kota: official.asal,
+          status: official.status,
+        })),
+      };
+      const contentHash = await computeDocumentHash(snapshot);
+      const { data, error } = await approvalRpcClient.rpc("issue_referee_assignment_letter_rpc", {
+        p_event_id: eventId,
+        p_content_hash: contentHash,
+        p_snapshot: snapshot,
+      });
+      if (error) throw new Error(error.message);
+      const result = data as { document_number?: string; verification_token?: string; snapshot?: Record<string, unknown> };
+      if (!result.document_number || !result.verification_token) throw new Error("Surat Tugas gagal diterbitkan");
+      return result;
+    },
+    onSuccess: async (_, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["referee-assignment-letter-document"] }),
+        queryClient.invalidateQueries({ queryKey: ["official-document-verify"] }),
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-assignments", variables.eventId] }),
+      ]);
+      toast.success("Surat Tugas Wasit berhasil diterbitkan atau diperbarui.");
+    },
+  });
+}
+
 export function useReissueEventRecommendation() {
   const queryClient = useQueryClient();
 
@@ -105,6 +178,7 @@ export function useReissueEventRecommendation() {
         applicant_organization: event.applicant_organization ?? null,
         applicant_phone: contact?.applicant_phone ?? null,
         applicant_email: contact?.applicant_email ?? null,
+        request_letter_number: (eventData as typeof eventData & { request_letter_number?: string | null }).request_letter_number ?? null,
         approved_at: new Date().toISOString(),
         approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
       };

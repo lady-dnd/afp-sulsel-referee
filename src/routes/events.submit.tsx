@@ -60,6 +60,7 @@ const EventSubmission = () => {
     applicantPhone: "",
     applicantEmail: "",
     applicantOrganization: "",
+    requestLetterNumber: "",
     organizerUserId: "",
   });
 
@@ -183,7 +184,8 @@ const EventSubmission = () => {
     formData.applicantName.trim() &&
     isValidApplicantPhone &&
     isValidApplicantEmail &&
-    formData.applicantOrganization.trim()
+    formData.applicantOrganization.trim() &&
+    formData.requestLetterNumber.trim()
   );
 
   const canProceed = () => {
@@ -216,6 +218,10 @@ const EventSubmission = () => {
   };
 
   const handleSubmit = async () => {
+    if (!formData.requestLetterNumber.trim()) {
+      toast.error("Nomor surat permohonan wajib diisi");
+      return;
+    }
     if (!startDate || !endDate || !user || !isStep3Valid) return;
 
     try {
@@ -260,6 +266,7 @@ const EventSubmission = () => {
         applicant_phone: normalizedApplicantPhone,
         applicant_email: formData.applicantEmail.trim(),
         applicant_organization: formData.applicantOrganization.trim(),
+        request_letter_number: formData.requestLetterNumber.trim(),
         tournament_scope: tournamentScope,
         allowed_regency_ids: tournamentScope === "LINTAS_WILAYAH" ? allowedRegencyIds : null,
         document_path: documentPath || null,
@@ -820,6 +827,16 @@ const EventSubmission = () => {
                   value={formData.applicantEmail}
                   onChange={(event) => handleInputChange("applicantEmail", event.target.value)}
                   readOnly={isProvinceAdmin && Boolean(formData.organizerUserId && eventOrganizers.data?.some((organizer) => organizer.id === formData.organizerUserId && organizer.email))}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="requestLetterNumber">Nomor Surat Permohonan *</Label>
+                <Input
+                  id="requestLetterNumber"
+                  value={formData.requestLetterNumber}
+                  onChange={(event) => handleInputChange("requestLetterNumber", event.target.value)}
+                  placeholder="Contoh: 001/ORG/V/2026"
                   required
                 />
               </div>

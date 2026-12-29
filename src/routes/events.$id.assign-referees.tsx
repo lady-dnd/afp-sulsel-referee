@@ -67,7 +67,8 @@ import { SaveTemplateDialog, ApplyTemplateDialog } from "@/components/assignment
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
 import { useRefereeEligibility, type RefereeEligibilitySnapshot } from "@/hooks/useRefereeLogbook";
-import { useFinalizeEventRefereeAssignments } from "@/hooks/useEventApprovalActions";
+import { useFinalizeEventRefereeAssignments, useRefereeAssignmentLetterDocument, useIssueRefereeAssignmentLetter } from "@/hooks/useEventApprovalActions";
+import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
 
 function matchesEligibilityFilters(
   refereeId: string,
@@ -121,6 +122,8 @@ function RefereeAssignment() {
   const removeMutation = useRemoveAssignment();
   const batchAssignMutation = useBatchAssignReferees();
   const finalizeMutation = useFinalizeEventRefereeAssignments();
+  const assignmentLetterDocument = useRefereeAssignmentLetterDocument(eventId || "");
+  const issueAssignmentLetterMutation = useIssueRefereeAssignmentLetter();
 
   const qualificationCandidates = useMemo(() => {
     const candidates = new Map<string, { id: string; license_level?: string | null }>();
@@ -386,6 +389,56 @@ function RefereeAssignment() {
               <p className="text-sm">
                 Event harus disetujui terlebih dahulu sebelum dapat menugaskan wasit.
               </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {isApproved && (
+          <Card className="mb-6">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Surat Tugas Wasit (Resmi)</CardTitle>
+              <CardDescription>Dokumen resmi terpisah dengan nomor surat dan QR verifikasi sendiri.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm">
+                {assignmentLetterDocument.data ? (
+                  <>
+                    <p className="font-medium">{assignmentLetterDocument.data.document_number}</p>
+                    <p className="text-muted-foreground">
+                      Diterbitkan {new Date(assignmentLetterDocument.data.issued_at).toLocaleDateString("id-ID")}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">Surat Tugas belum diterbitkan.</p>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => issueAssignmentLetterMutation.mutate({ eventId: eventId || "" })}
+                  disabled={issueAssignmentLetterMutation.isPending}
+                >
+                  <FileText className="mr-2 h-4 w-4" />
+                  {assignmentLetterDocument.data ? "Perbarui Surat Tugas Wasit" : "Terbitkan Surat Tugas Wasit"}
+                </Button>
+                {assignmentLetterDocument.data && (
+                  <Button
+                    onClick={() => {
+                      const document = assignmentLetterDocument.data;
+                      if (!document) return;
+                      const payload = buildRefereeAssignmentLetterPayload(
+                        document,
+                        document.verification_token,
+                        new URL(`/verify/${encodeURIComponent(document.verification_token)}`, window.location.origin).toString(),
+                      );
+                      void downloadRefereeAssignmentLetterPdf(payload, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`);
+                    }}
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    Unduh Surat Tugas Wasit (PDF)
+                  </Button>
+                )}
+              </div>
             </CardContent>
           </Card>
         )}

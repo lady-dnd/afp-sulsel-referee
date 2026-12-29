@@ -144,9 +144,11 @@ describe("event recommendation documents and notifications", () => {
 
     expect(lines).toContain("Nomor: AFP-SULSEL/REK-EVENT/2026/000012");
     expect(lines).toContain("Lampiran: -");
-    expect(lines).toContain("Perihal: Rekomendasi Penyelenggaraan Kegiatan");
+    expect(lines).toContain("Perihal: Rekomendasi Kegiatan");
     expect(lines).toContain("Hari/Tanggal: Kamis, 10 September 2026 s.d. Sabtu, 12 September 2026");
     expect(lines).toContain("Dengan ketentuan:");
+    expect(lines).toContain("Cq. Ketua Panitia Piala Sulsel");
+    expect(lines.some((line) => line.includes("surat nomor:"))).toBe(true);
     expect(lines).toContain("Tembusan:");
     expect(lines).toContain("Sekretaris AFP Sulawesi Selatan: Nursalam");
     expect(lines).toContain(`Barcode Verifikasi: ${verificationUrl}`);
@@ -227,7 +229,9 @@ describe("event recommendation documents and notifications", () => {
     expect(eventHooks).toContain('rpc("approve_event_transactional_rpc"');
     expect(eventHooks).toContain("Surat rekomendasi sengaja ditahan sampai penugasan wasit selesai");
     expect(eventHooks).not.toContain("await issueEventRecommendation(eventId, userId, false)");
-    expect(recommendationPdfSource).toContain("Lampiran: 1 (satu) lembar daftar perangkat wasit");
+    expect(recommendationPdfSource).toContain("Lampiran: -");
+    expect(recommendationPdfSource).toContain("Jl. Daeng Tata Raya No. 15 Makassar 90224");
+    expect(recommendationPdfSource).toContain("+62 812 22541996");
   });
 
   it("defines the finalization RPC and public referee appendix contract", () => {

@@ -29,6 +29,7 @@ import { id } from "date-fns/locale";
 import { formatEventDateRangeFull } from "@/lib/dateUtils";
 import { useVerifyOfficialDocument } from "@/hooks/useOfficialDocument";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
+import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
 import { OperationalChecklistTab } from "@/components/events/OperationalChecklistTab";
 import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompetitions";
@@ -53,6 +54,7 @@ function EventDetail() {
     eventId,
   });  const { data: eventCategories } = useEventCategories(eventId || "");
   const { data: recommendationVerification } = useVerifyOfficialDocument(event?.recommendation_token ?? "");
+  const { data: assignmentLetterVerification } = useVerifyOfficialDocument(event?.referee_assignment_letter_token ?? "");
   const { data: approvals } = useEventApprovals(eventId || "");
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
   const { data: activeAssignmentsCount = 0 } = useActiveAssignmentsCount(eventId || "");
@@ -202,6 +204,20 @@ function EventDetail() {
     }
   };
 
+  const handleDownloadAssignmentLetter = async () => {
+    const document = assignmentLetterVerification?.document;
+    const token = event.referee_assignment_letter_token;
+    if (!document || !token) return;
+    try {
+      const verificationUrl = new URL(`/verify/${encodeURIComponent(token)}`, window.location.origin).toString();
+      const payload = buildRefereeAssignmentLetterPayload(document, token, verificationUrl);
+      await downloadRefereeAssignmentLetterPdf(payload, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`);
+    } catch (error) {
+      console.error("Assignment letter PDF download failed:", error);
+      toast.error("Surat Tugas Wasit belum dapat diunduh.");
+    }
+  };
+
   const handleCopyVerificationLink = async () => {
     if (!event.recommendation_token) return;
 
@@ -348,6 +364,12 @@ function EventDetail() {
             )}
           </div>
 
+          {event.request_letter_number && (
+            <p className="text-sm text-muted-foreground">
+              Nomor Surat Permohonan: {event.request_letter_number}
+            </p>
+          )}
+
           {event.kabupaten_kota && (
             <p className="text-sm text-muted-foreground">
               Wilayah: {event.kabupaten_kota.name}
@@ -360,6 +382,7 @@ function EventDetail() {
           )}
 
           {(event.status === "DISETUJUI" || event.status === "SELESAI") && (
+            <>
             <Card className="border-primary/20 bg-primary/[0.03] shadow-none">
               <CardContent className="space-y-3 p-4">
                 <div>
@@ -401,6 +424,26 @@ function EventDetail() {
                 )}
               </CardContent>
             </Card>
+
+            <Card className="border-primary/20 bg-primary/[0.03] shadow-none">
+              <CardContent className="space-y-3 p-4">
+                <div>
+                  <h2 className="font-semibold">Surat Tugas Wasit (Resmi)</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nomor Dokumen: {event.referee_assignment_letter_number || assignmentLetterVerification?.document?.document_number || "Belum diterbitkan"}
+                  </p>
+                </div>
+                {event.referee_assignment_letter_token ? (
+                  <Button size="sm" onClick={() => void handleDownloadAssignmentLetter()} disabled={!assignmentLetterVerification?.document}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Unduh Surat Tugas Wasit (PDF)
+                  </Button>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Surat Tugas akan diterbitkan oleh Admin setelah penugasan perangkat ditetapkan.</p>
+                )}
+              </CardContent>
+            </Card>
+            </>
           )}
 
           {role === "panitia" && isOrganizerOfEvent && (

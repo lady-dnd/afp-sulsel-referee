@@ -161,6 +161,7 @@ export function EventApprovalDossier({
               <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Building2 className="h-5 w-5 text-primary" />Narahubung &amp; Penyelenggara</CardTitle></CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div><p className="text-muted-foreground">Lembaga / Organisasi</p><p className="font-medium">{event.applicant_organization || "-"}</p></div>
+                <div><p className="text-muted-foreground">Nomor Surat Permohonan</p><p className="font-medium">{event.request_letter_number || "-"}</p></div>
                 <div><p className="text-muted-foreground">Nama PIC Pemohon</p><p className="font-medium">{event.applicant_name || "-"}</p></div>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><div className="min-w-0 break-all"><p className="text-muted-foreground">Nomor WhatsApp</p><p>{contact?.applicant_phone || "-"}</p></div>{whatsappUrl && <Button size="sm" variant="outline" asChild><a href={whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" />WhatsApp</a></Button>}</div>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><div className="min-w-0 break-all"><p className="text-muted-foreground">Email</p><p>{contact?.applicant_email || "-"}</p></div>{contact?.applicant_email && <Button size="sm" variant="outline" asChild><a href={`mailto:${contact.applicant_email}`}><Mail className="mr-2 h-4 w-4" />Email</a></Button>}</div>
