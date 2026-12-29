@@ -5,6 +5,37 @@ import { isPostgresUuid } from "@/lib/postgresUuid";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 import { buildEventAssignmentWhatsApp, filterEligibleRefereesForAttachment } from "@/lib/eventRecommendation";
 import { computeDocumentHash } from "@/lib/officialDocument";
+import { filterEligibleOfficialsForAssignmentLetter } from "@/lib/pdf/refereeAssignmentLetterPdf";
+
+function resolveAppOrigin(req: Request): string {
+  const origin = req.headers.get("origin")?.trim();
+  if (origin) {
+    try {
+      const url = new URL(origin);
+      if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") return url.origin;
+    } catch {}
+  }
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwardedHost && (forwardedProto === "https" || forwardedProto === "http")) {
+    try {
+      const url = new URL(`${forwardedProto}://${forwardedHost}`);
+      if (url.hostname !== "internal.task") return url.origin;
+    } catch {}
+  }
+  try {
+    const url = new URL(req.url);
+    if (url.hostname !== "internal.task" && (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))) return url.origin;
+  } catch {}
+  for (const value of [Deno.env.get("APP_BASE_URL"), Deno.env.get("PUBLIC_APP_URL")]) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") return url.origin;
+    } catch {}
+  }
+  return "https://afpsulsel.com";
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,6 +47,14 @@ export const handler = async (req: Request): Promise<Response> => {
 
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const authorization = req.headers.get("authorization") ?? "";
+    const callerToken = authorization.replace(/^Bearer\s+/i, "").trim();
+    const supabaseUser = callerToken
+      ? createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+          global: { headers: { Authorization: `Bearer ${callerToken}` } },
+        })
+      : supabase;
+    const appOrigin = resolveAppOrigin(req);
     const caller = await resolveCaller(req, supabase);
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
     if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
@@ -101,7 +140,36 @@ export const handler = async (req: Request): Promise<Response> => {
       referee_assignment_finalized_by: caller.user.id,
     }).eq("id", eventId);
 
-    const verificationUrl = new URL(`/verify/${encodeURIComponent(document.verification_token)}`, req.url).toString();
+    const assignmentLetterOfficials = filterEligibleOfficialsForAssignmentLetter(assignments ?? []);
+    const assignmentLetterSnapshot = {
+      name: event.name,
+      start_date: event.start_date,
+      end_date: event.end_date,
+      location: event.location,
+      kabupaten_kota: event.kabupaten_kota?.name ?? null,
+      assigned_officials: assignmentLetterOfficials.map((official) => ({
+        name: official.name,
+        role: official.role,
+        kabupaten_kota: official.asal,
+        status: official.status,
+      })),
+    };
+    const assignmentLetterHash = await computeDocumentHash(assignmentLetterSnapshot);
+    const { data: assignmentLetterResult, error: assignmentLetterError } = await supabaseUser.rpc("issue_referee_assignment_letter_rpc", {
+      p_event_id: eventId,
+      p_content_hash: assignmentLetterHash,
+      p_snapshot: assignmentLetterSnapshot,
+    });
+    if (assignmentLetterError) throw assignmentLetterError;
+    const assignmentLetter = assignmentLetterResult as { document_number?: string; verification_token?: string } | null;
+    if (!assignmentLetter?.document_number || !assignmentLetter.verification_token) {
+      throw new Error("Surat Tugas Wasit gagal diterbitkan");
+    }
+
+    const assignmentLetterNumber = assignmentLetter.document_number;
+    const assignmentLetterToken = assignmentLetter.verification_token;
+    const recommendationVerificationUrl = new URL(`/verify/${encodeURIComponent(document.verification_token)}`, appOrigin).toString();
+    const assignmentLetterVerificationUrl = new URL(`/verify/${encodeURIComponent(assignmentLetterToken)}`, appOrigin).toString();
     const startDate = event.start_date || event.date;
     const endDate = event.end_date || startDate;
     const eventDates = startDate === endDate
@@ -121,9 +189,17 @@ export const handler = async (req: Request): Promise<Response> => {
 
     const notificationDispatch = await supabase.functions.invoke("send-event-notification", {
       body: { eventId, type: "approval", notificationStage: "issued" },
-    }).catch((error) => ({ error }));
+      headers: {
+        Authorization: authorization,
+        "x-app-origin": appOrigin,
+      },
+    }).catch((error) => ({ error, data: null }));
     if ("error" in notificationDispatch && notificationDispatch.error) {
       console.error("Organizer final notification failed:", notificationDispatch.error);
+      organizerEmailStatus = "failed";
+    } else if (!notificationDispatch.data?.success) {
+      console.error("Organizer final notification reported failure:", notificationDispatch.data);
+      organizerEmailStatus = "failed";
     } else {
       organizerEmailStatus = "sent";
     }
@@ -152,9 +228,9 @@ export const handler = async (req: Request): Promise<Response> => {
           eventName: event.name,
           eventDates,
           venue: event.location || "Lokasi belum ditentukan",
-          documentNumber: document.document_number,
+          documentNumber: assignmentLetterNumber,
           confirmationStatus: assignment.status,
-          verificationUrl,
+          verificationUrl: assignmentLetterVerificationUrl,
           onegateTemplateId: Deno.env.get("ONEGATE_EVENT_ASSIGNMENT_TEMPLATE_ID")?.trim() || undefined,
         });
         const result = await sendWhatsAppTemplate(provider, { phone, ...template });
@@ -181,7 +257,12 @@ export const handler = async (req: Request): Promise<Response> => {
         whatsapp_sent: whatsappSent,
         whatsapp_failed: whatsappFailed,
         whatsapp_skipped: whatsappSkipped,
+        assignment_letter_number: assignmentLetterNumber,
+        assignment_letter_token: assignmentLetterToken,
+        provider: provider,
         organizer_notification: organizerEmailStatus,
+        recommendation_verification_url: recommendationVerificationUrl,
+        assignment_letter_verification_url: assignmentLetterVerificationUrl,
         referee_results: refereeResults,
       },
     });
@@ -190,6 +271,8 @@ export const handler = async (req: Request): Promise<Response> => {
       success: true,
       documentNumber: document.document_number,
       verificationToken: document.verification_token,
+      assignmentLetterNumber,
+      assignmentLetterToken,
       attachedReferees: eligible.length,
       whatsappSent,
       whatsappFailed,

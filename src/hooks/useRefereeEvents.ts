@@ -15,6 +15,8 @@ export interface RefereeEventAssignment {
   event: {
     id: string;
     name: string;
+    referee_assignment_letter_number?: string | null;
+    referee_assignment_letter_token?: string | null;
     start_date: string | null;
     end_date: string | null;
     location: string | null;
@@ -62,6 +64,8 @@ export function useRefereeEvents() {
             end_date,
             location,
             status,
+            referee_assignment_letter_number,
+            referee_assignment_letter_token,
             category,
             kabupaten_kota:kabupaten_kota_id (id, name)
           )
@@ -86,6 +90,7 @@ export function useRefereeEvents() {
 
       const assignmentsWithHonors: RefereeEventAssignment[] = (assignments || []).map(a => ({
         ...a,
+        event: a.event as unknown as RefereeEventAssignment["event"],
         role: a.role as "UTAMA" | "CADANGAN",
         status: a.status as "pending" | "confirmed" | "cancelled" | "declined",
         honor: a.event_id ? honorsByEventId.get(a.event_id) || null : null,

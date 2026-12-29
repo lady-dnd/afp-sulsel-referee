@@ -298,11 +298,13 @@ export function useFinalizeEventRefereeAssignments() {
         queryClient.invalidateQueries({ queryKey: ["events"] }),
         queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
         queryClient.invalidateQueries({ queryKey: ["official-document-verify"] }),
+        queryClient.invalidateQueries({ queryKey: ["referee-assignment-letter-document"] }),
+        queryClient.invalidateQueries({ queryKey: ["referee-events"] }),
         queryClient.invalidateQueries({ queryKey: ["event-assignments"] }),
         queryClient.invalidateQueries({ queryKey: ["event-assignments", variables.eventId] }),
         queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
       ]);
-      toast.success("Penugasan selesai, Surat Rekomendasi dan notifikasi telah diproses.");
+      toast.success("Penugasan selesai, Surat Rekomendasi, Surat Tugas Wasit, dan notifikasi telah diproses.");
     },
     onError: (error) => {
       toast.error("Gagal menyelesaikan penugasan: " + error.message);

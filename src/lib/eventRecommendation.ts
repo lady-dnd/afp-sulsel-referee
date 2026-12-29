@@ -95,7 +95,7 @@ export interface EventAssignmentWhatsAppInput {
 }
 
 export function buildEventAssignmentWhatsApp(input: EventAssignmentWhatsAppInput) {
-  const text = `Halo *${input.refereeName}*, Anda tercatat sebagai *${input.role}* untuk kegiatan "${input.eventName}".\nPelaksanaan: ${input.eventDates}\nLokasi: ${input.venue}\nNomor Surat Rekomendasi: ${input.documentNumber}\nStatus Konfirmasi: ${input.confirmationStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu Konfirmasi"}\nVerifikasi/unduh surat: ${input.verificationUrl}`;
+  const text = `Halo *${input.refereeName}*, Anda tercatat sebagai *${input.role}* untuk kegiatan "${input.eventName}".\nPelaksanaan: ${input.eventDates}\nLokasi: ${input.venue}\nNomor Surat Tugas Wasit: ${input.documentNumber}\nStatus Konfirmasi: ${input.confirmationStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu Konfirmasi"}\nVerifikasi/unduh Surat Tugas: ${input.verificationUrl}`;
   return {
     metaTemplateName: "afp_sulsel_event_referee_assignment",
     metaTemplateLanguage: "id",

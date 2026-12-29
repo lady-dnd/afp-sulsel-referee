@@ -962,8 +962,9 @@ function RefereeAssignment() {
             <AlertDialogTitle>Selesaikan Penugasan Wasit?</AlertDialogTitle>
             <AlertDialogDescription>
               Sistem akan menyimpan lampiran wasit berstatus terkonfirmasi dan menunggu konfirmasi,
-              menerbitkan atau memperbarui Surat Rekomendasi, lalu mengirim notifikasi akhir ke penyelenggara
-              dan WhatsApp pribadi wasit. Penugasan yang dibatalkan atau ditolak tidak dimasukkan.
+              menerbitkan atau memperbarui Surat Rekomendasi dan Surat Tugas Wasit, lalu mengirim notifikasi akhir
+              ke penyelenggara beserta tautan Surat Tugas Wasit melalui WhatsApp pribadi masing-masing wasit.
+              Penugasan yang dibatalkan atau ditolak tidak dimasukkan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -41,6 +41,8 @@ export interface Event {
   referee_assignment_letter_token?: string | null;
   recommendation_token?: string | null;
   recommendation_number?: string | null;
+  recommendation_status?: "pending_approval" | "waiting_referee_assignment" | "issued" | null;
+  referee_assignment_finalized_at?: string | null;
   yellow_card_fine?: number;
   red_card_fine?: number;
   document_path?: string | null;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { buildEventAssignmentWhatsApp } from "@/lib/eventRecommendation";
 import {
   buildRefereeAssignmentLetterPayload,
   buildRefereeAssignmentLetterTextLines,
@@ -10,6 +11,30 @@ import {
 const root = process.cwd();
 
 describe("referee assignment letter", () => {
+  it("uses assignment letter number and verification link in referee WhatsApp", () => {
+    const message = buildEventAssignmentWhatsApp({
+      refereeName: "Budi",
+      role: "UTAMA",
+      eventName: "NCFS Region",
+      eventDates: "30-31 Desember 2026",
+      venue: "GOR Sudiang",
+      documentNumber: "20.400/0001-AFPSulsel/XII/2026",
+      confirmationStatus: "confirmed",
+      verificationUrl: "https://afpsulsel.example/verify/letter-token",
+    });
+    expect(message.text).toContain("Nomor Surat Tugas Wasit:");
+    expect(message.text).toContain("Verifikasi/unduh Surat Tugas:");
+    expect(message.text).toContain("https://afpsulsel.example/verify/letter-token");
+    expect(message.text).not.toContain("Nomor Surat Rekomendasi");
+  });
+
+  it("only exposes active download behavior for confirmed assignments with tokens", () => {
+    const route = readFileSync(`${root}/src/routes/referee.events.tsx`, "utf8");
+    expect(route).toContain("assignment.status !== \"confirmed\" || !token");
+    expect(route).toContain("Konfirmasi penugasan terlebih dahulu untuk mengunduh Surat Tugas Wasit.");
+    expect(route).toContain("Menunggu penerbitan Surat Tugas oleh Admin.");
+  });
+
   it("uses the official heading and five assignment conditions", () => {
     const payload = buildRefereeAssignmentLetterPayload({
       document_number: "20.400/0001-AFPSulsel/XII/2026",

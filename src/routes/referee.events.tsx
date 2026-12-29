@@ -16,6 +16,8 @@ import {
   ClipboardCheck,
   Trophy,
   Send,
+  Download,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +42,9 @@ import { useConfirmAssignment } from "@/hooks/useEventAssignments";
 import { formatEventDateRangeFull } from "@/lib/dateUtils";
 import { useAuth } from "@/contexts/AuthContext";
 import { RefereePerformanceCard } from "@/components/referee/RefereePerformanceCard";
+import { supabase } from "@/integrations/supabase/client";
+import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
+import { toast } from "sonner";
 
 const getRoleBadgeVariant = (role: string) => {
   return role === "UTAMA" ? "primary" : "info";
@@ -104,6 +109,38 @@ function RefereeEvents() {
     refetch: refetchPending,
   } = usePendingAssignments();
   const confirmAssignment = useConfirmAssignment();
+  const [downloadingLetterId, setDownloadingLetterId] = useState<string | null>(null);
+
+  const handleDownloadAssignmentLetter = async (assignment: RefereeEventAssignment) => {
+    const token = assignment.event?.referee_assignment_letter_token;
+    if (assignment.status !== "confirmed" || !token) {
+      toast.error("Surat Tugas hanya dapat diunduh setelah penugasan dikonfirmasi dan diterbitkan.");
+      return;
+    }
+
+    setDownloadingLetterId(assignment.id);
+    try {
+      const { data, error } = await supabase.rpc("verify_official_document", {
+        p_verification_token: token,
+      });
+      if (error) throw error;
+      const result = data as {
+        valid?: boolean;
+        document?: Parameters<typeof buildRefereeAssignmentLetterPayload>[0];
+      } | null;
+      if (!result?.valid || !result.document) throw new Error("Dokumen resmi tidak valid.");
+      const verificationUrl = new URL(`/verify/${encodeURIComponent(token)}`, window.location.origin).toString();
+      const payload = buildRefereeAssignmentLetterPayload(result.document, token, verificationUrl);
+      await downloadRefereeAssignmentLetterPdf(
+        payload,
+        `${result.document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Surat Tugas gagal diunduh.");
+    } finally {
+      setDownloadingLetterId(null);
+    }
+  };
 
   const handleConfirmAction = async () => {
     if (!confirmDialog.assignment) return;
@@ -279,6 +316,52 @@ function RefereeEvents() {
                 <ClipboardCheck className="mr-2 h-4 w-4" />
                 Match Center
               </Button>
+            </div>
+          )}
+
+          {assignment.status !== "declined" && assignment.status !== "cancelled" && (
+            <div className="mt-5 border-t pt-4">
+              {assignment.status === "pending" ? (
+                <div className="space-y-2">
+                  <Button size="sm" variant="outline" className="min-h-11 w-full sm:w-auto" disabled>
+                    <Download className="mr-2 h-4 w-4" />Unduh Surat Tugas Wasit (PDF)
+                  </Button>
+                  <p className="text-sm text-muted-foreground">
+                    Konfirmasi penugasan terlebih dahulu untuk mengunduh Surat Tugas Wasit.
+                  </p>
+                </div>
+              ) : event.referee_assignment_letter_token ? (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <p className="mb-1 w-full text-sm text-muted-foreground sm:basis-full">
+                    Nomor Surat: {event.referee_assignment_letter_number || "Nomor belum tersedia"}
+                  </p>
+                  <Button
+                    size="sm"
+                    className="min-h-11 flex-1 sm:flex-initial"
+                    disabled={downloadingLetterId === assignment.id}
+                    onClick={() => void handleDownloadAssignmentLetter(assignment)}
+                  >
+                    {downloadingLetterId === assignment.id
+                      ? <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      : <Download className="mr-2 h-4 w-4" />}
+                    Unduh Surat Tugas Wasit (PDF)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 flex-1 sm:flex-initial"
+                    asChild
+                  >
+                    <a href={`/verify/${encodeURIComponent(event.referee_assignment_letter_token)}`}>
+                      <ExternalLink className="mr-2 h-4 w-4" />Verifikasi QR
+                    </a>
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Menunggu penerbitan Surat Tugas oleh Admin.
+                </p>
+              )}
             </div>
           )}
 

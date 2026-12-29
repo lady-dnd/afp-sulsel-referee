@@ -10,8 +10,21 @@ import { Link } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEvents, getEventStatusDisplay, type EventStatus, type Event } from "@/hooks/useEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
-import { ArrowUpDown, CalendarDays, LayoutDashboard, PlusCircle, Search, Trophy } from "lucide-react";
+import { ArrowUpDown, CalendarDays, LayoutDashboard, PlusCircle, Search, Trophy, Download, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
+import { toast } from "sonner";
+
+export function getRecommendationStatusMeta(event: Event) {
+  if (event.recommendation_token || event.recommendation_status === "issued") {
+    return { label: "Resmi Terbit", variant: "default" as const, canDownload: true };
+  }
+  if (event.status === "DISETUJUI" || event.recommendation_status === "waiting_referee_assignment") {
+    return { label: "Menunggu Penugasan Wasit", variant: "secondary" as const, canDownload: false };
+  }
+  return { label: "Menunggu Persetujuan", variant: "outline" as const, canDownload: false };
+}
 
 function OrganizerDashboard() {
   const { user, profile, registrationStatus } = useAuth();
@@ -53,8 +66,11 @@ function OrganizerDashboard() {
       .filter((event) => {
         const matchesSearch = !query || `${event.name} ${event.location || ""}`.toLowerCase().includes(query);
         const matchesEventStatus = eventStatusFilter === "SEMUA" || getEventTimeStatus(event) === eventStatusFilter;
+        const recommendationMeta = getRecommendationStatusMeta(event);
         const matchesRecommendation = recommendationFilter === "SEMUA"
-          || (recommendationFilter === "TERBIT" ? Boolean(event.recommendation_token) : !event.recommendation_token);
+          || (recommendationFilter === "TERBIT" && recommendationMeta.label === "Resmi Terbit")
+          || (recommendationFilter === "MENUNGGU_WASIT" && recommendationMeta.label === "Menunggu Penugasan Wasit")
+          || (recommendationFilter === "MENUNGGU_PERSETUJUAN" && recommendationMeta.label === "Menunggu Persetujuan");
         return matchesSearch && matchesEventStatus && matchesRecommendation;
       })
       .sort((a, b) => {
@@ -63,6 +79,38 @@ function OrganizerDashboard() {
         return sortDirection === "asc" ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
       });
   }, [myEvents, searchQuery, eventStatusFilter, recommendationFilter, sortDirection]);
+
+  const [downloadingRecommendationId, setDownloadingRecommendationId] = useState<string | null>(null);
+
+  const handleDownloadRecommendation = async (event: Event) => {
+    if (!event.recommendation_token) return;
+    setDownloadingRecommendationId(event.id);
+    try {
+      const { data, error } = await supabase.rpc("verify_official_document", {
+        p_verification_token: event.recommendation_token,
+      });
+      if (error) throw error;
+      const result = data as {
+        valid?: boolean;
+        document?: Parameters<typeof buildRecommendationPdfPayload>[0];
+      } | null;
+      if (!result?.valid || !result.document) throw new Error("Dokumen rekomendasi tidak valid.");
+      const verificationUrl = new URL(`/verify/${encodeURIComponent(event.recommendation_token)}`, window.location.origin).toString();
+      const payload = buildRecommendationPdfPayload(result.document, event.recommendation_token, verificationUrl);
+      await downloadEventRecommendationPdf(payload, `${result.document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Surat Rekomendasi gagal diunduh.");
+    } finally {
+      setDownloadingRecommendationId(null);
+    }
+  };
+
+  const handleCopyVerificationLink = async (event: Event) => {
+    if (!event.recommendation_token) return;
+    const link = new URL(`/verify/${encodeURIComponent(event.recommendation_token)}`, window.location.origin).toString();
+    await navigator.clipboard.writeText(link);
+    toast.success("Tautan verifikasi berhasil disalin.");
+  };
 
   return (
     <AppLayout title="Dashboard Penyelenggara">
@@ -121,8 +169,9 @@ function OrganizerDashboard() {
                 </select>
                 <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={recommendationFilter} onChange={(event) => setRecommendationFilter(event.target.value)}>
                   <option value="SEMUA">Semua Rekomendasi</option>
-                  <option value="TERBIT">Rekomendasi Terbit</option>
-                  <option value="MENUNGGU">Menunggu</option>
+                  <option value="TERBIT">Resmi Terbit</option>
+                  <option value="MENUNGGU_WASIT">Menunggu Penugasan Wasit</option>
+                  <option value="MENUNGGU_PERSETUJUAN">Menunggu Persetujuan</option>
                 </select>
               </div>
             </div>
@@ -156,9 +205,19 @@ function OrganizerDashboard() {
                         </TableCell>
                         <TableCell><Badge variant={timeStatus === "Sedang Berlangsung" ? "default" : timeStatus === "Selesai" ? "secondary" : "outline"}>{timeStatus}</Badge></TableCell>
                         <TableCell><Badge variant="outline">{status.label}</Badge></TableCell>
-                        <TableCell><Badge variant={event.recommendation_token ? "default" : "secondary"}>{event.recommendation_token ? "Terbit" : "Menunggu"}</Badge></TableCell>
+                        <TableCell><Badge variant={getRecommendationStatusMeta(event).variant}>{getRecommendationStatusMeta(event).label}</Badge></TableCell>
                         <TableCell>
-                          <div className="flex justify-end gap-2">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            {getRecommendationStatusMeta(event).canDownload && (
+                              <>
+                                <Button size="sm" variant="outline" className="min-h-10" disabled={downloadingRecommendationId === event.id} onClick={() => void handleDownloadRecommendation(event)}>
+                                  <Download className="mr-2 h-4 w-4" />Unduh PDF
+                                </Button>
+                                <Button size="sm" variant="outline" className="min-h-10" onClick={() => void handleCopyVerificationLink(event)}>
+                                  <Copy className="mr-2 h-4 w-4" />Salin Tautan
+                                </Button>
+                              </>
+                            )}
                             {event.status === "DISETUJUI" && <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>}
                             <Button size="sm" variant="outline" asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>
                           </div>
@@ -189,8 +248,18 @@ function OrganizerDashboard() {
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Badge variant="outline">{status.label}</Badge>
-                        <Badge variant={event.recommendation_token ? "default" : "secondary"}>{event.recommendation_token ? "Rekomendasi Terbit" : "Menunggu"}</Badge>
+                        <Badge variant={getRecommendationStatusMeta(event).variant}>{getRecommendationStatusMeta(event).label}</Badge>
                       </div>
+                      {getRecommendationStatusMeta(event).canDownload && (
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <Button size="sm" variant="outline" className="min-h-10 w-full px-2 text-xs" disabled={downloadingRecommendationId === event.id} onClick={() => void handleDownloadRecommendation(event)}>
+                            <Download className="mr-1 h-4 w-4" />Unduh PDF
+                          </Button>
+                          <Button size="sm" variant="outline" className="min-h-10 w-full px-2 text-xs" onClick={() => void handleCopyVerificationLink(event)}>
+                            <Copy className="mr-1 h-4 w-4" />Salin Tautan
+                          </Button>
+                        </div>
+                      )}
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         {event.status === "DISETUJUI" && <Button size="sm" asChild><Link to={`/tournament-control-center?eventId=${event.id}`}>Pusat Kendali</Link></Button>}
                         <Button size="sm" variant="outline" className={event.status !== "DISETUJUI" ? "col-span-2" : undefined} asChild><Link to={`/events/${event.id}`}>Lihat Detail</Link></Button>

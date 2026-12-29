@@ -9,8 +9,34 @@ import { buildEventRecommendationApprovalWhatsApp, buildEventRecommendationWaiti
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-app-origin",
 };
+
+function resolveNotificationAppOrigin(req: Request): string {
+  const appOrigin = req.headers.get("x-app-origin")?.trim();
+  if (appOrigin) {
+    try {
+      const url = new URL(appOrigin);
+      if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") {
+        return url.origin;
+      }
+    } catch {}
+  }
+  try {
+    const url = new URL(req.url);
+    if (url.hostname !== "internal.task" && (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))) {
+      return url.origin;
+    }
+  } catch {}
+  for (const value of [Deno.env.get("APP_BASE_URL"), Deno.env.get("PUBLIC_APP_URL")]) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") return url.origin;
+    } catch {}
+  }
+  return "https://afpsulsel.com";
+}
 
 interface EventNotificationRequest {
   eventId: string;
@@ -356,7 +382,7 @@ const handler = async (req: Request): Promise<Response> => {
         : `[Surat Rekomendasi Terbit] ${event.name}`;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
       const verificationUrl = eventWithRecommendation.recommendation_token
-        ? new URL(`/verify/${encodeURIComponent(eventWithRecommendation.recommendation_token)}`, new URL(req.url).origin).toString()
+        ? new URL(`/verify/${encodeURIComponent(eventWithRecommendation.recommendation_token)}`, resolveNotificationAppOrigin(req)).toString()
         : "";
       const safeVerificationUrl = escapeHtml(verificationUrl);
       emailHtml = notificationStage === "waiting_referee_assignment" ? `
@@ -445,7 +471,7 @@ const handler = async (req: Request): Promise<Response> => {
       const documentNumber = eventWithRecommendation.recommendation_number;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
       const verificationUrl = verificationToken
-        ? new URL(`/verify/${encodeURIComponent(verificationToken)}`, new URL(req.url).origin).toString()
+        ? new URL(`/verify/${encodeURIComponent(verificationToken)}`, resolveNotificationAppOrigin(req)).toString()
         : "";
       let whatsappStatus: "sent" | "failed" | "skipped" = "skipped";
       let whatsappProvider: string | null = null;
