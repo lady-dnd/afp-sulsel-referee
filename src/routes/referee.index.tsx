@@ -22,6 +22,7 @@ import {
   UserRound,
   Loader2,
   BookOpen,
+  Award,
 } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
 import { useHonorStats, useHonors } from "@/hooks/useHonors";
@@ -131,6 +132,12 @@ function RefereeDashboard() {
       label: "Belajar", 
       path: "/referee/learning",
       iconClass: "bg-info/10 text-info",
+    },
+    {
+      icon: Award,
+      label: "CPD & Kursus",
+      path: "/referee/cpd",
+      iconClass: "bg-warning/10 text-warning",
     },
     { 
       icon: CreditCard,

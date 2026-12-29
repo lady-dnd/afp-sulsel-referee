@@ -35,6 +35,7 @@ import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as AdminAuthLogsRouteImport } from './routes/admin.auth-logs'
 import { Route as AdminCoachesRouteImport } from './routes/admin.coaches'
+import { Route as AdminCpdRouteImport } from './routes/admin.cpd'
 import { Route as AdminDiscussionsRouteImport } from './routes/admin.discussions'
 import { Route as AdminHonorRouteImport } from './routes/admin.honor'
 import { Route as AdminIdCardsRouteImport } from './routes/admin.id-cards'
@@ -55,6 +56,7 @@ import { Route as ProfileIndexRouteImport } from './routes/profile.index'
 import { Route as ProfileCompleteRouteImport } from './routes/profile.complete'
 import { Route as RefereeAssessmentsNewRouteImport } from './routes/referee-assessments.new'
 import { Route as RefereeIndexRouteImport } from './routes/referee.index'
+import { Route as RefereeCpdRouteImport } from './routes/referee.cpd'
 import { Route as RefereeEventsRouteImport } from './routes/referee.events'
 import { Route as RefereeHonorRouteImport } from './routes/referee.honor'
 import { Route as RefereeIdCardRouteImport } from './routes/referee.id-card'
@@ -230,6 +232,11 @@ const AdminCoachesRoute = AdminCoachesRouteImport.update({
   path: '/admin/coaches',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminCpdRoute = AdminCpdRouteImport.update({
+  id: '/admin/cpd',
+  path: '/admin/cpd',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminDiscussionsRoute = AdminDiscussionsRouteImport.update({
   id: '/admin/discussions',
   path: '/admin/discussions',
@@ -329,6 +336,11 @@ const RefereeAssessmentsNewRoute = RefereeAssessmentsNewRouteImport.update({
 const RefereeIndexRoute = RefereeIndexRouteImport.update({
   id: '/referee/',
   path: '/referee/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefereeCpdRoute = RefereeCpdRouteImport.update({
+  id: '/referee/cpd',
+  path: '/referee/cpd',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RefereeEventsRoute = RefereeEventsRouteImport.update({
@@ -585,6 +597,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
   '/admin/coaches': typeof AdminCoachesRoute
+  '/admin/cpd': typeof AdminCpdRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
@@ -599,6 +612,7 @@ export interface FileRoutesByFullPath {
   '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
+  '/referee/cpd': typeof RefereeCpdRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
   '/referee/id-card': typeof RefereeIdCardRoute
@@ -677,6 +691,7 @@ export interface FileRoutesByTo {
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
   '/admin/coaches': typeof AdminCoachesRoute
+  '/admin/cpd': typeof AdminCpdRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
@@ -691,6 +706,7 @@ export interface FileRoutesByTo {
   '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
+  '/referee/cpd': typeof RefereeCpdRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
   '/referee/id-card': typeof RefereeIdCardRoute
@@ -770,6 +786,7 @@ export interface FileRoutesById {
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
   '/admin/coaches': typeof AdminCoachesRoute
+  '/admin/cpd': typeof AdminCpdRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
   '/admin/honor': typeof AdminHonorRoute
   '/admin/id-cards': typeof AdminIdCardsRoute
@@ -784,6 +801,7 @@ export interface FileRoutesById {
   '/players/id-card': typeof PlayersIdCardRoute
   '/profile/complete': typeof ProfileCompleteRoute
   '/referee-assessments/new': typeof RefereeAssessmentsNewRoute
+  '/referee/cpd': typeof RefereeCpdRoute
   '/referee/events': typeof RefereeEventsRoute
   '/referee/honor': typeof RefereeHonorRoute
   '/referee/id-card': typeof RefereeIdCardRoute
@@ -864,6 +882,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/admin/auth-logs'
     | '/admin/coaches'
+    | '/admin/cpd'
     | '/admin/discussions'
     | '/admin/honor'
     | '/admin/id-cards'
@@ -878,6 +897,7 @@ export interface FileRouteTypes {
     | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
+    | '/referee/cpd'
     | '/referee/events'
     | '/referee/honor'
     | '/referee/id-card'
@@ -956,6 +976,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/admin/auth-logs'
     | '/admin/coaches'
+    | '/admin/cpd'
     | '/admin/discussions'
     | '/admin/honor'
     | '/admin/id-cards'
@@ -970,6 +991,7 @@ export interface FileRouteTypes {
     | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
+    | '/referee/cpd'
     | '/referee/events'
     | '/referee/honor'
     | '/referee/id-card'
@@ -1048,6 +1070,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/admin/auth-logs'
     | '/admin/coaches'
+    | '/admin/cpd'
     | '/admin/discussions'
     | '/admin/honor'
     | '/admin/id-cards'
@@ -1062,6 +1085,7 @@ export interface FileRouteTypes {
     | '/players/id-card'
     | '/profile/complete'
     | '/referee-assessments/new'
+    | '/referee/cpd'
     | '/referee/events'
     | '/referee/honor'
     | '/referee/id-card'
@@ -1141,6 +1165,7 @@ export interface RootRouteChildren {
   UsersRoute: typeof UsersRoute
   AdminAuthLogsRoute: typeof AdminAuthLogsRoute
   AdminCoachesRoute: typeof AdminCoachesRoute
+  AdminCpdRoute: typeof AdminCpdRoute
   AdminDiscussionsRoute: typeof AdminDiscussionsRoute
   AdminHonorRoute: typeof AdminHonorRoute
   AdminIdCardsRoute: typeof AdminIdCardsRoute
@@ -1155,6 +1180,7 @@ export interface RootRouteChildren {
   PlayersIdCardRoute: typeof PlayersIdCardRoute
   ProfileCompleteRoute: typeof ProfileCompleteRoute
   RefereeAssessmentsNewRoute: typeof RefereeAssessmentsNewRoute
+  RefereeCpdRoute: typeof RefereeCpdRoute
   RefereeEventsRoute: typeof RefereeEventsRoute
   RefereeHonorRoute: typeof RefereeHonorRoute
   RefereeIdCardRoute: typeof RefereeIdCardRoute
@@ -1391,6 +1417,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCoachesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/cpd': {
+      id: '/admin/cpd'
+      path: '/admin/cpd'
+      fullPath: '/admin/cpd'
+      preLoaderRoute: typeof AdminCpdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/discussions': {
       id: '/admin/discussions'
       path: '/admin/discussions'
@@ -1529,6 +1562,13 @@ declare module '@tanstack/react-router' {
       path: '/referee'
       fullPath: '/referee/'
       preLoaderRoute: typeof RefereeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/referee/cpd': {
+      id: '/referee/cpd'
+      path: '/referee/cpd'
+      fullPath: '/referee/cpd'
+      preLoaderRoute: typeof RefereeCpdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/referee/events': {
@@ -1869,6 +1909,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsersRoute: UsersRoute,
   AdminAuthLogsRoute: AdminAuthLogsRoute,
   AdminCoachesRoute: AdminCoachesRoute,
+  AdminCpdRoute: AdminCpdRoute,
   AdminDiscussionsRoute: AdminDiscussionsRoute,
   AdminHonorRoute: AdminHonorRoute,
   AdminIdCardsRoute: AdminIdCardsRoute,
@@ -1883,6 +1924,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayersIdCardRoute: PlayersIdCardRoute,
   ProfileCompleteRoute: ProfileCompleteRoute,
   RefereeAssessmentsNewRoute: RefereeAssessmentsNewRoute,
+  RefereeCpdRoute: RefereeCpdRoute,
   RefereeEventsRoute: RefereeEventsRoute,
   RefereeHonorRoute: RefereeHonorRoute,
   RefereeIdCardRoute: RefereeIdCardRoute,

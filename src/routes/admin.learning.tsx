@@ -49,6 +49,7 @@ import {
   Video,
   FileText,
   Settings2,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@/lib/navigation";
@@ -157,6 +158,9 @@ const AdminLearningMaterials = () => {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild>
               <Link to="/admin/learning-quizzes"><Settings2 className="mr-2 h-4 w-4" />Bank Soal &amp; Kuis</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/cpd"><Award className="mr-2 h-4 w-4" />Kursus &amp; CPD</Link>
             </Button>
             <Button onClick={handleCreate}>
               <Plus className="h-4 w-4 mr-2" />
