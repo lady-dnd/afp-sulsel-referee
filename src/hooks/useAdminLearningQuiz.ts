@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-const quizSupabase = supabase as any;
 
 export interface AdminLearningQuizInput {
   material_id: string | null;
@@ -31,7 +30,7 @@ export function useAdminLearningQuizzes() {
   return useQuery({
     queryKey: ["admin-learning-quizzes"],
     queryFn: async () => {
-      const { data, error } = await quizSupabase
+      const { data, error } = await supabase
         .from("learning_quizzes")
         .select("*")
         .order("created_at", { ascending: false });
@@ -45,7 +44,7 @@ export function useAdminLearningQuizQuestions(quizId: string) {
   return useQuery({
     queryKey: ["admin-learning-quiz-questions", quizId],
     queryFn: async () => {
-      const { data, error } = await quizSupabase
+      const { data, error } = await supabase
         .from("learning_quiz_questions")
         .select("*")
         .eq("quiz_id", quizId)
@@ -61,7 +60,7 @@ export function useCreateAdminLearningQuiz() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: AdminLearningQuizInput) => {
-      const { data, error } = await quizSupabase.from("learning_quizzes").insert(input).select().single();
+      const { data, error } = await supabase.from("learning_quizzes").insert(input).select().single();
       if (error) throw error;
       return data;
     },
@@ -73,7 +72,7 @@ export function useUpdateAdminLearningQuiz() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; is_published: boolean }) => {
-      const { data, error } = await quizSupabase
+      const { data, error } = await supabase
         .from("learning_quizzes")
         .update({ is_published: input.is_published })
         .eq("id", input.id)
@@ -90,7 +89,7 @@ export function useAddAdminLearningQuizQuestion() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: AdminLearningQuizQuestionInput) => {
-      const { data, error } = await quizSupabase.from("learning_quiz_questions").insert({
+      const { data, error } = await supabase.from("learning_quiz_questions").insert({
         ...input,
         video_url: input.video_url || null,
       }).select().single();

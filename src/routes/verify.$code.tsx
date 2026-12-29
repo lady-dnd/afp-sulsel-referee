@@ -26,6 +26,7 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@/lib/pdf/eventRecommendationPdf";
 import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
+import { downloadLearningCertificatePdf } from "@/lib/pdf/learningCertificatePdf";
 import ffiLogo from "@/assets/ffi-logo.png";
 
 function PublicVerification() {
@@ -313,6 +314,66 @@ function PublicVerification() {
                 >
                   <Download className="mr-2 h-4 w-4" />
                   Unduh Surat Tugas Wasit (PDF)
+                </Button>
+              </CardContent>
+            </Card>
+          </main>
+        </div>
+      );
+    }
+
+    if (document.document_type === "learning_course_certificate") {
+      const snapshot = document.snapshot && typeof document.snapshot === "object"
+        ? document.snapshot as Record<string, unknown>
+        : {};
+      const recipientName = typeof snapshot.recipient_name === "string" ? snapshot.recipient_name : "Wasit AFP Sulsel";
+      const courseTitle = typeof snapshot.course_title === "string" ? snapshot.course_title : "Kursus Pembelajaran AFP Sulsel";
+      const cpdHours = Number(snapshot.cpd_hours || 0);
+      const cpdPoints = Number(snapshot.cpd_points || 0);
+      const verificationUrl = typeof window !== "undefined"
+        ? new URL(`/verify/${encodeURIComponent(code || "")}`, window.location.origin).toString()
+        : `/verify/${encodeURIComponent(code || "")}`;
+
+      return (
+        <div className="min-h-screen bg-background p-4 sm:p-8">
+          <main className="mx-auto max-w-3xl space-y-5 pt-4 sm:pt-8">
+            <div className="text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10 text-success">
+                <CheckCircle2 className="h-9 w-9" />
+              </div>
+              <span className="inline-flex rounded-full bg-success/10 px-4 py-2 text-sm font-bold text-success">
+                SERTIFIKAT KURSUS RESMI TERVERIFIKASI
+              </span>
+            </div>
+            <Card>
+              <CardContent className="space-y-4 p-5 sm:p-7">
+                <div><p className="text-xs text-muted-foreground">Nomor Sertifikat</p><p className="font-mono font-semibold">{document.document_number}</p></div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div><p className="text-xs text-muted-foreground">Penerima</p><p className="font-medium">{recipientName}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Kursus</p><p className="font-medium">{courseTitle}</p></div>
+                  <div><p className="text-xs text-muted-foreground">CPD</p><p className="font-medium">{cpdHours} jam / {cpdPoints} poin</p></div>
+                  <div><p className="text-xs text-muted-foreground">Tanggal Terbit</p><p className="font-medium">{format(new Date(document.issued_at), "dd MMMM yyyy", { locale: id })}</p></div>
+                </div>
+                <div className="border-t border-border pt-4">
+                  <p className="text-xs text-muted-foreground">Hash Integritas SHA-256</p>
+                  <p className="break-all font-mono text-xs">{document.content_hash}</p>
+                </div>
+                <Button
+                  className="w-full sm:w-auto"
+                  onClick={() => void downloadLearningCertificatePdf({
+                    certificateNumber: document.document_number,
+                    verificationToken: code || "",
+                    verificationUrl,
+                    recipientName,
+                    courseTitle,
+                    cpdHours,
+                    cpdPoints,
+                    issuedAt: format(new Date(document.issued_at), "dd MMMM yyyy", { locale: id }),
+                  }, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`).catch((error: unknown) => {
+                    console.error("Learning certificate PDF download failed:", error);
+                  })}
+                >
+                  <Download className="mr-2 h-4 w-4" />Unduh Sertifikat Kursus (PDF)
                 </Button>
               </CardContent>
             </Card>

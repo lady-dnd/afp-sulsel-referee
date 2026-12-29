@@ -18,6 +18,8 @@ import {
   useCreateLearningCourse,
   useLearningCourseItems,
 } from "@/hooks/useLearningCpd";
+import { useLearningCpdCompliance } from "@/hooks/useLearningCertificates";
+import { useKabupatenKotaList } from "@/hooks/useOrganization";
 
 function AdminCpd() {
   const courses = useAdminLearningCourses();
@@ -27,6 +29,9 @@ function AdminCpd() {
   const createCourse = useCreateLearningCourse();
   const addItem = useAddLearningCourseItem();
   const addCpd = useAddOfflineCpd();
+  const [complianceRegionId, setComplianceRegionId] = useState("");
+  const regions = useKabupatenKotaList();
+  const compliance = useLearningCpdCompliance(complianceRegionId || undefined);
 
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const courseItems = useLearningCourseItems(selectedCourseId);
@@ -137,6 +142,33 @@ function AdminCpd() {
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader><CardTitle className="text-base">Laporan Kepatuhan CPD per AFK</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={complianceRegionId} onChange={(event) => setComplianceRegionId(event.target.value)}>
+                <option value="">Semua AFK/Provinsi</option>
+                {(regions.data || []).map((region) => <option key={region.id} value={region.id}>{region.name}</option>)}
+              </select>
+              <p className="text-sm text-muted-foreground">
+                Tahun {compliance.data?.year || new Date().getFullYear()} · {compliance.data?.total_referees || 0} wasit
+              </p>
+              <Button variant="outline" size="sm" className="min-h-10" onClick={() => compliance.refetch()}>Muat Ulang</Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b text-left"><th className="py-2 pr-3">Wasit</th><th className="py-2 pr-3">AFK</th><th className="py-2 pr-3">Jam</th><th className="py-2 pr-3">Poin</th><th className="py-2 pr-3">Kursus</th><th className="py-2">Sertifikat</th></tr></thead>
+                <tbody>
+                  {(compliance.data?.rows || []).map((row) => (
+                    <tr key={row.id} className="border-b"><td className="py-2 pr-3 font-medium">{row.full_name}</td><td className="py-2 pr-3">{row.afk_name || "-"}</td><td className="py-2 pr-3">{row.cpd_hours}</td><td className="py-2 pr-3">{row.cpd_points}</td><td className="py-2 pr-3">{row.completed_courses}</td><td className="py-2">{row.certificates}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              {(compliance.data?.rows || []).length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Belum ada data kepatuhan.</p>}
+            </div>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader><CardTitle className="text-base">Catat CPD Luring</CardTitle></CardHeader>

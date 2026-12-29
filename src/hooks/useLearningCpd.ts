@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
-const cpdSupabase = supabase as any;
 
 export interface LearningCourse {
   id: string;
@@ -52,7 +51,7 @@ export function useLearningCourses() {
   return useQuery({
     queryKey: ["learning-courses"],
     queryFn: async () => {
-      const { data, error } = await cpdSupabase
+      const { data, error } = await supabase
         .from("learning_courses")
         .select("id, title, description, cpd_hours, cpd_points, is_published, sort_order")
         .eq("is_published", true)
@@ -67,7 +66,7 @@ export function useLearningCourseItems(courseId: string) {
   return useQuery({
     queryKey: ["learning-course-items", courseId],
     queryFn: async () => {
-      const { data, error } = await cpdSupabase
+      const { data, error } = await supabase
         .from("learning_course_items")
         .select("id, course_id, item_type, material_id, quiz_id, sort_order, is_required")
         .eq("course_id", courseId)
@@ -85,7 +84,7 @@ export function useLearningCourseCompletions() {
     queryKey: ["learning-course-completions", user?.id],
     queryFn: async () => {
       if (!user?.id) return [];
-      const { data, error } = await cpdSupabase
+      const { data, error } = await supabase
         .from("learning_course_completions")
         .select("id, user_id, course_id, completed_at, cpd_entry_id")
         .eq("user_id", user.id)
@@ -103,7 +102,7 @@ export function useLearningCpdEntries() {
     queryKey: ["learning-cpd-entries", user?.id],
     queryFn: async () => {
       if (!user?.id) return [];
-      const { data, error } = await cpdSupabase
+      const { data, error } = await supabase
         .from("learning_cpd_entries")
         .select("id, user_id, activity_type, title, description, cpd_hours, cpd_points, activity_date, source_course_id, source_quiz_id, recorded_by, evidence_url, created_at")
         .eq("user_id", user.id)
@@ -119,7 +118,7 @@ export function useCompleteLearningCourse() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (courseId: string) => {
-      const { data, error } = await cpdSupabase.rpc("complete_learning_course_rpc", { p_course_id: courseId });
+      const { data, error } = await supabase.rpc("complete_learning_course_rpc", { p_course_id: courseId });
       if (error) throw error;
       return data as { completed: boolean; remaining?: number; already_completed?: boolean; cpd_hours?: number; cpd_points?: number };
     },
@@ -145,7 +144,7 @@ export function useAdminLearningCourses() {
   return useQuery({
     queryKey: ["admin-learning-courses"],
     queryFn: async () => {
-      const { data, error } = await cpdSupabase
+      const { data, error } = await supabase
         .from("learning_courses")
         .select("id, title, description, cpd_hours, cpd_points, is_published, sort_order")
         .order("sort_order", { ascending: true });
@@ -159,7 +158,7 @@ export function useCreateLearningCourse() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { title: string; description: string; cpdHours: number; cpdPoints: number; isPublished: boolean }) => {
-      const { data, error } = await cpdSupabase.from("learning_courses").insert({
+      const { data, error } = await supabase.from("learning_courses").insert({
         title: input.title,
         description: input.description,
         cpd_hours: input.cpdHours,
@@ -181,10 +180,22 @@ export function useAddLearningCourseItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { courseId: string; itemType: "material" | "quiz"; targetId: string; sortOrder: number }) => {
-      const payload = input.itemType === "material"
-        ? { course_id: input.courseId, item_type: "material", material_id: input.targetId, sort_order: input.sortOrder, is_required: true }
-        : { course_id: input.courseId, item_type: "quiz", quiz_id: input.targetId, sort_order: input.sortOrder, is_required: true };
-      const { data, error } = await cpdSupabase.from("learning_course_items").insert(payload).select().single();
+      const result = input.itemType === "material"
+        ? await supabase.from("learning_course_items").insert({
+            course_id: input.courseId,
+            item_type: "material",
+            material_id: input.targetId,
+            sort_order: input.sortOrder,
+            is_required: true,
+          }).select().single()
+        : await supabase.from("learning_course_items").insert({
+            course_id: input.courseId,
+            item_type: "quiz",
+            quiz_id: input.targetId,
+            sort_order: input.sortOrder,
+            is_required: true,
+          }).select().single();
+      const { data, error } = result;
       if (error) throw error;
       return data;
     },
@@ -198,7 +209,7 @@ export function useAddOfflineCpd() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: OfflineCpdInput) => {
-      const { data, error } = await cpdSupabase.rpc("add_offline_cpd_rpc", {
+      const { data, error } = await supabase.rpc("add_offline_cpd_rpc", {
         p_user_id: input.userId,
         p_activity_type: input.activityType,
         p_title: input.title,
@@ -206,7 +217,7 @@ export function useAddOfflineCpd() {
         p_cpd_hours: input.cpdHours,
         p_cpd_points: input.cpdPoints,
         p_activity_date: input.activityDate,
-        p_evidence_url: input.evidenceUrl || null,
+        p_evidence_url: input.evidenceUrl || undefined,
       });
       if (error) throw error;
       return data;

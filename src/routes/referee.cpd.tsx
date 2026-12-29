@@ -19,6 +19,10 @@ import {
 } from "@/hooks/useLearningCpd";
 import { useLearningProgress } from "@/hooks/useLearning";
 import { useLearningQuizAttempts } from "@/hooks/useLearningQuiz";
+import { useIssueLearningCertificate, useLearningCertificates } from "@/hooks/useLearningCertificates";
+import { downloadLearningCertificatePdf } from "@/lib/pdf/learningCertificatePdf";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 
 function CourseCard({ course }: { course: LearningCourse }) {
   const courseId = course.id;
@@ -28,8 +32,13 @@ function CourseCard({ course }: { course: LearningCourse }) {
   const quizAttempts = useLearningQuizAttempts();
   const completeCourse = useCompleteLearningCourse();
   const completions = useLearningCourseCompletions();
+  const certificates = useLearningCertificates();
+  const issueCertificate = useIssueLearningCertificate();
+  const { profile } = useAuth();
 
-  const completed = completions.data?.some((item) => item.course_id === courseId);
+  const completion = completions.data?.find((item) => item.course_id === courseId);
+  const completed = Boolean(completion);
+  const certificate = certificates.data?.find((item) => item.course_id === courseId);
 
   const stats = useMemo(() => {
     const requiredItems = items.data?.filter((item) => item.is_required) || [];
@@ -88,6 +97,40 @@ function CourseCard({ course }: { course: LearningCourse }) {
             </div>
           ))}
         </div>
+        {completed && !certificate?.verification_token && (
+          <Button
+            variant="outline"
+            className="min-h-11 w-full"
+            disabled={issueCertificate.isPending}
+            onClick={() => void issueCertificate.mutateAsync({
+              courseId,
+              courseTitle: course.title,
+              cpdHours: course.cpd_hours,
+              cpdPoints: course.cpd_points,
+              completedAt: completion?.completed_at || new Date().toISOString(),
+            }).then((result) => toast.success(`Sertifikat diterbitkan: ${result.document_number}`)).catch((error) => toast.error(error.message))}
+          >
+            {issueCertificate.isPending ? "Menerbitkan Sertifikat..." : "Terbitkan Sertifikat Penyelesaian"}
+          </Button>
+        )}
+        {completed && certificate?.verification_token && certificate.certificate_number && (
+          <Button
+            variant="outline"
+            className="min-h-11 w-full"
+            onClick={() => void downloadLearningCertificatePdf({
+              certificateNumber: certificate.certificate_number!,
+              verificationToken: certificate.verification_token!,
+              verificationUrl: new URL(`/verify/${encodeURIComponent(certificate.verification_token!)}`, window.location.origin).toString(),
+              recipientName: profile?.full_name || "Wasit AFP Sulsel",
+              courseTitle: course.title,
+              cpdHours: course.cpd_hours,
+              cpdPoints: course.cpd_points,
+              issuedAt: new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date(certificate.issued_at || new Date())),
+            }, `${certificate.certificate_number}.pdf`).catch((error) => toast.error(error.message))}
+          >
+            Unduh Sertifikat PDF
+          </Button>
+        )}
         <Button
           className="min-h-11 w-full"
           disabled={completed || completeCourse.isPending}

@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
-const quizSupabase = supabase as any;
 
 export interface LearningQuiz {
   id: string;
@@ -58,7 +57,7 @@ export function useLearningQuizzes(materialId?: string) {
   return useQuery({
     queryKey: ["learning-quizzes", materialId],
     queryFn: async () => {
-      let query = quizSupabase
+      let query = supabase
         .from("learning_quizzes")
         .select("id, material_id, title, description, time_limit_minutes, passing_score, max_attempts, shuffle_questions, shuffle_answers, is_published")
         .eq("is_published", true)
@@ -75,7 +74,7 @@ export function useLearningQuiz(quizId: string) {
   return useQuery({
     queryKey: ["learning-quiz", quizId],
     queryFn: async () => {
-      const { data, error } = await quizSupabase.rpc("get_learning_quiz_rpc", { p_quiz_id: quizId });
+      const { data, error } = await supabase.rpc("get_learning_quiz_rpc", { p_quiz_id: quizId });
       if (error) throw error;
       const result = data as {
         quiz: LearningQuiz;
@@ -94,7 +93,7 @@ export function useLearningQuizAttempts(quizId?: string) {
     queryKey: ["learning-quiz-attempts", user?.id, quizId],
     queryFn: async () => {
       if (!user?.id) return [];
-      let query = quizSupabase
+      let query = supabase
         .from("learning_quiz_attempts")
         .select("id, quiz_id, score, passed, started_at, submitted_at, time_taken_seconds, answers")
         .eq("user_id", user.id)
@@ -112,7 +111,7 @@ export function useSubmitLearningQuiz() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { quizId: string; answers: Array<{ question_id: string; answer: string }>; timeTakenSeconds: number }) => {
-      const { data, error } = await quizSupabase.rpc("submit_learning_quiz_rpc", {
+      const { data, error } = await supabase.rpc("submit_learning_quiz_rpc", {
         p_quiz_id: input.quizId,
         p_answers: input.answers,
         p_time_taken_seconds: input.timeTakenSeconds,

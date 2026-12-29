@@ -34,6 +34,7 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { formatLicenseLevel, formatCurrency, formatCompactCurrency } from "@/lib/formatters";
 import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
+import { useLearningCpdEntries } from "@/hooks/useLearningCpd";
 
 const getHonorStatusBadge = (status: string) => {
   switch (status) {
@@ -85,6 +86,7 @@ function RefereeDashboard() {
   const { data: upcomingEvents, isError: eventsError } = useUpcomingRefereeEvents();
   const { data: pendingAssignments } = usePendingAssignments();
   const { data: refereeCard, isLoading: cardLoading } = useMyRefereeCard();
+  const cpdEntries = useLearningCpdEntries();
   
   // Auto-generate ID Card on first load
   const autoGenerateCard = useAutoGenerateCard();
@@ -284,7 +286,7 @@ function RefereeDashboard() {
           </Card>
         )}
 
-        <section aria-label="Ringkasan aktivitas" className="grid gap-3 sm:grid-cols-3">
+        <section aria-label="Ringkasan aktivitas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="border-border/80 shadow-none">
             <CardContent className="flex items-center gap-4 p-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning"><Clock className="h-5 w-5" /></div>
@@ -301,6 +303,17 @@ function RefereeDashboard() {
             <CardContent className="flex items-center gap-4 p-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success"><CheckCircle2 className="h-5 w-5" /></div>
               <div><p className="text-lg font-bold leading-none">{formatCompactCurrency(honorStats?.total_earned || 0)}</p><p className="mt-1 text-xs text-muted-foreground">Honor diterima</p></div>
+            </CardContent>
+          </Card>
+          <Card className="border-border/80 shadow-none">
+            <CardContent className="flex items-center gap-4 p-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning"><Award className="h-5 w-5" /></div>
+              <div>
+                <p className="text-2xl font-bold leading-none">
+                  {(cpdEntries.data || []).filter((entry) => entry.activity_date.startsWith(String(new Date().getFullYear()))).reduce((sum, entry) => sum + Number(entry.cpd_hours || 0), 0)} jam
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">CPD tahun berjalan</p>
+              </div>
             </CardContent>
           </Card>
         </section>
