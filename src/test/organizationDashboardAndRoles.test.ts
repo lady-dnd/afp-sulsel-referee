@@ -47,9 +47,24 @@ describe("organization dashboard and manager roles", () => {
       password: "Password123",
       full_name: "Manajer Binaan",
       kabupaten_kota_id: "11111111-1111-1111-1111-111111111111",
+      whatsapp_number: "081234567890",
     };
     expect(signupSchema.safeParse({ ...base, requested_role: "manajer_klub" }).success).toBe(true);
     expect(signupSchema.safeParse({ ...base, requested_role: "official_sekolah" }).success).toBe(true);
+  });
+
+  it("requires a valid Indonesian WhatsApp number during account signup", () => {
+    const base = {
+      email: "manager@example.com",
+      password: "Password123",
+      full_name: "Manajer Binaan",
+      kabupaten_kota_id: "11111111-1111-1111-1111-111111111111",
+      requested_role: "manajer_klub",
+    };
+
+    expect(signupSchema.safeParse({ ...base, whatsapp_number: "081234567890" }).success).toBe(true);
+    expect(signupSchema.safeParse({ ...base, whatsapp_number: "+6281234567890" }).success).toBe(true);
+    expect(signupSchema.safeParse({ ...base, whatsapp_number: "12345" }).success).toBe(false);
   });
 
   it("normalizes both new approval roles", () => {

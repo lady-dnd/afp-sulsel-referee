@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 
 export const emailSchema = z
   .string()
@@ -41,6 +42,10 @@ export const signupSchema = z.object({
     .min(1, "Nama lengkap tidak boleh kosong")
     .max(100, "Nama maksimal 100 karakter"),
   kabupaten_kota_id: z.string().min(1, "Kabupaten/Kota harus dipilih"),
+  whatsapp_number: z.string().trim().refine(
+    (value) => normalizeWhatsAppNumber(value) !== null,
+    "Nomor WhatsApp harus menggunakan nomor Indonesia yang valid",
+  ),
   requested_role: z.enum(["wasit", "panitia", "manajer_klub", "official_sekolah"], {
     required_error: "Pilih peran yang diinginkan",
   }),

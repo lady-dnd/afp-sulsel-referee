@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  buildAccountApprovalNotification,
+  buildAccountRegistrationNotification,
+} from "@/lib/accountRegistration";
+
+const databaseMigration = readFileSync(
+  `${process.cwd()}/database/migrations/20261229160000_account_registration_notifications.sql`,
+  "utf8",
+);
+const supabaseMigration = readFileSync(
+  `${process.cwd()}/supabase/migrations/20261229160000_account_registration_notifications.sql`,
+  "utf8",
+);
+const approvalDatabaseMigration = readFileSync(
+  `${process.cwd()}/database/migrations/20261229170000_account_approval_whatsapp_notification.sql`,
+  "utf8",
+);
+const approvalSupabaseMigration = readFileSync(
+  `${process.cwd()}/supabase/migrations/20261229170000_account_approval_whatsapp_notification.sql`,
+  "utf8",
+);
+const pendingApprovalRoute = readFileSync(
+  `${process.cwd()}/src/routes/pending-approval.tsx`,
+  "utf8",
+);
+const notificationHandler = readFileSync(
+  `${process.cwd()}/src/server/edge/send-account-registration-notification.ts`,
+  "utf8",
+);
+const approvalNotificationHandler = readFileSync(
+  `${process.cwd()}/src/server/edge/send-account-approval-notification.ts`,
+  "utf8",
+);
+
+describe("account registration notifications", () => {
+  it("builds named OneGate variables and a safe text fallback", () => {
+    const content = buildAccountRegistrationNotification({
+      fullName: "Ayu",
+      email: "ayu@example.test",
+      requestedRole: "wasit",
+      regionName: "Makassar",
+    });
+
+    expect(content.variables).toEqual({
+      full_name: "Ayu",
+      email: "ayu@example.test",
+      requested_role: "Wasit Futsal",
+      region_name: "Makassar",
+    });
+    expect(content.text).toContain("menunggu verifikasi admin");
+    expect(content.text).toContain("Jangan bagikan kata sandi atau kode OTP");
+    expect(content.text).not.toContain("{{");
+  });
+
+  it("builds an approval message without exposing credentials", () => {
+    const content = buildAccountApprovalNotification({
+      fullName: "Ayu",
+      email: "ayu@example.test",
+      requestedRole: "wasit",
+      regionName: "Makassar",
+    });
+
+    expect(content.variables).toEqual({
+      full_name: "Ayu",
+      requested_role: "Wasit Futsal",
+      region_name: "Makassar",
+    });
+    expect(content.text).toContain("telah diverifikasi dan disetujui admin");
+    expect(content.text).not.toContain("ayu@example.test");
+    expect(content.text).not.toContain("{{");
+  });
+
+  it("keeps signup contacts private and enqueues the in-app and WhatsApp notices", () => {
+    expect(databaseMigration).toBe(supabaseMigration);
+    expect(databaseMigration).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(databaseMigration).toContain(
+      "REVOKE ALL ON TABLE public.account_registration_contacts FROM PUBLIC, anon, authenticated",
+    );
+    expect(databaseMigration).toContain(
+      "INSERT INTO public.account_registration_whatsapp_notifications",
+    );
+    expect(databaseMigration).toContain("INSERT INTO public.notifications");
+    expect(databaseMigration).toContain("SECURITY DEFINER");
+  });
+
+  it("dispatches only from the signed-in pending account and claims once", () => {
+    expect(notificationHandler).toContain("const userId = caller.user.id");
+    expect(notificationHandler).toContain('.eq("whatsapp_status", "pending")');
+    expect(notificationHandler).toContain('whatsapp_status: "sending"');
+    expect(pendingApprovalRoute).toContain('"send-account-registration-notification"');
+  });
+
+  it("queues only real approval transitions and restricts OneGate dispatch to the approving admin", () => {
+    expect(approvalDatabaseMigration).toBe(approvalSupabaseMigration);
+    expect(approvalDatabaseMigration).toContain(
+      "OLD.registration_status IS DISTINCT FROM NEW.registration_status",
+    );
+    expect(approvalDatabaseMigration).toContain("NEW.approved_by IS NOT NULL");
+    expect(approvalDatabaseMigration).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(approvalNotificationHandler).toContain(
+      'hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])',
+    );
+    expect(approvalNotificationHandler).toContain("profile.approved_by !== caller.user.id");
+    expect(approvalNotificationHandler).toContain("ONEGATE_ACCOUNT_APPROVAL_TEMPLATE_ID");
+  });
+});

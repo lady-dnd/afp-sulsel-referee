@@ -196,7 +196,7 @@ export const getEntityUrl = (type: string, entityId: string | null): string => {
     case "assessment":
       return "/referee/profile?tab=performance";
     case "registration":
-      return "/dashboard";
+      return "/pending-approval";
     case "discussion":
       return `/referee/discussions/${entityId}`;
     case "learning":

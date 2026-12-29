@@ -23,6 +23,10 @@ export const serverTasks: Record<string, Loader> = {
   "reset-user-password": () => import("./reset-user-password"),
   "seed-database": () => import("./seed-database"),
   "send-assignment-notification": () => import("./send-assignment-notification"),
+  "send-account-approval-notification": () =>
+    import("./send-account-approval-notification"),
+  "send-account-registration-notification": () =>
+    import("./send-account-registration-notification"),
   "send-event-completion-notification": () => import("./send-event-completion-notification"),
   "send-event-notification": () => import("./send-event-notification"),
   "send-event-reminders": () => import("./send-event-reminders"),

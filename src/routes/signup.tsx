@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { z } from "zod";
 import { signupSchema } from "@/lib/validations";
+import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 
 type RequestedRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
 
@@ -28,6 +29,7 @@ function Signup() {
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
+    whatsappNumber: "",
     password: "",
     confirmPassword: "",
     kabupatenKotaId: "",
@@ -60,6 +62,7 @@ function Signup() {
         password: formData.password,
         full_name: formData.fullName,
         kabupaten_kota_id: formData.kabupatenKotaId,
+        whatsapp_number: formData.whatsappNumber,
         requested_role: formData.requestedRole,
       });
     } catch (err) {
@@ -81,6 +84,7 @@ function Signup() {
           data: {
             full_name: formData.fullName,
             kabupaten_kota_id: formData.kabupatenKotaId,
+            whatsapp_number: normalizeWhatsAppNumber(formData.whatsappNumber),
             requested_role: formData.requestedRole,
           },
         },
@@ -173,6 +177,26 @@ function Signup() {
                 className="h-12 text-base"
                 autoComplete="email"
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="whatsappNumber" className="text-sm font-medium">
+                Nomor WhatsApp <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="whatsappNumber"
+                type="tel"
+                placeholder="08xxxxxxxxxx"
+                value={formData.whatsappNumber}
+                onChange={(e) => handleChange("whatsappNumber", e.target.value)}
+                disabled={isLoading}
+                className="h-12 text-base"
+                autoComplete="tel"
+                inputMode="tel"
+              />
+              <p className="text-xs text-muted-foreground">
+                Nomor ini digunakan untuk mengirim kabar verifikasi pendaftaran melalui WhatsApp.
+              </p>
             </div>
 
             {/* Password Field */}

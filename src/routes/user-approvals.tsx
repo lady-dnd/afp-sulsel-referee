@@ -120,14 +120,19 @@ function UserApprovals() {
     if (!selectedUser || !selectedApprovalRole) return;
 
     try {
-      await approveRegistration.mutateAsync({
+      const approvalResult = await approveRegistration.mutateAsync({
         userId: selectedUser.id,
         role: selectedApprovalRole,
         userKabupatenKotaId: selectedUser.kabupaten_kota_id,
       });
+      const whatsappMessage = approvalResult.whatsappStatus === "sent"
+        ? "Permintaan notifikasi WhatsApp diterima OneGate."
+        : approvalResult.whatsappStatus === "skipped"
+          ? "Notifikasi WhatsApp dilewati karena kontak tidak tersedia atau sudah diproses."
+          : "Akun disetujui, tetapi notifikasi WhatsApp gagal dikirim.";
       toast({
         title: "Pendaftaran Disetujui",
-        description: `"${selectedUser.full_name}" telah disetujui sebagai ${getRoleLabel(selectedApprovalRole)}.`,
+        description: `"${selectedUser.full_name}" telah disetujui sebagai ${getRoleLabel(selectedApprovalRole)}. ${whatsappMessage}`,
       });
       setShowApproveDialog(false);
       setSelectedApprovalRole("");

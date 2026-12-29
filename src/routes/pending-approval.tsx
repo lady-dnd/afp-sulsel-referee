@@ -10,6 +10,7 @@ import { FFILogo } from "@/components/reviews/FFILogo";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { getDefaultRouteByRole, getRequestedRoleLabel } from "@/lib/routeUtils";
+import { invokeServerTask } from "@/lib/server-tasks";
 
 function PendingApproval() {
   const navigate = useNavigate();
@@ -27,6 +28,7 @@ function PendingApproval() {
   } = useAuth();
   const { data: kabupatenKotaList } = useKabupatenKota();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const currentUserId = user?.id;
 
   useEffect(() => {
     if (isLoading) return;
@@ -41,6 +43,19 @@ function PendingApproval() {
       navigate(getDefaultRouteByRole(role, isAdmin()), { replace: true });
     }
   }, [user, registrationStatus, role, isLoading, isAdmin, navigate]);
+
+  useEffect(() => {
+    if (!currentUserId || registrationStatus !== "pending") return;
+    void invokeServerTask<{ success?: boolean; skipped?: boolean; errorCode?: string }>(
+      "send-account-registration-notification",
+    ).then(({ data, error }) => {
+      if (error) {
+        console.warn("Account registration notification could not be sent", error.message);
+      } else if (data && !data.success && !data.skipped) {
+        console.warn("Account registration notification was not delivered", data.errorCode);
+      }
+    });
+  }, [currentUserId, registrationStatus]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

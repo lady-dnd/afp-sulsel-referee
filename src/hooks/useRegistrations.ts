@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { createNotification } from "@/hooks/useNotifications";
+import { invokeServerTask } from "@/lib/server-tasks";
 import type { Database } from "@/integrations/supabase/types";
 import type { OrganizationMembership } from "@/hooks/useUsers";
 
@@ -279,6 +280,25 @@ export function useApproveRegistration() {
         userId,
         role,
       });
+
+      let whatsappStatus: "sent" | "skipped" | "failed" = "failed";
+      try {
+        const { data, error } = await invokeServerTask<{
+          success?: boolean;
+          skipped?: boolean;
+        }>("send-account-approval-notification", { body: { userId } });
+        if (error) {
+          whatsappStatus = "failed";
+        } else if (data?.success) {
+          whatsappStatus = "sent";
+        } else if (data?.skipped) {
+          whatsappStatus = "skipped";
+        }
+      } catch {
+        whatsappStatus = "failed";
+      }
+
+      return { whatsappStatus };
     },
     onSuccess: async (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["pending-registrations"] });
