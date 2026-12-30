@@ -77,50 +77,46 @@
  
    return (
      <>
-       <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20">
-         <div className="flex items-start justify-between">
-           <div className="flex items-start gap-3 flex-1">
-             <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5" />
-             <div className="flex-1">
-               <AlertTitle className="text-amber-900 dark:text-amber-100">
-                 Profil Belum Lengkap
-               </AlertTitle>
-               <AlertDescription className="text-amber-800 dark:text-amber-200 mt-1">
-                 <strong>{count}</strong> user memiliki profil yang belum lengkap dan 
-                 perlu menyelesaikan onboarding.
-               </AlertDescription>
-               <div className="flex gap-2 mt-3">
-                 <Button
-                   size="sm"
-                   variant="outline"
-                   onClick={() => setIsDialogOpen(true)}
-                   className="border-amber-300 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-100 dark:hover:bg-amber-900/50"
-                 >
-                   <Users className="h-4 w-4 mr-2" />
-                   Lihat Daftar
-                 </Button>
-                 <Button
-                   size="sm"
-                   onClick={handleSendBulk}
-                   disabled={sendReminder.isPending}
-                   className="bg-amber-600 hover:bg-amber-700 text-white"
-                 >
-                   <Mail className="h-4 w-4 mr-2" />
-                   Kirim Reminder ke Semua
-                 </Button>
-               </div>
-             </div>
-           </div>
-           <Button
-             variant="ghost"
-             size="icon"
-             onClick={() => setDismissed(true)}
-             className="text-amber-600 hover:text-amber-700 hover:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-900/50"
-           >
-             <X className="h-4 w-4" />
-           </Button>
-         </div>
-       </Alert>
+       <Alert className="border-amber-200 bg-amber-50 px-3 py-2.5 dark:border-amber-800 dark:bg-amber-950/20">
+        <div className="flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="min-w-0 flex-1">
+            <AlertTitle className="text-sm text-amber-900 dark:text-amber-100">
+              {count} profil belum lengkap
+            </AlertTitle>
+            <AlertDescription className="sr-only">
+              Daftar profil pengguna yang perlu menyelesaikan onboarding.
+            </AlertDescription>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsDialogOpen(true)}
+            className="h-9 border-amber-300 px-2.5 text-amber-900 dark:border-amber-700 dark:text-amber-100"
+          >
+            <Users className="mr-1.5 h-4 w-4" />
+            Lihat
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleSendBulk}
+            disabled={sendReminder.isPending}
+            className="hidden h-9 bg-amber-600 px-2.5 text-white hover:bg-amber-700 sm:inline-flex"
+          >
+            <Mail className="mr-1.5 h-4 w-4" />
+            Reminder
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setDismissed(true)}
+            className="h-9 w-9 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-label="Tutup peringatan profil"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </Alert>
  
        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">

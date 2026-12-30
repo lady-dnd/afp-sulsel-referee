@@ -39,7 +39,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCurrentYear } from "@/contexts/CurrentYearContext";
 import { useEvents } from "@/hooks/useEvents";
 import { getDashboardKpiSummary } from "@/lib/dashboardKpis";
-import { getRegionColor } from "@/lib/regionColors";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
@@ -83,17 +82,6 @@ function Dashboard() {
         })));
       });
   }, [eventRows]);
-  const regionBreakdown = useMemo(() => {
-    const seen = new Map<string, { id: string; name: string; count: number }>();
-    eventRows.forEach((event) => {
-      if (!event.kabupaten_kota_id || !event.kabupaten_kota?.name) return;
-      const existing = seen.get(event.kabupaten_kota_id) ?? { id: event.kabupaten_kota_id, name: event.kabupaten_kota.name, count: 0 };
-      existing.count += 1;
-      seen.set(event.kabupaten_kota_id, existing);
-    });
-    return [...seen.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [eventRows]);
-
   const roleLabel = role === "admin_provinsi" ? "Admin Provinsi" : 
                    role === "admin_kab_kota" ? "Admin Kab/Kota" : "Admin";
 
@@ -268,74 +256,6 @@ function Dashboard() {
             </CardContent>
           </Card>
         )}
-
-        <Card className="shadow-md">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">KPI Event</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Total Event</p>
-                <p className="mt-2 text-2xl font-bold text-primary">{eventsLoading ? "…" : kpis.totalEvents}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Disetujui</p>
-                <p className="mt-2 text-2xl font-bold text-success">{kpis.approved}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Selesai</p>
-                <p className="mt-2 text-2xl font-bold text-success">{kpis.completed}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Pending</p>
-                <p className="mt-2 text-2xl font-bold text-warning">{kpis.pending}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Event Hari Ini</p>
-                <p className="mt-2 text-xl font-bold text-primary">{kpis.today}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Event Mendatang</p>
-                <p className="mt-2 text-xl font-bold text-info">{kpis.upcoming}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Event Bulan Ini</p>
-                <p className="mt-2 text-xl font-bold text-primary">{kpis.thisMonth}</p>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-[10px] uppercase text-muted-foreground">Ditolak</p>
-                <p className="mt-2 text-xl font-bold text-destructive">{kpis.rejected}</p>
-              </div>
-            </div>
-
-            {isAdminProvinsi() && regionBreakdown.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Event per Kabupaten/Kota</p>
-                <div className="space-y-2">
-                  {regionBreakdown.map((region) => {
-                    const palette = getRegionColor(region.id);
-                    return (
-                      <Link
-                        key={region.id}
-                        to={`/events?kabupatenKotaId=${region.id}`}
-                        className={`flex items-center justify-between rounded-lg border ${palette.border} ${palette.bg} px-3 py-2`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className={`h-2.5 w-2.5 rounded-full ${palette.dot}`} />
-                          <span className="text-sm font-medium">{region.name}</span>
-                        </span>
-                        <span className="text-sm font-semibold">{region.count}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
 
         {(role === "admin_provinsi" || role === "admin_kab_kota") && matchesWithoutReferees.length > 0 && (
           <Card className="border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/20">

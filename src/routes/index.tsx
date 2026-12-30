@@ -3,16 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, PlusCircle } from "lucide-react";
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/contexts/AuthContext";
 import { isPendingApprovalAccount, resolveAuthenticatedRedirect } from "@/lib/routeUtils";
 import { PublicEventCalendar } from "@/components/home/PublicEventCalendar";
 import { BannerCarousel } from "@/components/banners/BannerCarousel";
-import { RoleQuickMenu } from "@/components/home/RoleQuickMenu";
-import { Header } from "@/components/layout/Header";
-import { MobileNav } from "@/components/layout/MobileNav";
+import { PublicHeader } from "@/components/home/PublicHeader";
+import { UpcomingEventsRail } from "@/components/home/UpcomingEventsRail";
 
 function PublicHomePage() {
-  const { user, role, isAdmin, registrationStatus } = useAuth();
   const [regionId, setRegionId] = useState<string | undefined>(() => {
     if (typeof window === "undefined") return undefined;
     const saved = window.localStorage.getItem("afp-selected-region");
@@ -29,8 +26,7 @@ function PublicHomePage() {
   }, []);
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      {/* Public Top Bar */}
-      <Header title="AFP Sulawesi Selatan" />
+      <PublicHeader />
 
       {/* Hero Band */}
       <section className="gradient-primary text-primary-foreground">
@@ -70,13 +66,9 @@ function PublicHomePage() {
         </div>
       </section>
 
-      {/* Public Menu & Banner */}
-      <main className="container space-y-6 py-5">
-        <section aria-labelledby="public-quick-menu-heading">
-          <div className="mb-3"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Layanan</p><h2 id="public-quick-menu-heading" className="mt-1 text-lg font-bold">Menu Cepat</h2></div>
-          <RoleQuickMenu role={role} />
-        </section>
+      <main className="container space-y-8 py-5">
         <BannerCarousel placement="home" regionId={regionId} />
+        <UpcomingEventsRail regionId={regionId} />
       </main>
 
       {/* Public Event Calendar Section */}
@@ -85,8 +77,7 @@ function PublicHomePage() {
       </main>
 
       {/* Footer */}
-      <MobileNav />
-      <footer className="border-t bg-card py-6 md:pb-6 pb-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">
+      <footer className="border-t bg-card py-6">
         <div className="container flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <p className="text-xs text-muted-foreground">
             © 2026 Asosiasi Futsal Provinsi Sulawesi Selatan — Sistem Manajemen Wasit &amp; Event

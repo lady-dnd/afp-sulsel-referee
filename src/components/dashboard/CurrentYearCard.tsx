@@ -7,25 +7,18 @@ export function CurrentYearCard() {
 
   return (
     <Card className="border-primary/20 bg-primary/5">
-      <CardContent className="grid gap-4 p-4 sm:grid-cols-3 sm:items-center">
-        <div className="flex items-center gap-3">
-          <CalendarDays className="h-5 w-5 text-primary" />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tahun Berjalan</p>
-            <p className="text-xl font-bold text-primary">{currentYear}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <Clock3 className="h-5 w-5 text-primary" />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hari Ini</p>
-            <p className="text-sm font-medium capitalize">{formattedToday}</p>
-          </div>
-        </div>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Periode Laporan</p>
-          <p className="text-sm font-medium">{periodLabel}</p>
-        </div>
+      <CardContent className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
+        <span className="flex items-center gap-2 font-semibold text-primary">
+          <CalendarDays className="h-4 w-4" />
+          {currentYear}
+        </span>
+        <span className="h-4 w-px bg-border" />
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <Clock3 className="h-4 w-4" />
+          {formattedToday}
+        </span>
+        <span className="h-4 w-px bg-border" />
+        <span className="truncate text-muted-foreground">Periode: <strong className="font-medium text-foreground">{periodLabel}</strong></span>
       </CardContent>
     </Card>
   );
