@@ -27,6 +27,8 @@ import {
   Wallet,
   User,
   Milestone,
+  Search,
+  ScanLine,
   type LucideIcon,
 } from "lucide-react";
 import { NavLink, useNavigate, useLocation } from "@/lib/navigation";
@@ -87,8 +89,16 @@ export const MobileNav = () => {
     { icon: TrendingUp, label: "Peringkat", path: "/admin/referee-performance" },
     { icon: CalendarDays, label: "Event & Laga", path: "/events" },
   ];
+  const publicMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] = [
+    { icon: Home, label: "Beranda", path: "/" },
+    { icon: Calendar, label: "Kalender", path: "/events/calendar" },
+    { icon: PlusCircle, label: "Ajukan", path: "/events/submit" },
+    { icon: User, label: "Masuk", path: "/login" },
+  ];
   const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] =
-    isClubManager
+    !role
+      ? publicMainNavItems
+      : isClubManager
       ? [
           { icon: Building2, label: "Dashboard", path: "/club-dashboard" },
           { icon: Users, label: "Pemain", path: "/players" },
@@ -201,6 +211,11 @@ export const MobileNav = () => {
   const moreNavItems = [...(hasOverflow ? fullMainNavItems.slice(4) : []), ...roleMoreNavItems];
   const hasMoreItems = moreNavItems.length > 0;
 
+  const canScanQr = isPanitia || isWasit;
+  const centerAction = canScanQr
+    ? { icon: ScanLine, label: "Scan QR", path: "/ticketing-preview" }
+    : { icon: Search, label: "Cari", path: "/events" };
+
   const handleMoreItemClick = (path: string) => {
     setSheetOpen(false);
     navigate(path);
@@ -234,9 +249,10 @@ export const MobileNav = () => {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border shadow-(--mobile-nav-shadow) md:hidden pb-safe h-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">
-      <div className="flex h-full items-center justify-around">
-        {mainNavItems.map((item) => {
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card pb-safe shadow-(--mobile-nav-shadow) md:hidden h-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">
+      <div className="relative grid h-full grid-cols-[1fr_64px_1fr] items-center px-2">
+        <div className="grid grid-cols-2">
+        {mainNavItems.slice(0, 2).map((item) => {
           const isActive =
             location.pathname === item.path ||
             (item.path !== "/profile" && location.pathname.startsWith(`${item.path}/`));
@@ -245,13 +261,13 @@ export const MobileNav = () => {
               key={item.path}
               to={item.path}
               className={cn(
-                "flex h-auto flex-col items-center gap-1 px-1 py-2 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative",
+                "flex h-auto flex-col items-center justify-center gap-1 px-1 py-1 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative whitespace-nowrap",
                 isActive
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground active:bg-muted",
               )}
             >
-              {isActive && <span className="absolute top-0.5 w-8 h-1 rounded-full bg-primary" />}
+              {isActive && <span className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-primary" />}
               <div
                 className={cn(
                   "flex items-center justify-center w-10 h-10 rounded-xl transition-all",
@@ -271,6 +287,36 @@ export const MobileNav = () => {
             </NavLink>
           );
         })}
+        </div>
+
+        <Button
+          type="button"
+          variant="default"
+          size="icon"
+          onClick={() => navigate(centerAction.path)}
+          aria-label={centerAction.label}
+          className="absolute left-1/2 top-0 h-14 w-14 -translate-x-1/2 -translate-y-4 rounded-full border-4 border-card bg-primary text-primary-foreground shadow-lg"
+        >
+          <centerAction.icon className="h-6 w-6" />
+          <span className="sr-only">{centerAction.label}</span>
+        </Button>
+
+        <div className="col-start-3 grid grid-cols-2">
+          {mainNavItems.slice(2, 4).map((item) => {
+            const isActive = location.pathname === item.path || (item.path !== "/profile" && location.pathname.startsWith(`${item.path}/`));
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={cn("relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 py-1 flex-1 min-w-0 whitespace-nowrap", isActive ? "text-primary" : "text-muted-foreground")}
+              >
+                {isActive && <span className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-primary" />}
+                <item.icon className="h-5 w-5" />
+                <span className="text-xs font-medium">{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </div>
 
         {hasMoreItems && (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
@@ -279,7 +325,7 @@ export const MobileNav = () => {
                 variant="ghost"
                 aria-label="Menu lainnya"
                 className={cn(
-                  "flex h-auto flex-col items-center gap-1 px-1 py-2 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative",
+                  "flex h-auto flex-col items-center justify-center gap-1 px-1 py-1 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative whitespace-nowrap",
                   "text-muted-foreground hover:text-foreground active:bg-muted",
                 )}
               >

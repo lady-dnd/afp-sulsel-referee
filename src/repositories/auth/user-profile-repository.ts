@@ -12,7 +12,7 @@ export class SupabaseUserProfileRepository implements UserProfileRepository {
   async findByUserId(userId: string) {
     const { data, error } = await this.client
       .from("profiles")
-      .select("id, full_name, is_profile_complete, kabupaten_kota_id, registration_status, requested_role, registration_review_status, registration_review_notes")
+      .select("id, full_name, profile_photo_url, is_profile_complete, kabupaten_kota_id, registration_status, requested_role, registration_review_status, registration_review_notes")
       .eq("id", userId)
       .maybeSingle();
 

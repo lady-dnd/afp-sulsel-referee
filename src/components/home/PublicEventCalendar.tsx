@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import {
@@ -52,11 +52,15 @@ function formatEventDateRange(event: PublicEvent) {
   return `${format(parseISO(startStr), "d MMM", { locale: localeId })} – ${format(parseISO(endStr), "d MMM yyyy", { locale: localeId })}`;
 }
 
-export function PublicEventCalendar() {
+export function PublicEventCalendar({ regionId }: { regionId?: string }) {
   const todayDate = useMemo(() => parseISO(getToday()), []);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(todayDate);
   const [currentMonth, setCurrentMonth] = useState<Date>(todayDate);
-  const [regionFilter, setRegionFilter] = useState<string>("all");
+  const [regionFilter, setRegionFilter] = useState<string>(regionId ?? "all");
+
+  useEffect(() => {
+    setRegionFilter(regionId ?? "all");
+  }, [regionId]);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const { data: events = [], isLoading: eventsLoading, isError } = usePublicEvents();

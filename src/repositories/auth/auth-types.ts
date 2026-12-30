@@ -20,6 +20,7 @@ export const isAppRole = (value: unknown): value is AppRole =>
 export type Profile = {
   id: string;
   full_name: string;
+  profile_photo_url: string | null;
   is_profile_complete: boolean | null;
   kabupaten_kota_id: string | null;
   registration_status: string | null;

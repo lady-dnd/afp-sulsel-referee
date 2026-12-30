@@ -4,6 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { getBannerPopupLastSeen, recordBannerMetric, useActiveBanners, type ActiveBanner } from "@/hooks/useAppBanners";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useNavigate } from "@/lib/navigation";
+
+interface BannerCarouselApi {
+  selectedScrollSnap: () => number;
+  scrollNext: () => void;
+  scrollTo: (index: number) => void;
+  on: (event: string, callback: () => void) => void;
+  off: (event: string, callback: () => void) => void;
+}
 
 interface BannerCarouselProps {
   placement: "home" | "dashboard" | "events" | "learning";
@@ -21,9 +31,24 @@ const categoryLabel: Record<ActiveBanner["category"], string> = {
 };
 
 export function BannerCarousel({ placement, regionId, role, className = "" }: BannerCarouselProps) {
-  const banners = useActiveBanners(placement, regionId, role);
+  const navigate = useNavigate();
+  const [effectiveRegionId, setEffectiveRegionId] = useState(regionId);
+
+  useEffect(() => {
+    if (regionId) {
+      setEffectiveRegionId(regionId);
+      return;
+    }
+    const savedRegion = window.localStorage.getItem("afp-selected-region");
+    setEffectiveRegionId(savedRegion && savedRegion !== "all" ? savedRegion : undefined);
+  }, [regionId]);
+
+  const banners = useActiveBanners(placement, effectiveRegionId, role);
   const rows = banners.data ?? [];
   const [popup, setPopup] = useState<ActiveBanner | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [carouselApi, setCarouselApi] = useState<BannerCarouselApi | null>(null);
+  const [paused, setPaused] = useState(false);
 
   const popups = useMemo(() => rows.filter((banner) => banner.is_popup), [rows]);
 
@@ -62,8 +87,27 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
   }, [popups]);
 
   useEffect(() => {
-    rows.forEach((banner) => void recordBannerMetric(banner.id, "impression"));
-  }, [rows]);
+    if (!carouselApi || rows.length === 0) return;
+    const onSelect = () => {
+      const index = carouselApi.selectedScrollSnap();
+      setSelectedIndex(index);
+      const visibleBanner = rows[index];
+      if (visibleBanner) void recordBannerMetric(visibleBanner.id, "impression");
+    };
+    onSelect();
+    carouselApi.on("select", onSelect);
+    carouselApi.on("reInit", onSelect);
+    return () => {
+      carouselApi.off("select", onSelect);
+      carouselApi.off("reInit", onSelect);
+    };
+  }, [carouselApi, rows]);
+
+  useEffect(() => {
+    if (!carouselApi || rows.length < 2 || paused) return;
+    const timer = window.setInterval(() => carouselApi.scrollNext(), 5000);
+    return () => window.clearInterval(timer);
+  }, [carouselApi, paused, rows.length]);
 
   const closePopup = () => {
     if (popup) {
@@ -74,35 +118,72 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
   };
 
   const openBanner = (banner: ActiveBanner) => {
+    if (!banner.cta_url) return;
     void recordBannerMetric(banner.id, "click");
+    if (/^https:\/\//.test(banner.cta_url)) {
+      window.open(banner.cta_url, "_blank", "noopener,noreferrer");
+    } else {
+      navigate(banner.cta_url);
+    }
   };
 
-  if (banners.isLoading || rows.length === 0) return null;
+  if (banners.isLoading) {
+    return <Skeleton className={`h-[220px] w-[84%] rounded-lg ${className}`} />;
+  }
 
-  const renderMedia = (banner: ActiveBanner) => {
+  if (rows.length === 0) return null;
+
+  const renderMedia = (banner: ActiveBanner, popupMedia = false) => {
     if (!banner.desktop_image_path && !banner.mobile_image_path) return null;
     return (
-    <picture>
-      {banner.mobile_image_path && (
-        <source media="(max-width: 639px)" srcSet={`/api/public/banner-media/${banner.id}/mobile`} />
-      )}
-      <img
-        src={banner.desktop_image_path ? `/api/public/banner-media/${banner.id}/desktop` : `/api/public/banner-media/${banner.id}/mobile`}
-        alt={banner.title}
-        className="h-auto max-h-[420px] w-full object-contain sm:max-h-[320px]"
-      />
-    </picture>
+      <picture
+        className={popupMedia
+          ? "block w-full max-h-[min(55vh,420px)] overflow-hidden bg-muted"
+          : "block h-[clamp(140px,32vw,260px)] w-full overflow-hidden bg-muted sm:h-[220px] lg:h-[260px]"
+        }
+      >
+        {banner.mobile_image_path && (
+          <source media="(max-width: 639px)" srcSet={`/api/public/banner-media/${banner.id}/mobile`} />
+        )}
+        <img
+          src={banner.desktop_image_path ? `/api/public/banner-media/${banner.id}/desktop` : `/api/public/banner-media/${banner.id}/mobile`}
+          alt={banner.title}
+          className={popupMedia
+            ? "h-auto max-h-[min(55vh,420px)] w-full object-contain"
+            : "h-full w-full object-contain"
+          }
+        />
+      </picture>
     );
   };
 
   return (
     <>
-      <Carousel className={className} opts={{ align: "start", loop: rows.length > 1 }}>
-        <CarouselContent>
+      <Carousel
+        className={className}
+        setApi={(api) => setCarouselApi(api as unknown as BannerCarouselApi)}
+        opts={{ align: "start", loop: rows.length > 1 }}
+        onPointerEnter={() => setPaused(true)}
+        onPointerLeave={() => setPaused(false)}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setPaused(false)}
+      >
+        <CarouselContent className="-ml-3">
           {rows.map((banner) => (
-            <CarouselItem key={banner.id}>
-              <article className="overflow-hidden rounded-md border border-border bg-card">
+            <CarouselItem key={banner.id} className="basis-[84%] pl-3 sm:basis-[68%] lg:basis-[48%]">
+              <article
+                role={banner.cta_url ? "link" : undefined}
+                tabIndex={banner.cta_url ? 0 : undefined}
+                onClick={() => openBanner(banner)}
+                onKeyDown={(event) => {
+                  if (banner.cta_url && (event.key === "Enter" || event.key === " ")) openBanner(banner);
+                }}
+                className="relative mx-auto h-full min-h-[220px] cursor-pointer overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+              >
                 {renderMedia(banner)}
+                <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
+                  {banner.is_sponsor ? "Sponsor" : categoryLabel[banner.category]}
+                </span>
                 {(banner.summary || banner.cta_label) && (
                   <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
@@ -116,14 +197,13 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
                       {banner.summary && <p className="mt-1 text-sm text-muted-foreground">{banner.summary}</p>}
                     </div>
                     {banner.cta_url && banner.cta_label && (
-                      <Button asChild size="sm" className="shrink-0" onClick={() => openBanner(banner)}>
-                        {/^https:\/\//.test(banner.cta_url) ? (
-                          <a href={banner.cta_url} target="_blank" rel="noopener noreferrer">
-                            {banner.cta_label}<ExternalLink className="ml-2 h-4 w-4" />
-                          </a>
-                        ) : (
-                          <a href={banner.cta_url} onClick={() => openBanner(banner)}>{banner.cta_label}</a>
-                        )}
+                      <Button
+                        size="sm"
+                        className="shrink-0"
+                        onClick={(event) => { event.stopPropagation(); openBanner(banner); }}
+                      >
+                        {banner.cta_label}
+                        {/^https:\/\//.test(banner.cta_url) && <ExternalLink className="ml-2 h-4 w-4" />}
                       </Button>
                     )}
                   </div>
@@ -132,15 +212,28 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
             </CarouselItem>
           ))}
         </CarouselContent>
-        {rows.length > 1 && <><CarouselPrevious className="left-2" /><CarouselNext className="right-2" /></>}
+        {rows.length > 1 && <><CarouselPrevious className="left-2 hidden sm:flex" /><CarouselNext className="right-2 hidden sm:flex" /></>}
       </Carousel>
+      {rows.length > 1 && (
+        <div className="mt-3 flex justify-center gap-1.5" aria-label="Indikator banner">
+          {rows.map((banner, index) => (
+            <button
+              key={banner.id}
+              type="button"
+              aria-label={`Pindah ke banner ${index + 1}`}
+              onClick={() => carouselApi?.scrollTo(index)}
+              className={index === selectedIndex ? "h-2 w-5 rounded-full bg-primary" : "h-2 w-2 rounded-full bg-muted-foreground/35"}
+            />
+          ))}
+        </div>
+      )}
 
       <Dialog open={Boolean(popup)} onOpenChange={(open) => { if (!open) closePopup(); }}>
         <DialogContent className="max-w-[calc(100%-2rem)] overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined}>
           <DialogTitle className="sr-only">{popup?.title}</DialogTitle>
           {popup && (
             <>
-              {renderMedia(popup)}
+              {renderMedia(popup, true)}
               <div className="space-y-3 p-4">
                 <div className="pr-8">
                   <p className="text-xs font-semibold text-primary">{popup.is_sponsor ? "Sponsor" : categoryLabel[popup.category]}</p>
@@ -148,12 +241,9 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
                   {popup.summary && <p className="mt-1 text-sm text-muted-foreground">{popup.summary}</p>}
                 </div>
                 {popup.cta_url && popup.cta_label && (
-                  <Button asChild className="w-full" onClick={() => openBanner(popup)}>
-                    {/^https:\/\//.test(popup.cta_url) ? (
-                      <a href={popup.cta_url} target="_blank" rel="noopener noreferrer">{popup.cta_label}</a>
-                    ) : (
-                      <a href={popup.cta_url}>{popup.cta_label}</a>
-                    )}
+                  <Button className="w-full" onClick={() => openBanner(popup)}>
+                    {popup.cta_label}
+                    {/^https:\/\//.test(popup.cta_url) && <ExternalLink className="ml-2 h-4 w-4" />}
                   </Button>
                 )}
               </div>

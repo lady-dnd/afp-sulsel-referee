@@ -36,6 +36,7 @@ import { formatLicenseLevel, formatCurrency, formatCompactCurrency } from "@/lib
 import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
 import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { useLearningCpdEntries } from "@/hooks/useLearningCpd";
+import { RoleQuickMenu } from "@/components/home/RoleQuickMenu";
 
 const getHonorStatusBadge = (status: string) => {
   switch (status) {
@@ -321,15 +322,7 @@ function RefereeDashboard() {
 
         <section aria-labelledby="quick-actions-heading">
           <div className="mb-3 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Navigasi</p><h2 id="quick-actions-heading" className="mt-1 text-lg font-bold">Akses cepat</h2></div></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {quickActions.map((action) => (
-              <Link key={action.path} to={action.path} className="group relative flex min-h-[96px] flex-col justify-between rounded-xl border border-border/80 bg-card p-4 transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {action.badge !== undefined && <span className="absolute right-3 top-3 inline-flex min-w-5 items-center justify-center rounded-full bg-warning px-1.5 py-0.5 text-[10px] font-bold text-warning-foreground">{action.badge}</span>}
-                <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${action.iconClass}`}><action.icon className="h-5 w-5" /></span>
-                <span className="mt-3 flex items-center justify-between text-sm font-semibold">{action.label}<ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
-              </Link>
-            ))}
-          </div>
+          <RoleQuickMenu role="wasit" />
         </section>
 
         <BannerCarousel placement="dashboard" regionId={profile?.kabupaten_kota_id ?? undefined} role="wasit" />

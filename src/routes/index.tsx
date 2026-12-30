@@ -1,76 +1,36 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays, LayoutDashboard, LogIn, PlusCircle, Star } from "lucide-react";
+import { CalendarDays, PlusCircle } from "lucide-react";
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { isPendingApprovalAccount, resolveAuthenticatedRedirect } from "@/lib/routeUtils";
 import { PublicEventCalendar } from "@/components/home/PublicEventCalendar";
-import ffiLogo from "@/assets/ffi-logo.png";
 import { BannerCarousel } from "@/components/banners/BannerCarousel";
+import { RoleQuickMenu } from "@/components/home/RoleQuickMenu";
+import { Header } from "@/components/layout/Header";
+import { MobileNav } from "@/components/layout/MobileNav";
 
 function PublicHomePage() {
   const { user, role, isAdmin, registrationStatus } = useAuth();
-  const isPendingAccount = Boolean(user && isPendingApprovalAccount(registrationStatus, role));
-  const dashboardPath = user
-    ? resolveAuthenticatedRedirect({
-        role,
-        isAdmin: isAdmin(),
-        registrationStatus,
-      })
-    : "/login";
+  const [regionId, setRegionId] = useState<string | undefined>(() => {
+    if (typeof window === "undefined") return undefined;
+    const saved = window.localStorage.getItem("afp-selected-region");
+    return saved && saved !== "all" ? saved : undefined;
+  });
 
+  useEffect(() => {
+    const handleRegionChange = (event: Event) => {
+      const nextRegion = (event as CustomEvent<string>).detail;
+      setRegionId(nextRegion && nextRegion !== "all" ? nextRegion : undefined);
+    };
+    window.addEventListener("afp-region-change", handleRegionChange);
+    return () => window.removeEventListener("afp-region-change", handleRegionChange);
+  }, []);
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Public Top Bar */}
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-sm">
-        <div className="container flex h-16 items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={ffiLogo}
-              alt="AFP Sulawesi Selatan"
-              className="h-9 w-auto object-contain shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="font-bold text-sm sm:text-base text-foreground leading-tight truncate">
-                AFP Sulawesi Selatan
-              </p>
-              <p className="text-[11px] text-muted-foreground leading-tight truncate">
-                Kalender Event &amp; Penugasan Wasit
-              </p>
-            </div>
-          </Link>
-
-          <nav className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-              <Link to="/review">
-                <Star className="h-4 w-4 mr-1.5" />
-                Penilaian Wasit
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm" className="hidden md:inline-flex">
-              <Link to="/events/submit">
-                <PlusCircle className="h-4 w-4 mr-1.5" />
-                Ajukan Event
-              </Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to={dashboardPath}>
-                {user ? (
-                  <>
-                    <LayoutDashboard className="h-4 w-4 mr-1.5" />
-                    {isPendingAccount ? "Status Akun" : "Dashboard"}
-                  </>
-                ) : (
-                  <>
-                    <LogIn className="h-4 w-4 mr-1.5" />
-                    Masuk
-                  </>
-                )}
-              </Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+      <Header title="AFP Sulawesi Selatan" />
 
       {/* Hero Band */}
       <section className="gradient-primary text-primary-foreground">
@@ -110,18 +70,23 @@ function PublicHomePage() {
         </div>
       </section>
 
-      {/* Public Banner Carousel */}
-      <main className="container pt-5">
-        <BannerCarousel placement="home" />
+      {/* Public Menu & Banner */}
+      <main className="container space-y-6 py-5">
+        <section aria-labelledby="public-quick-menu-heading">
+          <div className="mb-3"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Layanan</p><h2 id="public-quick-menu-heading" className="mt-1 text-lg font-bold">Menu Cepat</h2></div>
+          <RoleQuickMenu role={role} />
+        </section>
+        <BannerCarousel placement="home" regionId={regionId} />
       </main>
 
       {/* Public Event Calendar Section */}
       <main id="kalender-publik" className="flex-1 container py-6 sm:py-8">
-        <PublicEventCalendar />
+        <PublicEventCalendar regionId={regionId} />
       </main>
 
       {/* Footer */}
-      <footer className="border-t bg-card py-6">
+      <MobileNav />
+      <footer className="border-t bg-card py-6 md:pb-6 pb-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">
         <div className="container flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <p className="text-xs text-muted-foreground">
             © 2026 Asosiasi Futsal Provinsi Sulawesi Selatan — Sistem Manajemen Wasit &amp; Event
