@@ -82,7 +82,7 @@ export function ProtectedRoute({
 
   // Pending accounts may access onboarding, but must not enter protected application routes.
   if (registrationStatus === "pending") {
-    const onboardingPaths = ["/pending-approval", "/profile/complete", "/referee/profile/complete"];
+    const onboardingPaths = ["/pending-approval", "/onboarding", "/profile/complete", "/referee/profile/complete"];
     if (!onboardingPaths.includes(location.pathname)) {
       return <Navigate to="/pending-approval" replace />;
     }
@@ -112,14 +112,17 @@ export function ProtectedRoute({
 
   // Check if user has no role assigned (admin hasn't assigned yet)
   if (!role) {
-    return <Navigate to="/pending-approval" replace />;
+    const pendingOnboardingPaths = ["/pending-approval", "/onboarding", "/profile/complete", "/referee/profile/complete"];
+    if (!pendingOnboardingPaths.includes(location.pathname)) {
+      return <Navigate to="/pending-approval" replace />;
+    }
   }
 
   // Check if profile completion is required but not complete
   // Applies to all roles
   if (requireProfileComplete && !isProfileComplete) {
     // Allow access to profile completion pages
-    const profileCompletePaths = ["/profile/complete", "/referee/profile/complete"];
+    const profileCompletePaths = ["/onboarding", "/profile/complete", "/referee/profile/complete"];
     if (!profileCompletePaths.includes(location.pathname)) {
       return <Navigate to="/profile/complete" replace />;
     }

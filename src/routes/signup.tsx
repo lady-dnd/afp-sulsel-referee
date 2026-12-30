@@ -80,7 +80,7 @@ function Signup() {
         email: formData.email,
         password: formData.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/`,
+          emailRedirectTo: `${window.location.origin}/profile/complete`,
           data: {
             full_name: formData.fullName,
             kabupaten_kota_id: formData.kabupatenKotaId,
@@ -96,8 +96,8 @@ function Signup() {
         throw new Error("Gagal membuat akun");
       }
 
-      // Redirect to pending approval page
-      navigate("/pending-approval");
+      // Direct the role-aware onboarding wizard after account creation
+      navigate("/profile/complete", { replace: true });
     } catch (err: any) {
       console.error("Signup error:", err);
       if (err.message?.includes("User already registered")) {

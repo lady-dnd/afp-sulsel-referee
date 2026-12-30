@@ -9,6 +9,7 @@ const corsHeaders = {
 
 interface DeleteUserRequest {
   user_id?: string;
+  registration_rejection?: boolean;
 }
 
 export const handler = (async (req: Request): Promise<Response> => {
@@ -29,7 +30,7 @@ export const handler = (async (req: Request): Promise<Response> => {
 
     const caller = await resolveCaller(req, supabaseAdmin);
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    if (!hasAnyRole(caller, ["admin_provinsi"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!hasAnyRole(caller, ["admin_provinsi", "super_admin"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     // Verify requesting user is admin_provinsi
     const authHeader = req.headers.get("Authorization");
@@ -50,22 +51,23 @@ export const handler = (async (req: Request): Promise<Response> => {
       );
     }
 
-    // Check if requesting user is admin_provinsi
+    // Check if requesting user is admin_provinsi or super_admin
     const { data: roleData } = await supabaseAdmin
       .from("user_roles")
       .select("role")
       .eq("user_id", requestingUser.id)
-      .eq("role", "admin_provinsi")
+      .in("role", ["admin_provinsi", "super_admin"])
+      .limit(1)
       .maybeSingle();
 
     if (!roleData) {
       return new Response(
-        JSON.stringify({ error: "Only admin_provinsi can delete users" }),
+        JSON.stringify({ error: "Only admin_provinsi or super_admin can delete users" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const { user_id } = await req.json() as DeleteUserRequest;
+    const { user_id, registration_rejection } = await req.json() as DeleteUserRequest;
 
     if (!user_id) {
       return new Response(
@@ -82,17 +84,32 @@ export const handler = (async (req: Request): Promise<Response> => {
       );
     }
 
-    // Check if target user is also admin_provinsi (prevent deleting other admin_provinsi)
+    if (registration_rejection) {
+      const { data: rejectedProfile } = await supabaseAdmin
+        .from("profiles")
+        .select("registration_status")
+        .eq("id", user_id)
+        .maybeSingle();
+      if (rejectedProfile?.registration_status !== "rejected") {
+        return new Response(
+          JSON.stringify({ error: "Target account is not rejected" }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
+    // Check if target user is also admin_provinsi (prevent deleting another privileged account)
     const { data: targetRoleData } = await supabaseAdmin
       .from("user_roles")
       .select("role")
       .eq("user_id", user_id)
-      .eq("role", "admin_provinsi")
+      .in("role", ["admin_provinsi", "super_admin"])
+      .limit(1)
       .maybeSingle();
 
     if (targetRoleData) {
       return new Response(
-        JSON.stringify({ error: "Cannot delete another admin_provinsi account" }),
+        JSON.stringify({ error: "Cannot delete another privileged account" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -113,8 +130,23 @@ export const handler = (async (req: Request): Promise<Response> => {
         entity_id: user_id,
         actor_id: requestingUser.id,
         old_data: targetProfile ? { full_name: targetProfile.full_name, kabupaten_kota_id: targetProfile.kabupaten_kota_id } : null,
-        metadata: { deleted_by: requestingUser.id }
+        metadata: {
+        deleted_by: requestingUser.id,
+        registration_rejection: Boolean(registration_rejection),
+      }
       });
+
+    const { data: storageObjects } = await supabaseAdmin
+      .storage
+      .from("account-registration-documents")
+      .list(user_id, { limit: 1000, offset: 0 });
+
+    if (storageObjects?.length) {
+      await supabaseAdmin
+        .storage
+        .from("account-registration-documents")
+        .remove(storageObjects.map((object) => `${user_id}/${object.name}`));
+    }
 
     // Delete user using admin API
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user_id);
@@ -130,7 +162,7 @@ export const handler = (async (req: Request): Promise<Response> => {
     console.log(`User ${user_id} deleted successfully by ${requestingUser.id}`);
 
     return new Response(
-      JSON.stringify({ success: true }),
+      JSON.stringify({ success: true, registration_rejection: Boolean(registration_rejection) }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {

@@ -21,6 +21,7 @@ import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyOrganizationRouteImport } from './routes/my-organization'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrganizationRouteImport } from './routes/organization'
 import { Route as OrganizerDashboardRouteImport } from './routes/organizer-dashboard'
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
@@ -176,6 +177,11 @@ const MyOrganizationRoute = MyOrganizationRouteImport.update({
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizationRoute = OrganizationRouteImport.update({
@@ -688,6 +694,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/organization': typeof OrganizationRoute
   '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
@@ -798,6 +805,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/organization': typeof OrganizationRoute
   '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
@@ -909,6 +917,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
+  '/onboarding': typeof OnboardingRoute
   '/organization': typeof OrganizationRoute
   '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
@@ -1021,6 +1030,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-organization'
     | '/notifications'
+    | '/onboarding'
     | '/organization'
     | '/organizer-dashboard'
     | '/pending-approval'
@@ -1131,6 +1141,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-organization'
     | '/notifications'
+    | '/onboarding'
     | '/organization'
     | '/organizer-dashboard'
     | '/pending-approval'
@@ -1241,6 +1252,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-organization'
     | '/notifications'
+    | '/onboarding'
     | '/organization'
     | '/organizer-dashboard'
     | '/pending-approval'
@@ -1352,6 +1364,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MyOrganizationRoute: typeof MyOrganizationRoute
   NotificationsRoute: typeof NotificationsRoute
+  OnboardingRoute: typeof OnboardingRoute
   OrganizationRoute: typeof OrganizationRoute
   OrganizerDashboardRoute: typeof OrganizerDashboardRoute
   PendingApprovalRoute: typeof PendingApprovalRoute
@@ -1525,6 +1538,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organization': {
@@ -2242,6 +2262,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MyOrganizationRoute: MyOrganizationRoute,
   NotificationsRoute: NotificationsRoute,
+  OnboardingRoute: OnboardingRoute,
   OrganizationRoute: OrganizationRoute,
   OrganizerDashboardRoute: OrganizerDashboardRoute,
   PendingApprovalRoute: PendingApprovalRoute,

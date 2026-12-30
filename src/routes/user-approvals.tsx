@@ -35,6 +35,7 @@ import {
   useRegistrationHistory,
   useApproveRegistration,
   useRejectRegistration,
+  useRequestRegistrationChanges,
   useRegistrationDossier,
   normalizeRegistrationApprovalRole,
   type RegistrationApprovalRole,
@@ -44,6 +45,7 @@ import { id as localeId } from "date-fns/locale";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { Badge } from "@/components/ui/badge";
+import { createSignedPreviewUrl } from "@/hooks/useSignedUrl";
 
 interface PendingUser {
   id: string;
@@ -629,7 +631,12 @@ function PaginatedUserApprovals() {
   const [selectedUser, setSelectedUser] = useState<PendingUser | null>(null);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [showRevisionDialog, setShowRevisionDialog] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [revisionReason, setRevisionReason] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewName, setPreviewName] = useState("");
+  const [previewMime, setPreviewMime] = useState("");
   const [selectedApprovalRole, setSelectedApprovalRole] = useState<RegistrationApprovalRole | "">("");
   const { data: selectedDossier } = useRegistrationDossier(selectedUser?.id);
 
@@ -646,6 +653,7 @@ function PaginatedUserApprovals() {
   });
   const approveRegistration = useApproveRegistration();
   const rejectRegistration = useRejectRegistration();
+  const requestRegistrationChanges = useRequestRegistrationChanges();
 
   const openApprove = (user: PendingUser) => {
     setSelectedUser(user);
@@ -665,6 +673,17 @@ function PaginatedUserApprovals() {
       userKabupatenKotaId: selectedUser.kabupaten_kota_id,
     });
     setShowApproveDialog(false);
+    setSelectedUser(null);
+  };
+
+  const handleRevision = async () => {
+    if (!selectedUser || !revisionReason.trim()) return;
+    await requestRegistrationChanges.mutateAsync({
+      userId: selectedUser.id,
+      reason: revisionReason.trim(),
+    });
+    setShowRevisionDialog(false);
+    setRevisionReason("");
     setSelectedUser(null);
   };
 
@@ -688,6 +707,33 @@ function PaginatedUserApprovals() {
       case "official_sekolah": return "Official / Pembina Tim Sekolah";
       default: return role || "-";
     }
+  };
+
+  const requiredDocumentTypes = (role: string | null) => role === "wasit"
+    ? ["profile_photo", "ktp", "license"]
+    : role === "panitia"
+      ? ["ktp", "organizer_assignment"]
+      : role === "manajer_klub"
+        ? ["ktp", "club_assignment", "organization_legal_document"]
+        : role === "official_sekolah"
+          ? ["ktp", "school_assignment"]
+          : [];
+
+  const requiredTypes = requiredDocumentTypes(selectedUser?.requested_role);
+  const dossierDocuments = selectedDossier?.documents || [];
+  const schoolPayload = (selectedDossier?.profile?.payload as Record<string, unknown> | undefined);
+  const dossierSubmitted = String(selectedDossier?.profile?.registration_review_status ?? "draft") === "submitted";
+  const dossierComplete = dossierSubmitted && requiredTypes.every((type) =>
+    dossierDocuments.some((document) => document.document_type === type && document.status !== "rejected")
+    || (type === "profile_photo" && Boolean(selectedDossier?.profile?.profile_photo_url))
+  );
+
+  const openDocument = async (filePath: string, mimeType: string | null, fileName: string | null) => {
+    const signedUrl = await createSignedPreviewUrl(filePath, "account-registration-documents");
+    if (!signedUrl) return;
+    setPreviewUrl(signedUrl);
+    setPreviewMime(mimeType || "");
+    setPreviewName(fileName || "Dokumen Pendaftar");
   };
 
   const formatDate = (value: string | null) => value
@@ -780,7 +826,7 @@ function PaginatedUserApprovals() {
         </Card>
       </div>
 
-      <Dialog open={Boolean(selectedUser) && !showApproveDialog && !showRejectDialog} onOpenChange={(open) => { if (!open) setSelectedUser(null); }}>
+      <Dialog open={Boolean(selectedUser) && !showApproveDialog && !showRejectDialog && !showRevisionDialog} onOpenChange={(open) => { if (!open) setSelectedUser(null); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>Detail Pendaftar</DialogTitle><DialogDescription>Informasi akun dan organisasi</DialogDescription></DialogHeader>
           {selectedUser && (
@@ -794,12 +840,21 @@ function PaginatedUserApprovals() {
               <div className="rounded-md border p-3 sm:col-span-2">
                 <p className="text-xs text-muted-foreground">Status Kelengkapan</p>
                 <p className="mt-1 font-medium">{String(selectedDossier?.profile?.registration_review_status ?? "draft")}</p>
+                <div className="mt-3 space-y-1">
+                  {requiredTypes.map((type) => {
+                    const present = dossierDocuments.some((document) => document.document_type === type && document.status !== "rejected") || (type === "profile_photo" && Boolean(selectedDossier?.profile?.profile_photo_url));
+                    return <div key={type} className="flex items-center gap-2 text-sm"><span>{present ? "✓" : "○"}</span><span>{type}</span></div>;
+                  })}
+                </div>
                 {selectedDossier?.documents?.length ? (
                   <div className="mt-3 space-y-2">
                     {selectedDossier.documents.map((document) => (
                       <div key={document.id} className="flex items-center justify-between gap-2 border-t pt-2">
                         <span className="text-sm">{document.document_type}</span>
-                        <StatusBadge status={document.status === "verified" ? "success" : document.status === "rejected" ? "error" : "warning"}>{document.status}</StatusBadge>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={document.status === "verified" ? "success" : document.status === "rejected" ? "error" : "warning"}>{document.status}</StatusBadge>
+                          {document.file_path && <Button type="button" size="sm" variant="outline" onClick={() => openDocument(document.file_path, document.mime_type, document.file_name)}>Lihat</Button>}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -807,6 +862,13 @@ function PaginatedUserApprovals() {
                   <p className="mt-2 text-sm text-muted-foreground">Belum ada dokumen terunggah.</p>
                 )}
               </div>
+              {selectedUser.requested_role === "official_sekolah" && (
+                <div className="rounded-md border p-3 sm:col-span-2">
+                  <p className="text-xs text-muted-foreground">Profil Sekolah dari Pendaftaran</p>
+                  <p className="mt-1 font-medium">{String(schoolPayload?.organization_name || "Nama sekolah belum diisi")}</p>
+                  <p className="text-sm text-muted-foreground">NPSN: {String(schoolPayload?.organization_npsn || "Belum diisi")}</p>
+                </div>
+              )}
               {selectedUser.organizations?.map((organization) => (
                 <div key={organization.id} className="rounded-md border p-3 sm:col-span-2">
                   <p className="font-medium">{organization.name}</p>
@@ -818,6 +880,35 @@ function PaginatedUserApprovals() {
               ))}
             </div>
           )}
+          <div className="grid gap-2 border-t pt-4 sm:grid-cols-3">
+            <Button variant="outline" onClick={() => setShowRevisionDialog(true)} disabled={requestRegistrationChanges.isPending}>Minta Perbaikan</Button>
+            <Button variant="destructive" onClick={() => setShowRejectDialog(true)}>Tolak</Button>
+            <Button onClick={() => openApprove(selectedUser)} disabled={approveRegistration.isPending || !dossierComplete}>Setujui</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(previewUrl)} onOpenChange={(open) => { if (!open) setPreviewUrl(null); }}>
+        <DialogContent className="max-h-[90vh] max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>Preview Dokumen</DialogTitle>
+            <DialogDescription>{previewName}</DialogDescription>
+          </DialogHeader>
+          <div className="h-[70vh] overflow-hidden rounded-md border bg-muted/20">
+            {previewMime === "application/pdf" ? (
+              <iframe title={previewName} src={previewUrl || undefined} className="h-full w-full border-0" />
+            ) : previewUrl ? (
+              <img src={previewUrl} alt={previewName} className="h-full w-full object-contain p-2" />
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showRevisionDialog} onOpenChange={setShowRevisionDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Minta Perbaikan</DialogTitle><DialogDescription>Berikan arahan revisi terarah tanpa menolak akun.</DialogDescription></DialogHeader>
+          <div className="space-y-2"><Label>Catatan Revisi</Label><Textarea value={revisionReason} onChange={(event) => setRevisionReason(event.target.value)} placeholder="Dokumen atau data yang perlu diperbaiki..." /></div>
+          <DialogFooter><Button variant="outline" onClick={() => setShowRevisionDialog(false)}>Batal</Button><Button onClick={handleRevision} disabled={requestRegistrationChanges.isPending || !revisionReason.trim()}>{requestRegistrationChanges.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Kirim Revisi</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -835,7 +926,7 @@ function PaginatedUserApprovals() {
           </Select>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowApproveDialog(false)}>Batal</Button>
-            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole}>{approveRegistration.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Setujui</Button>
+            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole || !dossierComplete}>{approveRegistration.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Setujui</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

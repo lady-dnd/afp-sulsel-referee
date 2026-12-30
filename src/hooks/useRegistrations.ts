@@ -376,7 +376,7 @@ export function useRequestRegistrationChanges() {
 
 export function useRejectRegistration() {
   const queryClient = useQueryClient();
-  const { user, isAdminProvinsi, kabupatenKotaId } = useAuth();
+  const { user, role, isAdminProvinsi, kabupatenKotaId } = useAuth();
 
   return useMutation({
     mutationFn: async ({
@@ -388,7 +388,7 @@ export function useRejectRegistration() {
       reason: string;
       userKabupatenKotaId: string | null;
     }) => {
-      if (!isAdminProvinsi() && userKabupatenKotaId !== kabupatenKotaId) {
+      if (role !== "super_admin" && !isAdminProvinsi() && userKabupatenKotaId !== kabupatenKotaId) {
         throw new Error("Tidak berhak menolak user dari wilayah lain");
       }
 
@@ -397,6 +397,15 @@ export function useRejectRegistration() {
         userId,
         reason,
       });
+
+      const deletion = await invokeServerTask<{ success?: boolean; error?: string }>("delete-user", {
+        body: { user_id: userId, registration_rejection: true },
+      });
+      if (deletion.error) throw deletion.error;
+      if (deletion.data?.error) throw new Error(deletion.data.error);
+      if (deletion.data?.success !== true) throw new Error("Akun ditolak tetapi gagal dihapus dari Auth");
+
+      return { deleted: true };
     },
     onSuccess: async (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["pending-registrations"] });
@@ -404,16 +413,7 @@ export function useRejectRegistration() {
       queryClient.invalidateQueries({ queryKey: ["pending-registrations-count"] });
       queryClient.invalidateQueries({ queryKey: ["users"] });
 
-      // Create notification for rejected user
-      await createNotification({
-        userId: variables.userId,
-        type: "registration",
-        action: "rejected",
-        title: "Pendaftaran Ditolak",
-        message: `Pendaftaran Anda ditolak. Alasan: ${variables.reason}`,
-        entityType: "profiles",
-        entityId: variables.userId,
-      });
+      // Rejected accounts are deleted from Auth and no in-app notification is delivered.
     },
   });
 }

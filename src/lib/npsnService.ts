@@ -52,6 +52,26 @@ export function detectSchoolTier(bentukOrName: string): "SD" | "SMP" | "SMA" | n
   return null;
 }
 
+export function normalizeSchoolName(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function verifySchoolIdentity(
+  school: KemdikbudSchoolItem,
+  name: string,
+  npsn: string,
+): boolean {
+  return /^\d{8}$/.test(npsn.trim())
+    && school.npsn === npsn.trim()
+    && normalizeSchoolName(school.nama) === normalizeSchoolName(name);
+}
+
 export function findUniqueSchoolByNpsn(
   query: string,
   schools: KemdikbudSchoolItem[],

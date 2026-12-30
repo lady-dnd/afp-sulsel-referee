@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useState, useEffect } from "react";
 import { useNavigate } from "@/lib/navigation";
-import { ChevronLeft, ChevronRight, Loader2, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, LoaderCircle, Search, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +30,16 @@ import { useProfile, useUpdateProfile, uploadProfileImage } from "@/hooks/usePro
 import { toast } from "sonner";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { supabase } from "@/integrations/supabase/client";
+import { useSignedUrl } from "@/hooks/useSignedUrl";
+import { useRegistrationDossier } from "@/hooks/useRegistrations";
+import {
+  findUniqueSchoolByNpsn,
+  getSchoolRegistrationFields,
+  isSchoolInSulsel,
+  searchSchoolsSulsel,
+  verifySchoolIdentity,
+  type KemdikbudSchoolItem,
+} from "@/lib/npsnService";
 
 const licenseOptions = [
   { value: "level_3", label: "Level 3", description: "Lisensi Dasar" },
@@ -45,8 +55,11 @@ interface FormData {
   afk: string;
   occupation: string;
   licenseLevel: string;
+  licenseExpiry: Date | undefined;
   licensePhoto: string | null;
   licensePhotoFile: File | null;
+  organizationName: string;
+  organizationNpsn: string;
   ktpPhoto: string | null;
   ktpPhotoFile: File | null;
   roleDocument: string | null;
@@ -55,13 +68,15 @@ interface FormData {
 
 function ProfileComplete() {
   const navigate = useNavigate();
-  const { user, role, refreshProfile, isAdmin, isProfileComplete, registrationStatus } = useAuth();
+  const { user, role, requestedRole, refreshProfile, isAdmin, isProfileComplete, registrationStatus } = useAuth();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const updateProfile = useUpdateProfile();
-  
-  const isWasit = role === "wasit";
-  const totalSteps = isWasit ? 2 : 2; // Both have 2 steps, but wasit has license fields in step 2
+  const { data: dossier } = useRegistrationDossier(user?.id);
+
+  const activeRole = requestedRole ?? role;
+  const isWasit = activeRole === "wasit";
+  const totalSteps = 5;
   
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
@@ -73,13 +88,29 @@ function ProfileComplete() {
     afk: "",
     occupation: "",
     licenseLevel: "",
+    licenseExpiry: undefined,
     licensePhoto: null,
     licensePhotoFile: null,
+    organizationName: "",
+    organizationNpsn: "",
     ktpPhoto: null,
     ktpPhotoFile: null,
     roleDocument: null,
     roleDocumentFile: null,
   });
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [schoolResults, setSchoolResults] = useState<KemdikbudSchoolItem[]>([]);
+  const [isSearchingSchools, setIsSearchingSchools] = useState(false);
+  const [selectedSchool, setSelectedSchool] = useState<KemdikbudSchoolItem | null>(null);
+
+  const { data: signedLicensePhoto } = useSignedUrl(
+    formData.licensePhoto,
+    "account-registration-documents",
+  );
+  const { data: signedKtpPhoto } = useSignedUrl(
+    formData.ktpPhoto,
+    "account-registration-documents",
+  );
 
   const getRedirectPath = () => {
     if (isAdmin()) {
@@ -119,8 +150,11 @@ function ProfileComplete() {
         afk: profile.kabupaten_kota_id || profile.kabupaten_kota?.id || "",
         occupation: profile.occupation || "",
         licenseLevel: profile.license_level || "",
+        licenseExpiry: profile.license_expiry ? new Date(profile.license_expiry) : undefined,
         licensePhoto: profile.license_photo_url || null,
         licensePhotoFile: null,
+        organizationName: "",
+        organizationNpsn: "",
         ktpPhoto: profile.ktp_photo_url || null,
         ktpPhotoFile: null,
         roleDocument: null,
@@ -128,6 +162,59 @@ function ProfileComplete() {
       });
     }
   }, [profile]);
+
+  useEffect(() => {
+    const payload = dossier?.profile?.payload as Record<string, unknown> | undefined;
+    if (!payload) return;
+    if (typeof payload.organization_name === "string") {
+      setFormData((current) => ({ ...current, organizationName: payload.organization_name as string }));
+    }
+    if (typeof payload.organization_npsn === "string") {
+      setFormData((current) => ({ ...current, organizationNpsn: payload.organization_npsn as string }));
+    }
+  }, [dossier]);
+
+  useEffect(() => {
+    if (activeRole !== "official_sekolah") return;
+    const query = schoolSearch.trim();
+    if (query.length < 3 && !/^\d{8}$/.test(query)) {
+      setSchoolResults((current) => current.length === 0 ? current : []);
+      setIsSearchingSchools((current) => current ? false : current);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsSearchingSchools(true);
+    void searchSchoolsSulsel(query, controller.signal)
+      .then((results) => {
+        const exactSchool = findUniqueSchoolByNpsn(query, results);
+        if (exactSchool) {
+          selectSchool(exactSchool);
+          return;
+        }
+        setSchoolResults(results);
+      })
+      .catch(() => setSchoolResults([]))
+      .finally(() => setIsSearchingSchools(false));
+    return () => controller.abort();
+  }, [schoolSearch, activeRole]);
+
+  const selectSchool = (school: KemdikbudSchoolItem) => {
+    const fields = getSchoolRegistrationFields(school, kabupatenKotaList);
+    if (!isSchoolInSulsel(school, kabupatenKotaList) || !fields.regionId) {
+      toast.error("Sekolah tidak cocok dengan wilayah AFK Sulsel.");
+      return;
+    }
+    setSelectedSchool(school);
+    setFormData((current) => ({
+      ...current,
+      organizationName: fields.name,
+      organizationNpsn: fields.npsn,
+      afk: fields.regionId,
+    }));
+    setSchoolSearch("");
+    setSchoolResults([]);
+  };
 
   const updateFormData = (field: keyof FormData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -149,34 +236,62 @@ function ProfileComplete() {
   const isStep1Valid =
     formData.fullName.trim() !== "" &&
     formData.birthDate !== undefined &&
-    formData.afk !== "";
+    (!isWasit || formData.profilePhoto !== null || formData.profilePhotoFile !== null);
 
-  const isStep2Valid = () => {
+  const isStep2Valid = () => formData.afk !== "";
+
+  const isStep3Valid = () => {
+    if (activeRole === "wasit") return true;
+    if (activeRole === "official_sekolah") {
+      return Boolean(
+        selectedSchool
+        && verifySchoolIdentity(selectedSchool, formData.organizationName, formData.organizationNpsn)
+      );
+    }
+    return formData.organizationName.trim() !== "";
+  };
+
+  const isStep4Valid = () => {
     const hasKtp = formData.ktpPhoto !== null || formData.ktpPhotoFile !== null;
     
     if (isWasit) {
       const hasLicense = formData.licenseLevel !== "" &&
+        formData.licenseExpiry !== undefined &&
         (formData.licensePhoto !== null || formData.licensePhotoFile !== null);
         return hasLicense && hasKtp;
     }
 
-    if (role === "panitia" || role === "manajer_klub" || role === "official_sekolah") {
+    if (activeRole === "panitia" || activeRole === "manajer_klub" || activeRole === "official_sekolah") {
       return hasKtp && (formData.roleDocument !== null || formData.roleDocumentFile !== null);
     }
 
     return hasKtp;
   };
 
+  const saveDraft = async () => {
+    if (!user) return;
+    const registrationRpc = supabase as unknown as {
+      rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+    };
+    await registrationRpc.rpc("save_registration_onboarding_payload", {
+      p_payload: {
+        organization_name: formData.organizationName || null,
+        organization_npsn: formData.organizationNpsn || null,
+        occupation: formData.occupation || null,
+      },
+    });
+  };
+
   const handleNext = () => {
-    if (step === 1 && isStep1Valid) {
-      setStep(2);
-    }
+    void saveDraft();
+    if (step === 1 && isStep1Valid) setStep(2);
+    else if (step === 2 && isStep2Valid()) setStep(3);
+    else if (step === 3 && isStep3Valid()) setStep(4);
+    else if (step === 4 && isStep4Valid()) setStep(5);
   };
 
   const handleBack = () => {
-    if (step === 2) {
-      setStep(1);
-    }
+    if (step > 1) setStep((current) => current - 1);
   };
 
 
@@ -205,7 +320,7 @@ function ProfileComplete() {
         licensePhotoUrl = await uploadProfileImage(
           user.id,
           formData.licensePhotoFile,
-          "documents",
+          "account-registration-documents",
           "license"
         );
       }
@@ -215,7 +330,7 @@ function ProfileComplete() {
         ktpPhotoUrl = await uploadProfileImage(
           user.id,
           formData.ktpPhotoFile,
-          "documents",
+          "account-registration-documents",
           "ktp"
         );
       }
@@ -234,11 +349,24 @@ function ProfileComplete() {
       // Add license fields only for wasit
       if (isWasit) {
         updateData.license_level = formData.licenseLevel;
+        updateData.license_expiry = formData.licenseExpiry ? format(formData.licenseExpiry, "yyyy-MM-dd") : null;
         updateData.license_photo_url = licensePhotoUrl;
       }
 
       // Update profile
       await updateProfile.mutateAsync(updateData);
+
+      const payloadRpc = supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+      };
+      const { error: payloadError } = await payloadRpc.rpc("save_registration_onboarding_payload", {
+        p_payload: {
+          organization_name: formData.organizationName || null,
+          organization_npsn: formData.organizationNpsn || null,
+          occupation: formData.occupation || null,
+        },
+      });
+      if (payloadError) throw payloadError;
 
       const documentRows: Array<{
         user_id: string;
@@ -274,18 +402,18 @@ function ProfileComplete() {
       }
 
       if (formData.roleDocumentFile) {
-        const roleDocumentType = role === "panitia"
+        const roleDocumentType = activeRole === "panitia"
           ? "organizer_assignment"
-          : role === "manajer_klub"
+          : activeRole === "manajer_klub"
             ? "club_assignment"
-            : role === "official_sekolah"
+            : activeRole === "official_sekolah"
               ? "school_assignment"
               : null;
         if (roleDocumentType) {
           const roleDocumentUrl = await uploadProfileImage(
             user.id,
             formData.roleDocumentFile,
-            "documents",
+            "account-registration-documents",
             "role-document",
           );
           documentRows.push({
@@ -326,14 +454,43 @@ function ProfileComplete() {
       toast.success("Profil dan dokumen dikirim untuk review Admin Provinsi!");
       navigate("/pending-approval", { replace: true });
     } catch (error: any) {
-      toast.error("Gagal menyimpan profil: " + error.message);
+      const message = String(error?.message || error || "Terjadi kesalahan saat mengirim pendaftaran");
+      if (message.includes("INCOMPLETE_REGISTRATION:")) {
+        const labels: Record<string, string> = {
+          PROFILE_DATA: "Lengkapi nama, tanggal lahir, wilayah, dan profil",
+          PROFILE_PHOTO: "Unggah foto profil",
+          KTP: "Unggah foto KTP",
+          LICENSE_LEVEL: "Pilih tingkat lisensi",
+          LICENSE_EXPIRY: "Isi tanggal kadaluarsa lisensi",
+          LICENSE_DOCUMENT: "Unggah dokumen lisensi",
+          ORGANIZER_NAME: "Isi nama penyelenggara",
+          ORGANIZER_ASSIGNMENT: "Unggah surat tugas/pengangkatan",
+          CLUB_NAME: "Isi nama klub",
+          CLUB_ASSIGNMENT: "Unggah surat tugas klub",
+          SCHOOL_NAME: "Pilih profil sekolah",
+          NPSN: "Isi NPSN sekolah 8 digit",
+          SCHOOL_ASSIGNMENT: "Unggah surat tugas sekolah",
+          REQUESTED_ROLE: "Pilih peran pendaftaran",
+        };
+        const missing = message.split("INCOMPLETE_REGISTRATION:")[1]?.split(",") || [];
+        const details = missing.map((code) => labels[code.trim()] || code.trim()).filter(Boolean);
+        toast.error(details.length > 0 ? `Belum lengkap: ${details.join("; ")}` : "Pendaftaran belum lengkap");
+      } else if (message.includes("SCHOOL_ALREADY_REGISTERED")) {
+        toast.error("Sekolah ini sudah terdaftar pada aplikasi dan memiliki official sekolah aktif.");
+      } else if (message.includes("SCHOOL_REGISTRATION_ALREADY_PENDING")) {
+        toast.error("Sekolah ini sudah memiliki pendaftaran yang sedang menunggu persetujuan.");
+      } else if (message.includes("SCHOOL_NAME_NPSN_MISMATCH")) {
+        toast.error("Nama sekolah tidak cocok dengan NPSN hasil pencarian resmi.");
+      } else {
+        toast.error("Gagal menyimpan profil: " + message);
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   const getRoleLabel = () => {
-    switch (role) {
+    switch (activeRole) {
       case "wasit":
         return "Wasit";
       case "admin_provinsi":
@@ -528,7 +685,71 @@ function ProfileComplete() {
                 <ChevronRight className="ml-2 h-5 w-5" />
               </Button>
             </div>
-          ) : (
+          ) : step === 2 ? (
+            <div className="space-y-5">
+              <h2 className="text-base font-semibold text-center">Wilayah dan Peran</h2>
+              <div className="rounded-lg border p-4">
+                <p className="text-xs text-muted-foreground">Peran pendaftaran</p>
+                <p className="mt-1 font-medium">{getRoleLabel()}</p>
+              </div>
+              <div className="rounded-lg border p-4">
+                <p className="text-xs text-muted-foreground">Wilayah yang dipilih</p>
+                <p className="mt-1 font-medium">{kabupatenKotaList.find((region) => region.id === formData.afk)?.name || "Belum dipilih"}</p>
+              </div>
+              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleNext} disabled={!isStep2Valid()}>Lanjutkan<ChevronRight className="ml-2 h-5 w-5" /></Button></div>
+            </div>
+          ) : step === 3 ? (
+            <div className="space-y-5">
+              <h2 className="text-base font-semibold text-center">Data Organisasi</h2>
+              {activeRole === "wasit" ? (
+                <p className="text-sm text-muted-foreground text-center">Wasit tidak memerlukan data organisasi tambahan.</p>
+              ) : activeRole === "official_sekolah" ? (
+                <>
+                  <div className="space-y-2">
+                    <Label>Cari Sekolah dengan NPSN atau Nama *</Label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        className="pl-9 pr-10"
+                        value={schoolSearch}
+                        onChange={(event) => {
+                          setSchoolSearch(event.target.value);
+                          setSelectedSchool(null);
+                        }}
+                        placeholder="Ketik NPSN 8 digit atau nama sekolah"
+                      />
+                      {isSearchingSchools && <LoaderCircle className="absolute right-3 top-3 h-4 w-4 animate-spin" />}
+                    </div>
+                    {schoolResults.length > 0 && (
+                      <div className="max-h-56 overflow-y-auto rounded-md border">
+                        {schoolResults.map((school) => (
+                          <button
+                            type="button"
+                            key={school.npsn}
+                            onClick={() => selectSchool(school)}
+                            className="flex w-full flex-col gap-1 border-b p-3 text-left last:border-0 hover:bg-muted"
+                          >
+                            <span className="font-medium">{school.nama}</span>
+                            <span className="text-xs text-muted-foreground">NPSN {school.npsn} · {school.kabupaten_kota || "Wilayah tidak tersedia"}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2"><Label>Nama Sekolah *</Label><Input value={formData.organizationName} readOnly placeholder="Pilih sekolah dari hasil pencarian resmi" className="h-12" /></div>
+                    <div className="space-y-2"><Label>NPSN *</Label><Input value={formData.organizationNpsn} readOnly inputMode="numeric" maxLength={8} placeholder="Pilih sekolah dari hasil pencarian resmi" className="h-12" /></div>
+                  </div>
+                  <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wilayah sekolah</p><p className="mt-1 font-medium">{kabupatenKotaList.find((region) => region.id === formData.afk)?.name || "Belum dipilih"}</p></div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2"><Label>Nama {activeRole === "panitia" ? "Penyelenggara" : "Klub"} *</Label><Input value={formData.organizationName} onChange={(e) => updateFormData("organizationName", e.target.value)} placeholder="Nama organisasi" className="h-12" /></div>
+                </>
+              )}
+              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleNext} disabled={!isStep3Valid()}>Lanjutkan<ChevronRight className="ml-2 h-5 w-5" /></Button></div>
+            </div>
+          ) : step === 4 ? (
             <div className="space-y-5">
               <h2 className="text-base font-semibold text-center mb-4">
                 {isWasit ? "Data Lisensi & Dokumen" : "Dokumen Pendukung"}
@@ -577,11 +798,18 @@ function ProfileComplete() {
                 </div>
               )}
 
+              {isWasit && (
+                <div className="space-y-2">
+                  <Label>Tanggal Kadaluarsa Lisensi *</Label>
+                  <Input type="date" value={formData.licenseExpiry ? format(formData.licenseExpiry, "yyyy-MM-dd") : ""} onChange={(e) => updateFormData("licenseExpiry", e.target.value ? new Date(`${e.target.value}T00:00:00`) : undefined)} className="h-12" />
+                </div>
+              )}
+
               {/* License Photo - Only for Wasit */}
               {isWasit && (
                 <ImageUpload
                   label="Foto Lisensi *"
-                  value={formData.licensePhoto || undefined}
+                  value={signedLicensePhoto || formData.licensePhoto || undefined}
                   onChange={(val, file) => handleImageChange("licensePhoto", "licensePhotoFile", val, file)}
                 />
               )}
@@ -589,25 +817,25 @@ function ProfileComplete() {
               {/* KTP Photo - For all roles */}
               <ImageUpload
                 label="Foto KTP *"
-                value={formData.ktpPhoto || undefined}
+                value={signedKtpPhoto || formData.ktpPhoto || undefined}
                 onChange={(val, file) => handleImageChange("ktpPhoto", "ktpPhotoFile", val, file)}
               />
 
-              {role === "panitia" && (
+              {activeRole === "panitia" && (
                 <ImageUpload
                   label="Surat Penugasan / Dokumen Penyelenggara *"
                   value={formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
-              {role === "manajer_klub" && (
+              {activeRole === "manajer_klub" && (
                 <ImageUpload
                   label="Surat Penugasan Klub / Dokumen Legal Klub *"
                   value={formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
-              {role === "official_sekolah" && (
+              {activeRole === "official_sekolah" && (
                 <ImageUpload
                   label="Surat Tugas Sekolah / Dokumen Pembina *"
                   value={formData.roleDocument || undefined}
@@ -627,19 +855,24 @@ function ProfileComplete() {
                 </Button>
                 <Button
                   className="flex-1 h-12 text-base font-semibold"
-                  onClick={handleSubmit}
-                  disabled={!isStep2Valid() || isLoading}
+                  onClick={handleNext}
+                  disabled={!isStep4Valid()}
                 >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                      Menyimpan...
-                    </>
-                  ) : (
-                    "Simpan Profil"
-                  )}
+                  Lanjutkan
+                  <ChevronRight className="ml-2 h-5 w-5" />
                 </Button>
               </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <h2 className="text-base font-semibold text-center">Review Ringkasan</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Nama</p><p className="mt-1 font-medium">{formData.fullName}</p></div>
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Peran</p><p className="mt-1 font-medium">{getRoleLabel()}</p></div>
+                <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wilayah</p><p className="mt-1 font-medium">{kabupatenKotaList.find((region) => region.id === formData.afk)?.name || "-"}</p></div>
+                {activeRole !== "wasit" && <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Organisasi</p><p className="mt-1 font-medium">{formData.organizationName}</p>{activeRole === "official_sekolah" && <p className="text-xs text-muted-foreground">NPSN: {formData.organizationNpsn}</p>}</div>}
+              </div>
+              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleSubmit} disabled={isLoading}>{isLoading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Mengirim...</> : "Kirim untuk Persetujuan"}</Button></div>
             </div>
           )}
         </div>

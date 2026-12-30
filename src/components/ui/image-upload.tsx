@@ -37,8 +37,8 @@ export function ImageUpload({
         setError("Foto harus berformat PNG, JPG, WebP, atau GIF");
         return;
       }
-      if (variant !== "avatar" && !file.type.startsWith("image/")) {
-        setError("File harus berupa gambar");
+      if (variant !== "avatar" && !["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+        setError("File harus berformat PDF, JPG, atau PNG");
         return;
       }
 
@@ -204,7 +204,7 @@ export function ImageUpload({
               Klik atau seret gambar
             </p>
             <p className="text-xs text-muted-foreground">
-              JPG, PNG (Maks. {maxSizeMB}MB)
+              PDF, JPG, PNG (Maks. {maxSizeMB}MB)
             </p>
           </div>
         )}
@@ -218,7 +218,7 @@ export function ImageUpload({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="application/pdf,image/jpeg,image/png"
         onChange={handleInputChange}
         className="hidden"
         disabled={disabled}

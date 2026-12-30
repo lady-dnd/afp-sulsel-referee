@@ -156,6 +156,15 @@ function PendingApproval() {
             </h1>
 
             {/* Description */}
+            {isChangesRequired && (
+              <div className="mb-6 rounded-lg border border-warning/30 bg-warning/10 p-4 text-left">
+                <p className="text-sm font-semibold text-warning">Perbaikan diperlukan</p>
+                <p className="mt-1 text-sm text-foreground">
+                  {profile?.registration_review_notes || "Lengkapi data atau dokumen yang ditandai admin."}
+                </p>
+              </div>
+            )}
+
             <p className="text-sm text-muted-foreground mb-6">
               {isRejected
                 ? "Maaf, pengajuan akun Anda ditolak oleh admin. Silakan hubungi admin provinsi untuk informasi lebih lanjut."
@@ -231,10 +240,10 @@ function PendingApproval() {
               {!isRejected && (
                 <Button
                   variant="default"
-                  onClick={() => navigate("/profile/complete")}
+                  onClick={() => navigate("/onboarding")}
                   className="w-full sm:flex-1"
                 >
-                  Lengkapi Profil & Dokumen
+                  {isChangesRequired ? "Perbaiki Pendaftaran" : "Lengkapi Profil & Dokumen"}
                 </Button>
               )}
               <Button

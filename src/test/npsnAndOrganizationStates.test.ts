@@ -6,6 +6,7 @@ import {
   getSchoolRegistrationFields,
   isSchoolInSulsel,
   matchSulselRegion,
+  verifySchoolIdentity,
   type KemdikbudSchoolItem,
 } from "@/lib/npsnService";
 
@@ -129,6 +130,12 @@ describe("Sulawesi Selatan school search normalization", () => {
     });
   });
 
+  it("requires exact NPSN and normalized school name identity", () => {
+    expect(verifySchoolIdentity(kemdikbudSchool, "SMAN 1 Makassar", "40312010")).toBe(true);
+    expect(verifySchoolIdentity(kemdikbudSchool, "SMAN 2 Makassar", "40312010")).toBe(false);
+    expect(verifySchoolIdentity(kemdikbudSchool, "SMAN 1 Makassar", "40312011")).toBe(false);
+  });
+
   it("requires trustworthy South Sulawesi location data before autofill", () => {
     expect(isSchoolInSulsel(kemdikbudSchool, regions)).toBe(true);
     expect(isSchoolInSulsel({ ...kemdikbudSchool, propinsi: "Sulawesi Tengah" }, regions)).toBe(false);
@@ -148,6 +155,18 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(organizationDashboard).toContain("setSchoolSearchError(true)");
     expect(organizationDashboard).toContain("disabled={Boolean(selectedSchoolFromApi)}");
     expect(organizationDashboard).toContain("Daftarkan Klub Resmi");
+  });
+
+  it("contains database uniqueness and duplicate school registration guards", () => {
+    const migration = readFileSync(
+      `${root}/database/migrations/202612311500_unique_school_registration.sql`,
+      "utf8",
+    );
+    expect(migration).toContain("uq_school_owner_user");
+    expect(migration).toContain("uq_active_school_manager");
+    expect(migration).toContain("SCHOOL_ALREADY_REGISTERED");
+    expect(migration).toContain("SCHOOL_REGISTRATION_ALREADY_PENDING");
+    expect(migration).toContain("SCHOOL_NAME_NPSN_MISMATCH");
   });
 
   it("keeps player academic identity attached to a selected verified school", () => {

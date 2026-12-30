@@ -14,6 +14,7 @@ export interface Profile {
   kabupaten_kota?: { id: string; name: string } | null;
   occupation: string | null;
   license_level: string | null;
+  license_expiry: string | null;
   profile_photo_url: string | null;
   license_photo_url: string | null;
   ktp_photo_url: string | null;
@@ -38,7 +39,7 @@ export function useProfile() {
       
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, birth_date, afk_origin, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id(id, name), occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
+        .select("id, full_name, birth_date, afk_origin, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id(id, name), occupation, license_level, license_expiry, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -73,7 +74,7 @@ export function useUpdateProfile() {
         .from("profiles")
         .update((regionId ? { ...profileUpdates, afk_origin: afkOrigin } : profileUpdates) as never)
         .eq("id", user.id)
-        .select("id, full_name, birth_date, afk_origin, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id(id, name), occupation, license_level, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
+        .select("id, full_name, birth_date, afk_origin, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id(id, name), occupation, license_level, license_expiry, profile_photo_url, license_photo_url, ktp_photo_url, is_profile_complete, created_at, updated_at")
         .single();
 
       if (error) throw error;
@@ -142,9 +143,16 @@ export function useUpdateBankAccount() {
 export async function uploadProfileImage(
   userId: string,
   file: File,
-  bucket: "avatars" | "documents",
+  bucket: "avatars" | "documents" | "account-registration-documents",
   type: "profile" | "license" | "ktp" | "role-document"
 ): Promise<string> {
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Ukuran dokumen maksimal 5 MB.");
+  }
+  if (bucket === "account-registration-documents" && !["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+    throw new Error("Format dokumen harus PDF, JPG, atau PNG.");
+  }
+
   const fileExt = bucket === "avatars"
     ? getAvatarExtension(file.type)
     : file.name.split(".").pop();
@@ -156,6 +164,10 @@ export async function uploadProfileImage(
     .upload(fileName, file, { upsert: false });
 
   if (uploadError) throw uploadError;
+
+  if (bucket === "account-registration-documents") {
+    return fileName;
+  }
 
   if (bucket === "avatars") {
     // Avatars live in a private bucket and are served through the app's public avatar route.

@@ -47,6 +47,25 @@ export function useSignedUrl(bucketPath: string | null, bucket: string = 'docume
 /**
  * Create a signed URL for download
  */
+export async function createSignedPreviewUrl(
+  bucketPath: string,
+  bucket: string = 'documents'
+): Promise<string | null> {
+  const path = extractPathFromUrl(bucketPath, bucket);
+  if (!path) return null;
+
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUrl(path, 300);
+
+  if (error) {
+    console.error('Error creating preview URL:', error);
+    return null;
+  }
+
+  return data.signedUrl;
+}
+
 export async function createSignedDownloadUrl(
   bucketPath: string, 
   bucket: string = 'documents'
