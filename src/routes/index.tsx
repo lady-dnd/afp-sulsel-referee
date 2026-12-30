@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isPendingApprovalAccount, resolveAuthenticatedRedirect } from "@/lib/routeUtils";
 import { PublicEventCalendar } from "@/components/home/PublicEventCalendar";
 import ffiLogo from "@/assets/ffi-logo.png";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 
 function PublicHomePage() {
   const { user, role, isAdmin, registrationStatus } = useAuth();
@@ -108,6 +109,11 @@ function PublicHomePage() {
           </div>
         </div>
       </section>
+
+      {/* Public Banner Carousel */}
+      <main className="container pt-5">
+        <BannerCarousel placement="home" />
+      </main>
 
       {/* Public Event Calendar Section */}
       <main id="kalender-publik" className="flex-1 container py-6 sm:py-8">

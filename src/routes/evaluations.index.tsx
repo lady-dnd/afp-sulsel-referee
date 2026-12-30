@@ -27,10 +27,11 @@ import { useEvaluations, useEvaluationCriteria } from "@/hooks/useEvaluations";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { useAuth } from "@/contexts/AuthContext";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 
 function Evaluations() {
   const navigate = useNavigate();
-  const { role } = useAuth();
+  const { role, profile } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("pending");
 
@@ -113,6 +114,12 @@ function Evaluations() {
             </CardContent>
           </Card>
         </div>
+
+        <BannerCarousel
+          placement="dashboard"
+          regionId={profile?.kabupaten_kota_id ?? undefined}
+          role={role ?? undefined}
+        />
 
         {/* Criteria Overview */}
         {criteria && criteria.length > 0 && (

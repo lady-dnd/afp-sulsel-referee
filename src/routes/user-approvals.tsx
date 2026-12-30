@@ -719,7 +719,7 @@ function PaginatedUserApprovals() {
           ? ["ktp", "school_assignment"]
           : [];
 
-  const requiredTypes = requiredDocumentTypes(selectedUser?.requested_role);
+  const requiredTypes = requiredDocumentTypes(selectedUser?.requested_role ?? null);
   const dossierDocuments = selectedDossier?.documents || [];
   const schoolPayload = (selectedDossier?.profile?.payload as Record<string, unknown> | undefined);
   const dossierSubmitted = String(selectedDossier?.profile?.registration_review_status ?? "draft") === "submitted";
@@ -883,7 +883,7 @@ function PaginatedUserApprovals() {
           <div className="grid gap-2 border-t pt-4 sm:grid-cols-3">
             <Button variant="outline" onClick={() => setShowRevisionDialog(true)} disabled={requestRegistrationChanges.isPending}>Minta Perbaikan</Button>
             <Button variant="destructive" onClick={() => setShowRejectDialog(true)}>Tolak</Button>
-            <Button onClick={() => openApprove(selectedUser)} disabled={approveRegistration.isPending || !dossierComplete}>Setujui</Button>
+            <Button onClick={() => { if (selectedUser) openApprove(selectedUser); }} disabled={approveRegistration.isPending || !dossierComplete || !selectedUser}>Setujui</Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -12,6 +12,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -626,6 +627,12 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
             Memuat profil organisasi...
           </div>
         )}
+
+        <BannerCarousel
+          placement="dashboard"
+          regionId={profile?.kabupaten_kota_id ?? kabupatenKotaId ?? undefined}
+          role={role ?? undefined}
+        />
 
         {otherEntity && (
           <Card>

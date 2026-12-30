@@ -15,6 +15,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, BookOpen, GraduationCap } from "lucide-react";
 import { MaterialCard } from "@/components/learning/MaterialCard";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import {
   useLearningMaterials,
   useLearningProgress,
@@ -71,6 +72,8 @@ const LearningModules = () => {
   return (
     <AppLayout>
       <div className="space-y-6">
+        <BannerCarousel placement="learning" role="wasit" />
+
         {/* Header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>

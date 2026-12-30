@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { ResponsiveDataTable, type ResponsiveDataTableColumn } from "@/components/ui/responsive-data-table";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 
 const EventApprovalWorkspace = lazy(() =>
   import("./approvals").then((module) => ({ default: module.EventApprovalWorkspace })),
@@ -166,6 +167,8 @@ function Events() {
   return (
     <AppLayout title="Event">
       <div className="p-4 space-y-4 animate-fade-in">
+        <BannerCarousel placement="events" role={role ?? undefined} />
+
         {/* Search and Filter */}
         <div className="flex gap-2">
           <div className="relative flex-1">

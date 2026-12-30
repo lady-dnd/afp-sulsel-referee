@@ -35,6 +35,7 @@ import { Route as TournamentScheduleRouteImport } from './routes/tournament-sche
 import { Route as UserApprovalsRouteImport } from './routes/user-approvals'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as AdminAuthLogsRouteImport } from './routes/admin.auth-logs'
+import { Route as AdminBannersRouteImport } from './routes/admin.banners'
 import { Route as AdminCoachesRouteImport } from './routes/admin.coaches'
 import { Route as AdminCpdRouteImport } from './routes/admin.cpd'
 import { Route as AdminDiscussionsRouteImport } from './routes/admin.discussions'
@@ -113,6 +114,7 @@ import { Route as RefereeQuizIdRouteImport } from './routes/referee.quiz.$id'
 import { Route as ReviewIdIndexRouteImport } from './routes/review.$id.index'
 import { Route as ReviewIdDetailRouteImport } from './routes/review.$id.detail'
 import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/avatars.$'
+import { Route as ApiPublicBannerMediaSplatRouteImport } from './routes/api/public/banner-media.$'
 import { Route as EventsIdMatchesMatchIdRouteImport } from './routes/events.$id.matches.$matchId'
 import { Route as EventsIdTeamTeamIdRouteImport } from './routes/events.$id.team.$teamId'
 import { Route as ApiPublicPlayersBarcodePhotoRouteImport } from './routes/api/public/players.$barcode.photo'
@@ -247,6 +249,11 @@ const UsersRoute = UsersRouteImport.update({
 const AdminAuthLogsRoute = AdminAuthLogsRouteImport.update({
   id: '/admin/auth-logs',
   path: '/admin/auth-logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminBannersRoute = AdminBannersRouteImport.update({
+  id: '/admin/banners',
+  path: '/admin/banners',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminCoachesRoute = AdminCoachesRouteImport.update({
@@ -652,6 +659,12 @@ const ApiPublicAvatarsSplatRoute = ApiPublicAvatarsSplatRouteImport.update({
   path: '/api/public/avatars/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBannerMediaSplatRoute =
+  ApiPublicBannerMediaSplatRouteImport.update({
+    id: '/api/public/banner-media/$',
+    path: '/api/public/banner-media/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EventsIdMatchesMatchIdRoute = EventsIdMatchesMatchIdRouteImport.update({
   id: '/events/$id/matches/$matchId',
   path: '/events/$id/matches/$matchId',
@@ -708,6 +721,7 @@ export interface FileRoutesByFullPath {
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
+  '/admin/banners': typeof AdminBannersRoute
   '/admin/coaches': typeof AdminCoachesRoute
   '/admin/cpd': typeof AdminCpdRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
@@ -786,6 +800,7 @@ export interface FileRoutesByFullPath {
   '/referee/profile/': typeof RefereeProfileIndexRoute
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
+  '/api/public/banner-media/$': typeof ApiPublicBannerMediaSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
@@ -819,6 +834,7 @@ export interface FileRoutesByTo {
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
+  '/admin/banners': typeof AdminBannersRoute
   '/admin/coaches': typeof AdminCoachesRoute
   '/admin/cpd': typeof AdminCpdRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
@@ -897,6 +913,7 @@ export interface FileRoutesByTo {
   '/referee/profile': typeof RefereeProfileIndexRoute
   '/review/$id': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
+  '/api/public/banner-media/$': typeof ApiPublicBannerMediaSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
@@ -931,6 +948,7 @@ export interface FileRoutesById {
   '/user-approvals': typeof UserApprovalsRoute
   '/users': typeof UsersRoute
   '/admin/auth-logs': typeof AdminAuthLogsRoute
+  '/admin/banners': typeof AdminBannersRoute
   '/admin/coaches': typeof AdminCoachesRoute
   '/admin/cpd': typeof AdminCpdRoute
   '/admin/discussions': typeof AdminDiscussionsRoute
@@ -1009,6 +1027,7 @@ export interface FileRoutesById {
   '/referee/profile/': typeof RefereeProfileIndexRoute
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
+  '/api/public/banner-media/$': typeof ApiPublicBannerMediaSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
@@ -1044,6 +1063,7 @@ export interface FileRouteTypes {
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
+    | '/admin/banners'
     | '/admin/coaches'
     | '/admin/cpd'
     | '/admin/discussions'
@@ -1122,6 +1142,7 @@ export interface FileRouteTypes {
     | '/referee/profile/'
     | '/review/$id/'
     | '/api/public/avatars/$'
+    | '/api/public/banner-media/$'
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
@@ -1155,6 +1176,7 @@ export interface FileRouteTypes {
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
+    | '/admin/banners'
     | '/admin/coaches'
     | '/admin/cpd'
     | '/admin/discussions'
@@ -1233,6 +1255,7 @@ export interface FileRouteTypes {
     | '/referee/profile'
     | '/review/$id'
     | '/api/public/avatars/$'
+    | '/api/public/banner-media/$'
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
@@ -1266,6 +1289,7 @@ export interface FileRouteTypes {
     | '/user-approvals'
     | '/users'
     | '/admin/auth-logs'
+    | '/admin/banners'
     | '/admin/coaches'
     | '/admin/cpd'
     | '/admin/discussions'
@@ -1344,6 +1368,7 @@ export interface FileRouteTypes {
     | '/referee/profile/'
     | '/review/$id/'
     | '/api/public/avatars/$'
+    | '/api/public/banner-media/$'
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
@@ -1378,6 +1403,7 @@ export interface RootRouteChildren {
   UserApprovalsRoute: typeof UserApprovalsRoute
   UsersRoute: typeof UsersRoute
   AdminAuthLogsRoute: typeof AdminAuthLogsRoute
+  AdminBannersRoute: typeof AdminBannersRoute
   AdminCoachesRoute: typeof AdminCoachesRoute
   AdminCpdRoute: typeof AdminCpdRoute
   AdminDiscussionsRoute: typeof AdminDiscussionsRoute
@@ -1447,6 +1473,7 @@ export interface RootRouteChildren {
   RefereeProfileIndexRoute: typeof RefereeProfileIndexRoute
   ReviewIdIndexRoute: typeof ReviewIdIndexRoute
   ApiPublicAvatarsSplatRoute: typeof ApiPublicAvatarsSplatRoute
+  ApiPublicBannerMediaSplatRoute: typeof ApiPublicBannerMediaSplatRoute
   EventsIdMatchesMatchIdRoute: typeof EventsIdMatchesMatchIdRoute
   EventsIdTeamTeamIdRoute: typeof EventsIdTeamTeamIdRoute
   ApiPublicPlayersBarcodePhotoRoute: typeof ApiPublicPlayersBarcodePhotoRoute
@@ -1636,6 +1663,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/auth-logs'
       fullPath: '/admin/auth-logs'
       preLoaderRoute: typeof AdminAuthLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/banners': {
+      id: '/admin/banners'
+      path: '/admin/banners'
+      fullPath: '/admin/banners'
+      preLoaderRoute: typeof AdminBannersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/coaches': {
@@ -2184,6 +2218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAvatarsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/banner-media/$': {
+      id: '/api/public/banner-media/$'
+      path: '/api/public/banner-media/$'
+      fullPath: '/api/public/banner-media/$'
+      preLoaderRoute: typeof ApiPublicBannerMediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/$id/matches/$matchId': {
       id: '/events/$id/matches/$matchId'
       path: '/events/$id/matches/$matchId'
@@ -2276,6 +2317,7 @@ const rootRouteChildren: RootRouteChildren = {
   UserApprovalsRoute: UserApprovalsRoute,
   UsersRoute: UsersRoute,
   AdminAuthLogsRoute: AdminAuthLogsRoute,
+  AdminBannersRoute: AdminBannersRoute,
   AdminCoachesRoute: AdminCoachesRoute,
   AdminCpdRoute: AdminCpdRoute,
   AdminDiscussionsRoute: AdminDiscussionsRoute,
@@ -2345,6 +2387,7 @@ const rootRouteChildren: RootRouteChildren = {
   RefereeProfileIndexRoute: RefereeProfileIndexRoute,
   ReviewIdIndexRoute: ReviewIdIndexRoute,
   ApiPublicAvatarsSplatRoute: ApiPublicAvatarsSplatRoute,
+  ApiPublicBannerMediaSplatRoute: ApiPublicBannerMediaSplatRoute,
   EventsIdMatchesMatchIdRoute: EventsIdMatchesMatchIdRoute,
   EventsIdTeamTeamIdRoute: EventsIdTeamTeamIdRoute,
   ApiPublicPlayersBarcodePhotoRoute: ApiPublicPlayersBarcodePhotoRoute,

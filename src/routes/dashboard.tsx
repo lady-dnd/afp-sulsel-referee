@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { QuickActionGrid, QuickActionItem } from "@/components/ui/quick-action-grid";
 import { PendingApprovalsWidget } from "@/components/dashboard/PendingApprovalsWidget";
 import { IncompleteProfilesBanner } from "@/components/dashboard/IncompleteProfilesBanner";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { useDashboardSummary, formatCurrency } from "@/hooks/useReports";
 import { useAuditLogs, getActionLabel } from "@/hooks/useAuditLogs";
 import { useAutoCompleteEvents } from "@/hooks/useAutoCompleteEvents";
@@ -45,7 +46,7 @@ import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
 import { supabase } from "@/integrations/supabase/client";
 
 function Dashboard() {
-  const { role, kabupatenKotaId, isAdminProvinsi } = useAuth();
+  const { role, profile, kabupatenKotaId, isAdminProvinsi } = useAuth();
   const { currentYear, today } = useCurrentYear();
   
   // Auto-complete events check on page load
@@ -398,6 +399,9 @@ function Dashboard() {
           </div>
           <div className="mt-3">
             <QuickActionGrid items={[...adminActions, ...adminProvinsiActions]} columns={isAdminProvinsi() ? 4 : 3} />
+          </div>
+          <div className="mt-4">
+            <BannerCarousel placement="dashboard" regionId={profile?.kabupaten_kota_id ?? undefined} role={role ?? undefined} />
           </div>
         </section>
 

@@ -34,6 +34,7 @@ import { useAuditLogs } from "@/hooks/useAuditLogs";
 import { OperationalChecklistTab } from "@/components/events/OperationalChecklistTab";
 import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompetitions";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 
 function EventDetail() {
   const { id: eventId } = useParams();
@@ -137,6 +138,11 @@ function EventDetail() {
               </Button>
             )}
           </CardContent></Card>
+          <BannerCarousel
+            placement="events"
+            regionId={detail.kabupaten_kota_id ?? kabupatenKotaId ?? undefined}
+            role={role ?? undefined}
+          />
         </div>
       </AppLayout>
     );
@@ -380,6 +386,12 @@ function EventDetail() {
               Akun penyelenggara: {event.organizer?.full_name ?? event.applicant_name ?? "Panitia terhubung"}
             </p>
           )}
+
+          <BannerCarousel
+            placement="events"
+            regionId={event.kabupaten_kota_id ?? kabupatenKotaId ?? undefined}
+            role={role ?? undefined}
+          />
 
           {(event.status === "DISETUJUI" || event.status === "SELESAI") && (
             <>

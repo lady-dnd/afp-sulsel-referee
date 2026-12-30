@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/lib/navigation";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEvents, getEventStatusDisplay, type EventStatus, type Event } from "@/hooks/useEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
@@ -129,6 +130,12 @@ function OrganizerDashboard() {
             </Badge>
           </CardContent>
         </Card>
+
+        <BannerCarousel
+          placement="dashboard"
+          regionId={profile?.kabupaten_kota_id ?? undefined}
+          role="panitia"
+        />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[

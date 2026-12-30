@@ -6,6 +6,7 @@ import {
   Users,
   ClipboardCheck,
   MoreHorizontal,
+  Megaphone,
   Building2,
   GraduationCap,
   UserCog,
@@ -112,7 +113,7 @@ export const MobileNav = () => {
 
   // Additional items for "More" menu
   const roleMoreNavItems = isPanitia
-    ? [{ icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" }]
+    ? [{ icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" }, { icon: Megaphone, label: "Banner", path: "/admin/banners" }]
     : isWasit
       ? [
           { icon: IdCard, label: "ID Card Wasit", path: "/referee/id-card" },
@@ -148,6 +149,7 @@ export const MobileNav = () => {
                       badge: pendingHonorCount,
                     },
                     { icon: Building2, label: "Organisasi", path: "/organization" },
+                    { icon: Megaphone, label: "Banner & Pengumuman", path: "/admin/banners" },
                     { icon: ClipboardCheck, label: "Bank Soal LOTG", path: "/admin/learning-quizzes" },
                     { icon: ClipboardCheck, label: "Bank Video Test", path: "/admin/video-tests" },
                     { icon: Settings2, label: "Susun Paket Kuis", path: "/admin/quiz-packages" },

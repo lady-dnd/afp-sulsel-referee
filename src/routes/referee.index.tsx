@@ -34,6 +34,7 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { formatLicenseLevel, formatCurrency, formatCompactCurrency } from "@/lib/formatters";
 import { CurrentYearCard } from "@/components/dashboard/CurrentYearCard";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { useLearningCpdEntries } from "@/hooks/useLearningCpd";
 
 const getHonorStatusBadge = (status: string) => {
@@ -330,6 +331,8 @@ function RefereeDashboard() {
             ))}
           </div>
         </section>
+
+        <BannerCarousel placement="dashboard" regionId={profile?.kabupaten_kota_id ?? undefined} role="wasit" />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.75fr)] lg:items-start">
           <section aria-labelledby="upcoming-heading">
