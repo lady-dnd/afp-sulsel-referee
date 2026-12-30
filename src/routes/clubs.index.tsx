@@ -64,11 +64,17 @@ function ClubsPage() {
     createdAt: club.created_at,
   }));
   const regionNames = new Map(regions.map((region) => [region.id, region.name]));
+  const lockedRegionName = regions.find((region) => region.id === kabupatenKotaId)?.name;
 
   return (
     <AppLayout title="Klub & Sekolah">
       <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
-        <div><h1 className="text-2xl font-semibold">Portal Klub</h1><p className="text-sm text-muted-foreground">Direktori klub resmi terverifikasi AFP Sulsel.</p></div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h1 className="text-2xl font-semibold">Portal Klub</h1><p className="text-sm text-muted-foreground">Direktori klub resmi terverifikasi AFP Sulsel.</p></div>
+          <span className="inline-flex rounded-md border border-border px-3 py-2 text-xs text-muted-foreground">
+            {role === "admin_kab_kota" ? `Wilayah AFK: ${lockedRegionName ?? "Belum diatur"}` : "AFP Sulawesi Selatan"}
+          </span>
+        </div>
         <Tabs defaultValue="directory">
           <TabsList className={`grid h-auto w-full ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
             <TabsTrigger value="directory">Direktori</TabsTrigger>{isAdmin && <TabsTrigger value="verify">Verifikasi</TabsTrigger>}

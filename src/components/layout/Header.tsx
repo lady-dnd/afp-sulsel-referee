@@ -4,6 +4,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -61,15 +62,18 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
                   aria-label={`Peran aktif: ${getRoleLabel(activeRole)}`}
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden truncate sm:inline">{getRoleLabel(activeRole)}</span>
+                  <span className="hidden max-w-36 truncate sm:inline">{getRoleLabel(activeRole)}</span>
                   <ChevronDown className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Beralih workspace</DropdownMenuLabel>
+                <DropdownMenuSeparator />
                 {roles.map((availableRole) => (
                   <DropdownMenuItem
                     key={availableRole}
                     onClick={() => {
+                      if (availableRole === activeRole) return;
                       switchRole(availableRole);
                       navigate(getDefaultRouteForRole(availableRole));
                     }}

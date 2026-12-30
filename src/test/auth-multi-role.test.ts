@@ -92,7 +92,8 @@ describe("multi-role authentication state", () => {
 
   it("maps role labels and default routes", () => {
     expect(getDefaultRouteForRole("wasit")).toBe("/referee");
-    expect(getDefaultRouteForRole("panitia")).toBe("/events");
+    expect(getDefaultRouteForRole("panitia")).toBe("/organizer-dashboard");
+    expect(getDefaultRouteForRole("evaluator")).toBe("/evaluations");
     expect(getDefaultRouteForRole("admin_provinsi")).toBe("/dashboard");
     expect(getDefaultRouteForRole("admin_kab_kota")).toBe("/dashboard");
     expect(getRoleLabel("admin_kab_kota")).toBe("Admin Kab/Kota");

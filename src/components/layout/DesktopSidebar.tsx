@@ -178,18 +178,6 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
               ]
             : role === "admin_kab_kota"
               ? [
-                  { icon: ClipboardCheck, label: "Bank Soal LOTG", path: "/admin/learning-quizzes" },
-                  { icon: ClipboardCheck, label: "Bank Video Test", path: "/admin/video-tests" },
-                  { icon: Settings2, label: "Susun Paket Kuis", path: "/admin/quiz-packages" },
-                  { icon: ClipboardCheck, label: "Penugasan Kuis", path: "/admin/quiz-assignments" },
-                  { icon: TrendingUp, label: "Hasil & Analisis", path: "/admin/quiz-results" },
-                  { icon: GraduationCap, label: "Kelola Kursus & CPD", path: "/admin/cpd" },
-                  {
-                    icon: UserCheck,
-                    label: "Persetujuan Pendaftaran",
-                    path: "/user-approvals",
-                    badge: pendingUserCount,
-                  },
                   {
                     icon: Wallet,
                     label: "Kelola Honor",
@@ -199,7 +187,6 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
                   { icon: Building2, label: "Organisasi", path: "/organization" },
                   { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
                   { icon: Ticket, label: "Tiketing", path: "/ticketing-preview", statusBadge: "Segera Hadir" },
-                  { icon: UserCog, label: "Manajemen User", path: "/users" },
                 ]
               : []),
           ...(isAdmin() ? [{ icon: IdCard, label: "ID Card Wasit", path: "/admin/id-cards" }] : []),

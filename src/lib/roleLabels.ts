@@ -20,15 +20,16 @@ export function getDefaultRouteForRole(role: AppRole | null): string {
   switch (role) {
     case "wasit":
       return "/referee";
+    case "evaluator":
+      return "/evaluations";
     case "panitia":
-      return "/events";
+      return "/organizer-dashboard";
     case "manajer_klub":
       return "/club-dashboard";
     case "official_sekolah":
       return "/school-dashboard";
     case "admin_provinsi":
     case "admin_kab_kota":
-    case "evaluator":
     default:
       return "/dashboard";
   }

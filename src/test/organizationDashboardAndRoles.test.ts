@@ -146,6 +146,13 @@ describe("organization dashboard and manager roles", () => {
     expect(playerTable).toContain('role === "admin_provinsi" ? "all" : kabupatenKotaId ?? "all"');
   });
 
+  it("shows province-wide scope for AFP and locks AFK to one region in team management", () => {
+    expect(schoolRoute).toContain('role === "admin_kab_kota" ? `Wilayah AFK: ${lockedRegionName ?? "Belum diatur"}` : "AFP Sulawesi Selatan"');
+    expect(clubRoute).toContain('role === "admin_kab_kota" ? `Wilayah AFK: ${lockedRegionName ?? "Belum diatur"}` : "AFP Sulawesi Selatan"');
+    expect(schoolRoute).toContain('disabled={role === "admin_kab_kota"}');
+    expect(clubRoute).toContain('disabled={role === "admin_kab_kota"}');
+  });
+
   it("links administrators to school management on desktop and mobile", () => {
     expect(desktopSidebar).toContain('label: "Sekolah", path: "/schools"');
     expect(mobileNav).toContain('label: "Sekolah", path: "/schools"');
