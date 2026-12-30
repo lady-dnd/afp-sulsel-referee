@@ -61,7 +61,14 @@ import {
   type TournamentRegistrationCandidate,
 } from "@/hooks/useTournamentTeams";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
-import { useRegisterClub, useRegisterSchool } from "@/hooks/useOrganizations";
+import {
+  useOrganizationVerificationHistory,
+  useRegisterClub,
+  useRegisterSchool,
+  useResubmitOrganizationVerification,
+  type OrganizationVerificationHistoryItem,
+} from "@/hooks/useOrganizations";
+import { useSignedUrl } from "@/hooks/useSignedUrl";
 import {
   detectSchoolTier,
   findUniqueSchoolByNpsn,
@@ -76,6 +83,15 @@ import { toast } from "sonner";
 
 interface OrganizationManagerDashboardProps {
   entityType: "club" | "school";
+}
+
+interface OrganizationResubmissionDraft {
+  name: string;
+  identifier: string;
+  kabupatenKotaId: string;
+  address: string;
+  phone: string;
+  email: string;
 }
 
 function OrganizationPlayerPhoto({ player }: { player: PlayerRow }) {
@@ -115,13 +131,61 @@ function OrganizationPlayerPhoto({ player }: { player: PlayerRow }) {
   );
 }
 
+function OrganizationVerificationHistoryTimeline({
+  items,
+  isLoading,
+  isError,
+}: {
+  items: OrganizationVerificationHistoryItem[];
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold">Riwayat Verifikasi</h3>
+      {isLoading && <p className="text-sm text-muted-foreground">Memuat riwayat...</p>}
+      {isError && <p role="alert" className="text-sm text-destructive">Riwayat verifikasi tidak dapat dimuat.</p>}
+      <ol className="space-y-3">
+        {items.map((item) => {
+          const reason = item.new_data?.verification_notes ?? item.old_data?.verification_notes;
+          const action = item.action === "organization_verification_rejected"
+            ? "Ditolak"
+            : item.action === "organization_verification_approved"
+              ? "Disetujui"
+              : item.action === "organization_verification_resubmitted"
+                ? "Diajukan ulang"
+                : item.action === "organization_verification_requeued"
+                  ? "Dikembalikan ke antrean oleh admin"
+                  : item.action === "organization_verification_submitted"
+                    ? "Didaftarkan"
+                    : item.action === "organization_verification_snapshot"
+                      ? "Status saat histori dimulai"
+                      : "Status verifikasi diperbarui";
+          return (
+            <li key={item.id} className="border-l-2 border-border pl-3 text-sm">
+              <p className="font-medium">{action}</p>
+              <p className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString("id-ID")}</p>
+              {typeof reason === "string" && reason && <p className="mt-1">Catatan: {reason}</p>}
+            </li>
+          );
+        })}
+      </ol>
+      {!isLoading && !isError && !items.length && (
+        <p className="text-sm text-muted-foreground">Belum ada riwayat verifikasi.</p>
+      )}
+    </div>
+  );
+}
+
 export function OrganizationManagerDashboard({ entityType }: OrganizationManagerDashboardProps) {
   const navigate = useNavigate();
   const { user, profile, role, kabupatenKotaId } = useAuth();
-  const summary = useMyOrganizationSummary();
+  const summary = useMyOrganizationSummary(entityType);
   const { data: regions = [] } = useKabupatenKotaList();
   const entity = summary.data?.entity_type === entityType ? summary.data : null;
   const otherEntity = summary.data && summary.data.entity_type !== entityType ? summary.data : null;
+  const verificationHistory = useOrganizationVerificationHistory(entityType, entity?.entity_id);
+  const verificationDocument = useSignedUrl(entity?.verification_document_path ?? null, "organization-verification");
   const squad = useOrganizationSquad(entityType, entity?.entity_id, true);
   const teams = useOrganizationTeams(entityType, entity?.entity_id);
   const organizationOfficials = useOrganizationOfficials(entityType, entity?.entity_id);
@@ -148,6 +212,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   }, [competitions.data, tournamentScope]);
   const registerSchool = useRegisterSchool();
   const registerClub = useRegisterClub();
+  const resubmitOrganization = useResubmitOrganizationVerification();
   const updateProfile = useUpdateOrganizationProfile();
   const isSchool = entityType === "school";
   const isAdmin = role === "admin_provinsi" || role === "admin_kab_kota";
@@ -167,6 +232,8 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [resubmissionDraft, setResubmissionDraft] = useState<OrganizationResubmissionDraft | null>(null);
+  const [resubmissionFile, setResubmissionFile] = useState<File | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileAddress, setProfileAddress] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
@@ -402,6 +469,81 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
       toast.success("Profil entitas berhasil diperbarui.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Profil gagal diperbarui.");
+    }
+  };
+
+  const beginOrganizationResubmission = () => {
+    if (!entity) return;
+    setResubmissionDraft({
+      name: entity.name,
+      identifier: isSchool ? entity.npsn ?? "" : entity.code ?? "",
+      kabupatenKotaId: entity.kabupaten_kota_id,
+      address: entity.address ?? "",
+      phone: entity.phone ?? "",
+      email: entity.email ?? "",
+    });
+    setResubmissionFile(null);
+  };
+
+  const submitOrganizationResubmission = async () => {
+    if (!entity || !user?.id || !resubmissionDraft) return;
+    const identifier = resubmissionDraft.identifier.trim().toUpperCase();
+    if (
+      !resubmissionDraft.name.trim()
+      || !resubmissionDraft.kabupatenKotaId
+      || !resubmissionDraft.address.trim()
+      || !resubmissionDraft.phone.trim()
+      || !resubmissionDraft.email.trim()
+      || (isSchool ? !/^\d{8}$/.test(identifier) : !/^[A-Z0-9][A-Z0-9-]{2,49}$/.test(identifier))
+    ) {
+      toast.error(isSchool
+        ? "Lengkapi nama, NPSN 8 digit, wilayah, alamat, telepon, dan email."
+        : "Lengkapi nama, kode klub, wilayah, alamat, telepon, dan email.");
+      return;
+    }
+
+    let uploadedPath: string | null = null;
+    try {
+      if (resubmissionFile) {
+        const mimeTypes = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+        if (!mimeTypes.includes(resubmissionFile.type) || resubmissionFile.size > 5 * 1024 * 1024) {
+          toast.error("Berkas harus berupa PDF atau gambar maksimal 5 MB.");
+          return;
+        }
+        const extension = resubmissionFile.type === "application/pdf"
+          ? "pdf"
+          : resubmissionFile.type === "image/png"
+            ? "png"
+            : resubmissionFile.type === "image/webp"
+              ? "webp"
+              : "jpg";
+        uploadedPath = `${user.id}/organization-verification/${entityType}/${entity.entity_id}/${crypto.randomUUID()}.${extension}`;
+        const { error } = await supabase.storage.from("organization-verification").upload(uploadedPath, resubmissionFile, {
+          contentType: resubmissionFile.type,
+          upsert: false,
+        });
+        if (error) throw new Error(error.message);
+      }
+
+      await resubmitOrganization.mutateAsync({
+        entityType,
+        entityId: entity.entity_id,
+        name: resubmissionDraft.name.trim(),
+        identifier,
+        kabupatenKotaId: resubmissionDraft.kabupatenKotaId,
+        address: resubmissionDraft.address.trim(),
+        phone: resubmissionDraft.phone.trim(),
+        email: resubmissionDraft.email.trim(),
+        verificationDocumentPath: uploadedPath ?? undefined,
+      });
+      setResubmissionDraft(null);
+      setResubmissionFile(null);
+      toast.success("Perbaikan dikirim. Profil kembali menunggu verifikasi.");
+    } catch (error) {
+      if (uploadedPath) {
+        await supabase.storage.from("organization-verification").remove([uploadedPath]);
+      }
+      toast.error(error instanceof Error ? error.message : "Pengajuan ulang gagal dikirim.");
     }
   };
 
@@ -748,7 +890,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                       Jenjang terdeteksi: {detectSchoolTier(entity.name) ?? "Belum tersedia"}
                     </p>
                   )}
-                  {entity.is_verified ? (
+                  {entity.verification_status === "verified" ? (
                     <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-emerald-700 dark:text-emerald-300">
                       <ShieldCheck className="h-5 w-5 shrink-0" />
                       <div>
@@ -760,18 +902,20 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     </div>
                   ) : (
                     <Badge
-                      variant="secondary"
-                      className="mt-2 border border-amber-500/40 bg-amber-400/20 text-amber-900 dark:text-amber-200"
+                      variant={entity.verification_status === "rejected" ? "destructive" : "secondary"}
+                      className={entity.verification_status === "pending" ? "mt-2 border border-amber-500/40 bg-amber-400/20 text-amber-900 dark:text-amber-200" : "mt-2"}
                     >
-                      Menunggu Verifikasi AFK/AFP
+                      {entity.verification_status === "rejected" ? "Ditolak, perlu perbaikan" : "Menunggu Verifikasi AFK/AFP"}
                     </Badge>
                   )}
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {entity.is_verified
+                    {entity.verification_status === "verified"
                       ? "Legalitas aktif. Pendaftaran tim tersedia untuk kompetisi yang dibuka."
-                      : "Dokumen sedang ditinjau. Anda dapat menyiapkan data pemain; pendaftaran tim aktif setelah entitas terverifikasi."}
+                      : entity.verification_status === "rejected"
+                        ? "Perbaiki data sesuai catatan verifikasi, lalu kirim ulang untuk ditinjau."
+                        : "Dokumen sedang ditinjau. Pendaftaran tim aktif setelah entitas terverifikasi."}
                   </p>
-                  {!entity.is_verified && entity.verification_notes && (
+                  {entity.verification_status === "pending" && entity.verification_notes && (
                     <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-800 dark:text-amber-200">
                       Catatan verifikasi: {entity.verification_notes}
                     </p>
@@ -795,6 +939,84 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 </div>
               </CardContent>
             </Card>
+
+            {entity.verification_status === "rejected" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Perbaiki Pendaftaran</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3">
+                    <p className="font-medium">Alasan penolakan</p>
+                    <p className="mt-1 text-sm">{entity.verification_notes || "Admin belum menambahkan alasan. Hubungi admin wilayah sebelum mengirim ulang."}</p>
+                    {verificationDocument.data && (
+                      <a className="mt-2 inline-block text-sm underline" href={verificationDocument.data} target="_blank" rel="noreferrer">
+                        Lihat dokumen yang diajukan
+                      </a>
+                    )}
+                    {verificationDocument.isError && <p role="alert" className="mt-2 text-sm">Dokumen tidak dapat dibuka saat ini.</p>}
+                  </div>
+
+                  {!resubmissionDraft ? (
+                    <Button onClick={beginOrganizationResubmission}>Perbaiki dan Ajukan Ulang</Button>
+                  ) : (
+                    <fieldset disabled={resubmitOrganization.isPending} className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="resubmit-organization-name">{isSchool ? "Nama sekolah" : "Nama klub"}</Label>
+                        <Input id="resubmit-organization-name" value={resubmissionDraft.name} onChange={(event) => setResubmissionDraft((current) => current ? { ...current, name: event.target.value } : current)} maxLength={150} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="resubmit-organization-identifier">{isSchool ? "NPSN" : "Kode klub"}</Label>
+                        <Input id="resubmit-organization-identifier" value={resubmissionDraft.identifier} onChange={(event) => setResubmissionDraft((current) => current ? { ...current, identifier: isSchool ? event.target.value.replace(/\D/g, "").slice(0, 8) : event.target.value.toUpperCase() } : current)} maxLength={isSchool ? 8 : 50} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Wilayah AFK</Label>
+                        <Select value={resubmissionDraft.kabupatenKotaId} onValueChange={(kabupatenKotaId) => setResubmissionDraft((current) => current ? { ...current, kabupatenKotaId } : current)}>
+                          <SelectTrigger><SelectValue placeholder="Pilih kabupaten/kota" /></SelectTrigger>
+                          <SelectContent>{regions.map((region) => <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="resubmit-organization-address">Alamat</Label>
+                        <Input id="resubmit-organization-address" value={resubmissionDraft.address} onChange={(event) => setResubmissionDraft((current) => current ? { ...current, address: event.target.value } : current)} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="resubmit-organization-phone">Telepon</Label>
+                        <Input id="resubmit-organization-phone" value={resubmissionDraft.phone} onChange={(event) => setResubmissionDraft((current) => current ? { ...current, phone: event.target.value } : current)} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="resubmit-organization-email">Email</Label>
+                        <Input id="resubmit-organization-email" type="email" value={resubmissionDraft.email} onChange={(event) => setResubmissionDraft((current) => current ? { ...current, email: event.target.value } : current)} />
+                      </div>
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="resubmit-organization-document">Dokumen pendukung (opsional)</Label>
+                        <Input id="resubmit-organization-document" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(event) => setResubmissionFile(event.target.files?.[0] ?? null)} />
+                        <p className="text-xs text-muted-foreground">PDF atau gambar, maksimal 5 MB.</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 md:col-span-2">
+                        <Button type="button" onClick={() => void submitOrganizationResubmission()} disabled={resubmitOrganization.isPending}>
+                          {resubmitOrganization.isPending ? "Mengirim..." : "Kirim Ulang untuk Verifikasi"}
+                        </Button>
+                        <Button type="button" variant="outline" onClick={() => { setResubmissionDraft(null); setResubmissionFile(null); }}>Batal</Button>
+                      </div>
+                    </fieldset>
+                  )}
+
+                </CardContent>
+              </Card>
+            )}
+
+            {entity.verification_status !== "rejected" && (
+              <Card>
+                <CardContent className="pt-5">
+                  <OrganizationVerificationHistoryTimeline
+                    items={verificationHistory.data ?? []}
+                    isLoading={verificationHistory.isLoading}
+                    isError={verificationHistory.isError}
+                  />
+                </CardContent>
+              </Card>
+            )}
 
             <Tabs defaultValue="squad">
               <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-5">

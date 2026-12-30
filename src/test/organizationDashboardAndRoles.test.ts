@@ -24,6 +24,10 @@ const organizationVerificationStatusMigration = readFileSync(
   `${process.cwd()}/database/migrations/0036_organization_verification_status.sql`,
   "utf8",
 );
+const organizationResubmissionMigration = readFileSync(
+  `${process.cwd()}/database/migrations/0077_organization_verification_resubmission.sql`,
+  "utf8",
+);
 const desktopSidebar = readFileSync(`${process.cwd()}/src/components/layout/DesktopSidebar.tsx`, "utf8");
 const mobileNav = readFileSync(`${process.cwd()}/src/components/layout/MobileNav.tsx`, "utf8");
 const schoolRoute = readFileSync(`${process.cwd()}/src/routes/schools.index.tsx`, "utf8");
@@ -155,22 +159,39 @@ describe("organization dashboard and manager roles", () => {
 
   it("supports rejected organization review and requeue", () => {
     const organizationsHook = readFileSync(`${process.cwd()}/src/hooks/useOrganizations.ts`, "utf8");
+    const managerDashboard = readFileSync(
+      `${process.cwd()}/src/components/organization/OrganizationManagerDashboard.tsx`,
+      "utf8",
+    );
+    const organizationSummaryHook = readFileSync(
+      `${process.cwd()}/src/hooks/useOrganizationSummary.ts`,
+      "utf8",
+    );
 
     expect(organizationsHook).toContain('rpc("get_organization_verifications"');
     expect(organizationsHook).toContain('rpc("set_entity_verification_status"');
+    expect(organizationsHook).toContain('rpc("resubmit_organization_verification"');
     expect(schoolRoute).toContain('"Kembalikan ke antrean"');
     expect(clubRoute).toContain('"Kembalikan ke antrean"');
     expect(organizationVerificationStatusMigration).toContain("verification_status = p_status");
     expect(organizationVerificationStatusMigration).toContain("school.verification_status = p_status");
     expect(organizationVerificationStatusMigration).toContain("club.verification_status = p_status");
     expect(organizationVerificationStatusMigration).toContain("REVOKE ALL ON FUNCTION public.set_entity_verification_status");
+    expect(organizationResubmissionMigration).toContain("Only rejected schools can be resubmitted");
+    expect(organizationResubmissionMigration).toContain("Only rejected clubs can be resubmitted");
+    expect(organizationResubmissionMigration).toContain("A rejection reason is required");
+    expect(organizationResubmissionMigration).toContain("get_my_organization_verification_history_rpc");
+    expect(organizationSummaryHook).toContain('"get_my_organization_summary_v2_rpc"');
+    expect(managerDashboard).toContain("Perbaiki Pendaftaran");
+    expect(managerDashboard).toContain("Kirim Ulang untuk Verifikasi");
+    expect(managerDashboard).toContain("Riwayat Verifikasi");
   });
 
   it("shows full school and club details from verification cards", () => {
     expect(schoolRoute).toContain("OrganizationVerificationDetailsDialog");
-    expect(schoolRoute).toContain("Lihat detail");
+    expect(schoolRoute).toContain("Detail</Button>");
     expect(clubRoute).toContain("OrganizationVerificationDetailsDialog");
-    expect(clubRoute).toContain("Lihat detail");
+    expect(clubRoute).toContain("Detail</Button>");
     expect(organizationVerificationDetailsDialog).toContain('label="Kabupaten/Kota"');
     expect(organizationVerificationDetailsDialog).toContain('label="Alamat"');
     expect(organizationVerificationDetailsDialog).toContain('label="Telepon"');

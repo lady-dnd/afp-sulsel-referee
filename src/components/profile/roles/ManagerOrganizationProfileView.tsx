@@ -25,8 +25,15 @@ export function ManagerOrganizationProfileView() {
           <>
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-semibold">{entity.name}</p>
-              <Badge variant={entity.is_verified ? "default" : "secondary"}>{entity.is_verified ? "Terverifikasi AFK" : "Menunggu Verifikasi AFK"}</Badge>
+              <Badge variant={entity.verification_status === "verified" ? "default" : entity.verification_status === "rejected" ? "destructive" : "secondary"}>
+                {entity.verification_status === "verified" ? "Terverifikasi AFK" : entity.verification_status === "rejected" ? "Ditolak, perlu perbaikan" : "Menunggu Verifikasi AFK"}
+              </Badge>
             </div>
+            {entity.verification_status === "rejected" && entity.verification_notes && (
+              <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                Alasan penolakan: {entity.verification_notes}
+              </p>
+            )}
             <div className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
               <p className="flex items-center gap-2"><MapPin className="h-4 w-4" />{entity.region_name ?? "Wilayah belum diatur"}</p>
               <p className="flex items-center gap-2"><Phone className="h-4 w-4" />{entity.phone ?? "Kontak belum diisi"}</p>

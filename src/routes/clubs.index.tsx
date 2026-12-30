@@ -6,6 +6,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "@/lib/navigation";
@@ -33,8 +34,17 @@ function ClubsPage() {
   const isAdmin = isAdminProvinsi() || role === "admin_kab_kota";
 
   const handleVerification = async (entityId: string, status: OrganizationVerificationStatus) => {
+    const verificationNotes = status === "rejected" ? (notes[entityId] ?? "").trim() : undefined;
+    if (status === "rejected" && !verificationNotes) {
+      toast.error("Masukkan alasan yang perlu diperbaiki sebelum menolak klub.");
+      return;
+    }
+    if (verificationNotes && verificationNotes.length > 1000) {
+      toast.error("Catatan verifikasi maksimal 1000 karakter.");
+      return;
+    }
     try {
-      await verifyEntity.mutateAsync({ entityType: "club", entityId, status, notes: notes[entityId] });
+      await verifyEntity.mutateAsync({ entityType: "club", entityId, status, notes: verificationNotes });
       toast.success(status === "verified" ? "Klub disetujui." : status === "rejected" ? "Klub ditolak." : "Klub dikembalikan ke antrean.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Keputusan klub gagal disimpan.");
@@ -100,14 +110,14 @@ function ClubsPage() {
                   columns={[
                     { key: "club", label: "Klub", className: "min-w-52", render: (club) => <div><p className="font-medium">{club.name}</p><p className="text-xs text-muted-foreground">{club.code ?? "Kode klub belum tersedia"}</p></div> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
                     { key: "region", label: "Wilayah", render: (club) => <span>{regions.find((region) => region.id === club.kabupaten_kota_id)?.name || "-"}</span> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
-                    { key: "notes", label: "Catatan", className: "min-w-56", render: (club) => <Input value={notes[club.id] ?? club.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Catatan verifikasi" /> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
+                    { key: "notes", label: "Catatan", className: "min-w-56", render: (club) => <Textarea aria-label={`Catatan verifikasi ${club.name}`} maxLength={1000} value={notes[club.id] ?? club.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Alasan penolakan (wajib saat menolak)" /> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
                     { key: "status", label: "Status", render: () => <span className="text-sm">{status === "pending" ? "Menunggu" : "Ditolak"}</span> } satisfies ResponsiveDataTableColumn<OrganizationVerificationItem>,
                   ]}
                   renderMobileCard={(club) => (
-                    <Card className="shadow-none"><CardContent className="space-y-3 p-4"><div><p className="font-semibold">{club.name}</p><p className="text-xs text-muted-foreground">{club.code ?? "Kode klub belum tersedia"}</p></div><p className="text-sm text-muted-foreground">{regions.find((region) => region.id === club.kabupaten_kota_id)?.name || "Wilayah belum tersedia"}</p><Input value={notes[club.id] ?? club.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Catatan verifikasi" /><div className="grid grid-cols-2 gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedVerification(club)}><Eye className="mr-1 h-4 w-4" />Detail</Button><Button size="sm" disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, "verified")}>Setujui</Button><Button size="sm" variant={status === "pending" ? "destructive" : "outline"} className="col-span-2" disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan"}</Button></div></CardContent></Card>
+                    <Card className="shadow-none"><CardContent className="space-y-3 p-4"><div><p className="font-semibold">{club.name}</p><p className="text-xs text-muted-foreground">{club.code ?? "Kode klub belum tersedia"}</p></div><p className="text-sm text-muted-foreground">{regions.find((region) => region.id === club.kabupaten_kota_id)?.name || "Wilayah belum tersedia"}</p><Textarea aria-label={`Catatan verifikasi ${club.name}`} maxLength={1000} value={notes[club.id] ?? club.verification_notes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [club.id]: event.target.value }))} placeholder="Alasan penolakan (wajib saat menolak)" /><div className="grid grid-cols-2 gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedVerification(club)}><Eye className="mr-1 h-4 w-4" />Detail</Button><Button size="sm" disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, "verified")}>Setujui</Button><Button size="sm" variant={status === "pending" ? "destructive" : "outline"} className="col-span-2" disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan ke antrean"}</Button></div></CardContent></Card>
                   )}
                   rowActions={(club) => (
-                    <><Button size="sm" variant="outline" onClick={() => setSelectedVerification(club)}><Eye className="mr-1 h-4 w-4" />Detail</Button><Button size="sm" disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, "verified")}>Setujui</Button><Button size="sm" variant={status === "pending" ? "destructive" : "outline"} disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan"}</Button></>
+                    <><Button size="sm" variant="outline" onClick={() => setSelectedVerification(club)}><Eye className="mr-1 h-4 w-4" />Detail</Button><Button size="sm" disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, "verified")}>Setujui</Button><Button size="sm" variant={status === "pending" ? "destructive" : "outline"} disabled={verifyEntity.isPending} onClick={() => void handleVerification(club.id, status === "pending" ? "rejected" : "pending")}>{status === "pending" ? "Tolak" : "Kembalikan ke antrean"}</Button></>
                   )}
                 />
               </TabsContent>)}

@@ -6,7 +6,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { OrganizationVerificationItem } from "@/hooks/useOrganizations";
+import {
+  useOrganizationVerificationDocument,
+  useOrganizationVerificationHistory,
+  type OrganizationVerificationItem,
+} from "@/hooks/useOrganizations";
+import { useSignedUrl } from "@/hooks/useSignedUrl";
 
 interface OrganizationVerificationDetailsDialogProps {
   item: OrganizationVerificationItem | null;
@@ -32,6 +37,10 @@ export function OrganizationVerificationDetailsDialog({
   open,
   onOpenChange,
 }: OrganizationVerificationDetailsDialogProps) {
+    const verificationDocumentPath = useOrganizationVerificationDocument(entityType, item?.id);
+    const verificationDocument = useSignedUrl(verificationDocumentPath.data ?? null, "organization-verification");
+    const verificationHistory = useOrganizationVerificationHistory(entityType, item?.id);
+
   if (!item) return null;
 
   const entityLabel = entityType === "school" ? "Sekolah" : "Klub";
@@ -64,9 +73,53 @@ export function OrganizationVerificationDetailsDialog({
             <DetailField label="Email" value={item.email} />
             <DetailField label="Didaftarkan" value={createdAtLabel} />
             <div className="sm:col-span-2">
+              <dt className="text-xs font-medium text-muted-foreground">Dokumen pendukung</dt>
+              <dd className="break-words text-sm">
+                {verificationDocumentPath.isLoading || verificationDocument.isLoading
+                  ? "Memuat dokumen..."
+                  : verificationDocumentPath.isError || verificationDocument.isError
+                    ? "Dokumen tidak dapat dibuka saat ini."
+                  : verificationDocument.data
+                    ? <a className="text-primary underline" href={verificationDocument.data} target="_blank" rel="noreferrer">Buka dokumen privat</a>
+                    : "Belum ada dokumen terlampir"}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
               <DetailField label="Catatan verifikasi" value={item.verification_notes} />
             </div>
           </dl>
+          <section className="border-t pt-4">
+            <h3 className="text-sm font-semibold">Riwayat Keputusan</h3>
+            {verificationHistory.isError && <p role="alert" className="mt-2 text-sm text-destructive">Riwayat tidak dapat dimuat.</p>}
+            <ol className="mt-2 space-y-3">
+              {(verificationHistory.data ?? []).map((entry) => {
+                const action = entry.action === "organization_verification_rejected"
+                  ? "Ditolak"
+                  : entry.action === "organization_verification_approved"
+                    ? "Disetujui"
+                  : entry.action === "organization_verification_resubmitted"
+                    ? "Diajukan ulang"
+                    : entry.action === "organization_verification_requeued"
+                      ? "Dikembalikan ke antrean"
+                      : entry.action === "organization_verification_submitted"
+                        ? "Didaftarkan"
+                        : entry.action === "organization_verification_snapshot"
+                          ? "Status awal"
+                          : "Status diperbarui";
+                const reason = entry.new_data?.verification_notes ?? entry.old_data?.verification_notes;
+                return (
+                  <li key={entry.id} className="border-l-2 border-border pl-3 text-sm">
+                    <p className="font-medium">{action}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString("id-ID")}</p>
+                    {typeof reason === "string" && reason && <p className="mt-1">Catatan: {reason}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+            {!verificationHistory.isLoading && !verificationHistory.isError && !verificationHistory.data?.length && (
+              <p className="mt-2 text-sm text-muted-foreground">Belum ada riwayat keputusan.</p>
+            )}
+          </section>
         </div>
       </DialogContent>
     </Dialog>

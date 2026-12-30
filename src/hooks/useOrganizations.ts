@@ -10,6 +10,7 @@ export interface SchoolRow {
   owner_user_id: string | null;
   is_verified: boolean;
   verification_status: OrganizationVerificationStatus;
+  verification_document_path: string | null;
   logo_url: string | null;
   address: string | null;
   phone: string | null;
@@ -27,6 +28,7 @@ export interface ClubRow {
   owner_user_id: string | null;
   is_verified: boolean;
   verification_status: OrganizationVerificationStatus;
+  verification_document_path: string | null;
   logo_url: string | null;
   legal_doc_url: string | null;
   address: string | null;
@@ -89,6 +91,15 @@ export interface OrganizationVerificationItem {
   verification_notes: string | null;
   created_at: string;
   verification_status: OrganizationVerificationStatus;
+}
+
+export interface OrganizationVerificationHistoryItem {
+  id: string;
+  action: string;
+  actor_id: string | null;
+  old_data: Record<string, unknown> | null;
+  new_data: Record<string, unknown> | null;
+  created_at: string;
 }
 
 export type OrganizationVerificationStatus = "pending" | "verified" | "rejected";
@@ -175,6 +186,85 @@ export function useOrganizationVerifications(
       return (data ?? []) as OrganizationVerificationItem[];
     },
     enabled: isAdminProvinsi() || role === "admin_kab_kota",
+  });
+}
+
+export function useOrganizationVerificationHistory(
+  entityType: "school" | "club",
+  entityId?: string,
+) {
+  return useQuery({
+    queryKey: ["organization-verification-history", entityType, entityId],
+    queryFn: async (): Promise<OrganizationVerificationHistoryItem[]> => {
+      const { data, error } = await organizationClient.rpc(
+        "get_my_organization_verification_history_rpc",
+        { p_entity_type: entityType, p_entity_id: entityId },
+      );
+      if (error) throw new Error(error.message);
+      return (data ?? []) as OrganizationVerificationHistoryItem[];
+    },
+    enabled: Boolean(entityId),
+  });
+}
+
+export function useOrganizationVerificationDocument(
+  entityType: "school" | "club",
+  entityId?: string,
+) {
+  return useQuery({
+    queryKey: ["organization-verification-document", entityType, entityId],
+    queryFn: async (): Promise<string | null> => {
+      const table = entityType === "school" ? "schools" : "clubs";
+      const result = await organizationTable(table)
+        .select("verification_document_path")
+        .eq("id", entityId);
+      if (result.error) throw new Error(result.error.message);
+      const row = result.data?.[0] as { verification_document_path: string | null } | undefined;
+      return row?.verification_document_path ?? null;
+    },
+    enabled: Boolean(entityId),
+  });
+}
+
+export function useResubmitOrganizationVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      entityType: "school" | "club";
+      entityId: string;
+      name: string;
+      identifier: string;
+      kabupatenKotaId: string;
+      address: string;
+      phone: string;
+      email: string;
+      verificationDocumentPath?: string;
+    }) => {
+      const { data, error } = await organizationClient.rpc("resubmit_organization_verification", {
+        p_entity_type: input.entityType,
+        p_entity_id: input.entityId,
+        p_name: input.name,
+        p_npsn_or_code: input.identifier,
+        p_kabupaten_kota_id: input.kabupatenKotaId,
+        p_address: input.address,
+        p_phone: input.phone,
+        p_email: input.email,
+        p_verification_document_path: input.verificationDocumentPath ?? null,
+      });
+      if (error) throw new Error(error.message);
+      return data as boolean;
+    },
+    onSuccess: (_data, input) => {
+      void queryClient.invalidateQueries({ queryKey: ["my-organization-summary"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["organization-verification-history", input.entityType, input.entityId],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["organization-verifications"] });
+      void queryClient.invalidateQueries({
+        queryKey: [input.entityType === "school" ? "verified-schools" : "verified-clubs"],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["my-managed-entities"] });
+    },
   });
 }
 
