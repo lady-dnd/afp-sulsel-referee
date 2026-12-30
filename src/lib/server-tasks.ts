@@ -39,23 +39,70 @@ async function readPayload(res: Response): Promise<unknown> {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function invokeServerTask<T = any>(
-  name: string,
-  options: ServerTaskOptions = {},
-): Promise<{ data: T | null; error: ServerTaskError | null }> {
-  const headers = new Headers(options.headers);
-  if (!headers.has("Authorization")) {
-    const { data } = await supabase.auth.getSession();
-    if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
+async function getUsableAccessToken(): Promise<string | null> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  let session = sessionData.session;
+  if (!session) return null;
+
+  const expiresAt = session.expires_at;
+  const expiresSoon = typeof expiresAt === "number" && expiresAt * 1000 <= Date.now() + 60_000;
+  if (expiresSoon) {
+    const { data: refreshedData } = await supabase.auth.refreshSession();
+    session = refreshedData.session ?? session;
   }
+
+  return session.access_token || null;
+}
+
+async function fetchServerTask<T>(
+  name: string,
+  options: ServerTaskOptions,
+  accessToken: string,
+): Promise<{ res: Response; payload: T | unknown | null }> {
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
   const res = await fetch(`/api/functions/${name}`, {
     method: options.method ?? "POST",
     headers,
     body: encodeBody(options.body, headers),
   });
-  const copy = res.clone();
   const payload = await readPayload(res).catch(() => null);
+  return { res, payload };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function invokeServerTask<T = any>(
+  name: string,
+  options: ServerTaskOptions = {},
+): Promise<{ data: T | null; error: ServerTaskError | null }> {
+  const headers = new Headers(options.headers);
+  let accessToken = headers.has("Authorization")
+    ? headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? null
+    : await getUsableAccessToken();
+
+  if (!accessToken) {
+    const copy = new Response(
+      JSON.stringify({ error: "Sesi login tidak tersedia atau telah berakhir. Masuk kembali lalu coba lagi." }),
+      { status: 401, headers: { "Content-Type": "application/json" } },
+    );
+    return {
+      data: null,
+      error: new ServerTaskError("Sesi login tidak tersedia atau telah berakhir. Masuk kembali lalu coba lagi.", 401, copy),
+    };
+  }
+
+  let { res, payload } = await fetchServerTask<T>(name, options, accessToken);
+
+  if (res.status === 401 && !headers.has("Authorization")) {
+    const { data: refreshedData } = await supabase.auth.refreshSession();
+    if (refreshedData.session?.access_token) {
+      accessToken = refreshedData.session.access_token;
+      ({ res, payload } = await fetchServerTask<T>(name, options, accessToken));
+    }
+  }
+
   if (!res.ok) {
+    const copy = res.clone();
     const message =
       payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
         ? payload.error

@@ -16,7 +16,7 @@ function AdminQuizAssignmentsPage() {
 export const Route = createFileRoute("/admin/quiz-assignments")({
   ssr: false,
   component: () => (
-    <ProtectedRoute requireRole={["super_admin","admin_provinsi","admin_kab_kota"]} requireProfileComplete>
+    <ProtectedRoute requireRole={["super_admin","admin_provinsi"]} requireProfileComplete>
       <AdminQuizAssignmentsPage />
     </ProtectedRoute>
   ),

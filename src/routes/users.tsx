@@ -1160,7 +1160,7 @@ export const Route = createFileRoute("/users")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireRole={["admin_provinsi", "admin_kab_kota"]} requireProfileComplete>
+    <ProtectedRoute requireRole={["super_admin", "admin_provinsi"]} requireProfileComplete>
       <UserManagement />
     </ProtectedRoute>
   ),

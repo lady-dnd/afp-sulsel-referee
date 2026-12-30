@@ -42,7 +42,7 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
-    if (!hasAnyRole(caller, ["admin_provinsi"])) {
+    if (!hasAnyRole(caller, ["super_admin", "admin_provinsi"])) {
       return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

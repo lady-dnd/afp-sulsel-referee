@@ -199,7 +199,7 @@ function AdminLearningQuizzes() {
 export const Route = createFileRoute("/admin/learning-quizzes")({
   ssr: false,
   component: () => (
-    <ProtectedRoute requireRole={["super_admin","admin_provinsi","admin_kab_kota"]} requireProfileComplete>
+    <ProtectedRoute requireRole={["super_admin","admin_provinsi"]} requireProfileComplete>
       <AppLayout>
         <div className="mx-auto max-w-7xl px-4 py-5">
           <LotgQuestionBank />

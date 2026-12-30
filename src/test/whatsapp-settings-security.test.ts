@@ -20,8 +20,15 @@ describe("safe settings boundary contract", () => {
 
   it("keeps the safe settings boundary and excludes sensitive fields from public read paths", () => {
     const settingsHook = read("src/hooks/useSettings.ts");
+    const settingsRoute = read("src/routes/settings.tsx");
+    const updateHandler = read("src/server/edge/update-application-settings.ts");
+    const emailHandler = read("src/server/edge/test-email-config.ts");
     const migration = read("src/test/fixtures/migrations/20260918000000_safe_public_application_settings_boundary.sql");
 
+    expect(settingsRoute).toContain('["super_admin", "admin_provinsi"]');
+    expect(updateHandler).toContain('["super_admin", "admin_provinsi"]');
+    expect(emailHandler).toContain('["super_admin", "admin_provinsi"]');
+    expect(updateHandler).not.toContain('["admin_kab_kota"]');
     expect(settingsHook).toContain("public_application_settings");
     expect(settingsHook).not.toContain('select("*")');
     expect(settingsHook).not.toContain("system_settings");

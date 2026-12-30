@@ -16,7 +16,7 @@ function AdminVideoTestsPage() {
 export const Route = createFileRoute("/admin/video-tests")({
   ssr: false,
   component: () => (
-    <ProtectedRoute requireRole={["super_admin", "admin_provinsi", "admin_kab_kota"]} requireProfileComplete>
+    <ProtectedRoute requireRole={["super_admin", "admin_provinsi"]} requireProfileComplete>
       <AdminVideoTestsPage />
     </ProtectedRoute>
   ),
