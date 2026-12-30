@@ -14,6 +14,10 @@ const organizationDashboard = readFileSync(
   `${root}/src/components/organization/OrganizationManagerDashboard.tsx`,
   "utf8",
 );
+const playerRegistrationForm = readFileSync(
+  `${root}/src/components/player/PlayerRegistrationForm.tsx`,
+  "utf8",
+);
 const schoolsRoute = readFileSync(`${root}/src/routes/schools.index.tsx`, "utf8");
 const clubsRoute = readFileSync(`${root}/src/routes/clubs.index.tsx`, "utf8");
 const organizationDirectory = readFileSync(`${root}/src/components/organization/OrganizationDirectoryTable.tsx`, "utf8");
@@ -54,34 +58,59 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(detectSchoolTier("Sekolah Kursus Futsal")).toBeNull();
   });
 
-  it("accepts the upstream dataSekolah response contract", async () => {
+  it("queries the current API contract and maps canonical school fields", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () => new Response(JSON.stringify({
+    const requestedUrls: URL[] = [];
+    globalThis.fetch = async (input) => {
+      requestedUrls.push(new URL(String(input)));
+      return new Response(JSON.stringify({
       status: "success",
-      dataSekolah: [{
-        propinsi: "Prov. Sulawesi Selatan",
-        kabupaten_kota: "Kota Makassar",
+      data: [{
+        nama_provinsi: "PROV. SULAWESI SELATAN",
+        nama_kabupaten: "KOTA MAKASSAR",
+        nama_kecamatan: "KEC. BONTOALA",
+        nama_desa: "GADDONG",
         npsn: "40312010",
-        sekolah: "SMAN 1 MAKASSAR",
-        bentuk: "SMA",
-        status: "N",
+        nama: "SMAN 1 MAKASSAR",
+        bentuk_pendidikan: "SMA",
+        status_satuan_pendidikan: "NEGERI",
         alamat_jalan: "JL. GUNUNG BAWAKARAENG NO. 53",
-        kecamatan: "Kec. Bontoala",
       }],
-      total_data: 1,
+      metadata: { has_more: false },
     }), { status: 200, headers: { "content-type": "application/json" } });
+    };
 
     try {
       const { searchSchoolsSulsel } = await import("@/lib/npsnService");
       const results = await searchSchoolsSulsel("40312010");
+      expect(requestedUrls[0].origin).toBe("https://api-sekolah-kita.pages.dev");
+      expect(requestedUrls[0].pathname).toBe("/api/sekolah");
+      expect(requestedUrls[0].searchParams.get("keyword")).toBe("40312010");
+      expect(requestedUrls[0].searchParams.get("provinsi")).toBe("PROV. SULAWESI SELATAN");
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({
         npsn: "40312010",
         nama: "SMAN 1 MAKASSAR",
         bentuk: "SMA",
-        propinsi: "Prov. Sulawesi Selatan",
-        kabupaten_kota: "Kota Makassar",
+        status: "NEGERI",
+        propinsi: "PROV. SULAWESI SELATAN",
+        kabupaten_kota: "KOTA MAKASSAR",
+        kecamatan: "KEC. BONTOALA",
+        desa_kelurahan: "GADDONG",
       });
+      expect(getSchoolRegistrationFields(results[0], regions).regionId).toBe("makassar-id");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("surfaces upstream failures instead of reporting an empty search", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response("unavailable", { status: 503 });
+
+    try {
+      const { searchSchoolsSulsel } = await import("@/lib/npsnService");
+      await expect(searchSchoolsSulsel("40312010")).rejects.toThrow("HTTP 503");
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -116,7 +145,19 @@ describe("Sulawesi Selatan school search normalization", () => {
     expect(organizationDashboard).toContain("detectSchoolTier(entity.name)");
     expect(organizationDashboard).toContain("searchSchoolsSulsel");
     expect(organizationDashboard).toContain("findUniqueSchoolByNpsn(query, results)");
+    expect(organizationDashboard).toContain("setSchoolSearchError(true)");
+    expect(organizationDashboard).toContain("disabled={Boolean(selectedSchoolFromApi)}");
     expect(organizationDashboard).toContain("Daftarkan Klub Resmi");
+  });
+
+  it("keeps player academic identity attached to a selected verified school", () => {
+    expect(playerRegistrationForm).toContain(
+      "const resolvedInstitution = selectedSchool?.name || values.institutionName.trim();",
+    );
+    expect(playerRegistrationForm).toContain(
+      "npsn_or_code: selectedSchool?.npsn || values.schoolCode.trim() || undefined,",
+    );
+    expect(playerRegistrationForm).toContain("disabled={Boolean(selectedSchool)}");
   });
 
   it("keeps directory NPSN search and routes school registration to its dashboard", () => {

@@ -103,21 +103,28 @@ function getSchoolItems(payload: unknown): unknown[] {
 function toSchoolItem(value: unknown): KemdikbudSchoolItem | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
-  const npsn = String(record.npsn ?? "").trim();
-  const nama = String(record.nama ?? record.sekolah ?? record.nama_sekolah ?? "").trim();
+  const text = (...keys: string[]) => {
+    for (const key of keys) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    return "";
+  };
+  const npsn = text("npsn");
+  const nama = text("nama", "sekolah", "nama_sekolah");
   if (!/^\d{8}$/.test(npsn) || !nama) return null;
 
   return {
     npsn,
     nama,
-    bentuk: String(record.bentuk ?? record.bentuk_pendidikan ?? ""),
-    status: String(record.status ?? ""),
-    alamat_jalan: (record.alamat_jalan ?? record.alamat ?? null) as string | null,
-    desa_kelurahan: (record.desa_kelurahan ?? null) as string | null,
-    kecamatan: (record.kecamatan ?? null) as string | null,
-    kabupaten_kota: (record.kabupaten_kota ?? record.kabupaten ?? record.kab_kota ?? null) as string | null,
-    propinsi: (record.propinsi ?? record.provinsi ?? record.province ?? null) as string | null,
-    kode_kab_kota: (record.kode_kab_kota ?? null) as string | null,
+    bentuk: text("bentuk", "bentuk_pendidikan"),
+    status: text("status", "status_satuan_pendidikan"),
+    alamat_jalan: text("alamat_jalan", "alamat") || null,
+    desa_kelurahan: text("desa_kelurahan", "nama_desa") || null,
+    kecamatan: text("kecamatan", "nama_kecamatan") || null,
+    kabupaten_kota: text("kabupaten_kota", "nama_kabupaten", "kabupaten", "kab_kota") || null,
+    propinsi: text("propinsi", "nama_provinsi", "provinsi", "province") || null,
+    kode_kab_kota: text("kode_kab_kota") || null,
   };
 }
 
@@ -125,9 +132,10 @@ export async function searchSchoolsSulsel(query: string, signal?: AbortSignal): 
   const search = query.trim();
   if (!search || signal?.aborted) return [];
 
-  const url = /^\d{8}$/.test(search)
-    ? `https://api-sekolah-indonesia.vercel.app/sekolah?npsn=${encodeURIComponent(search)}`
-    : `https://api-sekolah-indonesia.vercel.app/sekolah/s?sekolah=${encodeURIComponent(search)}&page=1&perPage=15`;
+  const url = new URL("https://api-sekolah-kita.pages.dev/api/sekolah");
+  url.searchParams.set("keyword", search);
+  url.searchParams.set("provinsi", "PROV. SULAWESI SELATAN");
+  url.searchParams.set("limit", "15");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   const abort = () => controller.abort();
@@ -135,18 +143,22 @@ export async function searchSchoolsSulsel(query: string, signal?: AbortSignal): 
 
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) return [];
+    if (!response.ok) throw new Error(`School API returned HTTP ${response.status}.`);
 
     const payload: unknown = await response.json();
+    if (!payload || typeof payload !== "object" || (payload as Record<string, unknown>).status !== "success") {
+      throw new Error("School API returned an invalid response.");
+    }
     const schools = getSchoolItems(payload)
       .map(toSchoolItem)
       .filter((school): school is KemdikbudSchoolItem => school !== null)
-      .filter((school) => !school.propinsi || /sulawesi\s*selatan|\bsulsel\b/i.test(school.propinsi));
+      .filter((school) => /sulawesi\s*selatan|\bsulsel\b/i.test(school.propinsi ?? ""));
     return /^\d{8}$/.test(search)
       ? schools.filter((school) => school.npsn === search)
       : schools;
-  } catch {
-    return [];
+  } catch (error) {
+    if (signal?.aborted) return [];
+    throw error;
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener("abort", abort);

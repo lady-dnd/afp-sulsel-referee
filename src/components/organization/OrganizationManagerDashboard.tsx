@@ -156,6 +156,8 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const [schoolSearch, setSchoolSearch] = useState("");
   const [schoolResults, setSchoolResults] = useState<KemdikbudSchoolItem[]>([]);
   const [isSearchingSchools, setIsSearchingSchools] = useState(false);
+  const [schoolSearchError, setSchoolSearchError] = useState(false);
+  const [selectedSchoolFromApi, setSelectedSchoolFromApi] = useState<KemdikbudSchoolItem | null>(null);
   const [schoolName, setSchoolName] = useState("");
   const [npsn, setNpsn] = useState("");
   const [schoolTier, setSchoolTier] = useState("");
@@ -205,6 +207,11 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
 
   const selectSchool = (school: KemdikbudSchoolItem) => {
     const fields = getSchoolRegistrationFields(school, regions);
+    if (!isSchoolInSulsel(school, regions) || !fields.regionId) {
+      toast.error("Lokasi sekolah dari data referensi belum cocok dengan wilayah AFK Sulsel.");
+      return;
+    }
+    setSelectedSchoolFromApi(school);
     setSchoolName(fields.name);
     setNpsn(fields.npsn);
     setSchoolTier(fields.tier);
@@ -213,20 +220,24 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
     setSchoolSearch("");
     setSchoolResults([]);
     setIsSearchingSchools(false);
-    toast.info(
-      "Data sekolah Kemdikbud dimuat. Periksa kembali jenjang dan wilayah sebelum mendaftar.",
-    );
+    setSchoolSearchError(false);
+    toast.info("Data referensi sekolah dimuat. NPSN, nama, dan wilayah dikunci untuk menjaga kecocokan data.");
   };
 
   const handleSchoolSearchResults = useEffectEvent(
     (query: string, results: KemdikbudSchoolItem[]) => {
       const exactSchool = findUniqueSchoolByNpsn(query, results);
-      if (exactSchool && isSchoolInSulsel(exactSchool, regions)) {
+      if (
+        exactSchool
+        && isSchoolInSulsel(exactSchool, regions)
+        && getSchoolRegistrationFields(exactSchool, regions).regionId
+      ) {
         selectSchool(exactSchool);
         return;
       }
       setSchoolResults(results);
       setIsSearchingSchools(false);
+      setSchoolSearchError(false);
     },
   );
 
@@ -235,6 +246,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
     if (!isSchool || summary.data || (query.length < 3 && !/^\d{8}$/.test(query))) {
       setSchoolResults([]);
       setIsSearchingSchools(false);
+      setSchoolSearchError(false);
       return;
     }
 
@@ -244,6 +256,11 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
       setIsSearchingSchools(true);
       void searchSchoolsSulsel(query, controller.signal).then((results) => {
         if (active) handleSchoolSearchResults(query, results);
+      }).catch(() => {
+        if (!active) return;
+        setSchoolResults([]);
+        setIsSearchingSchools(false);
+        setSchoolSearchError(true);
       });
     }, 350);
 
@@ -510,7 +527,12 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                       id="dashboard-school-search"
                       className="pl-9 pr-10"
                       value={schoolSearch}
-                      onChange={(event) => setSchoolSearch(event.target.value)}
+                      onChange={(event) => {
+                        setSchoolSearch(event.target.value);
+                        setSelectedSchoolFromApi(null);
+                        setSchoolResults([]);
+                        setSchoolSearchError(false);
+                      }}
                       placeholder="Ketik 8 digit NPSN atau nama sekolah..."
                       aria-controls="dashboard-school-results"
                     />
@@ -518,6 +540,11 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                       <LoaderCircle className="absolute right-3 top-3 h-4 w-4 animate-spin text-muted-foreground" />
                     )}
                   </div>
+                  {schoolSearchError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      Layanan data sekolah sedang tidak tersedia. Input manual tetap dapat diajukan, tetapi wajib diverifikasi oleh admin.
+                    </p>
+                  )}
                   {(schoolResults.length > 0 ||
                     (schoolSearch.trim().length >= 3 && !isSearchingSchools)) && (
                     <div
@@ -544,7 +571,9 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                         ))
                       ) : (
                         <p className="p-3 text-sm text-muted-foreground">
-                          Tidak ada hasil. Data tetap dapat diisi manual.
+                          {schoolSearchError
+                            ? "Pencarian referensi gagal. Input manual akan tetap menunggu verifikasi admin."
+                            : "NPSN atau nama tidak ditemukan. Input manual akan tetap menunggu verifikasi admin."}
                         </p>
                       )}
                     </div>
@@ -566,6 +595,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                         inputMode="numeric"
                         maxLength={8}
                         value={npsn}
+                        disabled={Boolean(selectedSchoolFromApi)}
                         onChange={(event) => setNpsn(event.target.value.replace(/\D/g, ""))}
                       />
                     </div>
@@ -574,6 +604,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                       <Input
                         id="dashboard-school-name"
                         value={schoolName}
+                        disabled={Boolean(selectedSchoolFromApi)}
                         onChange={(event) => setSchoolName(event.target.value)}
                       />
                     </div>
@@ -614,7 +645,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 )}
                 <div className="space-y-2">
                   <Label>Wilayah AFK</Label>
-                  <Select value={regionId} onValueChange={setRegionId}>
+                  <Select value={regionId} onValueChange={setRegionId} disabled={Boolean(selectedSchoolFromApi)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Pilih kabupaten/kota" />
                     </SelectTrigger>

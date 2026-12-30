@@ -111,7 +111,7 @@ export function PlayerRegistrationForm({
     });
   }, [isClubMode, isSchoolMode, managedEntities, prefill?.clubId, prefill?.schoolId]);
   const selectedSchool = schools.find((school) => school.id === values.schoolId);
-  const resolvedInstitution = values.institutionName.trim() || selectedSchool?.name || "";
+  const resolvedInstitution = selectedSchool?.name || values.institutionName.trim();
   const hasAcademicDetails = Boolean(
     values.tier ||
     values.schoolId ||
@@ -180,7 +180,7 @@ export function PlayerRegistrationForm({
               tier: values.tier as PlayerAcademicTier,
               school_id: values.schoolId || undefined,
               institution_name: resolvedInstitution,
-              npsn_or_code: values.schoolCode || undefined,
+              npsn_or_code: selectedSchool?.npsn || values.schoolCode.trim() || undefined,
               student_id_number: values.studentIdNumber || values.nisn || undefined,
               year_start: Number(values.yearStart),
               year_end: values.yearEnd ? Number(values.yearEnd) : undefined,
@@ -465,8 +465,8 @@ export function PlayerRegistrationForm({
                     setValues((current) => ({
                       ...current,
                       schoolId,
-                      institutionName: school?.name ?? current.institutionName,
-                      schoolCode: school?.npsn ?? current.schoolCode,
+                      institutionName: school?.name ?? "",
+                      schoolCode: school?.npsn ?? "",
                     }));
                   }}
                 >
@@ -489,6 +489,7 @@ export function PlayerRegistrationForm({
                   id="academic-institution"
                   value={values.institutionName}
                   onChange={(event) => change("institutionName", event.target.value)}
+                  disabled={Boolean(selectedSchool)}
                   maxLength={200}
                   required={requiresAcademic && !values.schoolId}
                 />
@@ -524,6 +525,7 @@ export function PlayerRegistrationForm({
                   id="academic-code"
                   value={values.schoolCode}
                   onChange={(event) => change("schoolCode", event.target.value)}
+                  disabled={Boolean(selectedSchool)}
                   maxLength={30}
                 />
               </div>
