@@ -24,6 +24,8 @@ export type Profile = {
   kabupaten_kota_id: string | null;
   registration_status: string | null;
   requested_role: string | null;
+  registration_review_status: string | null;
+  registration_review_notes: string | null;
 };
 
 export type ProfileResolution =

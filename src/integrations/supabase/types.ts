@@ -4428,6 +4428,8 @@ export type Database = {
           occupation: string | null
           profile_photo_url: string | null
           registration_status: string | null
+          registration_review_status: string | null
+          registration_review_notes: string | null
           rejected_reason: string | null
           requested_role: string | null
           updated_at: string | null
@@ -4456,6 +4458,8 @@ export type Database = {
           occupation?: string | null
           profile_photo_url?: string | null
           registration_status?: string | null
+          registration_review_status?: string | null
+          registration_review_notes?: string | null
           rejected_reason?: string | null
           requested_role?: string | null
           updated_at?: string | null
@@ -4483,6 +4487,8 @@ export type Database = {
           occupation?: string | null
           profile_photo_url?: string | null
           registration_status?: string | null
+          registration_review_status?: string | null
+          registration_review_notes?: string | null
           rejected_reason?: string | null
           requested_role?: string | null
           updated_at?: string | null

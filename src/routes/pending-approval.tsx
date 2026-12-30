@@ -95,6 +95,7 @@ function PendingApproval() {
   const displayRegion =
     kabupatenKotaList?.find((item) => item.id === activeKabKotaId)?.name ?? "-";
   const isRejected = registrationStatus === "rejected";
+  const isChangesRequired = profile?.registration_review_status === "changes_required";
 
   if (isLoading) {
     return (
@@ -140,19 +141,27 @@ function PendingApproval() {
             >
               {isRejected
                 ? "Pendaftaran Ditolak"
-                : "Menunggu Persetujuan Admin Provinsi"}
+                : isChangesRequired
+                  ? "Revisi Dokumen Diperlukan"
+                  : "Menunggu Persetujuan Admin Provinsi"}
             </Badge>
 
             {/* Title */}
             <h1 className="text-xl font-bold mb-2">
-              {isRejected ? "Pendaftaran Belum Disetujui" : "Akun Menunggu Pengesahan"}
+              {isRejected
+                ? "Pendaftaran Belum Disetujui"
+                : isChangesRequired
+                  ? "Lengkapi atau Perbaiki Berkas"
+                  : "Akun Menunggu Pengesahan"}
             </h1>
 
             {/* Description */}
             <p className="text-sm text-muted-foreground mb-6">
               {isRejected
                 ? "Maaf, pengajuan akun Anda ditolak oleh admin. Silakan hubungi admin provinsi untuk informasi lebih lanjut."
-                : "Akun Anda sudah berhasil masuk, namun pendaftaran Anda sedang ditinjau oleh Admin Provinsi sebelum akses sistem dibuka."}
+                : isChangesRequired
+                  ? `Admin Provinsi meminta revisi: ${profile?.registration_review_notes || "Lengkapi dokumen atau data yang ditandai."}`
+                  : "Akun Anda sudah berhasil masuk, namun pendaftaran Anda sedang ditinjau oleh Admin Provinsi sebelum akses sistem dibuka."}
             </p>
 
             {/* Status Card */}
@@ -219,6 +228,15 @@ function PendingApproval() {
 
             {/* Actions */}
             <div className="flex flex-col sm:flex-row gap-2.5">
+              {!isRejected && (
+                <Button
+                  variant="default"
+                  onClick={() => navigate("/profile/complete")}
+                  className="w-full sm:flex-1"
+                >
+                  Lengkapi Profil & Dokumen
+                </Button>
+              )}
               <Button
                 onClick={handleRefresh}
                 disabled={isRefreshing}

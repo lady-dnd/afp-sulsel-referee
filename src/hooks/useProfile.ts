@@ -143,7 +143,7 @@ export async function uploadProfileImage(
   userId: string,
   file: File,
   bucket: "avatars" | "documents",
-  type: "profile" | "license" | "ktp"
+  type: "profile" | "license" | "ktp" | "role-document"
 ): Promise<string> {
   const fileExt = bucket === "avatars"
     ? getAvatarExtension(file.type)

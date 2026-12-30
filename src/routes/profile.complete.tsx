@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfile, useUpdateProfile, uploadProfileImage } from "@/hooks/useProfile";
 import { toast } from "sonner";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
+import { supabase } from "@/integrations/supabase/client";
 
 const licenseOptions = [
   { value: "level_3", label: "Level 3", description: "Lisensi Dasar" },
@@ -48,11 +49,13 @@ interface FormData {
   licensePhotoFile: File | null;
   ktpPhoto: string | null;
   ktpPhotoFile: File | null;
+  roleDocument: string | null;
+  roleDocumentFile: File | null;
 }
 
 function ProfileComplete() {
   const navigate = useNavigate();
-  const { user, role, refreshProfile, isAdmin, isProfileComplete } = useAuth();
+  const { user, role, refreshProfile, isAdmin, isProfileComplete, registrationStatus } = useAuth();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const updateProfile = useUpdateProfile();
@@ -74,6 +77,8 @@ function ProfileComplete() {
     licensePhotoFile: null,
     ktpPhoto: null,
     ktpPhotoFile: null,
+    roleDocument: null,
+    roleDocumentFile: null,
   });
 
   const getRedirectPath = () => {
@@ -96,12 +101,12 @@ function ProfileComplete() {
     }
   };
 
-  // Redirect if profile is already complete
+  // Completed profile data does not mean account approval is complete.
   useEffect(() => {
-    if (!profileLoading && isProfileComplete) {
+    if (!profileLoading && isProfileComplete && registrationStatus === "approved") {
       navigate(getRedirectPath(), { replace: true });
     }
-  }, [isProfileComplete, profileLoading, navigate, role]);
+  }, [isProfileComplete, registrationStatus, profileLoading, navigate, role]);
 
   // Initialize form data from profile when loaded
   useEffect(() => {
@@ -118,6 +123,8 @@ function ProfileComplete() {
         licensePhotoFile: null,
         ktpPhoto: profile.ktp_photo_url || null,
         ktpPhotoFile: null,
+        roleDocument: null,
+        roleDocumentFile: null,
       });
     }
   }, [profile]);
@@ -127,8 +134,8 @@ function ProfileComplete() {
   };
 
   const handleImageChange = (
-    field: "profilePhoto" | "licensePhoto" | "ktpPhoto",
-    fileField: "profilePhotoFile" | "licensePhotoFile" | "ktpPhotoFile",
+    field: "profilePhoto" | "licensePhoto" | "ktpPhoto" | "roleDocument",
+    fileField: "profilePhotoFile" | "licensePhotoFile" | "ktpPhotoFile" | "roleDocumentFile",
     value: string | undefined,
     file?: File
   ) => {
@@ -150,9 +157,13 @@ function ProfileComplete() {
     if (isWasit) {
       const hasLicense = formData.licenseLevel !== "" &&
         (formData.licensePhoto !== null || formData.licensePhotoFile !== null);
-      return hasLicense && hasKtp;
+        return hasLicense && hasKtp;
     }
-    
+
+    if (role === "panitia" || role === "manajer_klub" || role === "official_sekolah") {
+      return hasKtp && (formData.roleDocument !== null || formData.roleDocumentFile !== null);
+    }
+
     return hasKtp;
   };
 
@@ -229,9 +240,91 @@ function ProfileComplete() {
       // Update profile
       await updateProfile.mutateAsync(updateData);
 
+      const documentRows: Array<{
+        user_id: string;
+        document_type: string;
+        file_path: string;
+        file_name: string;
+        mime_type: string;
+        file_size: number;
+        status: "pending";
+      }> = [];
+
+      if (ktpPhotoUrl) {
+        documentRows.push({
+          user_id: user.id,
+          document_type: "ktp",
+          file_path: ktpPhotoUrl,
+          file_name: formData.ktpPhotoFile?.name ?? "ktp",
+          mime_type: formData.ktpPhotoFile?.type ?? "image/jpeg",
+          file_size: formData.ktpPhotoFile?.size ?? 0,
+          status: "pending",
+        });
+      }
+      if (isWasit && licensePhotoUrl) {
+        documentRows.push({
+          user_id: user.id,
+          document_type: "license",
+          file_path: licensePhotoUrl,
+          file_name: formData.licensePhotoFile?.name ?? "license",
+          mime_type: formData.licensePhotoFile?.type ?? "image/jpeg",
+          file_size: formData.licensePhotoFile?.size ?? 0,
+          status: "pending",
+        });
+      }
+
+      if (formData.roleDocumentFile) {
+        const roleDocumentType = role === "panitia"
+          ? "organizer_assignment"
+          : role === "manajer_klub"
+            ? "club_assignment"
+            : role === "official_sekolah"
+              ? "school_assignment"
+              : null;
+        if (roleDocumentType) {
+          const roleDocumentUrl = await uploadProfileImage(
+            user.id,
+            formData.roleDocumentFile,
+            "documents",
+            "role-document",
+          );
+          documentRows.push({
+            user_id: user.id,
+            document_type: roleDocumentType,
+            file_path: roleDocumentUrl,
+            file_name: formData.roleDocumentFile.name,
+            mime_type: formData.roleDocumentFile.type,
+            file_size: formData.roleDocumentFile.size,
+            status: "pending",
+          });
+        }
+      }
+
+      if (documentRows.length > 0) {
+        for (const documentRow of documentRows) {
+          const registrationRpc = supabase as unknown as {
+            rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+          };
+          const { error: documentError } = await registrationRpc.rpc("upsert_registration_document", {
+            p_document_type: documentRow.document_type,
+            p_file_path: documentRow.file_path,
+            p_file_name: documentRow.file_name,
+            p_mime_type: documentRow.mime_type,
+            p_file_size: documentRow.file_size,
+          });
+          if (documentError) throw documentError;
+        }
+      }
+
+      const registrationRpc = supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+      };
+      const { error: submitError } = await registrationRpc.rpc("submit_registration_review");
+      if (submitError) throw submitError;
+
       await refreshProfile();
-      toast.success("Profil berhasil disimpan!");
-      navigate(getRedirectPath());
+      toast.success("Profil dan dokumen dikirim untuk review Admin Provinsi!");
+      navigate("/pending-approval", { replace: true });
     } catch (error: any) {
       toast.error("Gagal menyimpan profil: " + error.message);
     } finally {
@@ -499,6 +592,28 @@ function ProfileComplete() {
                 value={formData.ktpPhoto || undefined}
                 onChange={(val, file) => handleImageChange("ktpPhoto", "ktpPhotoFile", val, file)}
               />
+
+              {role === "panitia" && (
+                <ImageUpload
+                  label="Surat Penugasan / Dokumen Penyelenggara *"
+                  value={formData.roleDocument || undefined}
+                  onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
+                />
+              )}
+              {role === "manajer_klub" && (
+                <ImageUpload
+                  label="Surat Penugasan Klub / Dokumen Legal Klub *"
+                  value={formData.roleDocument || undefined}
+                  onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
+                />
+              )}
+              {role === "official_sekolah" && (
+                <ImageUpload
+                  label="Surat Tugas Sekolah / Dokumen Pembina *"
+                  value={formData.roleDocument || undefined}
+                  onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
+                />
+              )}
 
               {/* Action Buttons */}
               <div className="flex gap-3 mt-4">

@@ -80,9 +80,12 @@ export function ProtectedRoute({
     );
   }
 
-  // Check if user registration is pending
+  // Pending accounts may access onboarding, but must not enter protected application routes.
   if (registrationStatus === "pending") {
-    return <Navigate to="/pending-approval" replace />;
+    const onboardingPaths = ["/pending-approval", "/profile/complete", "/referee/profile/complete"];
+    if (!onboardingPaths.includes(location.pathname)) {
+      return <Navigate to="/pending-approval" replace />;
+    }
   }
 
   // Check if user registration was rejected

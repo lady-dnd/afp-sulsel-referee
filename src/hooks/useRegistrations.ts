@@ -223,6 +223,37 @@ export function useRegistrationHistory() {
   });
 }
 
+export function useRegistrationDossier(userId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["registration-dossier", userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      if (!userId) return null;
+      const registrationRpc = supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+      };
+      const { data, error } = await registrationRpc.rpc("get_registration_dossier", { _user_id: userId });
+      if (error) throw error;
+      return data as unknown as {
+        profile: Record<string, unknown>;
+        documents: Array<{
+          id: string;
+          document_type: string;
+          file_path: string;
+          file_name: string | null;
+          mime_type: string | null;
+          file_size: number | null;
+          status: "pending" | "verified" | "rejected";
+          review_notes: string | null;
+          reviewed_at: string | null;
+          version: number;
+          created_at: string;
+        }>;
+      } | null;
+    },
+  });
+}
+
 export function usePendingRegistrationsCount(params: { search?: string; role?: string } = {}) {
   const search = params.search?.trim() || undefined;
   const role = params.role && params.role !== "all" ? params.role : undefined;
@@ -316,6 +347,29 @@ export function useApproveRegistration() {
         entityType: "profiles",
         entityId: variables.userId,
       });
+    },
+  });
+}
+
+export function useRequestRegistrationChanges() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: async ({ userId, reason }: { userId: string; reason: string }) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      const registrationRpc = supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
+      };
+      const { error } = await registrationRpc.rpc("request_registration_changes", {
+        _user_id: userId,
+        _reason: reason,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["pending-registrations"] });
+      await queryClient.invalidateQueries({ queryKey: ["registration-dossier"] });
     },
   });
 }

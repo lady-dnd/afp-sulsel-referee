@@ -35,6 +35,7 @@ import {
   useRegistrationHistory,
   useApproveRegistration,
   useRejectRegistration,
+  useRegistrationDossier,
   normalizeRegistrationApprovalRole,
   type RegistrationApprovalRole,
 } from "@/hooks/useRegistrations";
@@ -630,6 +631,7 @@ function PaginatedUserApprovals() {
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [selectedApprovalRole, setSelectedApprovalRole] = useState<RegistrationApprovalRole | "">("");
+  const { data: selectedDossier } = useRegistrationDossier(selectedUser?.id);
 
   const offset = (page - 1) * pageSize;
   const { data: pendingUsers = [], isLoading, isError } = usePendingRegistrations({
@@ -789,6 +791,22 @@ function PaginatedUserApprovals() {
               <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Wilayah</p><p className="mt-1 font-medium">{selectedUser.kabupaten_kota_name || "Belum diatur"}</p></div>
               <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Tanggal Lahir</p><p className="mt-1 font-medium">{selectedUser.birth_date ? format(new Date(`${selectedUser.birth_date}T00:00:00`), "d MMM yyyy", { locale: localeId }) : "Belum diisi"}</p></div>
               <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Pekerjaan</p><p className="mt-1 font-medium">{selectedUser.occupation || "Belum diisi"}</p></div>
+              <div className="rounded-md border p-3 sm:col-span-2">
+                <p className="text-xs text-muted-foreground">Status Kelengkapan</p>
+                <p className="mt-1 font-medium">{String(selectedDossier?.profile?.registration_review_status ?? "draft")}</p>
+                {selectedDossier?.documents?.length ? (
+                  <div className="mt-3 space-y-2">
+                    {selectedDossier.documents.map((document) => (
+                      <div key={document.id} className="flex items-center justify-between gap-2 border-t pt-2">
+                        <span className="text-sm">{document.document_type}</span>
+                        <StatusBadge status={document.status === "verified" ? "success" : document.status === "rejected" ? "error" : "warning"}>{document.status}</StatusBadge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-muted-foreground">Belum ada dokumen terunggah.</p>
+                )}
+              </div>
               {selectedUser.organizations?.map((organization) => (
                 <div key={organization.id} className="rounded-md border p-3 sm:col-span-2">
                   <p className="font-medium">{organization.name}</p>
