@@ -29,6 +29,7 @@ import { Route as OrganizerDashboardRouteImport } from './routes/organizer-dashb
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
 import { Route as PlayerDashboardRouteImport } from './routes/player-dashboard'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ScanRouteImport } from './routes/scan'
 import { Route as SchoolDashboardRouteImport } from './routes/school-dashboard'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
@@ -222,6 +223,11 @@ const PlayerDashboardRoute = PlayerDashboardRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScanRoute = ScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SchoolDashboardRoute = SchoolDashboardRouteImport.update({
@@ -733,6 +739,7 @@ export interface FileRoutesByFullPath {
   '/pending-approval': typeof PendingApprovalRoute
   '/player-dashboard': typeof PlayerDashboardRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/scan': typeof ScanRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
@@ -849,6 +856,7 @@ export interface FileRoutesByTo {
   '/pending-approval': typeof PendingApprovalRoute
   '/player-dashboard': typeof PlayerDashboardRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/scan': typeof ScanRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
@@ -966,6 +974,7 @@ export interface FileRoutesById {
   '/pending-approval': typeof PendingApprovalRoute
   '/player-dashboard': typeof PlayerDashboardRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/scan': typeof ScanRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
@@ -1084,6 +1093,7 @@ export interface FileRouteTypes {
     | '/pending-approval'
     | '/player-dashboard'
     | '/reset-password'
+    | '/scan'
     | '/school-dashboard'
     | '/settings'
     | '/signup'
@@ -1200,6 +1210,7 @@ export interface FileRouteTypes {
     | '/pending-approval'
     | '/player-dashboard'
     | '/reset-password'
+    | '/scan'
     | '/school-dashboard'
     | '/settings'
     | '/signup'
@@ -1316,6 +1327,7 @@ export interface FileRouteTypes {
     | '/pending-approval'
     | '/player-dashboard'
     | '/reset-password'
+    | '/scan'
     | '/school-dashboard'
     | '/settings'
     | '/signup'
@@ -1433,6 +1445,7 @@ export interface RootRouteChildren {
   PendingApprovalRoute: typeof PendingApprovalRoute
   PlayerDashboardRoute: typeof PlayerDashboardRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ScanRoute: typeof ScanRoute
   SchoolDashboardRoute: typeof SchoolDashboardRoute
   SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
@@ -1660,6 +1673,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scan': {
+      id: '/scan'
+      path: '/scan'
+      fullPath: '/scan'
+      preLoaderRoute: typeof ScanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/school-dashboard': {
@@ -2371,6 +2391,7 @@ const rootRouteChildren: RootRouteChildren = {
   PendingApprovalRoute: PendingApprovalRoute,
   PlayerDashboardRoute: PlayerDashboardRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ScanRoute: ScanRoute,
   SchoolDashboardRoute: SchoolDashboardRoute,
   SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,

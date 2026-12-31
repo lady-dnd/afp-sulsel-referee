@@ -17,6 +17,8 @@ interface QRScannerProps {
   className?: string;
   scanPrompt?: string;
   continuous?: boolean;
+  /** Opens the camera right away, for screens reached by tapping a scan button. */
+  autoStart?: boolean;
 }
 
 export function QRScanner({
@@ -26,10 +28,13 @@ export function QRScanner({
   className,
   scanPrompt = "ID Card wasit",
   continuous = false,
+  autoStart = false,
 }: QRScannerProps) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const isProcessingScan = useRef(false);
   const lastScan = useRef({ text: "", at: 0 });
+  const isDisposed = useRef(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const reactId = useId();
@@ -42,7 +47,16 @@ export function QRScanner({
   const hasVideo = isScanning && viewfinderHeight > VIEWFINDER_WIDTH * 0.4;
   const containerId = `qr-scanner-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
+  const releaseCamera = async () => {
+    try {
+      if (scannerRef.current?.isScanning) await scannerRef.current.stop();
+    } catch {
+      // The library throws when a stop is already in progress; the camera is closing either way.
+    }
+  };
+
   const startScanner = async () => {
+    setIsStarting(true);
     try {
       await ensureBarcodeDetector();
       const html5QrCode = new Html5Qrcode(containerId, {
@@ -86,19 +100,25 @@ export function QRScanner({
         }
       );
 
+      // The screen was left while the camera was still opening.
+      if (isDisposed.current) {
+        await releaseCamera();
+        return;
+      }
+
       setIsScanning(true);
       setHasPermission(true);
     } catch (err: unknown) {
       console.error("Scanner error:", err);
       setHasPermission(false);
       onError?.(err instanceof Error ? err.message : "Gagal mengakses kamera");
+    } finally {
+      setIsStarting(false);
     }
   };
 
   const stopScanner = async () => {
-    if (scannerRef.current?.isScanning) {
-      await scannerRef.current.stop();
-    }
+    await releaseCamera();
     setIsScanning(false);
   };
 
@@ -118,11 +138,15 @@ export function QRScanner({
   }, []);
 
   useEffect(() => {
+    isDisposed.current = false;
+    const timer = autoStart ? window.setTimeout(() => void startScanner(), 0) : undefined;
     return () => {
-      if (scannerRef.current?.isScanning) {
-        scannerRef.current.stop().catch(() => {});
-      }
+      isDisposed.current = true;
+      window.clearTimeout(timer);
+      void releaseCamera();
     };
+    // Runs once per mount; the handlers only touch refs and state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -150,7 +174,7 @@ export function QRScanner({
                 <p className="text-sm text-muted-foreground text-center px-4 mb-4">
                   Akses kamera ditolak. Mohon izinkan akses kamera di pengaturan browser.
                 </p>
-                <Button onClick={startScanner} variant="outline">
+                <Button onClick={startScanner} variant="outline" disabled={isStarting}>
                   Coba Lagi
                 </Button>
               </>
@@ -160,9 +184,9 @@ export function QRScanner({
                 <p className="text-sm text-muted-foreground text-center px-4 mb-4">
                   Scan QR / barcode pada {scanPrompt}
                 </p>
-                <Button onClick={startScanner}>
+                <Button onClick={startScanner} disabled={isStarting}>
                   <Camera className="h-4 w-4 mr-2" />
-                  Mulai Scan
+                  {isStarting ? "Membuka kamera..." : "Mulai Scan"}
                 </Button>
               </>
             )}

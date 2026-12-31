@@ -231,7 +231,7 @@ export const MobileNav = () => {
 
   const canScanQr = isPanitia || isWasit;
   const centerAction = canScanQr
-    ? { icon: ScanLine, label: "Scan QR", path: "/ticketing-preview" }
+    ? { icon: ScanLine, label: "Scan QR", path: "/scan" }
     : { icon: Search, label: "Cari", path: "/events" };
 
   const handleMoreItemClick = (path: string) => {

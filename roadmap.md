@@ -46,3 +46,5 @@
 - [x] Buat latar dan kartu pemain dua sisi ukuran 85,6 × 54 mm, siap cetak.
 - [x] Pemindai membaca QR dan barcode batang; diuji dengan kamera tiruan dari kartu hasil cetak.
 - [ ] Verifikasi kartu dan pemindaian dengan pemain nyata serta kamera ponsel: tertahan karena belum ada data pemain dan sesi login.
+
+- [x] Tombol Scan QR di menu bawah ponsel (panitia dan wasit) membuka pemindai kartu; diuji dengan kamera tiruan dan data contoh.
