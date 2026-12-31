@@ -1,14 +1,12 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS registration_review_status text NOT NULL DEFAULT 'draft',
   ADD COLUMN IF NOT EXISTS registration_review_submitted_at timestamptz,
   ADD COLUMN IF NOT EXISTS registration_review_notes text,
   ADD COLUMN IF NOT EXISTS registration_reviewed_by uuid,
   ADD COLUMN IF NOT EXISTS registration_reviewed_at timestamptz;
-
 DO $preflight$
 BEGIN
   IF NOT EXISTS (
@@ -22,7 +20,6 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 UPDATE public.profiles
 SET registration_review_status = CASE
       WHEN registration_status = 'rejected' THEN 'rejected'
@@ -36,7 +33,6 @@ SET registration_review_status = CASE
     END
 WHERE registration_review_status = 'draft'
   OR registration_status IN ('approved', 'rejected');
-
 CREATE TABLE IF NOT EXISTS public.account_registration_documents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -57,21 +53,17 @@ CREATE TABLE IF NOT EXISTS public.account_registration_documents (
   CONSTRAINT account_registration_documents_type_check
     CHECK (document_type IN ('ktp', 'license', 'profile_photo', 'organizer_assignment', 'club_assignment', 'school_assignment', 'organization_legal_document', 'organization_verification'))
 );
-
 CREATE UNIQUE INDEX IF NOT EXISTS idx_account_registration_documents_active
   ON public.account_registration_documents (user_id, document_type, version);
 CREATE INDEX IF NOT EXISTS idx_account_registration_documents_review
   ON public.account_registration_documents (status, created_at);
-
 ALTER TABLE public.account_registration_documents ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.account_registration_documents FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.account_registration_documents TO authenticated;
-
 DROP POLICY IF EXISTS "Registration documents owner read" ON public.account_registration_documents;
 CREATE POLICY "Registration documents owner read"
 ON public.account_registration_documents FOR SELECT TO authenticated
 USING (user_id = auth.uid());
-
 DROP POLICY IF EXISTS "Registration documents owner insert" ON public.account_registration_documents;
 CREATE POLICY "Registration documents owner insert"
 ON public.account_registration_documents FOR INSERT TO authenticated
@@ -81,13 +73,11 @@ WITH CHECK (
   AND reviewed_by IS NULL
   AND reviewed_at IS NULL
 );
-
 DROP POLICY IF EXISTS "Registration documents owner update pending" ON public.account_registration_documents;
 CREATE POLICY "Registration documents owner update pending"
 ON public.account_registration_documents FOR UPDATE TO authenticated
 USING (user_id = auth.uid() AND status = 'pending')
 WITH CHECK (user_id = auth.uid() AND status = 'pending');
-
 DROP POLICY IF EXISTS "Registration documents admin review" ON public.account_registration_documents;
 CREATE POLICY "Registration documents admin review"
 ON public.account_registration_documents FOR SELECT TO authenticated
@@ -102,7 +92,6 @@ USING (
     )
   )
 );
-
 DROP POLICY IF EXISTS "Registration documents admin update" ON public.account_registration_documents;
 CREATE POLICY "Registration documents admin update"
 ON public.account_registration_documents FOR UPDATE TO authenticated
@@ -131,7 +120,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE OR REPLACE FUNCTION public.get_registration_dossier(_user_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -194,7 +182,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.get_registration_dossier(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_registration_dossier(uuid) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.upsert_registration_document(
   p_document_type text,
   p_file_path text,
@@ -255,7 +242,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.upsert_registration_document(text, text, text, text, bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.upsert_registration_document(text, text, text, text, bigint) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.submit_registration_review()
 RETURNS boolean
 LANGUAGE plpgsql
@@ -329,7 +315,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.submit_registration_review() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_registration_review() TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.approve_registration(_user_id uuid, _role text)
 RETURNS void
 LANGUAGE plpgsql
@@ -404,7 +389,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.approve_registration(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_registration(uuid, text) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.request_registration_changes(_user_id uuid, _reason text)
 RETURNS void
 LANGUAGE plpgsql
@@ -433,7 +417,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.request_registration_changes(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.request_registration_changes(uuid, text) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.reject_registration(_user_id uuid, _reason text)
 RETURNS void
 LANGUAGE plpgsql
@@ -463,5 +446,4 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.reject_registration(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reject_registration(uuid, text) TO authenticated, service_role;
-
 COMMIT;

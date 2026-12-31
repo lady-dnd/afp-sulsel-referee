@@ -283,4 +283,4 @@ REVOKE ALL ON FUNCTION public.guard_event_team_association_screening() FROM PUBL
 REVOKE ALL ON FUNCTION public.validate_team_roster_screening(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.validate_team_roster_screening(uuid) TO authenticated, service_role;
 
-COMMIT;
+COMMIT;;

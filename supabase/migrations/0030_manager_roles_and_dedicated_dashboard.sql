@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.schools') IS NULL
@@ -18,14 +17,10 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'manajer_klub';
 ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'official_sekolah';
-
 COMMIT;
-
 BEGIN;
-
 CREATE OR REPLACE FUNCTION public.approve_registration(_user_id uuid, _role text)
 RETURNS void
 LANGUAGE plpgsql
@@ -65,10 +60,8 @@ BEGIN
   END IF;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.approve_registration(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_registration(uuid, text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_summary_rpc()
 RETURNS TABLE(
   entity_type text,
@@ -169,9 +162,7 @@ BEGIN
   LIMIT 1;
 END;
 $$;
-
 GRANT EXECUTE ON FUNCTION public.get_my_organization_summary_rpc() TO authenticated;
-
 DROP POLICY IF EXISTS "Organization managers read own registered players" ON public.players;
 CREATE POLICY "Organization managers read own registered players"
 ON public.players FOR SELECT TO authenticated
@@ -182,7 +173,6 @@ USING (
     OR public.has_role((SELECT auth.uid()), 'official_sekolah'::public.app_role)
   )
 );
-
 DROP POLICY IF EXISTS "Organization managers create pending players" ON public.players;
 CREATE POLICY "Organization managers create pending players"
 ON public.players FOR INSERT TO authenticated
@@ -204,9 +194,7 @@ WITH CHECK (
      ))
   )
 );
-
 GRANT SELECT, INSERT ON TABLE public.players TO authenticated;
-
 CREATE OR REPLACE FUNCTION player_private.can_access_player(p_player_id uuid, p_include_uploader boolean DEFAULT true)
 RETURNS boolean
 LANGUAGE sql
@@ -236,7 +224,6 @@ AS $$
         )
     );
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.can_edit_player(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -267,7 +254,6 @@ AS $$
         )
     );
 $$;
-
 DO $$
 BEGIN
   IF to_regprocedure('public.get_my_managed_entities_rpc()') IS NOT NULL THEN
@@ -276,5 +262,4 @@ BEGIN
   END IF;
 END;
 $$;
-
 COMMIT;

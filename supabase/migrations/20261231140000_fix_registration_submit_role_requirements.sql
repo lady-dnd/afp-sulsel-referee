@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 CREATE OR REPLACE FUNCTION public.submit_registration_review()
 RETURNS boolean
 LANGUAGE plpgsql
@@ -93,5 +92,4 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.submit_registration_review() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_registration_review() TO authenticated, service_role;
-
 COMMIT;

@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 -- NOT VALID preserves historical legacy-provider rows unchanged, while enforcing
 -- the active-provider whitelist on every subsequent insert/update.
 ALTER TABLE public.assignment_notifications
@@ -9,13 +8,11 @@ ALTER TABLE public.assignment_notifications
 ALTER TABLE public.assignment_notifications
   ADD CONSTRAINT assignment_notifications_whatsapp_provider_check
   CHECK (whatsapp_provider IS NULL OR whatsapp_provider IN ('meta', 'onegate')) NOT VALID;
-
 ALTER TABLE public.message_delivery_ledger
   DROP CONSTRAINT IF EXISTS message_delivery_ledger_provider_check;
 ALTER TABLE public.message_delivery_ledger
   ADD CONSTRAINT message_delivery_ledger_provider_check
   CHECK (provider IN ('meta', 'onegate')) NOT VALID;
-
 -- Preserve the deployed claim ownership and pending-state gates. Only the
 -- provider whitelist changes; the function remains server-only.
 CREATE OR REPLACE FUNCTION public.finalize_notification_channel(

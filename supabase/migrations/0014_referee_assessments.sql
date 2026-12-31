@@ -5,7 +5,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF current_setting('server_version_num')::integer < 150000 THEN
@@ -60,7 +59,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE public.referee_assessments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id uuid NOT NULL REFERENCES public.event_matches(id) ON DELETE CASCADE,
@@ -93,12 +91,10 @@ CREATE TABLE public.referee_assessments (
   CONSTRAINT referee_assessments_publication_timestamp_check
     CHECK ((status = 'published') = (published_at IS NOT NULL))
 );
-
 CREATE INDEX referee_assessments_referee_status_match_idx
   ON public.referee_assessments (referee_id, status, match_id);
 CREATE INDEX referee_assessments_assessor_match_idx
   ON public.referee_assessments (assessor_id, match_id);
-
 ALTER TABLE public.referee_assessments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.referee_assessments FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.referee_assessments TO authenticated;
@@ -115,7 +111,6 @@ GRANT UPDATE (
   difficulty_level, positive_points, areas_for_improvement,
   incident_notes, status
 ) ON public.referee_assessments TO authenticated;
-
 CREATE POLICY "Assessors and admins read authorized assessments"
 ON public.referee_assessments FOR SELECT TO authenticated
 USING (
@@ -136,7 +131,6 @@ USING (
   )
   OR (referee_id = (SELECT auth.uid()) AND status = 'published')
 );
-
 CREATE POLICY "Evaluators and admins create assessments"
 ON public.referee_assessments FOR INSERT TO authenticated
 WITH CHECK (
@@ -170,7 +164,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE POLICY "Evaluators and admins update authorized assessments"
 ON public.referee_assessments FOR UPDATE TO authenticated
 USING (
@@ -207,7 +200,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE FUNCTION public.set_referee_assessment_timestamps()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -227,12 +219,10 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE TRIGGER set_referee_assessment_timestamps_trigger
 BEFORE INSERT OR UPDATE ON public.referee_assessments
 FOR EACH ROW EXECUTE FUNCTION public.set_referee_assessment_timestamps();
 REVOKE ALL ON FUNCTION public.set_referee_assessment_timestamps() FROM PUBLIC, anon, authenticated;
-
 CREATE VIEW public.referee_performance_index
 WITH (security_invoker = true)
 AS
@@ -259,10 +249,8 @@ GROUP BY
   profile.license_level,
   event_row.kabupaten_kota_id,
   EXTRACT(YEAR FROM match_row.match_date)::integer;
-
 REVOKE ALL ON public.referee_performance_index FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.referee_performance_index TO authenticated;
-
 CREATE FUNCTION public.get_referee_leaderboard(
   p_region_id uuid DEFAULT NULL,
   p_license_level text DEFAULT NULL
@@ -311,8 +299,6 @@ BEGIN
   ORDER BY performance.season_year DESC, performance.avg_final_score DESC, performance.assessment_count DESC;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_referee_leaderboard(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_referee_leaderboard(uuid, text) TO authenticated;
-
 COMMIT;

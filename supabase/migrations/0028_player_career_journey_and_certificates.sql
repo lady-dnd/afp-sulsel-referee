@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.players') IS NULL
@@ -18,7 +17,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 DO $$
 BEGIN
   CREATE TYPE public.tournament_certificate_type AS ENUM (
@@ -35,7 +33,6 @@ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.tournament_certificates (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   certificate_number VARCHAR(100) NOT NULL UNIQUE,
@@ -51,21 +48,17 @@ CREATE TABLE IF NOT EXISTS public.tournament_certificates (
   issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb
 );
-
 CREATE INDEX IF NOT EXISTS idx_cert_player ON public.tournament_certificates(player_id);
 CREATE INDEX IF NOT EXISTS idx_cert_event ON public.tournament_certificates(event_id);
 CREATE INDEX IF NOT EXISTS idx_cert_code ON public.tournament_certificates(verification_code);
-
 ALTER TABLE public.tournament_certificates ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.tournament_certificates FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.tournament_certificates TO anon, authenticated;
 GRANT INSERT, UPDATE ON TABLE public.tournament_certificates TO authenticated;
-
 DROP POLICY IF EXISTS "Public certificates readable through verification" ON public.tournament_certificates;
 CREATE POLICY "Public certificates readable through verification"
   ON public.tournament_certificates FOR SELECT TO anon, authenticated
   USING (true);
-
 DROP POLICY IF EXISTS "Authorized organizers can issue certificates" ON public.tournament_certificates;
 CREATE POLICY "Authorized organizers can issue certificates"
   ON public.tournament_certificates FOR INSERT TO authenticated
@@ -83,7 +76,6 @@ CREATE POLICY "Authorized organizers can issue certificates"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Authorized organizers can update certificates" ON public.tournament_certificates;
 CREATE POLICY "Authorized organizers can update certificates"
   ON public.tournament_certificates FOR UPDATE TO authenticated
@@ -115,7 +107,6 @@ CREATE POLICY "Authorized organizers can update certificates"
         )
     )
   );
-
 CREATE OR REPLACE FUNCTION public.get_player_career_stats_rpc(
   p_barcode TEXT DEFAULT NULL,
   p_player_id UUID DEFAULT NULL
@@ -283,7 +274,6 @@ BEGIN
   RETURN v_stats;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.verify_tournament_certificate_rpc(
   p_verification_code TEXT
 )
@@ -328,17 +318,14 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 -- 1. Cabut direct SELECT dari publik / anonim
 REVOKE SELECT ON TABLE public.tournament_certificates FROM anon;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.tournament_certificates TO authenticated;
-
 -- 2. Bersihkan seluruh policy SELECT lama / draf
 DROP POLICY IF EXISTS "Public certificates readable through verification" ON public.tournament_certificates;
 DROP POLICY IF EXISTS "Organizers, admins, and recipients can view certificates" ON public.tournament_certificates;
 DROP POLICY IF EXISTS "Authorized organizers and managers can view certificates" ON public.tournament_certificates;
 DROP POLICY IF EXISTS "Authorized organizers can view certificates" ON public.tournament_certificates;
-
 -- 3. Pasang policy SELECT bersih (hanya berbasis event & role resmi)
 CREATE POLICY "Authorized organizers can view certificates"
   ON public.tournament_certificates FOR SELECT TO authenticated
@@ -356,11 +343,8 @@ CREATE POLICY "Authorized organizers can view certificates"
         )
     )
   );
-
-
 REVOKE ALL ON FUNCTION public.get_player_career_stats_rpc(text,uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.verify_tournament_certificate_rpc(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_player_career_stats_rpc(text,uuid) TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION public.verify_tournament_certificate_rpc(text) TO authenticated, anon;
-
 COMMIT;

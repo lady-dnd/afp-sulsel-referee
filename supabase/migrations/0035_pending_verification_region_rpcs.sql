@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.schools') IS NULL
@@ -19,7 +18,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_pending_organization_verifications(
   p_entity_type text,
   p_kabupaten_kota_id uuid DEFAULT NULL
@@ -102,7 +100,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_pending_player_verifications(
   p_status text DEFAULT 'pending',
   p_kabupaten_kota_id uuid DEFAULT NULL,
@@ -175,11 +172,8 @@ BEGIN
   ORDER BY player.created_at DESC;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_pending_organization_verifications(text,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_pending_organization_verifications(text,uuid) TO authenticated;
-
 REVOKE ALL ON FUNCTION public.get_pending_player_verifications(text,uuid,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_pending_player_verifications(text,uuid,text) TO authenticated;
-
 COMMIT;

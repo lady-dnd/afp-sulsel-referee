@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE TABLE IF NOT EXISTS public.player_identity_correction_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -16,14 +15,11 @@ CREATE TABLE IF NOT EXISTS public.player_identity_correction_requests (
   created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
   updated_at timestamptz NOT NULL DEFAULT pg_catalog.now()
 );
-
 CREATE INDEX IF NOT EXISTS player_identity_correction_requests_player_idx
   ON public.player_identity_correction_requests(player_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS player_identity_correction_requests_status_idx
   ON public.player_identity_correction_requests(status, created_at DESC);
-
 ALTER TABLE public.player_identity_correction_requests ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Organization managers submit identity corrections" ON public.player_identity_correction_requests;
 CREATE POLICY "Organization managers submit identity corrections"
 ON public.player_identity_correction_requests FOR INSERT TO authenticated
@@ -58,7 +54,6 @@ WITH CHECK (
       )
   )
 );
-
 DROP POLICY IF EXISTS "Organization managers read identity corrections" ON public.player_identity_correction_requests;
 CREATE POLICY "Organization managers read identity corrections"
 ON public.player_identity_correction_requests FOR SELECT TO authenticated
@@ -66,16 +61,13 @@ USING (
   requested_by = auth.uid()
   OR public.is_admin_provinsi(auth.uid())
 );
-
 DROP POLICY IF EXISTS "Provincial admins review identity corrections" ON public.player_identity_correction_requests;
 CREATE POLICY "Provincial admins review identity corrections"
 ON public.player_identity_correction_requests FOR UPDATE TO authenticated
 USING (public.is_admin_provinsi(auth.uid()))
 WITH CHECK (public.is_admin_provinsi(auth.uid()));
-
 GRANT SELECT, INSERT, UPDATE ON public.player_identity_correction_requests TO authenticated;
 REVOKE ALL ON public.player_identity_correction_requests FROM PUBLIC, anon;
-
 CREATE OR REPLACE FUNCTION public.submit_player_identity_correction_rpc(
   p_player_id uuid,
   p_entity_type text,
@@ -148,10 +140,8 @@ BEGIN
   RETURN v_request_id;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_player_identity_correction_rpc(uuid,text,uuid,text,jsonb,jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_player_identity_correction_rpc(uuid,text,uuid,text,jsonb,jsonb) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.review_player_identity_correction_rpc(
   p_request_id uuid,
   p_status text,
@@ -204,10 +194,8 @@ BEGIN
   RETURN true;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.review_player_identity_correction_rpc(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_player_identity_correction_rpc(uuid,text,text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION player_private.enforce_player_identity_rules()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -341,7 +329,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP FUNCTION IF EXISTS public.get_my_organization_teams_rpc(text, uuid);
 CREATE FUNCTION public.get_my_organization_teams_rpc(
   p_entity_type text,
@@ -407,10 +394,8 @@ AS $$
   )
   ORDER BY team.created_at DESC;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_my_organization_teams_rpc(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_teams_rpc(text, uuid) TO authenticated;
-
 DROP FUNCTION IF EXISTS public.get_organization_competitions_rpc(text, uuid);
 CREATE FUNCTION public.get_organization_competitions_rpc(
   p_entity_type text,
@@ -531,8 +516,6 @@ BEGIN
   ORDER BY COALESCE(event_row.start_date, event_row.date), event_row.name;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_organization_competitions_rpc(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_organization_competitions_rpc(text, uuid) TO authenticated;
-
 COMMIT;

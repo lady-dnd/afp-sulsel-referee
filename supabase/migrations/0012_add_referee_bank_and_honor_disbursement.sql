@@ -6,7 +6,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -75,12 +74,10 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS bank_name text,
   ADD COLUMN IF NOT EXISTS bank_account_number text,
   ADD COLUMN IF NOT EXISTS bank_account_holder text;
-
 ALTER TABLE public.honors
   ADD COLUMN IF NOT EXISTS transfer_reference text,
   ADD COLUMN IF NOT EXISTS payment_reference text,
@@ -90,10 +87,8 @@ ALTER TABLE public.honors
   ADD COLUMN IF NOT EXISTS verification_notes text,
   ADD COLUMN IF NOT EXISTS disbursed_at timestamptz,
   ADD COLUMN IF NOT EXISTS disbursed_by uuid;
-
 COMMENT ON COLUMN public.honors.transfer_proof_url IS
   'Relative object path in the private honor-proofs bucket; not a public URL.';
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -106,7 +101,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 REVOKE SELECT ON TABLE public.profiles FROM anon, authenticated;
 GRANT SELECT (
   id, full_name, birth_date, occupation, kabupaten_kota_id, afk_origin,
@@ -117,7 +111,6 @@ GRANT SELECT (
 ) ON TABLE public.profiles TO anon, authenticated;
 GRANT UPDATE (bank_name, bank_account_number, bank_account_holder)
   ON TABLE public.profiles TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.protect_profile_bank_fields()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -154,13 +147,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS protect_profile_bank_fields_trigger ON public.profiles;
 CREATE TRIGGER protect_profile_bank_fields_trigger
 BEFORE UPDATE ON public.profiles
 FOR EACH ROW EXECUTE FUNCTION public.protect_profile_bank_fields();
 REVOKE ALL ON FUNCTION public.protect_profile_bank_fields() FROM PUBLIC, anon;
-
 CREATE OR REPLACE FUNCTION public.validate_honor_status_transition()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -254,7 +245,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS validate_honor_status_transition_trigger ON public.honors;
 CREATE TRIGGER validate_honor_status_transition_trigger
 BEFORE INSERT OR UPDATE OF status, disbursed_at, disbursed_by, transfer_proof_url,
@@ -262,7 +252,6 @@ BEFORE INSERT OR UPDATE OF status, disbursed_at, disbursed_by, transfer_proof_ur
 ON public.honors
 FOR EACH ROW EXECUTE FUNCTION public.validate_honor_status_transition();
 REVOKE ALL ON FUNCTION public.validate_honor_status_transition() FROM PUBLIC, anon;
-
 DROP POLICY IF EXISTS "Admins can view all honors" ON public.honors;
 CREATE POLICY "Admins can view honors in authorized regions"
 ON public.honors FOR SELECT TO authenticated
@@ -280,7 +269,6 @@ USING (
     )
   )
 );
-
 DROP POLICY IF EXISTS "Admins can update all honors" ON public.honors;
 CREATE POLICY "Admins can update honors in authorized regions"
 ON public.honors FOR UPDATE TO authenticated
@@ -312,7 +300,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE TABLE public.honor_status_notification_outbox (
   id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   honor_id uuid NOT NULL REFERENCES public.honors(id) ON DELETE CASCADE,
@@ -335,13 +322,11 @@ CREATE TABLE public.honor_status_notification_outbox (
     OR (claim_id IS NOT NULL AND claimed_at IS NOT NULL AND expires_at IS NOT NULL)
   )
 );
-
 CREATE INDEX honor_status_notification_outbox_ready_idx
   ON public.honor_status_notification_outbox (delivery_status, expires_at, created_at);
 ALTER TABLE public.honor_status_notification_outbox ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.honor_status_notification_outbox FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.honor_status_notification_outbox TO service_role;
-
 CREATE OR REPLACE FUNCTION public.enqueue_honor_status_notifications()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -363,13 +348,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS enqueue_honor_status_notifications_trigger ON public.honors;
 CREATE TRIGGER enqueue_honor_status_notifications_trigger
 AFTER UPDATE OF status ON public.honors
 FOR EACH ROW EXECUTE FUNCTION public.enqueue_honor_status_notifications();
 REVOKE ALL ON FUNCTION public.enqueue_honor_status_notifications() FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.log_honor_status_change()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -399,13 +382,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS log_honor_status_change_trigger ON public.honors;
 CREATE TRIGGER log_honor_status_change_trigger
 AFTER UPDATE OF status ON public.honors
 FOR EACH ROW EXECUTE FUNCTION public.log_honor_status_change();
 REVOKE ALL ON FUNCTION public.log_honor_status_change() FROM PUBLIC, anon, authenticated;
-
 DO $$
 BEGIN
   INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -413,7 +394,6 @@ BEGIN
   ON CONFLICT (id) DO NOTHING;
 END;
 $$;
-
 DROP POLICY IF EXISTS "Honor admins can upload transfer proofs" ON storage.objects;
 CREATE POLICY "Honor admins can upload transfer proofs"
 ON storage.objects FOR INSERT TO authenticated
@@ -436,7 +416,6 @@ WITH CHECK (
       )
   )
 );
-
 DROP POLICY IF EXISTS "Honor owners and admins can read transfer proofs" ON storage.objects;
 CREATE POLICY "Honor owners and admins can read transfer proofs"
 ON storage.objects FOR SELECT TO authenticated
@@ -459,5 +438,4 @@ USING (
       )
   )
 );
-
 COMMIT;

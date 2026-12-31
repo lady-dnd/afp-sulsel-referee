@@ -5,7 +5,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -72,7 +71,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE public.referee_licenses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -88,7 +86,6 @@ CREATE TABLE public.referee_licenses (
   CONSTRAINT referee_licenses_date_order_check
     CHECK (issued_date IS NULL OR expiry_date IS NULL OR expiry_date >= issued_date)
 );
-
 CREATE TABLE public.referee_fitness_tests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -102,7 +99,6 @@ CREATE TABLE public.referee_fitness_tests (
   notes text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE INDEX referee_licenses_user_active_expiry_idx
   ON public.referee_licenses (user_id, is_active, expiry_date DESC);
 CREATE INDEX referee_licenses_active_expiry_idx
@@ -110,10 +106,8 @@ CREATE INDEX referee_licenses_active_expiry_idx
   WHERE is_active = true AND expiry_date IS NOT NULL;
 CREATE INDEX referee_fitness_tests_user_date_idx
   ON public.referee_fitness_tests (user_id, test_date DESC, created_at DESC);
-
 ALTER TABLE public.referee_licenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.referee_fitness_tests ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.referee_licenses FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.referee_fitness_tests FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.referee_licenses, public.referee_fitness_tests TO authenticated;
@@ -129,7 +123,6 @@ GRANT INSERT (
   user_id, test_date, test_type, level_achieved, distance_meters,
   status, assessor_id, notes
 ) ON public.referee_fitness_tests TO authenticated;
-
 CREATE POLICY "Referees and regional admins read license logbooks"
 ON public.referee_licenses FOR SELECT TO authenticated
 USING (
@@ -147,7 +140,6 @@ USING (
     )
   )
 );
-
 CREATE POLICY "Provincial and regional admins insert licenses"
 ON public.referee_licenses FOR INSERT TO authenticated
 WITH CHECK (
@@ -166,7 +158,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE POLICY "Provincial and regional admins update licenses"
 ON public.referee_licenses FOR UPDATE TO authenticated
 USING (
@@ -195,7 +186,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE POLICY "Referees and regional admins read fitness logbooks"
 ON public.referee_fitness_tests FOR SELECT TO authenticated
 USING (
@@ -213,7 +203,6 @@ USING (
     )
   )
 );
-
 CREATE POLICY "Provincial and regional admins insert fitness tests"
 ON public.referee_fitness_tests FOR INSERT TO authenticated
 WITH CHECK (
@@ -232,5 +221,4 @@ WITH CHECK (
     )
   )
 );
-
 COMMIT;

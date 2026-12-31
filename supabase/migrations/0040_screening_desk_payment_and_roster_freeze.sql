@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -70,7 +69,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS payment_verified_at timestamptz,
   ADD COLUMN IF NOT EXISTS payment_verified_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -79,7 +77,6 @@ ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS roster_locked_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS screening_verified_at timestamptz,
   ADD COLUMN IF NOT EXISTS screening_verified_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;
-
 CREATE OR REPLACE FUNCTION public.can_review_tournament_player(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -110,12 +107,10 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.can_review_tournament_player(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_review_tournament_player(uuid) TO authenticated;
-
 DROP POLICY IF EXISTS "Event officials inspect roster player documents" ON public.player_verification_documents;
 CREATE POLICY "Event officials inspect roster player documents"
   ON public.player_verification_documents FOR SELECT TO authenticated
   USING (public.can_review_tournament_player(player_id));
-
 DROP POLICY IF EXISTS "Event officials read roster player files" ON storage.objects;
 CREATE POLICY "Event officials read roster player files"
   ON storage.objects FOR SELECT TO authenticated
@@ -123,7 +118,6 @@ CREATE POLICY "Event officials read roster player files"
     bucket_id = 'player-verification'
     AND public.can_review_tournament_player(((storage.foldername(name))[1])::uuid)
   );
-
 CREATE OR REPLACE FUNCTION public.get_team_screening_details_rpc(p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -208,7 +202,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('roster', v_roster);
 END;
 $$;
-
 DROP POLICY IF EXISTS "Frozen roster rejects inserts" ON public.event_team_rosters;
 CREATE POLICY "Frozen roster rejects inserts"
   ON public.event_team_rosters AS RESTRICTIVE FOR INSERT TO authenticated
@@ -218,7 +211,6 @@ CREATE POLICY "Frozen roster rejects inserts"
       WHERE team_row.id = event_team_rosters.team_id AND team_row.roster_locked
     )
   );
-
 DROP POLICY IF EXISTS "Frozen roster rejects updates" ON public.event_team_rosters;
 CREATE POLICY "Frozen roster rejects updates"
   ON public.event_team_rosters AS RESTRICTIVE FOR UPDATE TO authenticated
@@ -234,7 +226,6 @@ CREATE POLICY "Frozen roster rejects updates"
       WHERE team_row.id = event_team_rosters.team_id AND team_row.roster_locked
     )
   );
-
 DROP POLICY IF EXISTS "Frozen roster rejects deletes" ON public.event_team_rosters;
 CREATE POLICY "Frozen roster rejects deletes"
   ON public.event_team_rosters AS RESTRICTIVE FOR DELETE TO authenticated
@@ -244,7 +235,6 @@ CREATE POLICY "Frozen roster rejects deletes"
       WHERE team_row.id = event_team_rosters.team_id AND team_row.roster_locked
     )
   );
-
 DROP POLICY IF EXISTS "Event organizers read team official details" ON public.event_team_officials;
 CREATE POLICY "Event organizers read team official details"
   ON public.event_team_officials FOR SELECT TO authenticated
@@ -259,7 +249,6 @@ CREATE POLICY "Event organizers read team official details"
           OR event_row.organizer_user_id = (SELECT auth.uid()))
     )
   );
-
 CREATE OR REPLACE FUNCTION public.verify_team_payment_rpc(
   p_team_id uuid,
   p_payment_status varchar,
@@ -313,7 +302,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.verify_team_screening_rpc(
   p_team_id uuid,
   p_status varchar,
@@ -431,7 +419,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.lock_team_roster_rpc(
   p_team_id uuid,
   p_locked boolean
@@ -483,7 +470,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_event_screening_stats_rpc(p_event_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -525,7 +511,6 @@ BEGIN
   RETURN v_stats;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.verify_team_payment_rpc(uuid, varchar, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.verify_team_screening_rpc(uuid, varchar, text, jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.lock_team_roster_rpc(uuid, boolean) FROM PUBLIC, anon;
@@ -536,5 +521,4 @@ GRANT EXECUTE ON FUNCTION public.verify_team_screening_rpc(uuid, varchar, text, 
 GRANT EXECUTE ON FUNCTION public.lock_team_roster_rpc(uuid, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_event_screening_stats_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_team_screening_details_rpc(uuid) TO authenticated;
-
 COMMIT;

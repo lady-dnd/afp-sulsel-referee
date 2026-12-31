@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -63,7 +62,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.event_team_officials (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id uuid NOT NULL REFERENCES public.event_teams(id) ON DELETE CASCADE,
@@ -75,19 +73,16 @@ CREATE TABLE IF NOT EXISTS public.event_team_officials (
   license_number varchar(100),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE UNIQUE INDEX IF NOT EXISTS uq_team_official_head_coach
   ON public.event_team_officials (team_id) WHERE role = 'HEAD_COACH';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_team_official_manager
   ON public.event_team_officials (team_id) WHERE role = 'TEAM_MANAGER';
 CREATE INDEX IF NOT EXISTS idx_event_team_officials_team
   ON public.event_team_officials (team_id);
-
 ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS payment_status varchar(30) NOT NULL DEFAULT 'UNPAID',
   ADD COLUMN IF NOT EXISTS payment_proof_url text,
   ADD COLUMN IF NOT EXISTS roster_locked boolean NOT NULL DEFAULT false;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -102,7 +97,6 @@ BEGIN
 END;
 $$;
 ALTER TABLE public.event_teams VALIDATE CONSTRAINT event_teams_payment_status_check;
-
 DO $$
 BEGIN
   IF EXISTS (
@@ -125,7 +119,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_teams
   DROP CONSTRAINT IF EXISTS uq_event_category_school,
   DROP CONSTRAINT IF EXISTS uq_event_category_club;
@@ -135,13 +128,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_event_category_club_registration
   ON public.event_teams (category_id, club_id) WHERE club_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_event_category_afk_registration
   ON public.event_teams (category_id, afk_regency_id) WHERE afk_regency_id IS NOT NULL;
-
 ALTER TABLE public.event_team_officials ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.event_team_officials FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.event_team_officials TO authenticated;
 GRANT SELECT (id, team_id, role, full_name, created_at)
   ON TABLE public.event_team_officials TO anon;
-
 DROP POLICY IF EXISTS "Tournament officials readable by public and team actors" ON public.event_team_officials;
 CREATE POLICY "Approved event officials have a public listing"
   ON public.event_team_officials FOR SELECT TO anon
@@ -155,7 +146,6 @@ CREATE POLICY "Approved event officials have a public listing"
         AND event_row.status = 'DISETUJUI'
     )
   );
-
 CREATE POLICY "Team actors read private official details"
   ON public.event_team_officials FOR SELECT TO authenticated
   USING (
@@ -174,7 +164,6 @@ CREATE POLICY "Team actors read private official details"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Team managers and regional admins manage officials" ON public.event_team_officials;
 CREATE POLICY "Team managers and regional admins manage officials"
   ON public.event_team_officials FOR ALL TO authenticated
@@ -214,7 +203,6 @@ CREATE POLICY "Team managers and regional admins manage officials"
         )
     )
   );
-
 CREATE OR REPLACE FUNCTION public.submit_tournament_entry_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -443,12 +431,10 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_tournament_entry_rpc(
   uuid, uuid, uuid, uuid, uuid, varchar, varchar, varchar, varchar, varchar, jsonb, jsonb
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_tournament_entry_rpc(
   uuid, uuid, uuid, uuid, uuid, varchar, varchar, varchar, varchar, varchar, jsonb, jsonb
 ) TO authenticated;
-
 COMMIT;

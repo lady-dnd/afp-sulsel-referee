@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.event_matches') IS NULL
@@ -17,7 +16,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_tournament_standings_rpc(
   p_event_id UUID,
   p_category_id UUID DEFAULT NULL,
@@ -134,7 +132,6 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_tournament_top_scorers_rpc(
   p_event_id UUID,
   p_category_id UUID DEFAULT NULL,
@@ -202,7 +199,6 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_tournament_fairplay_rpc(
   p_event_id UUID,
   p_category_id UUID DEFAULT NULL
@@ -248,12 +244,10 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_tournament_standings_rpc(uuid,uuid,varchar) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_tournament_top_scorers_rpc(uuid,uuid,integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_tournament_fairplay_rpc(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_tournament_standings_rpc(uuid,uuid,varchar) TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION public.get_tournament_top_scorers_rpc(uuid,uuid,integer) TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION public.get_tournament_fairplay_rpc(uuid,uuid) TO authenticated, anon;
-
 COMMIT;

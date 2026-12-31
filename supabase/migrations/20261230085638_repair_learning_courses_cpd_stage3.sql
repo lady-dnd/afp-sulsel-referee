@@ -244,4 +244,4 @@ GRANT EXECUTE ON FUNCTION public.cpd_dashboard() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.cpd_referee_history(uuid) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
-COMMIT;
+COMMIT;;

@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 DO $$
 BEGIN
   IF to_regprocedure('public.is_admin(uuid)') IS NULL THEN
@@ -11,7 +10,6 @@ BEGIN
     RAISE EXCEPTION 'Preflight failed: public.profiles is required';
   END IF;
 END $$;
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_device_settings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   device_name text NOT NULL,
@@ -31,7 +29,6 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_device_settings (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_device_settings_single_active
   ON public.whatsapp_device_settings ((is_active)) WHERE is_active;
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_device_health_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id uuid NOT NULL REFERENCES public.whatsapp_device_settings(id) ON DELETE CASCADE,
@@ -47,7 +44,6 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_device_health_logs (
 );
 CREATE INDEX IF NOT EXISTS whatsapp_device_health_device_checked_idx
   ON public.whatsapp_device_health_logs(device_id, checked_at DESC);
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_notification_templates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   template_key text NOT NULL,
@@ -62,7 +58,6 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_notification_templates (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(template_key)
 );
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_notification_settings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   setting_key text NOT NULL UNIQUE,
@@ -72,7 +67,6 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_notification_settings (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_notification_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id uuid REFERENCES public.whatsapp_device_settings(id) ON DELETE SET NULL,
@@ -96,7 +90,6 @@ CREATE INDEX IF NOT EXISTS whatsapp_notification_logs_status_created_idx
   ON public.whatsapp_notification_logs(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS whatsapp_notification_logs_provider_message_idx
   ON public.whatsapp_notification_logs(provider_message_id) WHERE provider_message_id IS NOT NULL;
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_notification_queue (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id uuid REFERENCES public.whatsapp_device_settings(id) ON DELETE SET NULL,
@@ -124,7 +117,6 @@ CREATE INDEX IF NOT EXISTS whatsapp_notification_queue_ready_idx
   ON public.whatsapp_notification_queue(status, priority, next_attempt_at) WHERE status IN ('pending', 'failed');
 CREATE INDEX IF NOT EXISTS whatsapp_notification_queue_expiry_idx
   ON public.whatsapp_notification_queue(expires_at) WHERE expires_at IS NOT NULL;
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_delivery_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   notification_log_id uuid REFERENCES public.whatsapp_notification_logs(id) ON DELETE CASCADE,
@@ -136,7 +128,6 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_delivery_events (
 );
 CREATE INDEX IF NOT EXISTS whatsapp_delivery_events_log_received_idx
   ON public.whatsapp_delivery_events(notification_log_id, received_at DESC);
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   actor_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -151,7 +142,6 @@ CREATE INDEX IF NOT EXISTS whatsapp_audit_logs_created_idx
   ON public.whatsapp_audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS whatsapp_audit_logs_actor_idx
   ON public.whatsapp_audit_logs(actor_id, created_at DESC);
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_notification_recipients (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   recipient_user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -167,7 +157,6 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_notification_recipients (
 CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_notification_recipients_user_phone_idx
   ON public.whatsapp_notification_recipients(recipient_user_id, recipient_phone_hash)
   WHERE recipient_user_id IS NOT NULL AND recipient_phone_hash IS NOT NULL;
-
 CREATE TABLE IF NOT EXISTS public.whatsapp_otp_challenges (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -188,7 +177,6 @@ CREATE INDEX IF NOT EXISTS whatsapp_otp_user_status_expiry_idx
   ON public.whatsapp_otp_challenges(user_id, status, expires_at DESC);
 CREATE INDEX IF NOT EXISTS whatsapp_otp_phone_status_expiry_idx
   ON public.whatsapp_otp_challenges(phone_hash, status, expires_at DESC);
-
 INSERT INTO public.whatsapp_notification_templates
   (template_key, name, message_text, required_variables, is_active)
 VALUES
@@ -200,7 +188,6 @@ VALUES
   ('CPD_REMINDER', 'CPD Reminder', 'Pengingat CPD: {{course_name}} pada {{due_date}}.', ARRAY['course_name','due_date'], true),
   ('COURSE_REMINDER', 'Course Reminder', 'Pengingat kursus: {{course_name}} pada {{course_date}}.', ARRAY['course_name','course_date'], true)
 ON CONFLICT (template_key) DO NOTHING;
-
 DO $$
 DECLARE
   table_name text;
@@ -216,55 +203,43 @@ BEGIN
     EXECUTE format('GRANT SELECT ON TABLE public.%I TO authenticated', table_name);
   END LOOP;
 END $$;
-
 DROP POLICY IF EXISTS "OWMC admins can manage device settings" ON public.whatsapp_device_settings;
 CREATE POLICY "OWMC admins can manage device settings" ON public.whatsapp_device_settings
 FOR ALL TO authenticated
 USING (public.is_admin(auth.uid())) WITH CHECK (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can read health logs" ON public.whatsapp_device_health_logs;
 CREATE POLICY "OWMC admins can read health logs" ON public.whatsapp_device_health_logs
 FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can manage templates" ON public.whatsapp_notification_templates;
 CREATE POLICY "OWMC admins can manage templates" ON public.whatsapp_notification_templates
 FOR ALL TO authenticated
 USING (public.is_admin(auth.uid())) WITH CHECK (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can manage notification settings" ON public.whatsapp_notification_settings;
 CREATE POLICY "OWMC admins can manage notification settings" ON public.whatsapp_notification_settings
 FOR ALL TO authenticated
 USING (public.is_admin(auth.uid())) WITH CHECK (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can read notification logs" ON public.whatsapp_notification_logs;
 CREATE POLICY "OWMC admins can read notification logs" ON public.whatsapp_notification_logs
 FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can read queue" ON public.whatsapp_notification_queue;
 CREATE POLICY "OWMC admins can read queue" ON public.whatsapp_notification_queue
 FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can read delivery events" ON public.whatsapp_delivery_events;
 CREATE POLICY "OWMC admins can read delivery events" ON public.whatsapp_delivery_events
 FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins can read audit logs" ON public.whatsapp_audit_logs;
 CREATE POLICY "OWMC admins can read audit logs" ON public.whatsapp_audit_logs
 FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC recipients read own consent" ON public.whatsapp_notification_recipients;
 CREATE POLICY "OWMC recipients read own consent" ON public.whatsapp_notification_recipients
 FOR SELECT TO authenticated USING (recipient_user_id = (SELECT auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC admins manage recipients" ON public.whatsapp_notification_recipients;
 CREATE POLICY "OWMC admins manage recipients" ON public.whatsapp_notification_recipients
 FOR ALL TO authenticated
 USING (public.is_admin(auth.uid())) WITH CHECK (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "OWMC users read own OTP status" ON public.whatsapp_otp_challenges;
 CREATE POLICY "OWMC users read own OTP status" ON public.whatsapp_otp_challenges
 FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()));
-
 DROP TRIGGER IF EXISTS whatsapp_device_settings_updated_at ON public.whatsapp_device_settings;
 CREATE TRIGGER whatsapp_device_settings_updated_at BEFORE UPDATE ON public.whatsapp_device_settings FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 DROP TRIGGER IF EXISTS whatsapp_notification_templates_updated_at ON public.whatsapp_notification_templates;
@@ -279,5 +254,4 @@ DROP TRIGGER IF EXISTS whatsapp_notification_recipients_updated_at ON public.wha
 CREATE TRIGGER whatsapp_notification_recipients_updated_at BEFORE UPDATE ON public.whatsapp_notification_recipients FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 DROP TRIGGER IF EXISTS whatsapp_otp_challenges_updated_at ON public.whatsapp_otp_challenges;
 CREATE TRIGGER whatsapp_otp_challenges_updated_at BEFORE UPDATE ON public.whatsapp_otp_challenges FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 COMMIT;

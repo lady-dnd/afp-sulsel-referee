@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE TABLE IF NOT EXISTS public.database_backup_settings (
   id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   enabled boolean NOT NULL DEFAULT false,
@@ -13,7 +12,6 @@ CREATE TABLE IF NOT EXISTS public.database_backup_settings (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.database_backup_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   backup_type text NOT NULL CHECK (backup_type IN ('manual', 'automatic')),
@@ -36,7 +34,6 @@ CREATE TABLE IF NOT EXISTS public.database_backup_runs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS database_backup_runs_status_created_idx
   ON public.database_backup_runs(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS database_backup_runs_retention_idx
@@ -44,17 +41,14 @@ CREATE INDEX IF NOT EXISTS database_backup_runs_retention_idx
   WHERE retention_expires_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS database_backup_runs_actor_idx
   ON public.database_backup_runs(actor_id, created_at DESC);
-
 ALTER TABLE public.database_backup_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.database_backup_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.database_backup_settings FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.database_backup_runs FORCE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.database_backup_settings FROM anon, authenticated;
 REVOKE ALL ON TABLE public.database_backup_runs FROM anon, authenticated;
 GRANT ALL ON TABLE public.database_backup_settings TO service_role;
 GRANT ALL ON TABLE public.database_backup_runs TO service_role;
-
 DROP POLICY IF EXISTS "Admin province can manage backup settings" ON public.database_backup_settings;
 CREATE POLICY "Admin province can manage backup settings"
 ON public.database_backup_settings
@@ -62,7 +56,6 @@ FOR ALL
 TO authenticated
 USING (public.is_admin_provinsi(auth.uid()))
 WITH CHECK (public.is_admin_provinsi(auth.uid()));
-
 DROP POLICY IF EXISTS "Admin province can manage backup runs" ON public.database_backup_runs;
 CREATE POLICY "Admin province can manage backup runs"
 ON public.database_backup_runs
@@ -70,14 +63,11 @@ FOR ALL
 TO authenticated
 USING (public.is_admin_provinsi(auth.uid()))
 WITH CHECK (public.is_admin_provinsi(auth.uid()));
-
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.database_backup_settings TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.database_backup_runs TO authenticated;
-
 INSERT INTO public.database_backup_settings (id)
 VALUES (1)
 ON CONFLICT (id) DO NOTHING;
-
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'database-backups',
@@ -90,7 +80,6 @@ ON CONFLICT (id) DO UPDATE SET
   public = false,
   file_size_limit = 104857600,
   allowed_mime_types = ARRAY['application/json', 'text/csv', 'application/gzip'];
-
 DROP POLICY IF EXISTS "Admin province can view backup objects" ON storage.objects;
 CREATE POLICY "Admin province can view backup objects"
 ON storage.objects
@@ -100,7 +89,6 @@ USING (
   bucket_id = 'database-backups'
   AND public.is_admin_provinsi(auth.uid())
 );
-
 DROP POLICY IF EXISTS "Admin province can upload backup objects" ON storage.objects;
 CREATE POLICY "Admin province can upload backup objects"
 ON storage.objects
@@ -110,7 +98,6 @@ WITH CHECK (
   bucket_id = 'database-backups'
   AND public.is_admin_provinsi(auth.uid())
 );
-
 DROP POLICY IF EXISTS "Admin province can update backup objects" ON storage.objects;
 CREATE POLICY "Admin province can update backup objects"
 ON storage.objects
@@ -124,7 +111,6 @@ WITH CHECK (
   bucket_id = 'database-backups'
   AND public.is_admin_provinsi(auth.uid())
 );
-
 DROP POLICY IF EXISTS "Admin province can delete backup objects" ON storage.objects;
 CREATE POLICY "Admin province can delete backup objects"
 ON storage.objects
@@ -134,5 +120,4 @@ USING (
   bucket_id = 'database-backups'
   AND public.is_admin_provinsi(auth.uid())
 );
-
 COMMIT;

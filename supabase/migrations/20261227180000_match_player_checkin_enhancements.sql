@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $preflight$
 BEGIN
   IF to_regclass('public.event_matches') IS NULL
@@ -46,12 +45,10 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 ALTER TABLE public.match_player_checkins
   ADD COLUMN IF NOT EXISTS undone_at timestamptz,
   ADD COLUMN IF NOT EXISTS undone_by uuid REFERENCES public.profiles(id) ON DELETE RESTRICT,
   ADD COLUMN IF NOT EXISTS undo_reason text;
-
 CREATE TABLE IF NOT EXISTS public.match_player_checkin_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id uuid NOT NULL REFERENCES public.event_matches(id) ON DELETE CASCADE,
@@ -61,15 +58,12 @@ CREATE TABLE IF NOT EXISTS public.match_player_checkin_audit (
   performed_at timestamptz NOT NULL DEFAULT now(),
   reason text
 );
-
 CREATE INDEX IF NOT EXISTS idx_match_player_checkin_audit_match_time
   ON public.match_player_checkin_audit (match_id, performed_at DESC);
-
 ALTER TABLE public.match_player_checkins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.match_player_checkin_audit ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.match_player_checkins, public.match_player_checkin_audit
   FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.can_operate_match_checkin(p_actor uuid, p_match_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -103,9 +97,7 @@ AS $$
       )
   );
 $$;
-
 REVOKE ALL ON FUNCTION public.can_operate_match_checkin(uuid, uuid) FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_player_checkin_roster_rpc(p_match_id uuid)
 RETURNS TABLE (
   roster_id uuid,
@@ -163,7 +155,6 @@ BEGIN
     player_row.full_name;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_match_player_checkin_roster_details_rpc(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -261,7 +252,6 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.check_in_match_player_rpc(p_match_id uuid, p_barcode text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -494,7 +484,6 @@ BEGIN
   RETURN v_payload;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.undo_match_player_checkin_rpc(
   p_match_id uuid,
   p_player_id uuid,
@@ -540,7 +529,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.enforce_match_checkin_minimum_before_kickoff()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -603,13 +591,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.enforce_match_checkin_minimum_before_kickoff() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS enforce_match_checkin_minimum_before_kickoff_trigger ON public.event_matches;
 CREATE TRIGGER enforce_match_checkin_minimum_before_kickoff_trigger
 BEFORE UPDATE OF status, status_code ON public.event_matches
 FOR EACH ROW EXECUTE FUNCTION public.enforce_match_checkin_minimum_before_kickoff();
-
 DROP POLICY IF EXISTS "Assigned crew and regional admins can update matches" ON public.event_matches;
 CREATE POLICY "Assigned crew and regional admins can update matches"
 ON public.event_matches FOR UPDATE TO authenticated
@@ -657,7 +643,6 @@ WITH CHECK (
       )
   )
 );
-
 REVOKE ALL ON FUNCTION public.get_match_player_checkin_roster_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_match_player_checkin_roster_details_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.check_in_match_player_rpc(uuid, text) FROM PUBLIC, anon;
@@ -666,5 +651,4 @@ GRANT EXECUTE ON FUNCTION public.get_match_player_checkin_roster_rpc(uuid) TO au
 GRANT EXECUTE ON FUNCTION public.get_match_player_checkin_roster_details_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.check_in_match_player_rpc(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.undo_match_player_checkin_rpc(uuid, uuid, text) TO authenticated;
-
 COMMIT;

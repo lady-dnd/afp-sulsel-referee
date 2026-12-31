@@ -5,7 +5,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -29,7 +28,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'tournament_stage_type') THEN
@@ -40,12 +38,10 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS group_name varchar(10),
   ADD COLUMN IF NOT EXISTS seed_number integer,
   ADD COLUMN IF NOT EXISTS pot_number integer NOT NULL DEFAULT 1;
-
 ALTER TABLE public.event_matches
   ADD COLUMN IF NOT EXISTS category_id uuid REFERENCES public.event_categories(id) ON DELETE RESTRICT,
   ADD COLUMN IF NOT EXISTS home_team_id uuid REFERENCES public.event_teams(id) ON DELETE SET NULL,
@@ -56,14 +52,12 @@ ALTER TABLE public.event_matches
   ADD COLUMN IF NOT EXISTS round_number integer NOT NULL DEFAULT 1,
   ADD COLUMN IF NOT EXISTS home_placeholder varchar(100),
   ADD COLUMN IF NOT EXISTS away_placeholder varchar(100);
-
 CREATE INDEX IF NOT EXISTS idx_event_matches_category_stage
   ON public.event_matches (event_id, category_id, stage_type, scheduled_kickoff);
 CREATE INDEX IF NOT EXISTS idx_event_matches_teams
   ON public.event_matches (home_team_id, away_team_id);
 CREATE INDEX IF NOT EXISTS idx_event_teams_group
   ON public.event_teams (category_id, group_name);
-
 CREATE OR REPLACE FUNCTION public.generate_tournament_schedule_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -335,10 +329,8 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_tournament_schedule_rpc(uuid,uuid,text,text[],date,time,integer,integer,integer)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.generate_tournament_schedule_rpc(uuid,uuid,text,text[],date,time,integer,integer,integer)
   TO authenticated;
-
 COMMIT;

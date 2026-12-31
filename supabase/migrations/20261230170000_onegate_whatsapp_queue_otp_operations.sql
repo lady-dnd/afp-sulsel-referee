@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 CREATE OR REPLACE FUNCTION public.cleanup_expired_whatsapp_otp()
 RETURNS integer
 LANGUAGE plpgsql
@@ -32,7 +31,6 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.cleanup_expired_whatsapp_otp() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_whatsapp_otp() TO service_role;
-
 CREATE OR REPLACE FUNCTION public.claim_whatsapp_notification_queue(p_limit integer DEFAULT 25)
 RETURNS SETOF public.whatsapp_notification_queue
 LANGUAGE plpgsql
@@ -65,5 +63,4 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.claim_whatsapp_notification_queue(integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_whatsapp_notification_queue(integer) TO service_role;
-
 COMMIT;

@@ -44,4 +44,4 @@ USING (
   )
 );
 
-DROP FUNCTION IF EXISTS public.is_event_publicly_visible(uuid);
+DROP FUNCTION IF EXISTS public.is_event_publicly_visible(uuid);;

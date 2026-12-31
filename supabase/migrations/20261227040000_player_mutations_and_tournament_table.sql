@@ -1,9 +1,7 @@
 BEGIN;
-
 ALTER TABLE public.player_club_affiliations
   ADD COLUMN IF NOT EXISTS affiliation_type text NOT NULL DEFAULT 'tetap',
   ADD COLUMN IF NOT EXISTS loan_end_date date;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -16,7 +14,6 @@ BEGIN
       CHECK (affiliation_type IN ('tetap', 'pinjaman'));
   END IF;
 END $$;
-
 CREATE TABLE IF NOT EXISTS public.player_mutation_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -46,15 +43,12 @@ CREATE TABLE IF NOT EXISTS public.player_mutation_requests (
     mutation_type <> 'loan' OR loan_end_date IS NOT NULL
   )
 );
-
 CREATE INDEX IF NOT EXISTS player_mutation_requests_player_pending_idx
   ON public.player_mutation_requests(player_id, status, created_at DESC)
   WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS player_mutation_requests_target_idx
   ON public.player_mutation_requests(target_club_id, target_school_id, status, created_at DESC);
-
 ALTER TABLE public.player_mutation_requests ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Mutation participants read own requests" ON public.player_mutation_requests;
 CREATE POLICY "Mutation participants read own requests"
 ON public.player_mutation_requests FOR SELECT TO authenticated
@@ -86,10 +80,8 @@ USING (
     )
   )
 );
-
 GRANT SELECT, INSERT, UPDATE ON public.player_mutation_requests TO authenticated;
 REVOKE ALL ON public.player_mutation_requests FROM PUBLIC, anon;
-
 CREATE OR REPLACE FUNCTION public.submit_player_mutation_rpc(
   p_player_id uuid,
   p_mutation_type text,
@@ -178,10 +170,8 @@ BEGIN
   RETURN v_request_id;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_player_mutation_rpc(uuid,text,uuid,uuid,uuid,uuid,text,date,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_player_mutation_rpc(uuid,text,uuid,uuid,uuid,uuid,text,date,text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.review_player_mutation_rpc(
   p_request_id uuid,
   p_status text,
@@ -262,10 +252,8 @@ BEGIN
   RETURN true;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.review_player_mutation_rpc(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_player_mutation_rpc(uuid,text,text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.mark_player_graduated_rpc(p_player_id uuid,p_school_id uuid,p_reason text DEFAULT NULL)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -300,10 +288,8 @@ BEGIN
   RETURN true;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.mark_player_graduated_rpc(uuid,uuid,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mark_player_graduated_rpc(uuid,uuid,text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_my_player_mutations_rpc()
 RETURNS SETOF public.player_mutation_requests
 LANGUAGE sql
@@ -329,12 +315,9 @@ AS $$
      )
   ORDER BY request.created_at DESC;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_my_player_mutations_rpc() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_player_mutations_rpc() TO authenticated;
-
 DROP FUNCTION IF EXISTS public.get_my_tournament_registration_teams_rpc(text, uuid);
-
 CREATE FUNCTION public.get_my_tournament_registration_teams_rpc(
   p_entity_type text,
   p_entity_id uuid
@@ -394,12 +377,9 @@ BEGIN
   ORDER BY coalesce(event_row.start_date,event_row.date) DESC,team_row.created_at DESC;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_my_tournament_registration_teams_rpc(text,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_tournament_registration_teams_rpc(text,uuid) TO authenticated;
-
 DROP FUNCTION IF EXISTS public.get_my_organization_teams_rpc(text, uuid);
-
 CREATE FUNCTION public.get_my_organization_teams_rpc(
   p_entity_type text,
   p_entity_id uuid
@@ -437,8 +417,6 @@ AS $$
   )
   ORDER BY coalesce(event.start_date,event.date),team.created_at DESC;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_my_organization_teams_rpc(text,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_teams_rpc(text,uuid) TO authenticated;
-
 COMMIT;

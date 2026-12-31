@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Stage 3: LOTG question-bank administration. Stage 2 foundation is a dependency.
 
 CREATE OR REPLACE FUNCTION public.quiz_create_question_rpc(
@@ -73,7 +72,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_question.id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_update_question_rpc(
   p_question_id uuid,
   p_title text,
@@ -139,7 +137,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_question.id,'version',v_question.version);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_duplicate_question_rpc(p_question_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -179,7 +176,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_copy.id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_publish_question_rpc(p_question_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -215,7 +211,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_question_id,'version',v_question.version);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_archive_question_rpc(p_question_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -231,7 +226,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_question_id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_bulk_import_questions_rpc(p_rows jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -261,19 +255,16 @@ BEGIN
   RETURN jsonb_build_object('success',true,'created',v_created);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_create_question_rpc(text,text,text,text,text,text,uuid,text,text,text,text,text,text,boolean,jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_update_question_rpc(uuid,text,text,text,text,uuid,text,text,text,text,text,jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_duplicate_question_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_publish_question_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_archive_question_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_bulk_import_questions_rpc(jsonb) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.quiz_create_question_rpc(text,text,text,text,text,text,uuid,text,text,text,text,text,text,boolean,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_update_question_rpc(uuid,text,text,text,text,uuid,text,text,text,text,text,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_duplicate_question_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_publish_question_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_archive_question_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_bulk_import_questions_rpc(jsonb) TO authenticated;
-
 COMMIT;

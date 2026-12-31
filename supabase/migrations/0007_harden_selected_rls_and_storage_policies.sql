@@ -12,7 +12,6 @@ AS $$
       AND role IS NOT NULL
   );
 $$;
-
 -- 1. public.notifications INSERT
 DROP POLICY IF EXISTS "Authenticated users can insert notifications" ON public.notifications;
 CREATE POLICY "Approved staff or owners can insert notifications"
@@ -25,7 +24,6 @@ WITH CHECK (
   OR public.has_role(auth.uid(), 'panitia'::public.app_role)
   OR public.has_role(auth.uid(), 'evaluator'::public.app_role)
 );
-
 -- 2. public.pengurus SELECT
 DROP POLICY IF EXISTS "Anyone authenticated can view pengurus" ON public.pengurus;
 CREATE POLICY "Members can view pengurus"
@@ -36,7 +34,6 @@ USING (
   auth.uid() = user_id
   OR public.has_any_app_role(auth.uid())
 );
-
 -- 3. public.issued_documents SELECT
 DROP POLICY IF EXISTS "Authenticated users can read issued documents" ON public.issued_documents;
 CREATE POLICY "Issuers and admins can read issued documents"
@@ -47,7 +44,6 @@ USING (
   auth.uid() = issued_by
   OR public.is_admin(auth.uid())
 );
-
 -- 4. public.discussion_replies SELECT
 DROP POLICY IF EXISTS "Authenticated users can view replies" ON public.discussion_replies;
 CREATE POLICY "Members can view replies"
@@ -58,7 +54,6 @@ USING (
   auth.uid() = author_id
   OR public.has_any_app_role(auth.uid())
 );
-
 -- 5. public.discussion_topics SELECT
 DROP POLICY IF EXISTS "Authenticated users can view topics" ON public.discussion_topics;
 CREATE POLICY "Members can view topics"
@@ -69,7 +64,6 @@ USING (
   auth.uid() = author_id
   OR public.has_any_app_role(auth.uid())
 );
-
 -- 6. public.event_approvals SELECT
 DROP POLICY IF EXISTS "Everyone can view event approvals" ON public.event_approvals;
 CREATE POLICY "Event creators and approvers can view event approvals"
@@ -87,7 +81,6 @@ USING (
       AND e.created_by = auth.uid()
   )
 );
-
 -- 7. public.referee_reviews INSERT & SELECT
 DROP POLICY IF EXISTS "Anyone can submit reviews" ON public.referee_reviews;
 CREATE POLICY "Public can submit valid reviews for active referees"
@@ -109,7 +102,6 @@ WITH CHECK (
       AND COALESCE(p.is_active, true) = true
   )
 );
-
 DROP POLICY IF EXISTS "Anyone can view reviews" ON public.referee_reviews;
 CREATE POLICY "Public can view reviews for active referees"
 ON public.referee_reviews
@@ -129,7 +121,6 @@ USING (
       AND p.registration_status = 'approved'
   )
 );
-
 -- 8. public.audit_logs INSERT
 DROP POLICY IF EXISTS "System can insert audit logs" ON public.audit_logs;
 CREATE POLICY "Authenticated actors can insert own audit logs"
@@ -137,7 +128,6 @@ ON public.audit_logs
 FOR INSERT
 TO authenticated
 WITH CHECK (actor_id = auth.uid());
-
 -- 9. storage.objects avatars SELECT
 DROP POLICY IF EXISTS "Users can view their own avatar files" ON storage.objects;
 CREATE POLICY "Users can view their own avatar files"
@@ -152,7 +142,6 @@ USING (
     OR public.is_admin((SELECT auth.uid()))
   )
 );
-
 -- 10. storage.objects documents INSERT
 DROP POLICY IF EXISTS "Authenticated users can upload documents" ON storage.objects;
 CREATE POLICY "Authenticated users can upload documents"
@@ -169,7 +158,6 @@ WITH CHECK (
     )
   )
 );
-
 -- 11. storage.objects documents SELECT
 DROP POLICY IF EXISTS "Authenticated users can read documents" ON storage.objects;
 CREATE POLICY "Authenticated users can read documents"

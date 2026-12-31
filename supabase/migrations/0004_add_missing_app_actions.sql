@@ -37,7 +37,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.approve_registration(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_registration(uuid, text) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.reject_registration(_user_id uuid, _reason text)
 RETURNS void
 LANGUAGE plpgsql
@@ -67,7 +66,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.reject_registration(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reject_registration(uuid, text) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.increment_view_count(topic_id uuid)
 RETURNS void
 LANGUAGE sql
@@ -80,7 +78,6 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.increment_view_count(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.increment_view_count(uuid) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.mark_event_completed(p_event_id uuid, p_notes text DEFAULT NULL)
 RETURNS public.events
 LANGUAGE plpgsql
@@ -124,7 +121,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.mark_event_completed(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mark_event_completed(uuid, text) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.issue_my_referee_card()
 RETURNS public.referee_cards
 LANGUAGE plpgsql
@@ -158,7 +154,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.issue_my_referee_card() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.issue_my_referee_card() TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.regenerate_my_referee_card()
 RETURNS public.referee_cards
 LANGUAGE plpgsql

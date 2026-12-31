@@ -4,7 +4,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF pg_catalog.to_regclass('public.events') IS NULL
@@ -45,7 +44,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.submit_event_with_details_rpc(
   p_name text,
   p_start_date date,
@@ -134,14 +132,12 @@ BEGIN
   RETURN pg_catalog.to_jsonb(v_created_event);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_event_with_details_rpc(
   text, date, date, text, text, text, uuid, text, uuid[], uuid, text, text, text, text, text
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_event_with_details_rpc(
   text, date, date, text, text, text, uuid, text, uuid[], uuid, text, text, text, text, text
 ) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.prevent_event_region_date_overlap()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -204,16 +200,13 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_prevent_event_region_date_overlap ON public.events;
 CREATE TRIGGER trg_prevent_event_region_date_overlap
 BEFORE INSERT OR UPDATE OF kabupaten_kota_id, date, start_date, end_date, category, status, deleted_at
 ON public.events
 FOR EACH ROW
 EXECUTE FUNCTION public.prevent_event_region_date_overlap();
-
 REVOKE ALL ON FUNCTION public.prevent_event_region_date_overlap() FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.check_event_schedule_conflict_by_category(
   p_kabupaten_kota_id uuid,
   p_start_date date,
@@ -250,10 +243,8 @@ AS $$
     AND COALESCE(e.end_date, e.start_date, e.date) >= p_start_date
   ORDER BY COALESCE(e.start_date, e.date) ASC;
 $$;
-
 REVOKE ALL ON FUNCTION public.check_event_schedule_conflict_by_category(uuid, date, date, text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.check_event_schedule_conflict_by_category(uuid, date, date, text, uuid) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.get_booked_event_dates_by_category(
   p_kabupaten_kota_id uuid,
   p_exclude_event_id uuid DEFAULT NULL
@@ -285,8 +276,6 @@ AS $$
     AND (p_exclude_event_id IS NULL OR e.id <> p_exclude_event_id)
   ORDER BY COALESCE(e.start_date, e.date) ASC;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_booked_event_dates_by_category(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_booked_event_dates_by_category(uuid, uuid) TO anon, authenticated, service_role;
-
 COMMIT;

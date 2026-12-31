@@ -3,7 +3,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
 	IF to_regclass('public.players') IS NULL
@@ -44,7 +43,6 @@ BEGIN
 	END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.enforce_player_identity_rules()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -199,9 +197,7 @@ BEGIN
 	RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION player_private.enforce_player_identity_rules() FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.can_review_tournament_player(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -225,10 +221,8 @@ AS $$
 				)
 		);
 $$;
-
 REVOKE ALL ON FUNCTION public.can_review_tournament_player(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_review_tournament_player(uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_team_screening_details_rpc(p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -309,7 +303,6 @@ BEGIN
 	RETURN pg_catalog.jsonb_build_object('roster', v_roster);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.guard_event_team_association_screening()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -358,7 +351,6 @@ BEGIN
 	RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.guard_event_team_association_screening() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS zz_guard_event_team_association_screening ON public.event_teams;
 CREATE TRIGGER zz_guard_event_team_association_screening
@@ -367,7 +359,6 @@ CREATE TRIGGER zz_guard_event_team_association_screening
 	ON public.event_teams
 	FOR EACH ROW
 	EXECUTE FUNCTION public.guard_event_team_association_screening();
-
 CREATE OR REPLACE FUNCTION public.screen_event_player_barcode_rpc(
 	p_event_id uuid,
 	p_barcode text
@@ -437,10 +428,8 @@ BEGIN
 	);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.screen_event_player_barcode_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.screen_event_player_barcode_rpc(uuid, text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_player_admin_directory_rpc(
 	p_status text DEFAULT 'all',
 	p_region_id uuid DEFAULT NULL,
@@ -569,8 +558,6 @@ BEGIN
 	);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_player_admin_directory_rpc(text, uuid, text, text, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_player_admin_directory_rpc(text, uuid, text, text, integer, integer) TO authenticated;
-
 COMMIT;

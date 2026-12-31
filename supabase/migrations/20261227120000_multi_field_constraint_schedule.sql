@@ -4,7 +4,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -42,7 +41,6 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Preflight failed: required scheduling columns are missing'; END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.generate_tournament_schedule_with_constraints_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -389,7 +387,6 @@ BEGIN
     'matches', v_matches, 'bye_teams', v_byes);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_tournament_schedule_with_constraints_rpc(
   uuid, uuid, text, text[], date, time, time, integer, integer, integer, integer, jsonb
 ) FROM PUBLIC, anon;
@@ -402,5 +399,4 @@ REVOKE ALL ON FUNCTION public.generate_tournament_schedule_rpc(
 GRANT EXECUTE ON FUNCTION public.generate_tournament_schedule_with_constraints_rpc(
   uuid, uuid, text, text[], date, time, time, integer, integer, integer, integer, jsonb
 ) TO authenticated;
-
 COMMIT;

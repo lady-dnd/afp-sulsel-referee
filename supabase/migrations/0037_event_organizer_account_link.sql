@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -64,10 +63,8 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS organizer_user_id uuid;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -85,17 +82,13 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.events
   VALIDATE CONSTRAINT events_organizer_user_id_fkey;
-
 CREATE INDEX IF NOT EXISTS idx_events_organizer_user_id
   ON public.events (organizer_user_id)
   WHERE organizer_user_id IS NOT NULL;
-
 CREATE INDEX IF NOT EXISTS idx_user_roles_role_user_id
   ON public.user_roles (role, user_id);
-
 CREATE OR REPLACE FUNCTION public.search_event_organizers(p_search text DEFAULT NULL)
 RETURNS TABLE(
   id uuid,
@@ -141,10 +134,8 @@ BEGIN
   LIMIT 30;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.search_event_organizers(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.search_event_organizers(text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.validate_event_organizer()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -181,13 +172,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS validate_event_organizer ON public.events;
 CREATE TRIGGER validate_event_organizer
 BEFORE INSERT OR UPDATE OF organizer_user_id ON public.events
 FOR EACH ROW
 EXECUTE FUNCTION public.validate_event_organizer();
-
 DROP POLICY IF EXISTS "Admins and event creators can view applicant contacts"
   ON public.event_applicant_contacts;
 CREATE POLICY "Admins and event creators can view applicant contacts"
@@ -210,7 +199,6 @@ CREATE POLICY "Admins and event creators can view applicant contacts"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Event creators can view their event issued documents"
   ON public.issued_documents;
 CREATE POLICY "Event creators can view their event issued documents"
@@ -233,5 +221,4 @@ CREATE POLICY "Event creators can view their event issued documents"
       )
     )
   );
-
 COMMIT;

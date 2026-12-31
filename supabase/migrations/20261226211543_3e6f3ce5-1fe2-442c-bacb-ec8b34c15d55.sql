@@ -67,4 +67,4 @@ $function$;
 REVOKE ALL ON FUNCTION public.assign_match_officials_rpc(uuid, uuid, uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.assign_match_officials_rpc(uuid, uuid, uuid, uuid, uuid, uuid) TO authenticated, service_role;
 
-COMMIT;
+COMMIT;;

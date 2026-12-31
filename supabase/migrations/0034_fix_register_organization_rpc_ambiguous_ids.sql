@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regprocedure('public.register_school_rpc(text,text,uuid,text,text,text)') IS NULL THEN
@@ -18,7 +17,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.register_school_rpc(
   p_name text,
   p_npsn text,
@@ -54,7 +52,6 @@ BEGIN
   RETURN v_school_id;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.register_club_rpc(
   p_name text,
   p_code text,
@@ -93,10 +90,8 @@ BEGIN
   RETURN v_club_id;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.register_school_rpc(text,text,uuid,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.register_school_rpc(text,text,uuid,text,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.register_club_rpc(text,text,uuid,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.register_club_rpc(text,text,uuid,text,text,text) TO authenticated;
-
 COMMIT;

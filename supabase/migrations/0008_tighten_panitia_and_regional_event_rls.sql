@@ -29,7 +29,6 @@ WITH CHECK (
     )
   )
 );
-
 DROP POLICY IF EXISTS "Admins can view all assignments" ON public.event_assignments;
 CREATE POLICY "Admins can view all assignments"
 ON public.event_assignments
@@ -55,7 +54,6 @@ USING (
       AND own_event.created_by = auth.uid()
   )
 );
-
 -- 2. Tighten events RLS: Admin Provinsi full access, Admin Kab/Kota regional, Panitia submit & edit own DIAJUKAN only
 DROP POLICY IF EXISTS "Admins can create events" ON public.events;
 CREATE POLICY "Admins can create events"
@@ -75,7 +73,6 @@ WITH CHECK (
     AND status = 'DIAJUKAN'
   )
 );
-
 DROP POLICY IF EXISTS "Admins can update events" ON public.events;
 CREATE POLICY "Admins can update events"
 ON public.events
@@ -106,7 +103,6 @@ WITH CHECK (
     AND status = 'DIAJUKAN'
   )
 );
-
 DROP POLICY IF EXISTS "Admins can delete events" ON public.events;
 CREATE POLICY "Admins can delete events"
 ON public.events
@@ -121,7 +117,6 @@ USING (
     AND status = 'DIAJUKAN'
   )
 );
-
 -- 3. Tighten event_approvals RLS: Admin Provinsi (all) & Admin Kab/Kota (regional); Panitia only pending log for own event
 DROP POLICY IF EXISTS "Admin can insert approvals" ON public.event_approvals;
 CREATE POLICY "Admin can insert approvals"
@@ -151,7 +146,6 @@ WITH CHECK (
     )
   )
 );
-
 DROP POLICY IF EXISTS "Admins can manage event approvals" ON public.event_approvals;
 CREATE POLICY "Admins can manage event approvals"
 ON public.event_approvals

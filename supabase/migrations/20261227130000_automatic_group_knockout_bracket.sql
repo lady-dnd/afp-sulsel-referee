@@ -1,9 +1,9 @@
+-- DRAFT OFFLINE: approval, preflight, and staging review required before deployment.
 -- Adds complete GROUP_AND_KNOCKOUT slots and advances qualifiers after valid results.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -76,11 +76,10 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.match_bracket_slots (
   match_id uuid NOT NULL REFERENCES public.event_matches(id) ON DELETE CASCADE,
   slot_side text NOT NULL CHECK (slot_side IN ('home', 'away')),
-  source_type text NOT NULL CHECK (source_type IN ('group_rank', 'match_winner', 'match_loser')),
+  source_type text NOT NULL CHECK (source_type IN ('group_rank', 'match_winner')),
   source_group_name varchar(10),
   source_rank integer,
   source_match_id uuid REFERENCES public.event_matches(id) ON DELETE CASCADE,
@@ -90,17 +89,15 @@ CREATE TABLE IF NOT EXISTS public.match_bracket_slots (
     (source_type = 'group_rank' AND source_group_name IS NOT NULL
       AND source_rank IN (1, 2) AND source_match_id IS NULL)
     OR
-    (source_type IN ('match_winner', 'match_loser') AND source_group_name IS NULL
+    (source_type = 'match_winner' AND source_group_name IS NULL
       AND source_rank IS NULL AND source_match_id IS NOT NULL)
   )
 );
-
 CREATE INDEX IF NOT EXISTS idx_match_bracket_slots_source_match
   ON public.match_bracket_slots (source_match_id)
   WHERE source_match_id IS NOT NULL;
 ALTER TABLE public.match_bracket_slots ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.match_bracket_slots FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.generate_group_knockout_schedule_with_constraints_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -146,7 +143,7 @@ BEGIN
     OR p_bracket_schedule IS NULL OR jsonb_typeof(p_bracket_schedule) <> 'array' THEN
     RAISE EXCEPTION 'Bagan gugur mendukung 2, 4, atau 8 grup';
   END IF;
-  IF jsonb_array_length(p_bracket_schedule) <> (p_group_count * 2) THEN
+  IF jsonb_array_length(p_bracket_schedule) <> (p_group_count * 2 - 1) THEN
     RAISE EXCEPTION 'Jumlah slot bagan gugur tidak sesuai jumlah grup';
   END IF;
 
@@ -173,17 +170,7 @@ BEGIN
       round_number integer, stage_type text
     )
     WHERE slot.round_number = v_round;
-    IF v_round = v_expected_rounds THEN
-      IF v_actual_round_count <> 2
-        OR v_actual_stage_count <> 1
-        OR NOT EXISTS (
-          SELECT 1 FROM jsonb_to_recordset(p_bracket_schedule) AS slot(stage_type text)
-          WHERE slot.stage_type = 'THIRD_PLACE'
-            AND slot.round_number = v_round
-        ) THEN
-        RAISE EXCEPTION 'Susunan babak gugur tidak lengkap pada ronde %', v_round;
-      END IF;
-    ELSIF v_actual_round_count <> v_expected_round_count
+    IF v_actual_round_count <> v_expected_round_count
       OR v_actual_stage_count <> v_expected_round_count THEN
       RAISE EXCEPTION 'Susunan babak gugur tidak lengkap pada ronde %', v_round;
     END IF;
@@ -205,14 +192,13 @@ BEGIN
         WHEN 'ROUND_OF_16' THEN 'Babak 16 Besar'
         WHEN 'QUARTER_FINAL' THEN 'Perempat Final'
         WHEN 'SEMI_FINAL' THEN 'Semi Final'
-        WHEN 'THIRD_PLACE' THEN 'Perebutan Tempat Ketiga'
         WHEN 'FINAL' THEN 'Final'
         ELSE NULL
       END
       OR nullif(btrim(slot.home_placeholder), '') IS NULL
       OR nullif(btrim(slot.away_placeholder), '') IS NULL
-      OR slot.home_source_type IS NULL OR slot.home_source_type NOT IN ('group_rank', 'match_winner', 'match_loser')
-      OR slot.away_source_type IS NULL OR slot.away_source_type NOT IN ('group_rank', 'match_winner', 'match_loser')
+      OR slot.home_source_type IS NULL OR slot.home_source_type NOT IN ('group_rank', 'match_winner')
+      OR slot.away_source_type IS NULL OR slot.away_source_type NOT IN ('group_rank', 'match_winner')
       OR slot.match_date IS NULL OR slot.match_date < p_start_date
       OR (v_event_end_date IS NOT NULL AND slot.match_date > v_event_end_date)
       OR slot.kickoff_time IS NULL
@@ -235,15 +221,7 @@ BEGIN
         )
       ))
       OR (slot.round_number > 1 AND (
-        (
-          (slot.stage_type = 'THIRD_PLACE' AND (
-            slot.home_source_type <> 'match_loser' OR slot.away_source_type <> 'match_loser'
-          ))
-          OR
-          (slot.stage_type <> 'THIRD_PLACE' AND (
-            slot.home_source_type <> 'match_winner' OR slot.away_source_type <> 'match_winner'
-          ))
-        )
+        slot.home_source_type <> 'match_winner' OR slot.away_source_type <> 'match_winner'
         OR slot.home_source_match_key IS NULL OR slot.away_source_match_key IS NULL
         OR slot.home_source_group_name IS NOT NULL OR slot.away_source_group_name IS NOT NULL
         OR slot.home_source_rank IS NOT NULL OR slot.away_source_rank IS NOT NULL
@@ -446,7 +424,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.advance_match_bracket_slots()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -458,8 +435,6 @@ DECLARE
   v_team_id uuid;
   v_team_name text;
   v_winner_id uuid;
-  v_loser_id uuid;
-  v_loser_team_name text;
   v_slot record;
 BEGIN
   IF NEW.status_code <> 'completed'::public.match_status OR NEW.category_id IS NULL THEN
@@ -520,7 +495,6 @@ BEGIN
     'ROUND_OF_16'::public.tournament_stage_type,
     'QUARTER_FINAL'::public.tournament_stage_type,
     'SEMI_FINAL'::public.tournament_stage_type,
-    'THIRD_PLACE'::public.tournament_stage_type,
     'FINAL'::public.tournament_stage_type
   ) THEN
     RETURN NEW;
@@ -531,40 +505,13 @@ BEGIN
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.match_bracket_slots
-    WHERE source_match_id = NEW.id
-      AND source_type IN ('match_winner', 'match_loser')
-      AND resolved_at IS NULL
+    WHERE source_match_id = NEW.id AND source_type = 'match_winner' AND resolved_at IS NULL
   ) THEN
     RETURN NEW;
   END IF;
   v_winner_id := CASE WHEN NEW.score_a > NEW.score_b THEN NEW.home_team_id ELSE NEW.away_team_id END;
   v_team_name := CASE WHEN NEW.score_a > NEW.score_b THEN NEW.team_a_name ELSE NEW.team_b_name END;
-  v_loser_id := CASE WHEN NEW.score_a > NEW.score_b THEN NEW.away_team_id ELSE NEW.home_team_id END;
-  v_loser_team_name := CASE WHEN NEW.score_a > NEW.score_b THEN NEW.team_b_name ELSE NEW.team_a_name END;
-  IF v_winner_id IS NULL OR v_loser_id IS NULL THEN
-    RAISE EXCEPTION 'KNOCKOUT_WINNER_TEAM_MISSING';
-  END IF;
-
-  FOR v_slot IN
-    SELECT slot_row.*, target_match.id AS target_id
-    FROM public.match_bracket_slots AS slot_row
-    JOIN public.event_matches AS target_match ON target_match.id = slot_row.match_id
-    WHERE slot_row.source_match_id = NEW.id AND slot_row.source_type = 'match_loser'
-      AND slot_row.resolved_at IS NULL
-    FOR UPDATE OF slot_row, target_match
-  LOOP
-    IF v_slot.slot_side = 'home' THEN
-      UPDATE public.event_matches SET home_team_id = v_loser_id,
-        team_a_name = v_loser_team_name, home_placeholder = NULL
-      WHERE id = v_slot.target_id;
-    ELSE
-      UPDATE public.event_matches SET away_team_id = v_loser_id,
-        team_b_name = v_loser_team_name, away_placeholder = NULL
-      WHERE id = v_slot.target_id;
-    END IF;
-    UPDATE public.match_bracket_slots SET resolved_at = now()
-    WHERE match_id = v_slot.match_id AND slot_side = v_slot.slot_side;
-  END LOOP;
+  IF v_winner_id IS NULL THEN RAISE EXCEPTION 'KNOCKOUT_WINNER_TEAM_MISSING'; END IF;
 
   FOR v_slot IN
     SELECT slot_row.*, target_match.id AS target_id
@@ -589,7 +536,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.advance_match_bracket_slots() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS advance_match_bracket_slots_after_completion ON public.event_matches;
 CREATE TRIGGER advance_match_bracket_slots_after_completion
@@ -598,12 +544,10 @@ FOR EACH ROW
 WHEN (NEW.status_code = 'completed'::public.match_status
   AND OLD.status_code IS DISTINCT FROM 'completed'::public.match_status)
 EXECUTE FUNCTION public.advance_match_bracket_slots();
-
 REVOKE ALL ON FUNCTION public.generate_group_knockout_schedule_with_constraints_rpc(
   uuid, uuid, text, text[], date, time, time, integer, integer, integer, integer, jsonb, jsonb
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.generate_group_knockout_schedule_with_constraints_rpc(
   uuid, uuid, text, text[], date, time, time, integer, integer, integer, integer, jsonb, jsonb
 ) TO authenticated;
-
 COMMIT;

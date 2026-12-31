@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF pg_catalog.to_regclass('public.events') IS NULL
@@ -26,7 +25,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.submit_event_with_details_rpc(
   p_name text,
   p_start_date date,
@@ -116,14 +114,12 @@ BEGIN
   RETURN pg_catalog.to_jsonb(v_created_event);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_event_with_details_rpc(
   text, date, date, text, text, text, uuid, text, uuid[], uuid, text, text, text, text, text
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_event_with_details_rpc(
   text, date, date, text, text, text, uuid, text, uuid[], uuid, text, text, text, text, text
 ) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.validate_event_organizer()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -191,14 +187,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_event_organizer() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.validate_event_organizer() TO authenticated;
-
 DROP TRIGGER IF EXISTS validate_event_organizer ON public.events;
 CREATE TRIGGER validate_event_organizer
 BEFORE INSERT OR UPDATE OF organizer_user_id ON public.events
 FOR EACH ROW
 EXECUTE FUNCTION public.validate_event_organizer();
-
 COMMIT;

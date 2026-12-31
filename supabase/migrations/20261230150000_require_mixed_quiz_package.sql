@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 CREATE OR REPLACE FUNCTION public.quiz_publish_package_rpc(p_package_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -44,8 +43,6 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_publish_package_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.quiz_publish_package_rpc(uuid) TO authenticated;
-
 COMMIT;

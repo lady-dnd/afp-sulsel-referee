@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 CREATE OR REPLACE FUNCTION public.get_registration_dossier(_user_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -67,7 +66,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.get_registration_dossier(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_registration_dossier(uuid) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.approve_registration(_user_id uuid, _role text)
 RETURNS void
 LANGUAGE plpgsql
@@ -174,5 +172,4 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.approve_registration(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_registration(uuid, text) TO authenticated, service_role;
-
 COMMIT;

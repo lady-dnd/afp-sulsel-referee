@@ -42,4 +42,4 @@ USING (
     FROM public.events event_row
     WHERE event_row.id = event_categories.event_id
   )
-);
+);;

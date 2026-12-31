@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -12,7 +11,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.is_same_region(_user_id uuid, _kabupaten_kota_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -27,11 +25,9 @@ AS $$
        OR (id = _kabupaten_kota_id AND kabupaten_kota_id = _user_id)
   );
 $$;
-
 DROP FUNCTION IF EXISTS public.get_referees(text, boolean, uuid, text);
 DROP FUNCTION IF EXISTS public.get_referees(text, boolean, uuid, text, integer, integer);
 DROP FUNCTION IF EXISTS public.count_referees(text, boolean, uuid, text);
-
 CREATE OR REPLACE FUNCTION public.get_referees(
 
   _license_level text DEFAULT NULL,
@@ -115,7 +111,6 @@ BEGIN
   OFFSET GREATEST(0, COALESCE(_offset, 0));
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.count_referees(
   _license_level text DEFAULT NULL,
   _is_active boolean DEFAULT NULL,
@@ -170,27 +165,22 @@ BEGIN
   RETURN v_count;
 END;
 $$;
-
 REVOKE EXECUTE ON FUNCTION public.get_referees(text, boolean, uuid, text, integer, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_referees(text, boolean, uuid, text, integer, integer) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON FUNCTION public.count_referees(text, boolean, uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.count_referees(text, boolean, uuid, text) TO anon, authenticated, service_role;
-
 DROP POLICY IF EXISTS "Admins can view all profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Admins can update all profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Public can view referee profiles" ON public.profiles;
-
 DROP POLICY IF EXISTS "Admin provinsi can view all profiles" ON public.profiles;
 CREATE POLICY "Admin provinsi can view all profiles"
   ON public.profiles FOR SELECT TO authenticated
   USING (public.is_admin_provinsi(auth.uid()));
-
 DROP POLICY IF EXISTS "Admin provinsi can update all profiles" ON public.profiles;
 CREATE POLICY "Admin provinsi can update all profiles"
   ON public.profiles FOR UPDATE TO authenticated
   USING (public.is_admin_provinsi(auth.uid()))
   WITH CHECK (public.is_admin_provinsi(auth.uid()));
-
 DROP POLICY IF EXISTS "Admin kab_kota can view profiles in their region" ON public.profiles;
 CREATE POLICY "Admin kab_kota can view profiles in their region"
   ON public.profiles FOR SELECT TO authenticated
@@ -198,7 +188,6 @@ CREATE POLICY "Admin kab_kota can view profiles in their region"
     public.has_role(auth.uid(), 'admin_kab_kota'::public.app_role)
     AND kabupaten_kota_id = public.get_user_kabupaten_kota(auth.uid())
   );
-
 DROP POLICY IF EXISTS "Admin kab_kota can update profiles in their region" ON public.profiles;
 CREATE POLICY "Admin kab_kota can update profiles in their region"
   ON public.profiles FOR UPDATE TO authenticated
@@ -210,12 +199,10 @@ CREATE POLICY "Admin kab_kota can update profiles in their region"
     public.has_role(auth.uid(), 'admin_kab_kota'::public.app_role)
     AND kabupaten_kota_id = public.get_user_kabupaten_kota(auth.uid())
   );
-
 DROP POLICY IF EXISTS "Users can view their own profile" ON public.profiles;
 CREATE POLICY "Users can view their own profile"
   ON public.profiles FOR SELECT TO authenticated
   USING (auth.uid() = id);
-
 DROP POLICY IF EXISTS "Users can update their own profile" ON public.profiles;
 CREATE POLICY "Users can update their own profile"
   ON public.profiles FOR UPDATE TO authenticated
@@ -228,21 +215,17 @@ CREATE POLICY "Users can update their own profile"
       OR kabupaten_kota_id = public.get_user_kabupaten_kota(auth.uid())
     )
   );
-
 DROP POLICY IF EXISTS "Admins can view all cards" ON public.referee_cards;
 DROP POLICY IF EXISTS "Admins can manage all cards" ON public.referee_cards;
-
 DROP POLICY IF EXISTS "Admin provinsi can view all cards" ON public.referee_cards;
 CREATE POLICY "Admin provinsi can view all cards"
   ON public.referee_cards FOR SELECT TO authenticated
   USING (public.is_admin_provinsi(auth.uid()));
-
 DROP POLICY IF EXISTS "Admin provinsi can manage all cards" ON public.referee_cards;
 CREATE POLICY "Admin provinsi can manage all cards"
   ON public.referee_cards FOR ALL TO authenticated
   USING (public.is_admin_provinsi(auth.uid()))
   WITH CHECK (public.is_admin_provinsi(auth.uid()));
-
 DROP POLICY IF EXISTS "Admin kab_kota can view cards in their region" ON public.referee_cards;
 CREATE POLICY "Admin kab_kota can view cards in their region"
   ON public.referee_cards FOR SELECT TO authenticated
@@ -255,7 +238,6 @@ CREATE POLICY "Admin kab_kota can view cards in their region"
         AND p.kabupaten_kota_id = public.get_user_kabupaten_kota(auth.uid())
     )
   );
-
 DROP POLICY IF EXISTS "Admin kab_kota can manage cards in their region" ON public.referee_cards;
 CREATE POLICY "Admin kab_kota can manage cards in their region"
   ON public.referee_cards FOR ALL TO authenticated
@@ -277,10 +259,8 @@ CREATE POLICY "Admin kab_kota can manage cards in their region"
         AND p.kabupaten_kota_id = public.get_user_kabupaten_kota(auth.uid())
     )
   );
-
 DROP POLICY IF EXISTS "Referees can view their own card" ON public.referee_cards;
 CREATE POLICY "Referees can view their own card"
   ON public.referee_cards FOR SELECT TO authenticated
   USING (auth.uid() = referee_id);
-
 COMMIT;

@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -49,10 +48,8 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE SCHEMA IF NOT EXISTS afp_tournament_private;
 REVOKE ALL ON SCHEMA afp_tournament_private FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION afp_tournament_private.resolve_registration_manager_user(
   p_entity_type text,
   p_entity_id uuid,
@@ -181,10 +178,8 @@ BEGIN
   RETURN v_manager_user_id;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION afp_tournament_private.resolve_registration_manager_user(text, uuid, uuid)
   FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_event_tournament_registration_context_rpc(p_event_id uuid)
 RETURNS TABLE (
   id uuid,
@@ -279,7 +274,6 @@ BEGIN
   WHERE region_row.id = v_event.kabupaten_kota_id;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_event_registration_entities_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -364,7 +358,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_event_registration_roster_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -473,7 +466,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.submit_tournament_entry_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -752,7 +744,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.validate_team_roster_screening(p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -896,7 +887,6 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_event_tournament_registration_context_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_event_registration_entities_rpc(uuid, uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_event_registration_roster_rpc(uuid, uuid, text, uuid, text) FROM PUBLIC, anon;
@@ -904,7 +894,6 @@ REVOKE ALL ON FUNCTION public.submit_tournament_entry_rpc(
   uuid, uuid, uuid, uuid, uuid, varchar, varchar, varchar, varchar, varchar, jsonb, jsonb, text
 ) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.validate_team_roster_screening(uuid) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.get_event_tournament_registration_context_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_event_registration_entities_rpc(uuid, uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_event_registration_roster_rpc(uuid, uuid, text, uuid, text) TO authenticated;
@@ -912,5 +901,4 @@ GRANT EXECUTE ON FUNCTION public.submit_tournament_entry_rpc(
   uuid, uuid, uuid, uuid, uuid, varchar, varchar, varchar, varchar, varchar, jsonb, jsonb, text
 ) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.validate_team_roster_screening(uuid) TO authenticated;
-
 COMMIT;

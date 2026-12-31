@@ -2,7 +2,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -22,7 +21,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.account_approval_whatsapp_notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -37,15 +35,12 @@ CREATE TABLE IF NOT EXISTS public.account_approval_whatsapp_notifications (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS idx_account_approval_whatsapp_pending
   ON public.account_approval_whatsapp_notifications (user_id, created_at DESC)
   WHERE whatsapp_status = 'pending';
-
 ALTER TABLE public.account_approval_whatsapp_notifications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.account_approval_whatsapp_notifications FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.account_approval_whatsapp_notifications TO service_role;
-
 CREATE OR REPLACE FUNCTION public.enqueue_account_approval_whatsapp_notification()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -62,10 +57,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.enqueue_account_approval_whatsapp_notification() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.enqueue_account_approval_whatsapp_notification() TO service_role;
-
 DROP TRIGGER IF EXISTS enqueue_account_approval_whatsapp_notification_after_status ON public.profiles;
 CREATE TRIGGER enqueue_account_approval_whatsapp_notification_after_status
 AFTER UPDATE OF registration_status ON public.profiles
@@ -73,5 +66,4 @@ FOR EACH ROW
 WHEN (OLD.registration_status IS DISTINCT FROM NEW.registration_status
   AND NEW.registration_status = 'approved')
 EXECUTE FUNCTION public.enqueue_account_approval_whatsapp_notification();
-
 COMMIT;

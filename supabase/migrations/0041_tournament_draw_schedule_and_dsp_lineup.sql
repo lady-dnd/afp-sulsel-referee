@@ -6,7 +6,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -69,7 +68,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -124,14 +122,11 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE INDEX IF NOT EXISTS idx_event_matches_category_schedule
   ON public.event_matches (category_id, scheduled_kickoff, status_code);
 CREATE INDEX IF NOT EXISTS idx_event_teams_draw_origin
   ON public.event_teams (event_id, category_id, school_id, club_id, afk_regency_id, status, roster_locked);
-
 DROP FUNCTION IF EXISTS public.generate_tournament_schedule_rpc(uuid, uuid, text, text[], date, time, integer, integer, integer);
-
 CREATE OR REPLACE FUNCTION public.generate_tournament_schedule_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -480,7 +475,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_match_dsp_official_document_rpc(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -613,10 +607,8 @@ BEGIN
   RETURN coalesce(v_document, pg_catalog.jsonb_build_object('match', pg_catalog.jsonb_build_object('id', v_match.id)));
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_tournament_schedule_rpc(uuid, uuid, text, text[], date, time, integer, integer, integer, integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_match_dsp_official_document_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.generate_tournament_schedule_rpc(uuid, uuid, text, text[], date, time, integer, integer, integer, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_match_dsp_official_document_rpc(uuid) TO authenticated;
-
 COMMIT;

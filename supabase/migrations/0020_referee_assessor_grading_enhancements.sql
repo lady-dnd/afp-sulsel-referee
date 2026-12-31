@@ -6,7 +6,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 CREATE OR REPLACE FUNCTION public.get_referee_leaderboard(
   p_region_id uuid DEFAULT NULL,
   p_license_level text DEFAULT NULL
@@ -58,10 +57,8 @@ BEGIN
   ORDER BY performance.season_year DESC, rank ASC;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_referee_leaderboard(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_referee_leaderboard(uuid, text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.guard_referee_assessment_publication_lock()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -95,13 +92,10 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.guard_referee_assessment_publication_lock() FROM PUBLIC, anon, authenticated;
-
 DROP TRIGGER IF EXISTS trg_guard_referee_assessment_publication_lock ON public.referee_assessments;
 CREATE TRIGGER trg_guard_referee_assessment_publication_lock
   BEFORE UPDATE ON public.referee_assessments
   FOR EACH ROW
   EXECUTE FUNCTION public.guard_referee_assessment_publication_lock();
-
 COMMIT;

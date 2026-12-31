@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Stage 6: assignment management, assigned examination, answer persistence, and server-side scoring.
 
 CREATE OR REPLACE FUNCTION public.quiz_create_assignment_rpc(
@@ -96,7 +95,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_assignment.id,'participant_count',v_participant_count);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_set_assignment_status_rpc(p_assignment_id uuid,p_status text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -112,7 +110,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_assignment_id,'status',p_status);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_get_assigned_assessments_rpc()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -138,7 +135,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_get_assessment_rpc(p_assignment_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -215,7 +211,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_save_answer_rpc(
   p_attempt_id uuid,
   p_question_id uuid,
@@ -259,7 +254,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'saved',true);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_submit_attempt_rpc(p_attempt_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -381,7 +375,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_get_attempt_result_rpc(p_attempt_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -398,7 +391,6 @@ BEGIN
   RETURN to_jsonb(v_result);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_create_assignment_rpc(uuid,text,text,text,timestamptz,timestamptz,integer,integer,numeric,text,uuid[],uuid[],text[],text[]) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_set_assignment_status_rpc(uuid,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_get_assigned_assessments_rpc() FROM PUBLIC, anon;
@@ -406,7 +398,6 @@ REVOKE ALL ON FUNCTION public.quiz_get_assessment_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_save_answer_rpc(uuid,uuid,jsonb,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_submit_attempt_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_get_attempt_result_rpc(uuid) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.quiz_create_assignment_rpc(uuid,text,text,text,timestamptz,timestamptz,integer,integer,numeric,text,uuid[],uuid[],text[],text[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_set_assignment_status_rpc(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_get_assigned_assessments_rpc() TO authenticated;
@@ -414,5 +405,4 @@ GRANT EXECUTE ON FUNCTION public.quiz_get_assessment_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_save_answer_rpc(uuid,uuid,jsonb,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_submit_attempt_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_get_attempt_result_rpc(uuid) TO authenticated;
-
 COMMIT;

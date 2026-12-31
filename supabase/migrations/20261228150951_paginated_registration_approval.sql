@@ -1,13 +1,10 @@
 BEGIN;
-
 CREATE INDEX IF NOT EXISTS idx_profiles_pending_registration
   ON public.profiles (registration_status, created_at ASC)
   WHERE registration_status = 'pending';
-
 CREATE INDEX IF NOT EXISTS idx_profiles_pending_region
   ON public.profiles (kabupaten_kota_id, created_at ASC)
   WHERE registration_status = 'pending';
-
 CREATE OR REPLACE FUNCTION public.get_pending_registrations_count(
   _search text DEFAULT NULL,
   _role text DEFAULT NULL
@@ -36,7 +33,6 @@ AS $$
       )
     );
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_pending_registrations_page(
   _search text DEFAULT NULL,
   _role text DEFAULT NULL,
@@ -94,10 +90,8 @@ AS $$
   LIMIT greatest(1, least(coalesce(_limit, 10), 50))
   OFFSET greatest(coalesce(_offset, 0), 0);
 $$;
-
 REVOKE ALL ON FUNCTION public.get_pending_registrations_count(text, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_pending_registrations_page(text, text, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_pending_registrations_count(text, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_pending_registrations_page(text, text, integer, integer) TO authenticated, service_role;
-
 COMMIT;

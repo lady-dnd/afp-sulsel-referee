@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $preflight$
 BEGIN
   IF to_regclass('public.event_assignments') IS NULL
@@ -53,7 +52,6 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 CREATE OR REPLACE FUNCTION public.has_schedule_conflict(_referee_id uuid, _event_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -91,9 +89,7 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.has_schedule_conflict(uuid, uuid) FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.validate_referee_assignment()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -143,14 +139,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_referee_assignment() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS validate_assignment_trigger ON public.event_assignments;
 DROP TRIGGER IF EXISTS validate_referee_assignment_trigger ON public.event_assignments;
 CREATE TRIGGER validate_assignment_trigger
 BEFORE INSERT OR UPDATE OF event_id, referee_id, status ON public.event_assignments
 FOR EACH ROW EXECUTE FUNCTION public.validate_referee_assignment();
-
 DROP POLICY IF EXISTS "Referees can view their own assignments" ON public.event_assignments;
 CREATE POLICY "Referees can view their own assignments"
 ON public.event_assignments FOR SELECT TO authenticated
@@ -158,5 +152,4 @@ USING (
   referee_id = (SELECT auth.uid())
   AND deleted_at IS NULL
 );
-
 COMMIT;

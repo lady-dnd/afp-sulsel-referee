@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $migration$
 BEGIN
   IF to_regclass('public.event_team_officials') IS NULL
@@ -25,7 +24,6 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Preflight failed: duplicate existing official NIK values require reconciliation'; END IF;
 END;
 $migration$;
-
 CREATE TABLE IF NOT EXISTS public.tournament_official_directory (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   nik varchar(16) NOT NULL CHECK (nik ~ '^[0-9]{16}$'),
@@ -45,10 +43,8 @@ CREATE TABLE IF NOT EXISTS public.tournament_official_directory (
     license_type IS DISTINCT FROM 'Belum Berlisensi' OR license_number IS NULL
   )
 );
-
 CREATE UNIQUE INDEX IF NOT EXISTS uq_tournament_official_directory_nik ON public.tournament_official_directory (nik);
 CREATE INDEX IF NOT EXISTS idx_tournament_official_directory_name ON public.tournament_official_directory (lower(full_name));
-
 CREATE TABLE IF NOT EXISTS public.organization_official_affiliations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   official_id uuid NOT NULL REFERENCES public.tournament_official_directory(id) ON DELETE CASCADE,
@@ -60,12 +56,10 @@ CREATE TABLE IF NOT EXISTS public.organization_official_affiliations (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT organization_official_affiliation_exactly_one_org CHECK (num_nonnulls(school_id, club_id) = 1)
 );
-
 CREATE UNIQUE INDEX IF NOT EXISTS uq_school_official_role ON public.organization_official_affiliations (official_id, role, school_id) WHERE school_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_club_official_role ON public.organization_official_affiliations (official_id, role, club_id) WHERE club_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_organization_official_affiliation_school ON public.organization_official_affiliations (school_id, is_active, role);
 CREATE INDEX IF NOT EXISTS idx_organization_official_affiliation_club ON public.organization_official_affiliations (club_id, is_active, role);
-
 CREATE OR REPLACE FUNCTION public.prevent_official_player_nik_conflict() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.players WHERE nik = NEW.nik) THEN RAISE EXCEPTION 'NIK is already registered as a player'; END IF;
@@ -75,7 +69,6 @@ $$;
 DROP TRIGGER IF EXISTS prevent_official_player_nik_conflict ON public.tournament_official_directory;
 CREATE TRIGGER prevent_official_player_nik_conflict BEFORE INSERT OR UPDATE OF nik ON public.tournament_official_directory
 FOR EACH ROW EXECUTE FUNCTION public.prevent_official_player_nik_conflict();
-
 CREATE OR REPLACE FUNCTION public.prevent_player_official_nik_conflict() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.tournament_official_directory WHERE nik = NEW.nik) THEN RAISE EXCEPTION 'NIK is already registered as an official'; END IF;
@@ -85,10 +78,8 @@ $$;
 DROP TRIGGER IF EXISTS prevent_player_official_nik_conflict ON public.players;
 CREATE TRIGGER prevent_player_official_nik_conflict BEFORE INSERT OR UPDATE OF nik ON public.players
 FOR EACH ROW EXECUTE FUNCTION public.prevent_player_official_nik_conflict();
-
 ALTER TABLE public.event_team_officials ADD COLUMN IF NOT EXISTS official_id uuid REFERENCES public.tournament_official_directory(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_team_official_directory_assignment ON public.event_team_officials (team_id, official_id) WHERE official_id IS NOT NULL;
-
 WITH valid_officials AS (
   SELECT DISTINCT ON (btrim(id_card_number)) btrim(id_card_number) AS nik,
     btrim(full_name) AS full_name, btrim(phone) AS phone,
@@ -113,14 +104,12 @@ INSERT INTO public.organization_official_affiliations (official_id, school_id, c
 SELECT inserted.id, valid_officials.school_id, valid_officials.club_id, valid_officials.role, true
 FROM inserted JOIN valid_officials ON valid_officials.nik = inserted.nik
 ON CONFLICT DO NOTHING;
-
 UPDATE public.event_team_officials AS snapshot_row
 SET official_id = directory_row.id
 FROM public.tournament_official_directory AS directory_row
 WHERE snapshot_row.id_card_number IS NOT NULL
   AND btrim(snapshot_row.id_card_number) = directory_row.nik
   AND snapshot_row.official_id IS NULL;
-
 CREATE OR REPLACE FUNCTION public.is_organization_official_manager(p_entity_type text, p_entity_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT (SELECT auth.uid()) IS NOT NULL AND (
@@ -137,7 +126,6 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
             AND manager_row.user_id = (SELECT auth.uid()) AND manager_row.is_active))))
   );
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_organization_officials_rpc(p_entity_type text, p_entity_id uuid)
 RETURNS TABLE (id uuid, nik varchar, full_name varchar, phone varchar, license_type varchar, license_number varchar, roles text[], is_active boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
@@ -156,7 +144,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
           OR (p_entity_type = 'club' AND affiliation_row.club_id = p_entity_id)))
   ORDER BY lower(directory_row.full_name);
 $$;
-
 CREATE OR REPLACE FUNCTION public.upsert_organization_official_rpc(p_entity_type text,p_entity_id uuid,p_nik text,p_full_name text,p_phone text,p_roles text[],p_license_type text DEFAULT NULL,p_license_number text DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_actor uuid := (SELECT auth.uid()); v_nik varchar(16); v_official_id uuid; v_role text;
@@ -193,7 +180,6 @@ BEGIN
   RETURN v_official_id;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.save_manager_tournament_official_assignments_rpc(p_team_id uuid,p_officials jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_actor uuid := (SELECT auth.uid()); v_team public.event_teams%ROWTYPE; v_category public.event_categories%ROWTYPE; v_count integer;
@@ -229,7 +215,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success',true,'official_count',v_count);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_manager_tournament_team_rpc(p_team_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE v_actor uuid := (SELECT auth.uid()); v_result jsonb;
@@ -253,7 +238,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 ALTER TABLE public.tournament_official_directory ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_official_affiliations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.tournament_official_directory FROM PUBLIC,anon,authenticated;

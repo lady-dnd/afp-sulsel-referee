@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Preflight: this migration is additive and does not alter legacy learning_quiz_* objects.
 DO $$
 BEGIN
@@ -16,7 +15,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.quiz_categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL,
@@ -30,7 +28,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_categories (
   CONSTRAINT quiz_categories_code_sport_unique UNIQUE (code, sport),
   CONSTRAINT quiz_categories_sport_check CHECK (sport IN ('football','futsal'))
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_questions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL,
@@ -61,7 +58,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_questions (
   CONSTRAINT quiz_questions_version_check CHECK (version >= 1),
   CONSTRAINT quiz_questions_subjective_check CHECK ((is_subjective = true AND question_type IN ('case_study','scenario_based','video_test')) OR is_subjective = false)
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_question_options (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   question_id uuid NOT NULL REFERENCES public.quiz_questions(id) ON DELETE CASCADE,
@@ -74,7 +70,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_question_options (
   CONSTRAINT quiz_question_options_sort_unique UNIQUE (question_id, sort_order),
   CONSTRAINT quiz_question_options_sort_check CHECK (sort_order >= 1)
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_question_media (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   question_id uuid NOT NULL REFERENCES public.quiz_questions(id) ON DELETE CASCADE,
@@ -93,7 +88,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_question_media (
   ),
   CONSTRAINT quiz_question_media_sort_check CHECK (sort_order >= 1)
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_question_versions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   question_id uuid NOT NULL REFERENCES public.quiz_questions(id) ON DELETE CASCADE,
@@ -103,7 +97,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_question_versions (
   published_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT quiz_question_versions_unique UNIQUE (question_id, version)
 );
-
 CREATE TABLE IF NOT EXISTS public.video_test_assets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL,
@@ -136,10 +129,8 @@ CREATE TABLE IF NOT EXISTS public.video_test_assets (
   CONSTRAINT video_test_assets_duration_check CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
   CONSTRAINT video_test_assets_range_check CHECK (start_seconds >= 0 AND (end_seconds IS NULL OR end_seconds > start_seconds))
 );
-
 ALTER TABLE public.quiz_questions
   ADD COLUMN IF NOT EXISTS video_asset_id uuid REFERENCES public.video_test_assets(id);
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -154,7 +145,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.quiz_packages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL,
@@ -183,7 +173,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_packages (
   CONSTRAINT quiz_packages_status_check CHECK (publication_status IN ('draft','published','archived')),
   CONSTRAINT quiz_packages_dates_check CHECK (start_at IS NULL OR end_at IS NULL OR end_at >= start_at)
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_package_questions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   package_id uuid NOT NULL REFERENCES public.quiz_packages(id) ON DELETE CASCADE,
@@ -197,7 +186,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_package_questions (
   CONSTRAINT quiz_package_questions_points_check CHECK (points > 0),
   CONSTRAINT quiz_package_questions_sort_check CHECK (sort_order >= 1)
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_assignments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   package_id uuid NOT NULL REFERENCES public.quiz_packages(id),
@@ -221,7 +209,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_assignments (
   CONSTRAINT quiz_assignments_passing_check CHECK (passing_score IS NULL OR (passing_score >= 0 AND passing_score <= 100)),
   CONSTRAINT quiz_assignments_status_check CHECK (status IN ('draft','scheduled','available','in_progress','submitted','evaluated','expired','archived'))
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_assignment_participants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   assignment_id uuid NOT NULL REFERENCES public.quiz_assignments(id) ON DELETE CASCADE,
@@ -235,7 +222,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_assignment_participants (
   CONSTRAINT quiz_assignment_participants_scope_check CHECK (assignment_scope IN ('all','afk','license_level','category','individual')),
   CONSTRAINT quiz_assignment_participants_status_check CHECK (status IN ('assigned','available','in_progress','submitted','evaluated','expired','cancelled'))
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   assignment_id uuid NOT NULL REFERENCES public.quiz_assignments(id),
@@ -259,7 +245,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_attempts (
   CONSTRAINT quiz_attempts_duration_check CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
   CONSTRAINT quiz_attempts_submission_check CHECK ((status IN ('submitted','evaluated') AND submitted_at IS NOT NULL) OR status NOT IN ('submitted','evaluated'))
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_attempt_answers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   attempt_id uuid NOT NULL REFERENCES public.quiz_attempts(id) ON DELETE CASCADE,
@@ -279,7 +264,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_attempt_answers (
   CONSTRAINT quiz_attempt_answers_points_check CHECK (points_awarded >= 0),
   CONSTRAINT quiz_attempt_answers_review_check CHECK (review_status IN ('pending_auto','auto_scored','pending_manual','reviewed'))
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_results (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   attempt_id uuid NOT NULL REFERENCES public.quiz_attempts(id) ON DELETE CASCADE,
@@ -300,7 +284,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_results (
   CONSTRAINT quiz_results_counts_check CHECK (correct_answers >= 0 AND incorrect_answers >= 0 AND unanswered_questions >= 0),
   CONSTRAINT quiz_results_passing_check CHECK (passing_status IN ('pending','passed','failed','manual_review'))
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_answer_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   attempt_answer_id uuid NOT NULL REFERENCES public.quiz_attempt_answers(id) ON DELETE CASCADE,
@@ -313,7 +296,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_answer_reviews (
   CONSTRAINT quiz_answer_reviews_decision_check CHECK (decision IN ('approved','partial','rejected')),
   CONSTRAINT quiz_answer_reviews_score_check CHECK (score_awarded >= 0)
 );
-
 CREATE TABLE IF NOT EXISTS public.quiz_audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   entity_type text NOT NULL,
@@ -324,7 +306,6 @@ CREATE TABLE IF NOT EXISTS public.quiz_audit_logs (
   performed_by uuid REFERENCES public.profiles(id),
   performed_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE INDEX IF NOT EXISTS idx_quiz_questions_sport_status ON public.quiz_questions(sport, publication_status);
 CREATE INDEX IF NOT EXISTS idx_quiz_questions_category ON public.quiz_questions(category_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_questions_law ON public.quiz_questions(lotg_law);
@@ -337,7 +318,6 @@ CREATE INDEX IF NOT EXISTS idx_quiz_attempts_referee ON public.quiz_attempts(ref
 CREATE INDEX IF NOT EXISTS idx_quiz_attempt_answers_attempt ON public.quiz_attempt_answers(attempt_id);
 CREATE INDEX IF NOT EXISTS idx_quiz_results_referee ON public.quiz_results(referee_id, passing_status);
 CREATE INDEX IF NOT EXISTS idx_quiz_audit_entity ON public.quiz_audit_logs(entity_type, entity_id, performed_at DESC);
-
 CREATE OR REPLACE FUNCTION public.quiz_is_administrator(p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -356,7 +336,6 @@ AS $$
       )
   );
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_is_reviewer(p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -371,7 +350,6 @@ AS $$
         AND role = 'evaluator'::public.app_role
     );
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_is_assigned(p_referee_id uuid, p_assignment_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -389,7 +367,6 @@ AS $$
       AND assignment.status IN ('available','in_progress','submitted','evaluated')
   );
 $$;
-
 ALTER TABLE public.quiz_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_question_options ENABLE ROW LEVEL SECURITY;
@@ -405,59 +382,45 @@ ALTER TABLE public.quiz_attempt_answers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_answer_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_audit_logs ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Quiz admins manage categories" ON public.quiz_categories;
 CREATE POLICY "Quiz admins manage categories" ON public.quiz_categories FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage questions" ON public.quiz_questions;
 CREATE POLICY "Quiz admins manage questions" ON public.quiz_questions FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz answer keys admin only" ON public.quiz_question_options;
 CREATE POLICY "Quiz answer keys admin only" ON public.quiz_question_options FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz media admin only" ON public.quiz_question_media;
 CREATE POLICY "Quiz media admin only" ON public.quiz_question_media FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz versions admin only" ON public.quiz_question_versions;
 CREATE POLICY "Quiz versions admin only" ON public.quiz_question_versions FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage video assets" ON public.video_test_assets;
 CREATE POLICY "Quiz admins manage video assets" ON public.video_test_assets FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage packages" ON public.quiz_packages;
 CREATE POLICY "Quiz admins manage packages" ON public.quiz_packages FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage package questions" ON public.quiz_package_questions;
 CREATE POLICY "Quiz admins manage package questions" ON public.quiz_package_questions FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage assignments" ON public.quiz_assignments;
 CREATE POLICY "Quiz admins manage assignments" ON public.quiz_assignments FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Referee sees own assignment" ON public.quiz_assignment_participants;
 CREATE POLICY "Referee sees own assignment" ON public.quiz_assignment_participants FOR SELECT TO authenticated
 USING (referee_id = auth.uid() OR public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage participants" ON public.quiz_assignment_participants;
 CREATE POLICY "Quiz admins manage participants" ON public.quiz_assignment_participants FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Referee sees own attempts" ON public.quiz_attempts;
 CREATE POLICY "Referee sees own attempts" ON public.quiz_attempts FOR SELECT TO authenticated
 USING (referee_id = auth.uid() OR public.quiz_is_administrator(auth.uid()) OR public.quiz_is_reviewer(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz admins manage attempts" ON public.quiz_attempts;
 CREATE POLICY "Quiz admins manage attempts" ON public.quiz_attempts FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Referee sees own attempt answers" ON public.quiz_attempt_answers;
 CREATE POLICY "Referee sees own attempt answers" ON public.quiz_attempt_answers FOR SELECT TO authenticated
 USING (EXISTS (
@@ -465,19 +428,15 @@ USING (EXISTS (
   WHERE attempt.id = attempt_id
     AND (attempt.referee_id = auth.uid() OR public.quiz_is_administrator(auth.uid()) OR public.quiz_is_reviewer(auth.uid()))
 ));
-
 DROP POLICY IF EXISTS "Quiz admins manage attempt answers" ON public.quiz_attempt_answers;
 CREATE POLICY "Quiz admins manage attempt answers" ON public.quiz_attempt_answers FOR ALL TO authenticated
 USING (public.quiz_is_administrator(auth.uid())) WITH CHECK (public.quiz_is_administrator(auth.uid()));
-
 DROP POLICY IF EXISTS "Referee sees own quiz result" ON public.quiz_results;
 CREATE POLICY "Referee sees own quiz result" ON public.quiz_results FOR SELECT TO authenticated
 USING (referee_id = auth.uid() OR public.quiz_is_administrator(auth.uid()) OR public.quiz_is_reviewer(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz reviewers manage results" ON public.quiz_results;
 CREATE POLICY "Quiz reviewers manage results" ON public.quiz_results FOR ALL TO authenticated
 USING (public.quiz_is_reviewer(auth.uid())) WITH CHECK (public.quiz_is_reviewer(auth.uid()));
-
 DROP POLICY IF EXISTS "Referee sees own answer reviews" ON public.quiz_answer_reviews;
 CREATE POLICY "Referee sees own answer reviews" ON public.quiz_answer_reviews FOR SELECT TO authenticated
 USING (EXISTS (
@@ -487,22 +446,18 @@ USING (EXISTS (
   WHERE answer.id = attempt_answer_id
     AND (attempt.referee_id = auth.uid() OR public.quiz_is_reviewer(auth.uid()))
 ));
-
 DROP POLICY IF EXISTS "Quiz reviewers manage answer reviews" ON public.quiz_answer_reviews;
 CREATE POLICY "Quiz reviewers manage answer reviews" ON public.quiz_answer_reviews FOR ALL TO authenticated
 USING (public.quiz_is_reviewer(auth.uid())) WITH CHECK (public.quiz_is_reviewer(auth.uid()));
-
 DROP POLICY IF EXISTS "Quiz audit readable by admin" ON public.quiz_audit_logs;
 CREATE POLICY "Quiz audit readable by admin" ON public.quiz_audit_logs FOR SELECT TO authenticated
 USING (public.quiz_is_administrator(auth.uid()));
-
 REVOKE ALL ON TABLE public.quiz_categories, public.quiz_questions, public.quiz_question_options,
   public.quiz_question_media, public.quiz_question_versions, public.video_test_assets,
   public.quiz_packages, public.quiz_package_questions, public.quiz_assignments,
   public.quiz_assignment_participants, public.quiz_attempts, public.quiz_attempt_answers,
   public.quiz_results, public.quiz_answer_reviews, public.quiz_audit_logs
 FROM PUBLIC, anon;
-
 GRANT SELECT ON public.quiz_categories TO authenticated;
 GRANT SELECT ON public.quiz_assignment_participants TO authenticated;
 GRANT SELECT ON public.quiz_attempts TO authenticated;
@@ -510,7 +465,6 @@ GRANT SELECT ON public.quiz_attempt_answers TO authenticated;
 GRANT SELECT ON public.quiz_results TO authenticated;
 GRANT SELECT ON public.quiz_answer_reviews TO authenticated;
 GRANT SELECT ON public.quiz_audit_logs TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.quiz_audit_guard()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -528,19 +482,15 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS quiz_question_audit_trigger ON public.quiz_questions;
 CREATE TRIGGER quiz_question_audit_trigger AFTER INSERT OR UPDATE ON public.quiz_questions
 FOR EACH ROW EXECUTE FUNCTION public.quiz_audit_guard();
-
 DROP TRIGGER IF EXISTS quiz_package_audit_trigger ON public.quiz_packages;
 CREATE TRIGGER quiz_package_audit_trigger AFTER INSERT OR UPDATE ON public.quiz_packages
 FOR EACH ROW EXECUTE FUNCTION public.quiz_audit_guard();
-
 DROP TRIGGER IF EXISTS quiz_attempt_audit_trigger ON public.quiz_attempts;
 CREATE TRIGGER quiz_attempt_audit_trigger AFTER INSERT OR UPDATE ON public.quiz_attempts
 FOR EACH ROW EXECUTE FUNCTION public.quiz_audit_guard();
-
 CREATE OR REPLACE FUNCTION public.quiz_start_attempt(p_assignment_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -608,7 +558,6 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'attempt_id', v_attempt.id, 'resumed', false);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_is_administrator(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_is_reviewer(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_is_assigned(uuid, uuid) FROM PUBLIC, anon;
@@ -617,5 +566,4 @@ GRANT EXECUTE ON FUNCTION public.quiz_is_administrator(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_is_reviewer(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_is_assigned(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_start_attempt(uuid) TO authenticated;
-
 COMMIT;

@@ -7,7 +7,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -53,23 +52,19 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TYPE public.player_academic_tier AS ENUM ('SD', 'SMP', 'SMA', 'MAHASISWA');
 CREATE TYPE public.player_verification_status AS ENUM ('pending', 'verified', 'rejected', 'suspended');
 CREATE TYPE public.player_document_type AS ENUM (
   'akta_kelahiran', 'kartu_keluarga', 'kia', 'ijazah_sd', 'ijazah_smp', 'rapor', 'ktm'
 );
-
 CREATE SCHEMA player_private;
 REVOKE ALL ON SCHEMA player_private FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA player_private TO anon, authenticated;
-
 CREATE TABLE player_private.player_registration_counters (
   registration_year integer PRIMARY KEY,
   last_number integer NOT NULL CHECK (last_number > 0)
 );
 REVOKE ALL ON TABLE player_private.player_registration_counters FROM PUBLIC, anon, authenticated;
-
 CREATE TABLE public.players (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id_number varchar(30) UNIQUE NOT NULL,
@@ -107,7 +102,6 @@ CREATE TABLE public.players (
     verification_status <> 'rejected' OR length(btrim(coalesce(rejection_reason, ''))) > 0
   )
 );
-
 CREATE TABLE public.player_academic_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -121,7 +115,6 @@ CREATE TABLE public.player_academic_history (
   status varchar(10) NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif', 'tamat', 'pindah')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE public.player_verification_documents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -144,7 +137,6 @@ CREATE TABLE public.player_verification_documents (
     is_valid IS NOT FALSE OR length(btrim(coalesce(notes, ''))) > 0
   )
 );
-
 CREATE TABLE public.player_verification_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE RESTRICT,
@@ -156,7 +148,6 @@ CREATE TABLE public.player_verification_audit (
   note text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE INDEX idx_players_region_status ON public.players (kabupaten_kota_id, verification_status, created_at DESC);
 CREATE INDEX idx_players_created_by ON public.players (created_by, created_at DESC);
 CREATE INDEX idx_players_date_of_birth ON public.players (date_of_birth);
@@ -165,12 +156,10 @@ CREATE UNIQUE INDEX idx_player_academic_one_current_tier
   ON public.player_academic_history (player_id, tier) WHERE is_current;
 CREATE INDEX idx_player_documents_player ON public.player_verification_documents (player_id, document_type, created_at DESC);
 CREATE INDEX idx_player_verification_audit_player ON public.player_verification_audit (player_id, created_at DESC);
-
 ALTER TABLE public.players ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.player_academic_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.player_verification_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.player_verification_audit ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.players FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.player_academic_history FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.player_verification_documents FROM PUBLIC, anon, authenticated;
@@ -179,7 +168,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.players TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.player_academic_history TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.player_verification_documents TO authenticated;
 GRANT SELECT ON TABLE public.player_verification_audit TO authenticated;
-
 CREATE OR REPLACE FUNCTION player_private.can_access_player(p_player_id uuid, p_include_uploader boolean DEFAULT true)
 RETURNS boolean
 LANGUAGE sql
@@ -206,7 +194,6 @@ AS $$
         )
     );
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.can_edit_player(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -234,12 +221,10 @@ AS $$
         )
     );
 $$;
-
 REVOKE ALL ON FUNCTION player_private.can_access_player(uuid, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION player_private.can_edit_player(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION player_private.can_access_player(uuid, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION player_private.can_edit_player(uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION player_private.generate_player_identity_codes()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -262,7 +247,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.enforce_player_identity_rules()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -395,7 +379,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.enforce_player_document_review()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -458,7 +441,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.log_player_verification_change()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -485,7 +467,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.log_player_document_review()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -506,13 +487,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION player_private.generate_player_identity_codes() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION player_private.enforce_player_identity_rules() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION player_private.log_player_verification_change() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION player_private.enforce_player_document_review() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION player_private.log_player_document_review() FROM PUBLIC, anon, authenticated;
-
 CREATE TRIGGER players_generate_identity_codes
 BEFORE INSERT ON public.players
 FOR EACH ROW EXECUTE FUNCTION player_private.generate_player_identity_codes();
@@ -528,7 +507,6 @@ FOR EACH ROW EXECUTE FUNCTION player_private.enforce_player_document_review();
 CREATE TRIGGER player_documents_log_review
 AFTER UPDATE ON public.player_verification_documents
 FOR EACH ROW EXECUTE FUNCTION player_private.log_player_document_review();
-
 CREATE POLICY "Authorized users read scoped player records"
 ON public.players FOR SELECT TO authenticated
 USING (player_private.can_access_player(id, true));
@@ -558,7 +536,6 @@ USING (
   AND identity_locked_at IS NULL
   AND player_private.can_access_player(id, true)
 );
-
 CREATE POLICY "Authorized users read academic history"
 ON public.player_academic_history FOR SELECT TO authenticated
 USING (player_private.can_access_player(player_id, true));
@@ -572,7 +549,6 @@ WITH CHECK (player_private.can_edit_player(player_id));
 CREATE POLICY "Authorized users remove academic history"
 ON public.player_academic_history FOR DELETE TO authenticated
 USING (player_private.can_edit_player(player_id));
-
 CREATE POLICY "Authorized users read player documents"
 ON public.player_verification_documents FOR SELECT TO authenticated
 USING (player_private.can_access_player(player_id, true));
@@ -583,11 +559,9 @@ CREATE POLICY "Regional administrators review player documents"
 ON public.player_verification_documents FOR UPDATE TO authenticated
 USING (player_private.can_access_player(player_id, false))
 WITH CHECK (player_private.can_access_player(player_id, false));
-
 CREATE POLICY "Administrators read scoped player audit"
 ON public.player_verification_audit FOR SELECT TO authenticated
 USING (player_private.can_access_player(player_id, false));
-
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'player-verification') THEN
@@ -599,7 +573,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE POLICY "Authorized uploaders add player verification files"
 ON storage.objects FOR INSERT TO authenticated
 WITH CHECK (
@@ -633,7 +606,6 @@ USING (
       AND player_private.can_access_player(player_row.id, true)
   )
 );
-
 CREATE OR REPLACE FUNCTION player_private.get_player_public_passport(p_barcode text)
 RETURNS TABLE (
   player_id_number text,
@@ -698,10 +670,8 @@ AS $$
     AND player_row.is_verified
     AND player_row.verification_status = 'verified';
 $$;
-
 REVOKE ALL ON FUNCTION player_private.get_player_public_passport(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION player_private.get_player_public_passport(text) TO anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.verify_player_passport(p_barcode text)
 RETURNS TABLE (
   player_id_number text,
@@ -726,5 +696,4 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.verify_player_passport(text) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_player_passport(text) TO anon, authenticated;
-
 COMMIT;

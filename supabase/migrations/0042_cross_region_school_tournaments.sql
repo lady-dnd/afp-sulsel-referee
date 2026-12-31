@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -41,7 +40,6 @@ BEGIN
     RAISE EXCEPTION 'Preflight failed: required tournament or region columns are missing';
   END IF;
 END $$;
-
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_type WHERE typname = 'tournament_scope') THEN
@@ -53,19 +51,15 @@ BEGIN
     );
   END IF;
 END $$;
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS tournament_scope public.tournament_scope
     DEFAULT 'LOKAL_KABUPATEN'::public.tournament_scope NOT NULL,
   ADD COLUMN IF NOT EXISTS allowed_regency_ids uuid[] DEFAULT NULL;
-
 ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS origin_regency_id uuid REFERENCES public.kabupaten_kota(id) DEFAULT NULL,
   ADD COLUMN IF NOT EXISTS cross_region_permit_url text DEFAULT NULL;
-
 CREATE INDEX IF NOT EXISTS idx_event_teams_origin_regency
   ON public.event_teams(origin_regency_id);
-
 CREATE OR REPLACE FUNCTION public.submit_tournament_entry_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -326,14 +320,12 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_tournament_entry_rpc(
   uuid, uuid, uuid, uuid, uuid, varchar, varchar, varchar, varchar, varchar, jsonb, jsonb, text
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_tournament_entry_rpc(
   uuid, uuid, uuid, uuid, uuid, varchar, varchar, varchar, varchar, varchar, jsonb, jsonb, text
 ) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.enforce_cross_region_event_approval()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -354,13 +346,10 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.enforce_cross_region_event_approval() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.enforce_cross_region_event_approval() TO authenticated;
-
 DROP TRIGGER IF EXISTS enforce_cross_region_event_approval ON public.events;
 CREATE TRIGGER enforce_cross_region_event_approval
 BEFORE UPDATE OF status ON public.events
 FOR EACH ROW EXECUTE FUNCTION public.enforce_cross_region_event_approval();
-
 COMMIT;

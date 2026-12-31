@@ -1,13 +1,11 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 ALTER TABLE public.match_player_checkins
   ADD COLUMN IF NOT EXISTS checkin_phase text NOT NULL DEFAULT 'PRE_MATCH',
   ADD COLUMN IF NOT EXISTS late_entry_approved_at timestamptz,
   ADD COLUMN IF NOT EXISTS late_entry_approved_by uuid REFERENCES public.profiles(id) ON DELETE RESTRICT,
   ADD COLUMN IF NOT EXISTS late_entry_replaced_player_id uuid REFERENCES public.players(id) ON DELETE RESTRICT;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -21,13 +19,11 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.match_player_checkin_audit
   DROP CONSTRAINT IF EXISTS match_player_checkin_audit_action_check;
 ALTER TABLE public.match_player_checkin_audit
   ADD CONSTRAINT match_player_checkin_audit_action_check
   CHECK (action IN ('CHECK_IN', 'UNDO', 'LATE_ENTRY_APPROVED'));
-
 CREATE OR REPLACE FUNCTION public.enforce_match_checkin_minimum_before_kickoff()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -103,13 +99,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.enforce_match_checkin_minimum_before_kickoff() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS enforce_match_checkin_minimum_before_kickoff_trigger ON public.event_matches;
 CREATE TRIGGER enforce_match_checkin_minimum_before_kickoff_trigger
 BEFORE UPDATE OF status, status_code ON public.event_matches
 FOR EACH ROW EXECUTE FUNCTION public.enforce_match_checkin_minimum_before_kickoff();
-
 CREATE OR REPLACE FUNCTION public.prevent_match_lineup_and_checkin_changes_after_kickoff()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -215,7 +209,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.prevent_match_lineup_and_checkin_changes_after_kickoff() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS prevent_match_checkin_changes_after_kickoff_trigger ON public.match_player_checkins;
 CREATE TRIGGER prevent_match_checkin_changes_after_kickoff_trigger
@@ -225,7 +218,6 @@ DROP TRIGGER IF EXISTS prevent_match_lineup_changes_after_kickoff_trigger ON pub
 CREATE TRIGGER prevent_match_lineup_changes_after_kickoff_trigger
 BEFORE INSERT OR UPDATE OR DELETE ON public.match_lineups
 FOR EACH ROW EXECUTE FUNCTION public.prevent_match_lineup_and_checkin_changes_after_kickoff();
-
 CREATE OR REPLACE FUNCTION public.check_in_match_player_rpc(p_match_id uuid, p_barcode text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -368,10 +360,8 @@ BEGIN
     'was_already_checked_in', v_already_checked_in);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.check_in_match_player_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.check_in_match_player_rpc(uuid, text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.approve_late_match_player_entry_rpc(
   p_match_id uuid,
   p_player_id uuid,
@@ -490,10 +480,8 @@ BEGIN
       WHERE player_row.id = p_replaced_player_id));
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.approve_late_match_player_entry_rpc(uuid, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_late_match_player_entry_rpc(uuid, uuid, uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_player_checkin_roster_details_rpc(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -565,8 +553,6 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_player_checkin_roster_details_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_match_player_checkin_roster_details_rpc(uuid) TO authenticated;
-
 COMMIT;

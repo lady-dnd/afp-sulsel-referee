@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $preflight$
 BEGIN
   IF NOT EXISTS (
@@ -24,8 +23,6 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 GRANT SELECT (registration_review_status, registration_review_notes)
   ON TABLE public.profiles TO authenticated, anon;
-
 COMMIT;

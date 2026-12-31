@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Atomic, per-team DSP persistence and safe lineup projections.
 CREATE OR REPLACE FUNCTION public.save_match_team_lineup_rpc(p_match_id uuid, p_team_id uuid, p_players jsonb)
 RETURNS jsonb
@@ -182,7 +181,6 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'lineup', v_new, 'coach_warning', NOT v_unlicensed_head_coach);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_match_team_lineup_editor_rpc(p_match_id uuid, p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -255,7 +253,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_matches_rpc(p_entity_type text, p_entity_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
@@ -289,7 +286,6 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_organization_match_detail_rpc(p_match_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE v_actor uuid:=auth.uid(); v_match public.event_matches%ROWTYPE; v_event public.events%ROWTYPE; v_team public.event_teams%ROWTYPE; v_result jsonb;
@@ -318,7 +314,6 @@ BEGIN
  ) INTO v_result; RETURN v_result;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.save_match_team_lineup_rpc(uuid,uuid,jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_match_team_lineup_editor_rpc(uuid,uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_my_organization_matches_rpc(text,uuid) FROM PUBLIC, anon;
@@ -327,7 +322,6 @@ GRANT EXECUTE ON FUNCTION public.save_match_team_lineup_rpc(uuid,uuid,jsonb) TO 
 GRANT EXECUTE ON FUNCTION public.get_match_team_lineup_editor_rpc(uuid,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_matches_rpc(text,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_organization_match_detail_rpc(uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_dsp_official_document_rpc(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -489,14 +483,11 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_dsp_official_document_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_match_dsp_official_document_rpc(uuid) TO authenticated;
-
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.match_lineups FROM authenticated;
 DROP POLICY IF EXISTS "Authorized actors can manage lineups" ON public.match_lineups;
 DROP POLICY IF EXISTS "Match crew and administrators can insert lineups" ON public.match_lineups;
 DROP POLICY IF EXISTS "Match crew and administrators can update lineups" ON public.match_lineups;
 DROP POLICY IF EXISTS "Match crew and administrators can delete lineups" ON public.match_lineups;
-
 COMMIT;

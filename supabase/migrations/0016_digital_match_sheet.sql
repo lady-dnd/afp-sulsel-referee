@@ -6,7 +6,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -73,7 +72,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 DO $$
 BEGIN
   IF to_regtype('public.match_status') IS NOT NULL THEN
@@ -107,7 +105,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 DO $$
 BEGIN
   IF to_regtype('public.match_status') IS NULL THEN
@@ -127,7 +124,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_matches
   ADD COLUMN IF NOT EXISTS stage_round text,
   ADD COLUMN IF NOT EXISTS scheduled_kickoff timestamptz,
@@ -144,9 +140,7 @@ ALTER TABLE public.event_matches
   ADD COLUMN IF NOT EXISTS finalized_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS notes text,
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
-
 DROP TRIGGER IF EXISTS prevent_finalized_match_changes_trigger ON public.event_matches;
-
 UPDATE public.event_matches
 SET scheduled_kickoff = (match_date + kickoff_time) AT TIME ZONE 'Asia/Makassar',
     score_a = score_team_a,
@@ -161,9 +155,7 @@ SET scheduled_kickoff = (match_date + kickoff_time) AT TIME ZONE 'Asia/Makassar'
     END,
     notes = match_notes
 WHERE scheduled_kickoff IS NULL;
-
 ALTER TABLE public.event_matches ALTER COLUMN scheduled_kickoff SET NOT NULL;
-
 ALTER TABLE public.match_incidents
   ADD COLUMN IF NOT EXISTS team text,
   ADD COLUMN IF NOT EXISTS player_name text,
@@ -171,7 +163,6 @@ ALTER TABLE public.match_incidents
   ADD COLUMN IF NOT EXISTS incident_type_code public.incident_type,
   ADD COLUMN IF NOT EXISTS notes text,
   ADD COLUMN IF NOT EXISTS recorded_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;
-
 UPDATE public.match_incidents AS incident
 SET team = CASE
       WHEN incident.team_name = match_row.team_a_name THEN 'team_a'
@@ -189,7 +180,6 @@ SET team = CASE
 FROM public.event_matches AS match_row
 WHERE match_row.id = incident.match_id
   AND (incident.team IS NULL OR incident.incident_type_code IS NULL OR incident.notes IS NULL);
-
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.match_incidents WHERE team IS NULL OR incident_type_code IS NULL) THEN
@@ -197,30 +187,25 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.match_incidents
   DROP CONSTRAINT IF EXISTS match_incidents_team_code_check,
   ALTER COLUMN team SET NOT NULL,
   ALTER COLUMN incident_type_code SET NOT NULL,
   ADD CONSTRAINT match_incidents_team_code_check CHECK (team IN ('team_a', 'team_b'));
-
 ALTER TABLE public.event_matches
   DROP CONSTRAINT IF EXISTS event_matches_status_check,
   ADD CONSTRAINT event_matches_status_check
     CHECK (status IN ('scheduled', 'in_progress', 'completed', 'postponed', 'cancelled', 'abandoned'));
-
 ALTER TABLE public.match_incidents
   DROP CONSTRAINT IF EXISTS match_incidents_incident_type_check,
   ADD CONSTRAINT match_incidents_incident_type_check
     CHECK (incident_type IN ('goal', 'own_goal', 'penalty_goal', 'yellow_card', 'red_card', 'foul', 'foul_accumulated', 'timeout'));
-
 CREATE INDEX IF NOT EXISTS event_matches_event_kickoff_idx
   ON public.event_matches (event_id, scheduled_kickoff, match_number);
 CREATE INDEX IF NOT EXISTS match_incidents_match_period_idx
   ON public.match_incidents (match_id, period, minute, created_at);
 CREATE INDEX IF NOT EXISTS event_assignments_match_crew_idx
   ON public.event_assignments (event_id, status, referee_id);
-
 CREATE OR REPLACE FUNCTION public.sync_digital_match_fields()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -289,12 +274,10 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS sync_digital_match_fields_trigger ON public.event_matches;
 CREATE TRIGGER sync_digital_match_fields_trigger
 BEFORE INSERT OR UPDATE ON public.event_matches
 FOR EACH ROW EXECUTE FUNCTION public.sync_digital_match_fields();
-
 CREATE OR REPLACE FUNCTION public.validate_match_official_assignments()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -330,14 +313,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_match_official_assignments() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS validate_match_official_assignments_trigger ON public.event_matches;
 CREATE TRIGGER validate_match_official_assignments_trigger
 BEFORE INSERT OR UPDATE OF event_id, referee_1_id, referee_2_id, referee_3_id, timekeeper_id, match_commissioner_id
 ON public.event_matches
 FOR EACH ROW EXECUTE FUNCTION public.validate_match_official_assignments();
-
 CREATE OR REPLACE FUNCTION public.prevent_finalized_match_changes()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -382,11 +363,9 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE TRIGGER prevent_finalized_match_changes_trigger
 BEFORE UPDATE ON public.event_matches
 FOR EACH ROW EXECUTE FUNCTION public.prevent_finalized_match_changes();
-
 CREATE OR REPLACE FUNCTION public.validate_match_sheet_incident()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -473,13 +452,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS apply_match_incident_goal_trigger ON public.match_incidents;
 DROP TRIGGER IF EXISTS validate_match_sheet_incident_trigger ON public.match_incidents;
 CREATE TRIGGER validate_match_sheet_incident_trigger
 BEFORE INSERT OR UPDATE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.validate_match_sheet_incident();
-
 CREATE OR REPLACE FUNCTION public.record_accumulated_red_card()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -521,13 +498,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.record_accumulated_red_card() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS record_accumulated_red_card_trigger ON public.match_incidents;
 CREATE TRIGGER record_accumulated_red_card_trigger
 AFTER INSERT ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.record_accumulated_red_card();
-
 CREATE OR REPLACE FUNCTION public.recalculate_digital_match_totals()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -570,13 +545,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.recalculate_digital_match_totals() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS recalculate_digital_match_totals_trigger ON public.match_incidents;
 CREATE TRIGGER recalculate_digital_match_totals_trigger
 AFTER INSERT OR UPDATE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.recalculate_digital_match_totals();
-
 CREATE OR REPLACE FUNCTION public.finalize_digital_match_sheet(
   _match_id uuid,
   _actor_id uuid,
@@ -656,10 +629,8 @@ BEGIN
   RETURN updated_row;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.finalize_digital_match_sheet(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_digital_match_sheet(uuid, uuid, text) TO service_role;
-
 DROP POLICY IF EXISTS "Anyone can read event match schedules" ON public.event_matches;
 DROP POLICY IF EXISTS "Anyone can read match incidents" ON public.match_incidents;
 DROP POLICY IF EXISTS "Event admins can create matches in their region" ON public.event_matches;
@@ -671,7 +642,6 @@ DROP POLICY IF EXISTS "Regional admins can create assigned matches" ON public.ev
 DROP POLICY IF EXISTS "Assigned crew and regional admins can update matches" ON public.event_matches;
 DROP POLICY IF EXISTS "Assigned crew and regional admins can insert incidents" ON public.match_incidents;
 DROP POLICY IF EXISTS "Assigned crew and regional admins can update incidents" ON public.match_incidents;
-
 REVOKE ALL ON TABLE public.event_matches, public.match_incidents FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.event_matches TO authenticated;
 GRANT UPDATE (status, current_period, notes, match_notes)
@@ -679,15 +649,12 @@ GRANT UPDATE (status, current_period, notes, match_notes)
 GRANT SELECT, INSERT ON TABLE public.match_incidents TO authenticated;
 GRANT UPDATE (team, team_name, player_number, player_name, minute, period, incident_type, incident_type_code, notes, description)
   ON TABLE public.match_incidents TO authenticated;
-
 CREATE POLICY "Authorized users can read digital matches"
 ON public.event_matches FOR SELECT TO authenticated
 USING (public.has_any_app_role((SELECT auth.uid())));
-
 CREATE POLICY "Authorized users can read digital incidents"
 ON public.match_incidents FOR SELECT TO authenticated
 USING (public.has_any_app_role((SELECT auth.uid())));
-
 CREATE POLICY "Regional admins can create assigned matches"
 ON public.event_matches FOR INSERT TO authenticated
 WITH CHECK (
@@ -700,7 +667,6 @@ WITH CHECK (
       AND public.is_same_region((SELECT auth.uid()), event_row.kabupaten_kota_id)
   )
 );
-
 CREATE POLICY "Assigned crew and regional admins can update matches"
 ON public.event_matches FOR UPDATE TO authenticated
 USING (
@@ -729,7 +695,6 @@ WITH CHECK (
       AND public.is_same_region((SELECT auth.uid()), event_row.kabupaten_kota_id)
   )
 );
-
 CREATE POLICY "Assigned crew and regional admins can insert incidents"
 ON public.match_incidents FOR INSERT TO authenticated
 WITH CHECK (
@@ -759,7 +724,6 @@ WITH CHECK (
       )
   )
 );
-
 CREATE POLICY "Assigned crew and regional admins can update incidents"
 ON public.match_incidents FOR UPDATE TO authenticated
 USING (
@@ -785,5 +749,4 @@ USING (
   )
 )
 WITH CHECK (recorded_by = (SELECT auth.uid()));
-
 COMMIT;

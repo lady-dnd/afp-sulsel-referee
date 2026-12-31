@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.schools') IS NULL
@@ -25,14 +24,12 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.schools
   ADD COLUMN IF NOT EXISTS logo_url text,
   ADD COLUMN IF NOT EXISTS address text,
   ADD COLUMN IF NOT EXISTS phone varchar(50),
   ADD COLUMN IF NOT EXISTS email varchar(100),
   ADD COLUMN IF NOT EXISTS verification_notes text;
-
 ALTER TABLE public.clubs
   ADD COLUMN IF NOT EXISTS logo_url text,
   ADD COLUMN IF NOT EXISTS legal_doc_url text,
@@ -40,11 +37,9 @@ ALTER TABLE public.clubs
   ADD COLUMN IF NOT EXISTS phone varchar(50),
   ADD COLUMN IF NOT EXISTS email varchar(100),
   ADD COLUMN IF NOT EXISTS verification_notes text;
-
 CREATE UNIQUE INDEX IF NOT EXISTS idx_player_single_active_club
   ON public.player_club_affiliations (player_id)
   WHERE is_active = true;
-
 CREATE OR REPLACE FUNCTION public.protect_school_verification_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -64,12 +59,10 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS protect_school_verification_columns ON public.schools;
 CREATE TRIGGER protect_school_verification_columns
 BEFORE UPDATE ON public.schools
 FOR EACH ROW EXECUTE FUNCTION public.protect_school_verification_columns();
-
 CREATE OR REPLACE FUNCTION public.protect_club_verification_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -89,23 +82,19 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS protect_club_verification_columns ON public.clubs;
 CREATE TRIGGER protect_club_verification_columns
 BEFORE UPDATE ON public.clubs
 FOR EACH ROW EXECUTE FUNCTION public.protect_club_verification_columns();
-
 ALTER TABLE public.schools ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_managers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.club_managers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.player_club_affiliations ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Verified organizations are public" ON public.schools;
 CREATE POLICY "Verified organizations are public"
   ON public.schools FOR SELECT TO anon, authenticated
   USING (is_verified = true);
-
 DROP POLICY IF EXISTS "Organization actors read schools" ON public.schools;
 CREATE POLICY "Organization actors read schools"
   ON public.schools FOR SELECT TO authenticated
@@ -121,18 +110,15 @@ CREATE POLICY "Organization actors read schools"
     OR (public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
       AND public.is_same_region(kabupaten_kota_id, (SELECT auth.uid())))
   );
-
 DROP POLICY IF EXISTS "Authenticated users register unverified schools" ON public.schools;
 CREATE POLICY "Authenticated users register unverified schools"
   ON public.schools FOR INSERT TO authenticated
   WITH CHECK (owner_user_id = (SELECT auth.uid()) AND is_verified = false);
-
 DROP POLICY IF EXISTS "School owners update profiles" ON public.schools;
 CREATE POLICY "School owners update profiles"
   ON public.schools FOR UPDATE TO authenticated
   USING (owner_user_id = (SELECT auth.uid()))
   WITH CHECK (owner_user_id = (SELECT auth.uid()));
-
 DROP POLICY IF EXISTS "School administrators update verification" ON public.schools;
 CREATE POLICY "School administrators update verification"
   ON public.schools FOR UPDATE TO authenticated
@@ -146,12 +132,10 @@ CREATE POLICY "School administrators update verification"
     OR (public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
       AND public.is_same_region(kabupaten_kota_id, (SELECT auth.uid())))
   );
-
 DROP POLICY IF EXISTS "Verified organizations are public" ON public.clubs;
 CREATE POLICY "Verified organizations are public"
   ON public.clubs FOR SELECT TO anon, authenticated
   USING (is_verified = true);
-
 DROP POLICY IF EXISTS "Organization actors read clubs" ON public.clubs;
 CREATE POLICY "Organization actors read clubs"
   ON public.clubs FOR SELECT TO authenticated
@@ -167,18 +151,15 @@ CREATE POLICY "Organization actors read clubs"
     OR (public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
       AND public.is_same_region(kabupaten_kota_id, (SELECT auth.uid())))
   );
-
 DROP POLICY IF EXISTS "Authenticated users register unverified clubs" ON public.clubs;
 CREATE POLICY "Authenticated users register unverified clubs"
   ON public.clubs FOR INSERT TO authenticated
   WITH CHECK (owner_user_id = (SELECT auth.uid()) AND is_verified = false);
-
 DROP POLICY IF EXISTS "Club owners update profiles" ON public.clubs;
 CREATE POLICY "Club owners update profiles"
   ON public.clubs FOR UPDATE TO authenticated
   USING (owner_user_id = (SELECT auth.uid()))
   WITH CHECK (owner_user_id = (SELECT auth.uid()));
-
 DROP POLICY IF EXISTS "Club administrators update verification" ON public.clubs;
 CREATE POLICY "Club administrators update verification"
   ON public.clubs FOR UPDATE TO authenticated
@@ -192,7 +173,6 @@ CREATE POLICY "Club administrators update verification"
     OR (public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
       AND public.is_same_region(kabupaten_kota_id, (SELECT auth.uid())))
   );
-
 DROP POLICY IF EXISTS "Organization managers read school managers" ON public.school_managers;
 CREATE POLICY "Organization managers read school managers"
   ON public.school_managers FOR SELECT TO authenticated
@@ -211,7 +191,6 @@ CREATE POLICY "Organization managers read school managers"
         AND public.is_same_region(school.kabupaten_kota_id, (SELECT auth.uid()))
     )
   );
-
 DROP POLICY IF EXISTS "School owners and admins manage managers" ON public.school_managers;
 CREATE POLICY "School owners and admins manage managers"
   ON public.school_managers FOR ALL TO authenticated
@@ -235,7 +214,6 @@ CREATE POLICY "School owners and admins manage managers"
         AND public.is_same_region(school.kabupaten_kota_id, (SELECT auth.uid()))
     )
   );
-
 DROP POLICY IF EXISTS "Organization managers read club managers" ON public.club_managers;
 CREATE POLICY "Organization managers read club managers"
   ON public.club_managers FOR SELECT TO authenticated
@@ -254,7 +232,6 @@ CREATE POLICY "Organization managers read club managers"
         AND public.is_same_region(club.kabupaten_kota_id, (SELECT auth.uid()))
     )
   );
-
 DROP POLICY IF EXISTS "Club owners and admins manage managers" ON public.club_managers;
 CREATE POLICY "Club owners and admins manage managers"
   ON public.club_managers FOR ALL TO authenticated
@@ -278,7 +255,6 @@ CREATE POLICY "Club owners and admins manage managers"
         AND public.is_same_region(club.kabupaten_kota_id, (SELECT auth.uid()))
     )
   );
-
 DROP POLICY IF EXISTS "Public read active verified affiliations" ON public.player_club_affiliations;
 CREATE POLICY "Public read active verified affiliations"
   ON public.player_club_affiliations FOR SELECT TO anon, authenticated
@@ -292,7 +268,6 @@ CREATE POLICY "Public read active verified affiliations"
         AND player.is_verified = true
     )
   );
-
 DROP POLICY IF EXISTS "Managers and admins affiliate players" ON public.player_club_affiliations;
 CREATE POLICY "Managers and admins affiliate players"
   ON public.player_club_affiliations FOR ALL TO authenticated
@@ -331,14 +306,12 @@ CREATE POLICY "Managers and admins affiliate players"
         AND manager.user_id = (SELECT auth.uid())
     )
   );
-
 GRANT SELECT ON public.schools, public.clubs TO anon, authenticated;
 GRANT SELECT ON public.school_managers, public.club_managers TO authenticated;
 GRANT SELECT ON public.player_club_affiliations TO anon, authenticated;
 GRANT INSERT, UPDATE ON public.schools, public.clubs TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.school_managers, public.club_managers TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.player_club_affiliations TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.register_school_rpc(
   p_name text,
   p_npsn text,
@@ -374,7 +347,6 @@ BEGIN
   RETURN school_id;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.register_club_rpc(
   p_name text,
   p_code text,
@@ -413,7 +385,6 @@ BEGIN
   RETURN club_id;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.verify_entity_rpc(
   p_entity_type text,
   p_entity_id uuid,
@@ -464,7 +435,6 @@ BEGIN
   RETURN true;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_my_managed_entities_rpc()
 RETURNS TABLE(entity_type text, entity_id uuid, name text, kabupaten_kota_id uuid, is_verified boolean)
 LANGUAGE sql
@@ -493,7 +463,6 @@ AS $$
      )
   ORDER BY name;
 $$;
-
 CREATE OR REPLACE FUNCTION public.affiliate_player_to_club_rpc(
   p_player_id uuid,
   p_club_id uuid,
@@ -548,11 +517,9 @@ BEGIN
   RETURN affiliation_id;
 END;
 $$;
-
 GRANT EXECUTE ON FUNCTION public.register_school_rpc(text,text,uuid,text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.register_club_rpc(text,text,uuid,text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_entity_rpc(text,uuid,boolean,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_managed_entities_rpc() TO authenticated, anon;
 GRANT EXECUTE ON FUNCTION public.affiliate_player_to_club_rpc(uuid,uuid,date) TO authenticated;
-
 COMMIT;

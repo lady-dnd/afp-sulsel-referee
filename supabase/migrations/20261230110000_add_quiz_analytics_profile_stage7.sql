@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Stage 7: secure analytics and referee history/profile integration.
 
 CREATE OR REPLACE FUNCTION public.quiz_admin_analytics_rpc(
@@ -118,7 +117,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_individual_history_rpc(p_referee_id uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -167,7 +165,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_manual_review_rpc(
   p_attempt_answer_id uuid,
   p_decision text,
@@ -209,13 +206,10 @@ BEGIN
   RETURN jsonb_build_object('success',true,'review_id',v_review.id,'status','evaluated');
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_admin_analytics_rpc(timestamptz,timestamptz,uuid,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_individual_history_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_manual_review_rpc(uuid,text,numeric,text) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.quiz_admin_analytics_rpc(timestamptz,timestamptz,uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_individual_history_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_manual_review_rpc(uuid,text,numeric,text) TO authenticated;
-
 COMMIT;

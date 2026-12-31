@@ -1,5 +1,4 @@
 BEGIN;
-
 UPDATE public.profiles AS p
 SET email = u.email,
     updated_at = now()
@@ -7,7 +6,6 @@ FROM auth.users AS u
 WHERE u.id = p.id
   AND NULLIF(btrim(u.email), '') IS NOT NULL
   AND (p.email IS DISTINCT FROM u.email);
-
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -43,7 +41,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.sync_user_email()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -58,14 +55,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS on_auth_user_email_updated ON auth.users;
 CREATE TRIGGER on_auth_user_email_updated
 AFTER UPDATE OF email ON auth.users
 FOR EACH ROW
 WHEN (OLD.email IS DISTINCT FROM NEW.email)
 EXECUTE FUNCTION public.sync_user_email();
-
 DROP FUNCTION IF EXISTS public.get_pending_registrations();
 CREATE FUNCTION public.get_pending_registrations()
 RETURNS TABLE(
@@ -104,12 +99,10 @@ AS $$
     )
   ORDER BY p.created_at ASC;
 $$;
-
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sync_user_email() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_pending_registrations() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.handle_new_user() TO service_role;
 GRANT EXECUTE ON FUNCTION public.sync_user_email() TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_pending_registrations() TO authenticated, service_role;
-
 COMMIT;

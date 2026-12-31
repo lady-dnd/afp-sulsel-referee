@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.clubs') IS NULL
@@ -16,7 +15,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.affiliate_player_to_club_rpc(
   p_player_id uuid,
   p_club_id uuid,
@@ -77,9 +75,7 @@ BEGIN
   RETURN affiliation_id;
 END;
 $$;
-
 GRANT EXECUTE ON FUNCTION public.affiliate_player_to_club_rpc(uuid,uuid,date) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_teams_rpc(
   p_entity_type text,
   p_entity_id uuid
@@ -142,7 +138,5 @@ AS $$
   )
   ORDER BY team.created_at DESC;
 $$;
-
 GRANT EXECUTE ON FUNCTION public.get_my_organization_teams_rpc(text,uuid) TO authenticated;
-
 COMMIT;

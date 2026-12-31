@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.schools') IS NULL
@@ -30,33 +29,20 @@ BEGIN
     RAISE EXCEPTION 'Preflight failed: apply organization verification status migration first';
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM storage.buckets
-    WHERE id = 'organization-verification'
-      AND (public OR file_size_limit <> 5242880
-        OR allowed_mime_types IS DISTINCT FROM ARRAY['application/pdf', 'image/png', 'image/jpeg', 'image/webp']::text[])
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.buckets WHERE id = 'documents'
   ) THEN
-    RAISE EXCEPTION 'Preflight failed: organization-verification bucket exists with unsafe settings';
+    RAISE EXCEPTION 'Preflight failed: private documents bucket is missing';
   END IF;
 END;
 $$;
-
 ALTER TABLE public.schools
   ADD COLUMN IF NOT EXISTS verification_document_path text;
 ALTER TABLE public.clubs
   ADD COLUMN IF NOT EXISTS verification_document_path text;
-
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-  'organization-verification', 'organization-verification', false, 5242880,
-  ARRAY['application/pdf', 'image/png', 'image/jpeg', 'image/webp']::text[]
-)
-ON CONFLICT (id) DO NOTHING;
-
 REVOKE UPDATE ON TABLE public.schools, public.clubs FROM PUBLIC, anon, authenticated;
 GRANT UPDATE (address, phone, email, logo_url, updated_at)
   ON TABLE public.schools, public.clubs TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.protect_school_verification_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -93,7 +79,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.protect_club_verification_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -130,7 +115,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.log_organization_verification_change()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -166,26 +150,7 @@ BEGIN
 
     action_name := CASE
       WHEN OLD.verification_status = 'rejected' AND NEW.verification_status = 'pending'
-        AND (
-          OLD.owner_user_id = (SELECT auth.uid())
-          OR (entity_kind = 'school' AND EXISTS (
-            SELECT 1 FROM public.school_managers AS manager
-            WHERE manager.school_id = OLD.id
-              AND manager.user_id = (SELECT auth.uid())
-              AND manager.is_active = true
-          ))
-          OR (entity_kind = 'club' AND EXISTS (
-            SELECT 1 FROM public.club_managers AS manager
-            WHERE manager.club_id = OLD.id
-              AND manager.user_id = (SELECT auth.uid())
-              AND manager.is_active = true
-          ))
-        )
         THEN 'organization_verification_resubmitted'
-      WHEN OLD.verification_status = 'rejected' AND NEW.verification_status = 'pending'
-        THEN 'organization_verification_requeued'
-      WHEN NEW.verification_status = 'verified'
-        THEN 'organization_verification_approved'
       WHEN NEW.verification_status = 'rejected'
         THEN 'organization_verification_rejected'
       ELSE 'organization_verification_status_changed'
@@ -218,17 +183,14 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS schools_log_verification_change ON public.schools;
 CREATE TRIGGER schools_log_verification_change
 AFTER INSERT OR UPDATE ON public.schools
 FOR EACH ROW EXECUTE FUNCTION public.log_organization_verification_change('school');
-
 DROP TRIGGER IF EXISTS clubs_log_verification_change ON public.clubs;
 CREATE TRIGGER clubs_log_verification_change
 AFTER INSERT OR UPDATE ON public.clubs
 FOR EACH ROW EXECUTE FUNCTION public.log_organization_verification_change('club');
-
 INSERT INTO public.audit_logs (
   id, action, entity_type, entity_id, actor_id, old_data, new_data, metadata, created_at
 )
@@ -251,7 +213,6 @@ WHERE NOT EXISTS (
     AND log.action = 'organization_verification_snapshot'
     AND log.metadata ->> 'source' = 'migration_baseline'
 );
-
 INSERT INTO public.audit_logs (
   id, action, entity_type, entity_id, actor_id, old_data, new_data, metadata, created_at
 )
@@ -274,7 +235,6 @@ WHERE NOT EXISTS (
     AND log.action = 'organization_verification_snapshot'
     AND log.metadata ->> 'source' = 'migration_baseline'
 );
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_summary_v2_rpc(p_entity_type text)
 RETURNS TABLE(
   entity_type text,
@@ -354,7 +314,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_verification_history_rpc(
   p_entity_type text,
   p_entity_id uuid
@@ -423,7 +382,6 @@ BEGIN
   LIMIT 20;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.resubmit_organization_verification(
   p_entity_type text,
   p_entity_id uuid,
@@ -462,7 +420,7 @@ BEGIN
     IF pg_catalog.strpos(p_verification_document_path, required_path_prefix) <> 1
       OR NOT EXISTS (
         SELECT 1 FROM storage.objects AS object
-        WHERE object.bucket_id = 'organization-verification'
+        WHERE object.bucket_id = 'documents'
           AND object.name = p_verification_document_path
           AND object.owner_id = caller::text
       ) THEN
@@ -533,7 +491,6 @@ BEGIN
   RETURN true;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.set_entity_verification_status(
   p_entity_type text,
   p_entity_id uuid,
@@ -595,83 +552,29 @@ BEGIN
   RETURN true;
 END;
 $$;
-
-DROP POLICY IF EXISTS "Organization managers read own verification documents" ON storage.objects;
-CREATE POLICY "Organization managers read own verification documents"
+DROP POLICY IF EXISTS "AFP reviewers read organization verification documents" ON storage.objects;
+CREATE POLICY "AFP reviewers read organization verification documents"
 ON storage.objects FOR SELECT TO authenticated
 USING (
-  bucket_id = 'organization-verification'
+  bucket_id = 'documents'
   AND (storage.foldername(name))[2] = 'organization-verification'
   AND (
     ((storage.foldername(name))[3] = 'school' AND EXISTS (
       SELECT 1 FROM public.schools AS school
       WHERE school.id::text = (storage.foldername(name))[4]
-        AND (school.owner_user_id = (SELECT auth.uid()) OR EXISTS (
-          SELECT 1 FROM public.school_managers AS manager
-          WHERE manager.school_id = school.id
-            AND manager.user_id = (SELECT auth.uid())
-            AND manager.is_active = true
-        ) OR public.is_admin_provinsi((SELECT auth.uid())) OR
+        AND (public.is_admin_provinsi((SELECT auth.uid())) OR
           (public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
            AND public.is_same_region(school.kabupaten_kota_id, (SELECT auth.uid()))))
     ))
     OR ((storage.foldername(name))[3] = 'club' AND EXISTS (
       SELECT 1 FROM public.clubs AS club
       WHERE club.id::text = (storage.foldername(name))[4]
-        AND (club.owner_user_id = (SELECT auth.uid()) OR EXISTS (
-          SELECT 1 FROM public.club_managers AS manager
-          WHERE manager.club_id = club.id
-            AND manager.user_id = (SELECT auth.uid())
-            AND manager.is_active = true
-        ) OR public.is_admin_provinsi((SELECT auth.uid())) OR
+        AND (public.is_admin_provinsi((SELECT auth.uid())) OR
           (public.has_role((SELECT auth.uid()), 'admin_kab_kota'::public.app_role)
            AND public.is_same_region(club.kabupaten_kota_id, (SELECT auth.uid()))))
     ))
   )
 );
-
-DROP POLICY IF EXISTS "Organization managers upload rejected verification documents" ON storage.objects;
-CREATE POLICY "Organization managers upload rejected verification documents"
-ON storage.objects FOR INSERT TO authenticated
-WITH CHECK (
-  bucket_id = 'organization-verification'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-  AND (storage.foldername(name))[2] = 'organization-verification'
-  AND (
-    ((storage.foldername(name))[3] = 'school' AND EXISTS (
-      SELECT 1 FROM public.schools AS school
-      WHERE school.id::text = (storage.foldername(name))[4]
-        AND school.verification_status = 'rejected'
-        AND (school.owner_user_id = (SELECT auth.uid()) OR EXISTS (
-          SELECT 1 FROM public.school_managers AS manager
-          WHERE manager.school_id = school.id
-            AND manager.user_id = (SELECT auth.uid())
-            AND manager.is_active = true
-        ))
-    ))
-    OR ((storage.foldername(name))[3] = 'club' AND EXISTS (
-      SELECT 1 FROM public.clubs AS club
-      WHERE club.id::text = (storage.foldername(name))[4]
-        AND club.verification_status = 'rejected'
-        AND (club.owner_user_id = (SELECT auth.uid()) OR EXISTS (
-          SELECT 1 FROM public.club_managers AS manager
-          WHERE manager.club_id = club.id
-            AND manager.user_id = (SELECT auth.uid())
-            AND manager.is_active = true
-        ))
-    ))
-  )
-);
-
-DROP POLICY IF EXISTS "Organization uploader removes own verification documents" ON storage.objects;
-CREATE POLICY "Organization uploader removes own verification documents"
-ON storage.objects FOR DELETE TO authenticated
-USING (
-  bucket_id = 'organization-verification'
-  AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
-  AND (storage.foldername(name))[2] = 'organization-verification'
-);
-
 REVOKE ALL ON FUNCTION public.get_my_organization_summary_v2_rpc(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_summary_v2_rpc(text) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_my_organization_verification_history_rpc(text,uuid) FROM PUBLIC, anon;
@@ -680,5 +583,4 @@ REVOKE ALL ON FUNCTION public.resubmit_organization_verification(text,uuid,text,
 GRANT EXECUTE ON FUNCTION public.resubmit_organization_verification(text,uuid,text,text,uuid,text,text,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.set_entity_verification_status(text,uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_entity_verification_status(text,uuid,text,text) TO authenticated;
-
 COMMIT;

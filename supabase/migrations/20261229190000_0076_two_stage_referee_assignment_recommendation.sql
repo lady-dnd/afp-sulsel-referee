@@ -1,11 +1,9 @@
 BEGIN;
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS recommendation_phase text,
   ADD COLUMN IF NOT EXISTS referee_assignment_completed_at timestamptz,
   ADD COLUMN IF NOT EXISTS referee_assignment_completed_by uuid,
   ADD COLUMN IF NOT EXISTS referee_assignment_completion_key text;
-
 UPDATE public.events AS e
 SET recommendation_phase = CASE
   WHEN EXISTS (
@@ -20,21 +18,16 @@ SET recommendation_phase = CASE
   ELSE 'NOT_STARTED'
 END
 WHERE recommendation_phase IS NULL;
-
 ALTER TABLE public.events
   ALTER COLUMN recommendation_phase SET DEFAULT 'NOT_STARTED';
-
 ALTER TABLE public.events
   DROP CONSTRAINT IF EXISTS events_recommendation_phase_check;
-
 ALTER TABLE public.events
   ADD CONSTRAINT events_recommendation_phase_check
   CHECK (recommendation_phase IN ('NOT_STARTED', 'WAITING_REFEREE_ASSIGNMENT', 'ISSUED'));
-
 CREATE INDEX IF NOT EXISTS idx_events_recommendation_phase
   ON public.events(recommendation_phase)
   WHERE deleted_at IS NULL;
-
 CREATE OR REPLACE FUNCTION public.approve_event_transactional_rpc(
   p_event_id uuid,
   p_notes text DEFAULT NULL
@@ -108,7 +101,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.reissue_event_recommendation_rpc(
   p_event_id uuid,
   p_new_document_hash text,
@@ -216,7 +208,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.finalize_event_referee_assignments_rpc(
   p_event_id uuid,
   p_document_hash text,
@@ -421,14 +412,10 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.approve_event_transactional_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_event_transactional_rpc(uuid, text) TO authenticated;
-
 REVOKE ALL ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) TO authenticated;
-
 REVOKE ALL ON FUNCTION public.finalize_event_referee_assignments_rpc(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.finalize_event_referee_assignments_rpc(uuid, text, text) TO authenticated;
-
 COMMIT;

@@ -1,10 +1,8 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 ALTER TABLE public.account_approval_whatsapp_notifications
   DROP CONSTRAINT IF EXISTS account_approval_whatsapp_notifications_whatsapp_provider_check;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -19,5 +17,4 @@ BEGIN
   END IF;
 END;
 $$;
-
 COMMIT;

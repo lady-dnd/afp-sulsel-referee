@@ -6,7 +6,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS applicant_name text,
   ADD COLUMN IF NOT EXISTS applicant_phone text,
@@ -14,15 +13,12 @@ ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS applicant_organization text,
   ADD COLUMN IF NOT EXISTS recommendation_token text,
   ADD COLUMN IF NOT EXISTS recommendation_number text;
-
 CREATE INDEX IF NOT EXISTS idx_events_recommendation_token
   ON public.events (recommendation_token);
-
 CREATE UNIQUE INDEX IF NOT EXISTS idx_issued_documents_one_event_recommendation
   ON public.issued_documents (source_entity_id)
   WHERE document_type = 'event_recommendation'
     AND source_entity_type = 'events';
-
 CREATE OR REPLACE FUNCTION public.generate_official_document_number(
   p_document_type text,
   p_year integer DEFAULT EXTRACT(year FROM now())::integer
@@ -64,10 +60,8 @@ BEGIN
   RETURN pg_catalog.format('%s-%s-%s', v_prefix, p_year, pg_catalog.lpad(v_sequence::text, 6, '0'));
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_official_document_number(text, integer) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.generate_official_document_number(text, integer) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.verify_official_document(p_verification_token text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -144,10 +138,8 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.verify_official_document(text) FROM public;
 GRANT EXECUTE ON FUNCTION public.verify_official_document(text) TO anon, authenticated;
-
 DROP POLICY IF EXISTS "Event creators can view their event issued documents" ON public.issued_documents;
 CREATE POLICY "Event creators can view their event issued documents"
   ON public.issued_documents
@@ -166,5 +158,4 @@ CREATE POLICY "Event creators can view their event issued documents"
       )
     )
   );
-
 COMMIT;

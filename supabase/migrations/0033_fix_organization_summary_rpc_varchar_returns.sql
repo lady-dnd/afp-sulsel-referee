@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 DECLARE
   missing_columns text;
@@ -32,7 +31,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_summary_rpc()
 RETURNS TABLE(
   entity_type text,
@@ -135,8 +133,6 @@ BEGIN
   LIMIT 1;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_my_organization_summary_rpc() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_summary_rpc() TO anon, authenticated;
-
 COMMIT;

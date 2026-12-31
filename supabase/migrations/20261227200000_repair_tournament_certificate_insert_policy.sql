@@ -2,7 +2,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.tournament_certificates') IS NULL
@@ -11,11 +10,9 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.tournament_certificates ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.tournament_certificates FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.tournament_certificates TO authenticated;
-
 DROP POLICY IF EXISTS "Authorized organizers can issue certificates" ON public.tournament_certificates;
 CREATE POLICY "Authorized organizers can issue certificates"
   ON public.tournament_certificates FOR INSERT TO authenticated
@@ -36,7 +33,6 @@ CREATE POLICY "Authorized organizers can issue certificates"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Authorized organizers can update certificates" ON public.tournament_certificates;
 CREATE POLICY "Authorized organizers can update certificates"
   ON public.tournament_certificates FOR UPDATE TO authenticated
@@ -74,5 +70,4 @@ CREATE POLICY "Authorized organizers can update certificates"
         )
     )
   );
-
 COMMIT;

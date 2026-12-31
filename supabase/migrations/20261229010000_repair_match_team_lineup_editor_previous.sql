@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE OR REPLACE FUNCTION public.get_match_team_lineup_editor_rpc(p_match_id uuid, p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -166,8 +165,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_team_lineup_editor_rpc(uuid,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_match_team_lineup_editor_rpc(uuid,uuid) TO authenticated;
-
 COMMIT;

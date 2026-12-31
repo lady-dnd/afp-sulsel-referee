@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.schools') IS NULL
@@ -26,7 +25,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.is_school_manager(_school_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -42,7 +40,6 @@ AS $$
       AND manager.is_active = true
   );
 $$;
-
 CREATE OR REPLACE FUNCTION public.is_club_manager(_club_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -58,7 +55,6 @@ AS $$
       AND manager.is_active = true
   );
 $$;
-
 CREATE OR REPLACE FUNCTION public.is_school_owner_or_admin(_school_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -80,7 +76,6 @@ AS $$
       )
   );
 $$;
-
 CREATE OR REPLACE FUNCTION public.is_club_owner_or_admin(_club_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -102,7 +97,6 @@ AS $$
       )
   );
 $$;
-
 REVOKE ALL ON FUNCTION public.is_school_manager(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.is_club_manager(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.is_school_owner_or_admin(uuid) FROM PUBLIC, anon;
@@ -111,7 +105,6 @@ GRANT EXECUTE ON FUNCTION public.is_school_manager(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_club_manager(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_school_owner_or_admin(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_club_owner_or_admin(uuid) TO authenticated;
-
 DROP POLICY IF EXISTS "Organization actors read schools" ON public.schools;
 CREATE POLICY "Organization actors read schools"
   ON public.schools FOR SELECT TO authenticated
@@ -124,7 +117,6 @@ CREATE POLICY "Organization actors read schools"
       AND public.is_same_region(kabupaten_kota_id, (SELECT auth.uid()))
     )
   );
-
 DROP POLICY IF EXISTS "Organization managers read school managers" ON public.school_managers;
 CREATE POLICY "Organization managers read school managers"
   ON public.school_managers FOR SELECT TO authenticated
@@ -132,13 +124,11 @@ CREATE POLICY "Organization managers read school managers"
     user_id = (SELECT auth.uid())
     OR public.is_school_owner_or_admin(school_id)
   );
-
 DROP POLICY IF EXISTS "School owners and admins manage managers" ON public.school_managers;
 CREATE POLICY "School owners and admins manage managers"
   ON public.school_managers FOR ALL TO authenticated
   USING (public.is_school_owner_or_admin(school_id))
   WITH CHECK (public.is_school_owner_or_admin(school_id));
-
 DROP POLICY IF EXISTS "Organization actors read clubs" ON public.clubs;
 CREATE POLICY "Organization actors read clubs"
   ON public.clubs FOR SELECT TO authenticated
@@ -151,7 +141,6 @@ CREATE POLICY "Organization actors read clubs"
       AND public.is_same_region(kabupaten_kota_id, (SELECT auth.uid()))
     )
   );
-
 DROP POLICY IF EXISTS "Organization managers read club managers" ON public.club_managers;
 CREATE POLICY "Organization managers read club managers"
   ON public.club_managers FOR SELECT TO authenticated
@@ -159,13 +148,11 @@ CREATE POLICY "Organization managers read club managers"
     user_id = (SELECT auth.uid())
     OR public.is_club_owner_or_admin(club_id)
   );
-
 DROP POLICY IF EXISTS "Club owners and admins manage managers" ON public.club_managers;
 CREATE POLICY "Club owners and admins manage managers"
   ON public.club_managers FOR ALL TO authenticated
   USING (public.is_club_owner_or_admin(club_id))
   WITH CHECK (public.is_club_owner_or_admin(club_id));
-
 CREATE OR REPLACE FUNCTION public.get_my_organization_summary_rpc()
 RETURNS TABLE(
   entity_type text,
@@ -268,8 +255,6 @@ BEGIN
   LIMIT 1;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_my_organization_summary_rpc() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_organization_summary_rpc() TO anon, authenticated;
-
 COMMIT;

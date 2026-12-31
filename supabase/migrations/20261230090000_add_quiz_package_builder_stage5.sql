@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Stage 5: quiz package builder and question distribution.
 -- Grants are additive and RLS remains the authorization boundary.
 
@@ -7,7 +6,6 @@ GRANT SELECT ON public.quiz_questions, public.quiz_question_options,
   public.quiz_question_media, public.quiz_question_versions,
   public.video_test_assets, public.quiz_packages, public.quiz_package_questions
 TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.quiz_create_package_rpc(
   p_code text,
   p_title text,
@@ -55,7 +53,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_package.id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_update_package_rpc(
   p_package_id uuid,
   p_title text,
@@ -101,7 +98,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_package_id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_set_package_questions_rpc(p_package_id uuid,p_questions jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -138,7 +134,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'question_count',v_sort);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_publish_package_rpc(p_package_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -159,7 +154,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_package_id,'question_count',v_count);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_archive_package_rpc(p_package_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -174,17 +168,14 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_package_id);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_create_package_rpc(text,text,text,text,text,integer,numeric,integer,boolean,boolean,text,timestamptz,timestamptz) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_update_package_rpc(uuid,text,text,text,integer,numeric,integer,boolean,boolean,text,timestamptz,timestamptz) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_set_package_questions_rpc(uuid,jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_publish_package_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_archive_package_rpc(uuid) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.quiz_create_package_rpc(text,text,text,text,text,integer,numeric,integer,boolean,boolean,text,timestamptz,timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_update_package_rpc(uuid,text,text,text,integer,numeric,integer,boolean,boolean,text,timestamptz,timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_set_package_questions_rpc(uuid,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_publish_package_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_archive_package_rpc(uuid) TO authenticated;
-
 COMMIT;

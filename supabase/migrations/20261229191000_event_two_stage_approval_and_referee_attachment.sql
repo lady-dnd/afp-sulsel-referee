@@ -1,10 +1,8 @@
 BEGIN;
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS referee_assignment_finalized_at timestamptz,
   ADD COLUMN IF NOT EXISTS referee_assignment_finalized_by uuid REFERENCES public.profiles(id),
   ADD COLUMN IF NOT EXISTS recommendation_status text NOT NULL DEFAULT 'pending_approval';
-
 UPDATE public.events AS e
 SET recommendation_status = CASE
   WHEN EXISTS (
@@ -18,21 +16,16 @@ SET recommendation_status = CASE
   WHEN e.status = 'DISETUJUI' THEN 'waiting_referee_assignment'
   ELSE 'pending_approval'
 END;
-
 ALTER TABLE public.events
   ALTER COLUMN recommendation_status SET DEFAULT 'pending_approval';
-
 ALTER TABLE public.events
   DROP CONSTRAINT IF EXISTS events_recommendation_status_check;
-
 ALTER TABLE public.events
   ADD CONSTRAINT events_recommendation_status_check
   CHECK (recommendation_status IN ('pending_approval', 'waiting_referee_assignment', 'issued'));
-
 CREATE INDEX IF NOT EXISTS idx_events_recommendation_status
   ON public.events(recommendation_status)
   WHERE deleted_at IS NULL;
-
 CREATE OR REPLACE FUNCTION public.approve_event_transactional_rpc(
   p_event_id uuid,
   p_notes text DEFAULT NULL
@@ -106,7 +99,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.reissue_event_recommendation_rpc(
   p_event_id uuid,
   p_new_document_hash text,
@@ -214,7 +206,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.finalize_event_referee_assignments_rpc(
   p_event_id uuid,
   p_document_hash text,
@@ -417,14 +408,10 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.approve_event_transactional_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.approve_event_transactional_rpc(uuid, text) TO authenticated;
-
 REVOKE ALL ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) TO authenticated;
-
 REVOKE ALL ON FUNCTION public.finalize_event_referee_assignments_rpc(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.finalize_event_referee_assignments_rpc(uuid, text, text) TO authenticated;
-
 COMMIT;

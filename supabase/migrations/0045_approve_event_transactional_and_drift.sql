@@ -6,7 +6,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -59,12 +58,10 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_approvals
   ADD COLUMN IF NOT EXISTS status text DEFAULT 'pending',
   ADD COLUMN IF NOT EXISTS from_status text,
   ADD COLUMN IF NOT EXISTS to_status text;
-
 CREATE OR REPLACE FUNCTION public.approve_event_transactional_rpc(
   p_event_id uuid,
   p_notes text DEFAULT NULL
@@ -132,7 +129,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'status', 'DISETUJUI');
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.reject_event_transactional_rpc(
   p_event_id uuid,
   p_reason text
@@ -203,7 +199,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'status', 'DITOLAK');
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.add_regional_advisory_note_rpc(
   p_event_id uuid,
   p_note text
@@ -263,7 +258,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'status', v_event.status);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.reissue_event_recommendation_rpc(
   p_event_id uuid,
   p_new_document_hash text,
@@ -336,15 +330,12 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.approve_event_transactional_rpc(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.reject_event_transactional_rpc(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.add_regional_advisory_note_rpc(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.approve_event_transactional_rpc(uuid, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.reject_event_transactional_rpc(uuid, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.add_regional_advisory_note_rpc(uuid, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) TO authenticated, service_role;
-
 COMMIT;

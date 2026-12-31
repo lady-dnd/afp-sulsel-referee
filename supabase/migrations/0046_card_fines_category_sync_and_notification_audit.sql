@@ -6,7 +6,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.event_matches') IS NULL
@@ -53,7 +52,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.generate_card_fine_on_incident()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -107,10 +105,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_card_fine_on_incident() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.generate_card_fine_on_incident() TO service_role;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -128,5 +124,4 @@ BEGIN
   ALTER TABLE public.match_incidents ENABLE TRIGGER trigger_generate_card_fine;
 END;
 $$;
-
 COMMIT;

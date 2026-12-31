@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE TABLE IF NOT EXISTS public.learning_course_certificates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
@@ -10,24 +9,18 @@ CREATE TABLE IF NOT EXISTS public.learning_course_certificates (
   issued_at timestamptz,
   UNIQUE (user_id, course_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_learning_course_certificates_user
   ON public.learning_course_certificates(user_id, issued_at DESC);
 CREATE INDEX IF NOT EXISTS idx_learning_course_certificates_token
   ON public.learning_course_certificates(verification_token);
-
 ALTER TABLE public.learning_course_certificates ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Own learning certificates readable" ON public.learning_course_certificates;
 CREATE POLICY "Own learning certificates readable" ON public.learning_course_certificates
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "Admins read learning certificates" ON public.learning_course_certificates;
 CREATE POLICY "Admins read learning certificates" ON public.learning_course_certificates
   FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 GRANT SELECT ON public.learning_course_certificates TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.issue_learning_course_certificate_rpc(p_course_id uuid, p_content_hash text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -124,7 +117,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.learning_cpd_compliance_rpc(p_kabupaten_kota_id uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -180,10 +172,8 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.issue_learning_course_certificate_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.issue_learning_course_certificate_rpc(uuid, text) TO authenticated;
 REVOKE ALL ON FUNCTION public.learning_cpd_compliance_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.learning_cpd_compliance_rpc(uuid) TO authenticated;
-
 COMMIT;

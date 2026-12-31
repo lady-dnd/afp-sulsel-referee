@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Stage 4: YouTube/Vimeo Video Test management.
 -- YouTube/Vimeo remain external embed sources; no MP4 upload is introduced.
 
@@ -61,7 +60,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_asset.id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_update_video_asset_rpc(
   p_asset_id uuid,
   p_title text,
@@ -103,7 +101,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_asset_id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_publish_video_asset_rpc(p_asset_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -119,7 +116,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_asset_id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_archive_video_asset_rpc(p_asset_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -135,7 +131,6 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',p_asset_id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.quiz_create_video_question_rpc(
   p_code text,
   p_title text,
@@ -198,17 +193,14 @@ BEGIN
   RETURN jsonb_build_object('success',true,'id',v_question.id);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_create_video_asset_rpc(text,text,text,text,text,text,text,text,text,text,text,text,integer,integer,integer,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_update_video_asset_rpc(uuid,text,text,text,text,text,text,text,text,text,integer,integer,integer,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_publish_video_asset_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_archive_video_asset_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.quiz_create_video_question_rpc(text,text,text,text,text,text,uuid,text,text,text,text,text,uuid,jsonb,boolean) FROM PUBLIC, anon;
-
 GRANT EXECUTE ON FUNCTION public.quiz_create_video_asset_rpc(text,text,text,text,text,text,text,text,text,text,text,text,integer,integer,integer,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_update_video_asset_rpc(uuid,text,text,text,text,text,text,text,text,text,integer,integer,integer,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_publish_video_asset_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_archive_video_asset_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.quiz_create_video_question_rpc(text,text,text,text,text,text,uuid,text,text,text,text,text,uuid,jsonb,boolean) TO authenticated;
-
 COMMIT;

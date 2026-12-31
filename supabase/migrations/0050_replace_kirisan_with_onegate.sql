@@ -1,5 +1,4 @@
 BEGIN;
-
 DO $$
 DECLARE
   table_row record;
@@ -16,11 +15,9 @@ BEGIN
       table_row.table_name);
   END LOOP;
 END $$;
-
 UPDATE public.message_delivery_ledger
 SET provider = 'onegate'
 WHERE provider NOT IN ('meta', 'onegate');
-
 DO $$
 DECLARE
   constraint_row record;
@@ -60,12 +57,9 @@ BEGIN
       table_row.table_name || '_whatsapp_provider_check');
   END LOOP;
 END $$;
-
 ALTER TABLE public.message_delivery_ledger
   DROP CONSTRAINT IF EXISTS message_delivery_ledger_provider_check;
-
 ALTER TABLE public.message_delivery_ledger
   ADD CONSTRAINT message_delivery_ledger_provider_check
   CHECK (provider IN ('meta', 'onegate'));
-
 COMMIT;

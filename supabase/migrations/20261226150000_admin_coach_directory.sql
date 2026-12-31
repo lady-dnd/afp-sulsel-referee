@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $migration$
 BEGIN
   IF to_regclass('public.tournament_official_directory') IS NULL
@@ -13,7 +12,6 @@ BEGIN
   END IF;
 END;
 $migration$;
-
 CREATE OR REPLACE FUNCTION public.get_admin_coach_directory_rpc(
   p_region_id uuid DEFAULT NULL,
   p_status text DEFAULT 'all',
@@ -200,8 +198,6 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_admin_coach_directory_rpc(uuid, text, text, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_admin_coach_directory_rpc(uuid, text, text, integer, integer) TO authenticated;
-
 COMMIT;

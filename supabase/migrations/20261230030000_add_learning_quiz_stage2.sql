@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE TABLE IF NOT EXISTS public.learning_quizzes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   material_id uuid REFERENCES public.learning_materials(id) ON DELETE SET NULL,
@@ -15,7 +14,6 @@ CREATE TABLE IF NOT EXISTS public.learning_quizzes (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.learning_quiz_questions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   quiz_id uuid NOT NULL REFERENCES public.learning_quizzes(id) ON DELETE CASCADE,
@@ -30,7 +28,6 @@ CREATE TABLE IF NOT EXISTS public.learning_quiz_questions (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.learning_quiz_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
@@ -44,31 +41,24 @@ CREATE TABLE IF NOT EXISTS public.learning_quiz_attempts (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, user_id)
 );
-
 ALTER TABLE public.learning_quizzes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.learning_quiz_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.learning_quiz_attempts ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Published quizzes readable by authenticated users" ON public.learning_quizzes;
 CREATE POLICY "Published quizzes readable by authenticated users" ON public.learning_quizzes
   FOR SELECT TO authenticated USING (is_published = true);
-
 DROP POLICY IF EXISTS "Admins can manage quizzes" ON public.learning_quizzes;
 CREATE POLICY "Admins can manage quizzes" ON public.learning_quizzes
   FOR ALL TO authenticated USING (public.is_admin(auth.uid())) WITH CHECK (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "Admins can manage quiz questions" ON public.learning_quiz_questions;
 CREATE POLICY "Admins can manage quiz questions" ON public.learning_quiz_questions
   FOR ALL TO authenticated USING (public.is_admin(auth.uid())) WITH CHECK (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "Admins can read quiz attempts" ON public.learning_quiz_attempts;
 CREATE POLICY "Admins can read quiz attempts" ON public.learning_quiz_attempts
   FOR SELECT TO authenticated USING (public.is_admin(auth.uid()));
-
 DROP POLICY IF EXISTS "Own quiz attempts readable" ON public.learning_quiz_attempts;
 CREATE POLICY "Own quiz attempts readable" ON public.learning_quiz_attempts
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
-
 CREATE OR REPLACE FUNCTION public.submit_learning_quiz_rpc(p_quiz_id uuid, p_answers jsonb, p_time_taken_seconds integer DEFAULT 0)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -139,7 +129,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_learning_quiz_rpc(p_quiz_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -183,10 +172,8 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_learning_quiz_rpc(uuid, jsonb, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_learning_quiz_rpc(uuid, jsonb, integer) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_learning_quiz_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_learning_quiz_rpc(uuid) TO authenticated;
-
 COMMIT;

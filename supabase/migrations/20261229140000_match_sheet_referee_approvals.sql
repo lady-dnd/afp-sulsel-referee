@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '30s';
-
 CREATE TABLE IF NOT EXISTS public.match_sheet_referee_approvals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id uuid NOT NULL REFERENCES public.event_matches(id) ON DELETE RESTRICT,
@@ -14,13 +13,10 @@ CREATE TABLE IF NOT EXISTS public.match_sheet_referee_approvals (
   CONSTRAINT match_sheet_referee_approvals_match_role_key UNIQUE (match_id, approval_role),
   CONSTRAINT match_sheet_referee_approvals_match_signer_key UNIQUE (match_id, signer_id)
 );
-
 ALTER TABLE public.match_sheet_referee_approvals ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.match_sheet_referee_approvals FROM PUBLIC, anon, authenticated;
-
 CREATE INDEX IF NOT EXISTS idx_match_sheet_referee_approvals_snapshot
   ON public.match_sheet_referee_approvals (match_id, snapshot_hash);
-
 CREATE OR REPLACE FUNCTION public.build_match_sheet_public_snapshot(_match_id uuid)
 RETURNS jsonb
 LANGUAGE sql
@@ -61,9 +57,7 @@ AS $$
     AND match_row.status_code::text = 'completed'
     AND match_row.finalized_at IS NOT NULL;
 $$;
-
 REVOKE ALL ON FUNCTION public.build_match_sheet_public_snapshot(uuid) FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_sheet_approval_status(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -166,7 +160,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.approve_match_sheet(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -364,7 +357,6 @@ BEGIN
   RETURN public.get_match_sheet_approval_status(p_match_id);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.verify_match_sheet_document(p_verification_token text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -462,12 +454,10 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_sheet_approval_status(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.approve_match_sheet(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.verify_match_sheet_document(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_match_sheet_approval_status(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.approve_match_sheet(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.verify_match_sheet_document(text) TO anon, authenticated;
-
 COMMIT;

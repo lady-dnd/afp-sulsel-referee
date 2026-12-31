@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -30,7 +29,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE public.event_matches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id uuid NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
@@ -56,7 +54,6 @@ CREATE TABLE public.event_matches (
   CONSTRAINT event_matches_distinct_teams_check CHECK (team_a_name <> team_b_name),
   CONSTRAINT event_matches_started_at_check CHECK (status <> 'in_progress' OR started_at IS NOT NULL)
 );
-
 CREATE TABLE public.match_incidents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id uuid NOT NULL REFERENCES public.event_matches(id) ON DELETE CASCADE,
@@ -68,30 +65,24 @@ CREATE TABLE public.match_incidents (
   description text CHECK (description IS NULL OR length(description) <= 500),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE INDEX event_matches_event_schedule_idx
   ON public.event_matches (event_id, match_date, kickoff_time, match_number);
 CREATE INDEX match_incidents_match_created_idx
   ON public.match_incidents (match_id, created_at, id);
-
 ALTER TABLE public.event_matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.match_incidents ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.event_matches, public.match_incidents FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.event_matches, public.match_incidents TO anon, authenticated;
 GRANT INSERT ON TABLE public.event_matches TO authenticated;
 GRANT UPDATE (score_team_a, score_team_b, status, started_at, match_notes)
   ON TABLE public.event_matches TO authenticated;
 GRANT INSERT ON TABLE public.match_incidents TO authenticated;
-
 CREATE POLICY "Anyone can read event match schedules"
 ON public.event_matches FOR SELECT TO anon, authenticated
 USING (true);
-
 CREATE POLICY "Anyone can read match incidents"
 ON public.match_incidents FOR SELECT TO anon, authenticated
 USING (true);
-
 CREATE POLICY "Event admins can create matches in their region"
 ON public.event_matches FOR INSERT TO authenticated
 WITH CHECK (
@@ -108,7 +99,6 @@ WITH CHECK (
       )
   )
 );
-
 CREATE POLICY "Assigned referees and event admins can update match sheets"
 ON public.event_matches FOR UPDATE TO authenticated
 USING (
@@ -145,7 +135,6 @@ WITH CHECK (
     )
   )
 );
-
 CREATE POLICY "Assigned referees and event admins can record incidents"
 ON public.match_incidents FOR INSERT TO authenticated
 WITH CHECK (
@@ -173,7 +162,6 @@ WITH CHECK (
       )
   )
 );
-
 CREATE FUNCTION public.apply_match_incident_goal()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -210,11 +198,9 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE TRIGGER apply_match_incident_goal_trigger
 BEFORE INSERT ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.apply_match_incident_goal();
-
 CREATE FUNCTION public.prevent_finalized_match_changes()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -243,11 +229,9 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE TRIGGER prevent_finalized_match_changes_trigger
 BEFORE UPDATE ON public.event_matches
 FOR EACH ROW EXECUTE FUNCTION public.prevent_finalized_match_changes();
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -264,5 +248,4 @@ BEGIN
   END IF;
 END;
 $$;
-
 COMMIT;

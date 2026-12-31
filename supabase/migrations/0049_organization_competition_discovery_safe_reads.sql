@@ -1,5 +1,4 @@
 BEGIN;
-
 CREATE OR REPLACE FUNCTION public.get_organization_competitions_rpc(
   p_entity_type text,
   p_entity_id uuid DEFAULT NULL
@@ -162,10 +161,8 @@ BEGIN
   ORDER BY COALESCE(event_row.start_date, event_row.date), event_row.name;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_organization_competitions_rpc(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_organization_competitions_rpc(text, uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_organization_competition_detail_rpc(p_event_id uuid)
 RETURNS TABLE (
   id uuid,
@@ -312,10 +309,8 @@ BEGIN
     AND event_row.deleted_at IS NULL;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_organization_competition_detail_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_organization_competition_detail_rpc(uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.prevent_unapproved_tournament_entry()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -336,14 +331,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS prevent_unapproved_tournament_entry ON public.event_teams;
 CREATE TRIGGER prevent_unapproved_tournament_entry
 BEFORE INSERT ON public.event_teams
 FOR EACH ROW
 EXECUTE FUNCTION public.prevent_unapproved_tournament_entry();
-
 REVOKE ALL ON FUNCTION public.prevent_unapproved_tournament_entry() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.prevent_unapproved_tournament_entry() TO authenticated;
-
 COMMIT;

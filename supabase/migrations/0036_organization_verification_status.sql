@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.schools') IS NULL
@@ -89,10 +88,8 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.schools ADD COLUMN IF NOT EXISTS verification_status text;
 ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS verification_status text;
-
 UPDATE public.schools
 SET verification_status = CASE
   WHEN is_verified THEN 'verified'
@@ -103,7 +100,6 @@ WHERE verification_status IS NULL
   OR verification_status NOT IN ('pending', 'verified', 'rejected')
   OR (is_verified AND verification_status <> 'verified')
   OR (NOT is_verified AND verification_status = 'verified');
-
 UPDATE public.clubs
 SET verification_status = CASE
   WHEN is_verified THEN 'verified'
@@ -114,14 +110,12 @@ WHERE verification_status IS NULL
   OR verification_status NOT IN ('pending', 'verified', 'rejected')
   OR (is_verified AND verification_status <> 'verified')
   OR (NOT is_verified AND verification_status = 'verified');
-
 ALTER TABLE public.schools
   ALTER COLUMN verification_status SET DEFAULT 'pending',
   ALTER COLUMN verification_status SET NOT NULL;
 ALTER TABLE public.clubs
   ALTER COLUMN verification_status SET DEFAULT 'pending',
   ALTER COLUMN verification_status SET NOT NULL;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -165,7 +159,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.protect_school_verification_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -186,7 +179,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.protect_club_verification_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -207,7 +199,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_organization_verifications(
   p_entity_type text,
   p_status text,
@@ -298,7 +289,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_pending_organization_verifications(
   p_entity_type text,
   p_kabupaten_kota_id uuid DEFAULT NULL
@@ -340,7 +330,6 @@ BEGIN
   ) AS verification;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.set_entity_verification_status(
   p_entity_type text,
   p_entity_id uuid,
@@ -403,7 +392,6 @@ BEGIN
   RETURN true;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.verify_entity_rpc(
   p_entity_type text,
   p_entity_id uuid,
@@ -426,7 +414,6 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_organization_verifications(text,text,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_organization_verifications(text,text,uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.get_pending_organization_verifications(text,uuid) FROM PUBLIC, anon;
@@ -435,5 +422,4 @@ REVOKE ALL ON FUNCTION public.set_entity_verification_status(text,uuid,text,text
 GRANT EXECUTE ON FUNCTION public.set_entity_verification_status(text,uuid,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.verify_entity_rpc(text,uuid,boolean,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.verify_entity_rpc(text,uuid,boolean,text) TO authenticated;
-
 COMMIT;

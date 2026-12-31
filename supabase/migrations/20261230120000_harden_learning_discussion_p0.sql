@@ -1,5 +1,4 @@
 BEGIN;
-
 -- Keep database and client role matrices aligned.
 CREATE OR REPLACE FUNCTION public.is_admin(_user_id uuid)
 RETURNS boolean
@@ -19,21 +18,17 @@ AS $$
       )
   )
 $$;
-
 -- Normalize discussion counters for clients and latest schema.
 ALTER TABLE public.discussion_topics
   ADD COLUMN IF NOT EXISTS views_count integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS replies_count integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS last_activity_at timestamptz;
-
 ALTER TABLE public.discussion_topics
   DROP CONSTRAINT IF EXISTS discussion_topics_views_count_nonnegative,
   DROP CONSTRAINT IF EXISTS discussion_topics_replies_count_nonnegative;
-
 ALTER TABLE public.discussion_topics
   ADD CONSTRAINT discussion_topics_views_count_nonnegative CHECK (views_count >= 0),
   ADD CONSTRAINT discussion_topics_replies_count_nonnegative CHECK (replies_count >= 0);
-
 DO $$
 BEGIN
   IF EXISTS (
@@ -51,7 +46,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 DO $$
 BEGIN
   IF EXISTS (
@@ -69,7 +63,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 -- Prevent replies in locked topics at the database boundary.
 DROP POLICY IF EXISTS "Authenticated users can create replies" ON public.discussion_replies;
 DROP POLICY IF EXISTS "Members can create replies" ON public.discussion_replies;
@@ -86,7 +79,6 @@ WITH CHECK (
       AND topic.is_locked = false
   )
 );
-
 CREATE OR REPLACE FUNCTION public.guard_locked_discussion_reply()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -105,13 +97,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_guard_locked_discussion_reply ON public.discussion_replies;
 CREATE TRIGGER trg_guard_locked_discussion_reply
 BEFORE INSERT ON public.discussion_replies
 FOR EACH ROW
 EXECUTE FUNCTION public.guard_locked_discussion_reply();
-
 -- Only topic owners or admins may mark replies as solutions.
 DROP POLICY IF EXISTS "Authors can update their own replies" ON public.discussion_replies;
 DROP POLICY IF EXISTS "Reply authors, topic owners, and admins can update replies" ON public.discussion_replies;
@@ -139,7 +129,6 @@ WITH CHECK (
       AND topic.author_id = (SELECT auth.uid())
   )
 );
-
 CREATE OR REPLACE FUNCTION public.guard_discussion_reply_solution()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -164,13 +153,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_guard_discussion_reply_solution ON public.discussion_replies;
 CREATE TRIGGER trg_guard_discussion_reply_solution
 BEFORE UPDATE ON public.discussion_replies
 FOR EACH ROW
 EXECUTE FUNCTION public.guard_discussion_reply_solution();
-
 -- Mirror the pin/lock moderation guard and include all admin roles.
 CREATE OR REPLACE FUNCTION public.guard_discussion_topic_moderation_fields()
 RETURNS trigger
@@ -195,13 +182,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_guard_discussion_topic_moderation_fields ON public.discussion_topics;
 CREATE TRIGGER trg_guard_discussion_topic_moderation_fields
 BEFORE INSERT OR UPDATE ON public.discussion_topics
 FOR EACH ROW
 EXECUTE FUNCTION public.guard_discussion_topic_moderation_fields();
-
 CREATE OR REPLACE FUNCTION public.update_discussion_topic_activity()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -222,11 +207,9 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_update_discussion_topic_activity ON public.discussion_replies;
 CREATE TRIGGER trg_update_discussion_topic_activity
 AFTER INSERT OR DELETE ON public.discussion_replies
 FOR EACH ROW
 EXECUTE FUNCTION public.update_discussion_topic_activity();
-
 COMMIT;

@@ -59,16 +59,13 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS trg_prevent_event_region_date_overlap ON public.events;
 CREATE TRIGGER trg_prevent_event_region_date_overlap
 BEFORE INSERT OR UPDATE OF kabupaten_kota_id, date, start_date, end_date, status, deleted_at
 ON public.events
 FOR EACH ROW
 EXECUTE FUNCTION public.prevent_event_region_date_overlap();
-
 REVOKE ALL ON FUNCTION public.prevent_event_region_date_overlap() FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.check_event_schedule_conflict(
   p_kabupaten_kota_id uuid,
   p_start_date date,
@@ -102,10 +99,8 @@ AS $$
     AND COALESCE(e.end_date, e.start_date, e.date) >= p_start_date
   ORDER BY COALESCE(e.start_date, e.date) ASC;
 $$;
-
 REVOKE ALL ON FUNCTION public.check_event_schedule_conflict(uuid, date, date, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.check_event_schedule_conflict(uuid, date, date, uuid) TO authenticated, service_role;
-
 CREATE OR REPLACE FUNCTION public.get_booked_event_dates(
   p_kabupaten_kota_id uuid,
   p_exclude_event_id uuid DEFAULT NULL
@@ -135,6 +130,5 @@ AS $$
     AND (p_exclude_event_id IS NULL OR e.id <> p_exclude_event_id)
   ORDER BY COALESCE(e.start_date, e.date) ASC;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_booked_event_dates(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_booked_event_dates(uuid, uuid) TO anon, authenticated, service_role;

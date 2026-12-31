@@ -6,7 +6,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -111,7 +110,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_categories
   ADD COLUMN IF NOT EXISTS registration_fee numeric(12,2) NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS match_duration_minutes integer NOT NULL DEFAULT 40,
@@ -120,7 +118,6 @@ ALTER TABLE public.event_categories
   ADD COLUMN IF NOT EXISTS yellow_card_fine numeric(10,2) NOT NULL DEFAULT 25000,
   ADD COLUMN IF NOT EXISTS red_card_fine numeric(10,2) NOT NULL DEFAULT 50000,
   ADD COLUMN IF NOT EXISTS description text;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -184,7 +181,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_categories
   VALIDATE CONSTRAINT event_categories_registration_fee_nonnegative;
 ALTER TABLE public.event_categories
@@ -197,7 +193,6 @@ ALTER TABLE public.event_categories
   VALIDATE CONSTRAINT event_categories_yellow_card_fine_nonnegative;
 ALTER TABLE public.event_categories
   VALIDATE CONSTRAINT event_categories_red_card_fine_nonnegative;
-
 CREATE OR REPLACE FUNCTION public.get_event_categories_with_stats_rpc(p_event_id uuid)
 RETURNS TABLE(
   id uuid,
@@ -288,10 +283,8 @@ AS $$
   WHERE category.event_id = p_event_id
   ORDER BY category.created_at, category.name;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_event_categories_with_stats_rpc(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_event_categories_with_stats_rpc(uuid) TO anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.prevent_event_category_delete_with_teams()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -311,14 +304,12 @@ BEGIN
   RETURN OLD;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.prevent_event_category_delete_with_teams() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS prevent_event_category_delete_with_teams ON public.event_categories;
 CREATE TRIGGER prevent_event_category_delete_with_teams
 BEFORE DELETE ON public.event_categories
 FOR EACH ROW
 EXECUTE FUNCTION public.prevent_event_category_delete_with_teams();
-
 CREATE OR REPLACE FUNCTION public.validate_event_team_category_capacity()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -362,14 +353,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_event_team_category_capacity() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS validate_event_team_category_capacity ON public.event_teams;
 CREATE TRIGGER validate_event_team_category_capacity
 BEFORE INSERT ON public.event_teams
 FOR EACH ROW
 EXECUTE FUNCTION public.validate_event_team_category_capacity();
-
 CREATE OR REPLACE FUNCTION public.validate_team_roster_screening(p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -516,28 +505,23 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_team_roster_screening(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.validate_team_roster_screening(uuid) TO authenticated;
-
 ALTER TABLE public.event_categories ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.event_categories FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.event_categories TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON TABLE public.event_categories TO authenticated;
-
 DROP POLICY IF EXISTS "Categories are public to read" ON public.event_categories;
 DROP POLICY IF EXISTS "Event organizers manage categories" ON public.event_categories;
 DROP POLICY IF EXISTS "Event categories are publicly readable" ON public.event_categories;
 DROP POLICY IF EXISTS "Event managers insert categories" ON public.event_categories;
 DROP POLICY IF EXISTS "Event managers update categories" ON public.event_categories;
 DROP POLICY IF EXISTS "Event managers delete categories" ON public.event_categories;
-
 CREATE POLICY "Event categories are publicly readable"
   ON public.event_categories
   FOR SELECT
   TO anon, authenticated
   USING (true);
-
 CREATE POLICY "Event managers insert categories"
   ON public.event_categories
   FOR INSERT
@@ -558,7 +542,6 @@ CREATE POLICY "Event managers insert categories"
         )
     )
   );
-
 CREATE POLICY "Event managers update categories"
   ON public.event_categories
   FOR UPDATE
@@ -595,7 +578,6 @@ CREATE POLICY "Event managers update categories"
         )
     )
   );
-
 CREATE POLICY "Event managers delete categories"
   ON public.event_categories
   FOR DELETE
@@ -616,5 +598,4 @@ CREATE POLICY "Event managers delete categories"
         )
     )
   );
-
 COMMIT;

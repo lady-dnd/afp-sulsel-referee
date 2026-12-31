@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -26,7 +25,6 @@ BEGIN
     ALTER TABLE public.events ADD COLUMN organizer_user_id uuid;
   END IF;
 END $$;
-
 CREATE OR REPLACE FUNCTION public.validate_event_organizer()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -104,16 +102,13 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_event_organizer() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.validate_event_organizer() TO authenticated;
-
 DROP TRIGGER IF EXISTS validate_event_organizer ON public.events;
 CREATE TRIGGER validate_event_organizer
 BEFORE INSERT OR UPDATE OF organizer_user_id ON public.events
 FOR EACH ROW
 EXECUTE FUNCTION public.validate_event_organizer();
-
 UPDATE public.events AS event_row
 SET organizer_user_id = event_row.created_by
 WHERE event_row.organizer_user_id IS NULL
@@ -123,5 +118,4 @@ WHERE event_row.organizer_user_id IS NULL
     WHERE user_role.user_id = event_row.created_by
       AND user_role.role = 'panitia'::public.app_role
   );
-
 COMMIT;

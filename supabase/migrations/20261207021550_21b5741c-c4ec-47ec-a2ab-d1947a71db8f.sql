@@ -62,4 +62,4 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.finalize_notification_channel(uuid, text, uuid, text, text, bigint, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_notification_channel(uuid, text, uuid, text, text, bigint, text) TO service_role;
-COMMIT;
+COMMIT;;

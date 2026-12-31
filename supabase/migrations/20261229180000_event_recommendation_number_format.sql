@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.issued_documents') IS NULL THEN
@@ -27,7 +26,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.generate_official_document_number(
   p_document_type text,
   p_year integer DEFAULT EXTRACT(year FROM now())::integer
@@ -94,8 +92,6 @@ BEGIN
   RETURN pg_catalog.format('%s-%s-%s', v_prefix, p_year, pg_catalog.lpad(v_sequence::text, 6, '0'));
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_official_document_number(text, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.generate_official_document_number(text, integer) TO authenticated;
-
 COMMIT;

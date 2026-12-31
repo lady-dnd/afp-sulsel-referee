@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.event_matches') IS NULL
@@ -23,11 +22,9 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS yellow_card_fine NUMERIC(12, 2) NOT NULL DEFAULT 25000,
   ADD COLUMN IF NOT EXISTS red_card_fine NUMERIC(12, 2) NOT NULL DEFAULT 50000;
-
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_type WHERE typname = 'fine_payment_status') THEN
@@ -38,7 +35,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.match_lineups (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id UUID NOT NULL REFERENCES public.event_matches(id) ON DELETE CASCADE,
@@ -53,7 +49,6 @@ CREATE TABLE IF NOT EXISTS public.match_lineups (
   CONSTRAINT uq_match_lineup_player UNIQUE (match_id, player_id),
   CONSTRAINT uq_match_team_jersey UNIQUE (match_id, team_id, jersey_number)
 );
-
 CREATE TABLE IF NOT EXISTS public.match_card_fines (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
@@ -73,24 +68,19 @@ CREATE TABLE IF NOT EXISTS public.match_card_fines (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT uq_match_card_fine_incident UNIQUE (incident_id)
 );
-
 ALTER TABLE public.match_incidents
   ADD COLUMN IF NOT EXISTS player_id UUID REFERENCES public.players(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS team_id UUID REFERENCES public.event_teams(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS assist_player_id UUID REFERENCES public.players(id) ON DELETE SET NULL;
-
 CREATE INDEX IF NOT EXISTS idx_match_lineups_match_team ON public.match_lineups (match_id, team_id);
 CREATE INDEX IF NOT EXISTS idx_match_card_fines_event_status ON public.match_card_fines (event_id, payment_status, player_id);
 CREATE INDEX IF NOT EXISTS idx_match_incidents_player ON public.match_incidents (player_id, incident_type_code);
-
 ALTER TABLE public.match_lineups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.match_card_fines ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.match_lineups, public.match_card_fines FROM PUBLIC, anon;
 GRANT SELECT ON TABLE public.match_lineups, public.match_card_fines TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON TABLE public.match_lineups TO authenticated;
 GRANT UPDATE ON TABLE public.match_card_fines TO authenticated;
-
 DROP POLICY IF EXISTS "Match actors can read lineups" ON public.match_lineups;
 CREATE POLICY "Match actors can read lineups"
   ON public.match_lineups FOR SELECT TO authenticated
@@ -115,7 +105,6 @@ CREATE POLICY "Match actors can read lineups"
         AND team_row.manager_user_id = (SELECT auth.uid())
     )
   );
-
 DROP POLICY IF EXISTS "Authorized actors can manage lineups" ON public.match_lineups;
 CREATE POLICY "Authorized actors can manage lineups"
   ON public.match_lineups FOR ALL TO authenticated
@@ -149,7 +138,6 @@ CREATE POLICY "Authorized actors can manage lineups"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Authorized actors can read card fines" ON public.match_card_fines;
 CREATE POLICY "Authorized actors can read card fines"
   ON public.match_card_fines FOR SELECT TO authenticated
@@ -167,7 +155,6 @@ CREATE POLICY "Authorized actors can read card fines"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Administrators can settle card fines" ON public.match_card_fines;
 CREATE POLICY "Administrators can settle card fines"
   ON public.match_card_fines FOR UPDATE TO authenticated
@@ -199,7 +186,6 @@ CREATE POLICY "Administrators can settle card fines"
         )
     )
   );
-
 CREATE OR REPLACE FUNCTION public.generate_card_fine_on_incident()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -242,15 +228,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_card_fine_on_incident() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.generate_card_fine_on_incident() TO service_role;
-
 DROP TRIGGER IF EXISTS trigger_generate_card_fine ON public.match_incidents;
 CREATE TRIGGER trigger_generate_card_fine
 AFTER INSERT ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.generate_card_fine_on_incident();
-
 CREATE OR REPLACE FUNCTION public.check_player_match_eligibility(
   p_match_id UUID,
   p_player_id UUID
@@ -345,8 +328,6 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.check_player_match_eligibility(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.check_player_match_eligibility(uuid, uuid) TO authenticated;
-
 COMMIT;

@@ -7,7 +7,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 -- Gagal sebelum perubahan bila dependensi atau struktur eksisting tidak cocok.
 DO $preflight$
 BEGIN
@@ -54,7 +53,6 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 CREATE TABLE IF NOT EXISTS public.private_whatsapp_settings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider text NOT NULL DEFAULT 'meta',
@@ -65,32 +63,26 @@ CREATE TABLE IF NOT EXISTS public.private_whatsapp_settings (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 REVOKE ALL ON TABLE public.private_whatsapp_settings FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.private_whatsapp_settings TO authenticated;
 GRANT ALL ON TABLE public.private_whatsapp_settings TO service_role;
 ALTER TABLE public.private_whatsapp_settings ENABLE ROW LEVEL SECURITY;
-
 -- Selaras dengan kontrak historis aplikasi; hanya Admin Provinsi.
 DROP POLICY IF EXISTS "Admin Provinsi can manage WhatsApp secret" ON public.private_whatsapp_settings;
 CREATE POLICY "Admin Provinsi can manage WhatsApp secret"
   ON public.private_whatsapp_settings FOR ALL TO authenticated
   USING (public.is_admin_provinsi(auth.uid()))
   WITH CHECK (public.is_admin_provinsi(auth.uid()));
-
 DROP TRIGGER IF EXISTS private_whatsapp_settings_updated_at ON public.private_whatsapp_settings;
 CREATE TRIGGER private_whatsapp_settings_updated_at
   BEFORE UPDATE ON public.private_whatsapp_settings
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 -- security_invoker memerlukan PostgreSQL 15+; RLS tabel sumber tetap berlaku.
 -- api_key_ciphertext tidak masuk proyeksi view.
 CREATE OR REPLACE VIEW public.public_whatsapp_settings
 WITH (security_invoker = true) AS
 SELECT id, provider, api_base_url, sender_number, enabled, created_at, updated_at
 FROM public.private_whatsapp_settings;
-
 REVOKE ALL ON public.public_whatsapp_settings FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.public_whatsapp_settings TO authenticated, service_role;
-
 COMMIT;

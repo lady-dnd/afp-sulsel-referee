@@ -56,4 +56,4 @@ AS $$
   ORDER BY COALESCE(e.start_date, e.date), e.id;
 $$;
 REVOKE ALL ON FUNCTION public.get_public_events() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_public_events() TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_public_events() TO anon, authenticated, service_role;;

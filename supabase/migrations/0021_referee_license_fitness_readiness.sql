@@ -5,7 +5,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -25,7 +24,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.referee_licenses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -39,7 +37,6 @@ CREATE TABLE IF NOT EXISTS public.referee_licenses (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.referee_fitness_tests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -53,21 +50,16 @@ CREATE TABLE IF NOT EXISTS public.referee_fitness_tests (
   notes text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
 ALTER TABLE public.referee_licenses
   ADD COLUMN IF NOT EXISTS expiry_date date;
-
 ALTER TABLE public.referee_licenses
   DROP CONSTRAINT IF EXISTS referee_licenses_date_order_check;
-
 CREATE INDEX IF NOT EXISTS idx_referee_licenses_user_active
   ON public.referee_licenses (user_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_referee_fitness_user_date
   ON public.referee_fitness_tests (user_id, test_date DESC);
-
 ALTER TABLE public.referee_licenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.referee_fitness_tests ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.referee_licenses FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.referee_fitness_tests FROM PUBLIC, anon, authenticated;
 REVOKE INSERT (expiry_date), UPDATE (expiry_date)
@@ -85,7 +77,6 @@ GRANT INSERT (
   user_id, test_date, test_type, level_achieved, distance_meters,
   status, assessor_id, notes
 ) ON TABLE public.referee_fitness_tests TO authenticated;
-
 DROP POLICY IF EXISTS "Referees and regional admins read license logbooks"
   ON public.referee_licenses;
 CREATE POLICY "Referees and regional admins read license logbooks"
@@ -102,7 +93,6 @@ CREATE POLICY "Referees and regional admins read license logbooks"
       )
     )
   );
-
 DROP POLICY IF EXISTS "Provincial and regional admins insert licenses"
   ON public.referee_licenses;
 CREATE POLICY "Provincial and regional admins insert licenses"
@@ -122,7 +112,6 @@ CREATE POLICY "Provincial and regional admins insert licenses"
       )
     )
   );
-
 DROP POLICY IF EXISTS "Provincial and regional admins update licenses"
   ON public.referee_licenses;
 CREATE POLICY "Provincial and regional admins update licenses"
@@ -153,7 +142,6 @@ CREATE POLICY "Provincial and regional admins update licenses"
       )
     )
   );
-
 DROP POLICY IF EXISTS "Referees and regional admins read fitness logbooks"
   ON public.referee_fitness_tests;
 CREATE POLICY "Referees and regional admins read fitness logbooks"
@@ -170,7 +158,6 @@ CREATE POLICY "Referees and regional admins read fitness logbooks"
       )
     )
   );
-
 DROP POLICY IF EXISTS "Provincial and regional admins insert fitness tests"
   ON public.referee_fitness_tests;
 CREATE POLICY "Provincial and regional admins insert fitness tests"
@@ -191,7 +178,6 @@ CREATE POLICY "Provincial and regional admins insert fitness tests"
       )
     )
   );
-
 CREATE OR REPLACE FUNCTION public.get_referee_dispatcher_readiness(
   p_event_id uuid,
   p_kabupaten_kota_id uuid
@@ -300,10 +286,8 @@ BEGIN
   ORDER BY referee_profile.full_name;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_referee_dispatcher_readiness(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_referee_dispatcher_readiness(uuid, uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.issue_my_referee_card()
 RETURNS public.referee_cards
 LANGUAGE plpgsql
@@ -356,8 +340,6 @@ BEGIN
   RETURN issued_card;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.issue_my_referee_card() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.issue_my_referee_card() TO authenticated, service_role;
-
 COMMIT;

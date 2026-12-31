@@ -5,7 +5,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $preflight$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -86,7 +85,6 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 CREATE TABLE IF NOT EXISTS public.event_player_jersey_locks (
   event_id uuid NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
   team_id uuid NOT NULL REFERENCES public.event_teams(id) ON DELETE CASCADE,
@@ -96,18 +94,14 @@ CREATE TABLE IF NOT EXISTS public.event_player_jersey_locks (
   CONSTRAINT event_player_jersey_locks_event_player_key UNIQUE (event_id, player_id),
   CONSTRAINT event_player_jersey_locks_team_number_key UNIQUE (team_id, jersey_number)
 );
-
 ALTER TABLE public.event_player_jersey_locks ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.event_player_jersey_locks FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.event_player_jersey_locks TO service_role;
-
 CREATE INDEX IF NOT EXISTS idx_event_player_jersey_locks_player
   ON public.event_player_jersey_locks (player_id, event_id);
-
 ALTER TABLE public.event_team_rosters DROP CONSTRAINT IF EXISTS uq_team_jersey;
 ALTER TABLE public.event_team_rosters
   ADD CONSTRAINT uq_team_jersey UNIQUE (team_id, jersey_number) DEFERRABLE INITIALLY IMMEDIATE;
-
 CREATE OR REPLACE FUNCTION public.sync_event_player_jersey_locks()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -143,13 +137,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.sync_event_player_jersey_locks() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS sync_event_player_jersey_locks_trigger ON public.event_teams;
 CREATE TRIGGER sync_event_player_jersey_locks_trigger
 AFTER INSERT OR UPDATE OF status, roster_locked, registration_state ON public.event_teams
 FOR EACH ROW EXECUTE FUNCTION public.sync_event_player_jersey_locks();
-
 CREATE OR REPLACE FUNCTION public.enforce_event_player_jersey_lock()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -193,13 +185,11 @@ EXCEPTION WHEN unique_violation THEN
   RAISE EXCEPTION 'JERSEY_NUMBER_LOCKED: pemain atau nomor sudah dikunci untuk turnamen ini';
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.enforce_event_player_jersey_lock() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS enforce_event_player_jersey_lock_trigger ON public.event_team_rosters;
 CREATE TRIGGER enforce_event_player_jersey_lock_trigger
 BEFORE INSERT OR UPDATE OF team_id, player_id, jersey_number ON public.event_team_rosters
 FOR EACH ROW EXECUTE FUNCTION public.enforce_event_player_jersey_lock();
-
 CREATE OR REPLACE FUNCTION public.prevent_roster_removal_after_checkin()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -216,20 +206,17 @@ BEGIN
   RETURN OLD;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.prevent_roster_removal_after_checkin() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS prevent_roster_removal_after_checkin_trigger ON public.event_team_rosters;
 CREATE TRIGGER prevent_roster_removal_after_checkin_trigger
 BEFORE DELETE ON public.event_team_rosters
 FOR EACH ROW EXECUTE FUNCTION public.prevent_roster_removal_after_checkin();
-
 INSERT INTO public.event_player_jersey_locks (event_id, team_id, player_id, jersey_number)
 SELECT team_row.event_id, team_row.id, roster_row.player_id, roster_row.jersey_number
 FROM public.event_teams team_row
 JOIN public.event_team_rosters roster_row ON roster_row.team_id = team_row.id
 WHERE team_row.status::text = 'OFFICIALLY_APPROVED' OR team_row.roster_locked
 ON CONFLICT DO NOTHING;
-
 DO $backfill_check$
 BEGIN
   IF EXISTS (
@@ -245,7 +232,6 @@ BEGIN
   END IF;
 END;
 $backfill_check$;
-
 CREATE OR REPLACE FUNCTION public.get_team_jersey_locks_rpc(p_team_id uuid)
 RETURNS TABLE (player_id uuid, jersey_number integer, locked_at timestamptz)
 LANGUAGE plpgsql
@@ -286,10 +272,8 @@ BEGIN
   ORDER BY lock_row.jersey_number;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_team_jersey_locks_rpc(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_team_jersey_locks_rpc(uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.match_player_ineligibility_reason(p_match_id uuid, p_player_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -390,9 +374,7 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.match_player_ineligibility_reason(uuid, uuid) FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.save_manager_tournament_roster_rpc(p_team_id uuid, p_roster jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -501,10 +483,8 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'screening', v_screening);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.save_manager_tournament_roster_rpc(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.save_manager_tournament_roster_rpc(uuid, jsonb) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.save_match_team_lineup_rpc(p_match_id uuid, p_team_id uuid, p_players jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -654,10 +634,8 @@ BEGIN
   RETURN jsonb_build_object('ok', true, 'lineup', v_new, 'coach_warning', NOT v_unlicensed_head_coach);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.save_match_team_lineup_rpc(uuid, uuid, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_match_team_lineup_rpc(uuid, uuid, jsonb) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_team_lineup_editor_rpc(p_match_id uuid, p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -732,10 +710,8 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_team_lineup_editor_rpc(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_match_team_lineup_editor_rpc(uuid, uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.check_in_match_player_rpc(p_match_id uuid, p_barcode text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -847,10 +823,8 @@ BEGIN
     'was_already_checked_in', v_already_checked_in);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.check_in_match_player_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.check_in_match_player_rpc(uuid, text) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_player_checkin_roster_details_rpc(p_match_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -913,8 +887,6 @@ BEGIN
   RETURN v_rows;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_player_checkin_roster_details_rpc(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_match_player_checkin_roster_details_rpc(uuid) TO authenticated;
-
 COMMIT;

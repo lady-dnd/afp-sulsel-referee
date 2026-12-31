@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.players') IS NULL
@@ -38,7 +37,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.generate_player_identity_codes()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -72,7 +70,5 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION player_private.generate_player_identity_codes() FROM PUBLIC, anon, authenticated;
-
 COMMIT;

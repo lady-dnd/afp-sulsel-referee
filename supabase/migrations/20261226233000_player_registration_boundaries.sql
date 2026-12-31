@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $preflight$
 BEGIN
   IF to_regclass('public.players') IS NULL
@@ -28,11 +27,9 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 ALTER TABLE public.players
   ADD COLUMN IF NOT EXISTS registered_school_id uuid REFERENCES public.schools(id) ON DELETE RESTRICT,
   ADD COLUMN IF NOT EXISTS registered_club_id uuid REFERENCES public.clubs(id) ON DELETE RESTRICT;
-
 DO $constraint$
 BEGIN
   IF NOT EXISTS (
@@ -46,7 +43,6 @@ BEGIN
   END IF;
 END;
 $constraint$;
-
 CREATE INDEX IF NOT EXISTS idx_players_registered_school
   ON public.players (registered_school_id)
   WHERE registered_school_id IS NOT NULL;
@@ -56,7 +52,6 @@ CREATE INDEX IF NOT EXISTS idx_players_registered_club
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_nisn_unique_nonnull
   ON public.players (nisn)
   WHERE nisn IS NOT NULL;
-
 CREATE OR REPLACE FUNCTION player_private.is_player_organization_manager(
   p_player_id uuid,
   p_actor_id uuid
@@ -142,10 +137,8 @@ AS $$
         )
     );
 $$;
-
 REVOKE ALL ON FUNCTION player_private.is_player_organization_manager(uuid, uuid)
   FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION player_private.can_access_player(
   p_player_id uuid,
   p_include_uploader boolean DEFAULT true
@@ -173,7 +166,6 @@ AS $$
         )
     );
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.can_edit_player(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -205,7 +197,6 @@ AS $$
         )
     );
 $$;
-
 CREATE OR REPLACE FUNCTION player_private.can_manage_player_submission(p_player_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -225,7 +216,6 @@ AS $$
         AND player_private.is_player_organization_manager(player_row.id, (SELECT auth.uid()))
     );
 $$;
-
 REVOKE ALL ON FUNCTION player_private.can_access_player(uuid, boolean)
   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION player_private.can_edit_player(uuid)
@@ -235,7 +225,6 @@ REVOKE ALL ON FUNCTION player_private.can_manage_player_submission(uuid)
 GRANT EXECUTE ON FUNCTION player_private.can_access_player(uuid, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION player_private.can_edit_player(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION player_private.can_manage_player_submission(uuid) TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.register_player_for_organization_rpc(
   p_entity_type text,
   p_entity_id uuid,
@@ -343,14 +332,12 @@ BEGIN
   RETURN v_player_id;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.register_player_for_organization_rpc(
   text, uuid, text, text, text, text, text, text, date, text, integer, integer, text, text
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.register_player_for_organization_rpc(
   text, uuid, text, text, text, text, text, text, date, text, integer, integer, text, text
 ) TO authenticated;
-
 CREATE OR REPLACE FUNCTION player_private.enforce_player_registration_source()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -420,14 +407,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION player_private.enforce_player_registration_source()
   FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS enforce_player_registration_source ON public.players;
 CREATE TRIGGER enforce_player_registration_source
 BEFORE INSERT ON public.players
 FOR EACH ROW EXECUTE FUNCTION player_private.enforce_player_registration_source();
-
 CREATE OR REPLACE FUNCTION player_private.enforce_player_identity_rules()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -594,20 +579,16 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION player_private.enforce_player_identity_rules()
   FROM PUBLIC, anon, authenticated;
-
 DROP POLICY IF EXISTS "Authorized uploaders create pending players" ON public.players;
 DROP POLICY IF EXISTS "Organization managers create pending players" ON public.players;
 REVOKE INSERT ON TABLE public.players FROM PUBLIC, anon, authenticated;
-
 DROP POLICY IF EXISTS "Authorized users remove unverified registrations" ON public.players;
 DROP POLICY IF EXISTS "Organization managers remove own unverified registrations" ON public.players;
 CREATE POLICY "Organization managers remove own unverified registrations"
 ON public.players FOR DELETE TO authenticated
 USING (player_private.can_manage_player_submission(id));
-
 DROP POLICY IF EXISTS "Authorized users add academic history" ON public.player_academic_history;
 DROP POLICY IF EXISTS "Authorized users update academic history" ON public.player_academic_history;
 DROP POLICY IF EXISTS "Authorized users remove academic history" ON public.player_academic_history;
@@ -621,7 +602,6 @@ WITH CHECK (player_private.can_manage_player_submission(player_id));
 CREATE POLICY "Organization managers remove academic history"
 ON public.player_academic_history FOR DELETE TO authenticated
 USING (player_private.can_manage_player_submission(player_id));
-
 DROP POLICY IF EXISTS "Authorized users upload pending player documents" ON public.player_verification_documents;
 DROP POLICY IF EXISTS "Organization managers upload pending player documents" ON public.player_verification_documents;
 CREATE POLICY "Organization managers upload pending player documents"
@@ -630,7 +610,6 @@ WITH CHECK (
   uploaded_by = (SELECT auth.uid())
   AND player_private.can_manage_player_submission(player_id)
 );
-
 DROP POLICY IF EXISTS "Authorized uploaders add player verification files" ON storage.objects;
 DROP POLICY IF EXISTS "Organization managers add player verification files" ON storage.objects;
 CREATE POLICY "Organization managers add player verification files"
@@ -643,7 +622,6 @@ WITH CHECK (
       AND player_private.can_manage_player_submission(player_row.id)
   )
 );
-
 DROP POLICY IF EXISTS "Authorized users remove pending player verification files" ON storage.objects;
 DROP POLICY IF EXISTS "Organization managers remove pending player verification files" ON storage.objects;
 CREATE POLICY "Organization managers remove pending player verification files"
@@ -656,7 +634,6 @@ USING (
       AND player_private.can_manage_player_submission(player_row.id)
   )
 );
-
 DROP POLICY IF EXISTS "Managers and admins affiliate players" ON public.player_club_affiliations;
 DROP POLICY IF EXISTS "Association administrators read scoped player affiliations" ON public.player_club_affiliations;
 CREATE POLICY "Association administrators read scoped player affiliations"
@@ -684,7 +661,6 @@ USING (
   )
 );
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.player_club_affiliations FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.affiliate_player_to_club_rpc(
   p_player_id uuid,
   p_club_id uuid,
@@ -759,8 +735,6 @@ BEGIN
   RETURN v_affiliation_id;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.affiliate_player_to_club_rpc(uuid, uuid, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.affiliate_player_to_club_rpc(uuid, uuid, date) TO authenticated;
-
 COMMIT;

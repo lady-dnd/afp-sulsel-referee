@@ -4,7 +4,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -51,7 +50,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.save_tournament_groups_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -185,7 +183,6 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'groups', p_assignments);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.generate_tournament_schedule_from_groups_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -490,7 +487,6 @@ BEGIN
     'matches', v_matches, 'bye_teams', v_byes);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.generate_tournament_schedule_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -514,7 +510,6 @@ AS $$
     p_break_minutes, p_matches_per_day_limit, p_group_count
   );
 $$;
-
 CREATE OR REPLACE FUNCTION public.cancel_tournament_schedule_rpc(p_event_id uuid, p_category_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -552,7 +547,6 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'cancelled_matches', v_cancelled);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.assign_match_officials_rpc(
   p_match_id uuid,
   p_referee_1_id uuid DEFAULT NULL,
@@ -608,7 +602,6 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'match_id', p_match_id);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.save_tournament_groups_rpc(uuid, uuid, integer, jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.generate_tournament_schedule_from_groups_rpc(uuid, uuid, text, text[], date, time, time, integer, integer, integer, integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.generate_tournament_schedule_rpc(uuid, uuid, text, text[], date, time, integer, integer, integer, integer) FROM PUBLIC, anon;

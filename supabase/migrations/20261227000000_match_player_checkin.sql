@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.event_matches') IS NULL
@@ -54,7 +53,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.match_player_checkins (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   match_id uuid NOT NULL REFERENCES public.event_matches(id) ON DELETE CASCADE,
@@ -65,13 +63,10 @@ CREATE TABLE IF NOT EXISTS public.match_player_checkins (
   CONSTRAINT uq_match_player_checkins_match_roster UNIQUE (match_id, roster_id),
   CONSTRAINT uq_match_player_checkins_match_player UNIQUE (match_id, player_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_match_player_checkins_match_time
   ON public.match_player_checkins (match_id, checked_in_at DESC);
-
 ALTER TABLE public.match_player_checkins ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.match_player_checkins FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.get_match_player_checkin_roster_rpc(p_match_id uuid)
 RETURNS TABLE (
   roster_id uuid,
@@ -145,7 +140,6 @@ BEGIN
     player_row.full_name;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.check_in_match_player_rpc(p_match_id uuid, p_barcode text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -245,10 +239,8 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.get_match_player_checkin_roster_rpc(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.check_in_match_player_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_match_player_checkin_roster_rpc(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.check_in_match_player_rpc(uuid, text) TO authenticated;
-
 COMMIT;

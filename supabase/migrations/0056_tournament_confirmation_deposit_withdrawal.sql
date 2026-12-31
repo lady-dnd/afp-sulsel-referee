@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -47,7 +46,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS registration_state text,
   ADD COLUMN IF NOT EXISTS registration_origin text,
@@ -63,7 +61,6 @@ ALTER TABLE public.event_teams
   ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz,
   ADD COLUMN IF NOT EXISTS withdrawn_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS withdrawal_reason text;
-
 UPDATE public.event_teams AS team_row
 SET registration_state = CASE
   WHEN team_row.status = 'REJECTED'::public.event_team_status THEN 'REJECTED'
@@ -85,7 +82,6 @@ SET registration_state = CASE
     )
 FROM public.event_categories AS category_row
 WHERE category_row.id = team_row.category_id;
-
 ALTER TABLE public.event_teams
   ALTER COLUMN registration_state SET DEFAULT 'CONFIRMED',
   ALTER COLUMN registration_state SET NOT NULL,
@@ -93,7 +89,6 @@ ALTER TABLE public.event_teams
   ALTER COLUMN registration_origin SET NOT NULL,
   ALTER COLUMN deposit_status SET DEFAULT 'UNPAID',
   ALTER COLUMN deposit_status SET NOT NULL;
-
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -125,12 +120,10 @@ BEGIN
   END IF;
 END;
 $$;
-
 ALTER TABLE public.event_teams
   VALIDATE CONSTRAINT event_teams_registration_state_check,
   VALIDATE CONSTRAINT event_teams_registration_origin_check,
   VALIDATE CONSTRAINT event_teams_deposit_status_check;
-
 DROP INDEX IF EXISTS public.uq_event_category_school_registration;
 DROP INDEX IF EXISTS public.uq_event_category_club_registration;
 DROP INDEX IF EXISTS public.uq_event_category_afk_registration;
@@ -143,7 +136,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_event_category_club_registration
 CREATE UNIQUE INDEX IF NOT EXISTS uq_event_category_afk_registration
   ON public.event_teams (category_id, afk_regency_id)
   WHERE afk_regency_id IS NOT NULL AND status <> 'REJECTED'::public.event_team_status;
-
 CREATE TABLE IF NOT EXISTS public.event_team_registration_candidates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id uuid NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
@@ -162,7 +154,6 @@ CREATE TABLE IF NOT EXISTS public.event_team_registration_candidates (
   CONSTRAINT event_team_registration_candidates_status_check
     CHECK (status IN ('PENDING', 'ACCEPTED', 'DECLINED'))
 );
-
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_school_tournament_candidate
   ON public.event_team_registration_candidates (category_id, school_id)
   WHERE school_id IS NOT NULL AND status = 'PENDING';
@@ -171,10 +162,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_club_tournament_candidate
   WHERE club_id IS NOT NULL AND status = 'PENDING';
 CREATE INDEX IF NOT EXISTS idx_tournament_candidates_manager_status
   ON public.event_team_registration_candidates (manager_user_id, status, created_at DESC);
-
 ALTER TABLE public.event_team_registration_candidates ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.event_team_registration_candidates FROM PUBLIC, anon, authenticated;
-
 CREATE TABLE IF NOT EXISTS public.event_team_deposit_submissions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id uuid NOT NULL REFERENCES public.event_teams(id) ON DELETE RESTRICT,
@@ -189,7 +178,6 @@ CREATE TABLE IF NOT EXISTS public.event_team_deposit_submissions (
   CONSTRAINT event_team_deposit_submissions_status_check
     CHECK (status IN ('PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'CANCELLED'))
 );
-
 CREATE INDEX IF NOT EXISTS idx_team_deposit_submissions_team_uploaded
   ON public.event_team_deposit_submissions (team_id, uploaded_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_team_pending_deposit_submission
@@ -199,7 +187,6 @@ ALTER TABLE public.event_team_deposit_submissions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.event_team_deposit_submissions FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.event_team_deposit_submissions TO authenticated;
 DROP POLICY IF EXISTS "Team managers and event officials read deposit history" ON public.event_team_deposit_submissions;
-
 CREATE POLICY "Team managers and event officials read deposit history"
   ON public.event_team_deposit_submissions FOR SELECT TO authenticated
   USING (
@@ -222,7 +209,6 @@ CREATE POLICY "Team managers and event officials read deposit history"
         )
     )
   );
-
 CREATE TABLE IF NOT EXISTS public.event_team_withdrawal_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id uuid NOT NULL UNIQUE REFERENCES public.event_teams(id) ON DELETE RESTRICT,
@@ -236,7 +222,6 @@ CREATE TABLE IF NOT EXISTS public.event_team_withdrawal_reviews (
   CONSTRAINT event_team_withdrawal_reviews_status_check
     CHECK (status IN ('PENDING_DECISION', 'RETAINED', 'REFUND_COMPLETED'))
 );
-
 ALTER TABLE public.event_team_withdrawal_reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.event_team_withdrawal_reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.event_team_withdrawal_reviews TO authenticated;
@@ -263,7 +248,6 @@ CREATE POLICY "Team managers and event officials read withdrawal resolutions"
         )
     )
   );
-
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'tournament-payment-proofs',
@@ -276,7 +260,6 @@ ON CONFLICT (id) DO UPDATE
 SET public = false,
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
-
 DROP POLICY IF EXISTS "Tournament team managers upload deposit proofs" ON storage.objects;
 CREATE POLICY "Tournament team managers upload deposit proofs"
   ON storage.objects FOR INSERT TO authenticated
@@ -292,7 +275,6 @@ CREATE POLICY "Tournament team managers upload deposit proofs"
         AND (storage.foldername(name))[2] = 'deposits'
     )
   );
-
 DROP POLICY IF EXISTS "Tournament managers and event officials read deposit proofs" ON storage.objects;
 CREATE POLICY "Tournament managers and event officials read deposit proofs"
   ON storage.objects FOR SELECT TO authenticated
@@ -319,7 +301,6 @@ CREATE POLICY "Tournament managers and event officials read deposit proofs"
         AND (storage.foldername(name))[2] = 'deposits'
     )
   );
-
 DROP POLICY IF EXISTS "Assigned event organizers read cross-region team permits" ON storage.objects;
 CREATE POLICY "Assigned event organizers read cross-region team permits"
   ON storage.objects FOR SELECT TO authenticated
@@ -338,7 +319,6 @@ CREATE POLICY "Assigned event organizers read cross-region team permits"
         )
     )
   );
-
 CREATE OR REPLACE FUNCTION public.validate_tournament_category_registration_deadline()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -352,7 +332,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_tournament_category_registration_deadline() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS validate_tournament_category_registration_deadline ON public.event_categories;
 CREATE TRIGGER validate_tournament_category_registration_deadline
@@ -360,7 +339,6 @@ CREATE TRIGGER validate_tournament_category_registration_deadline
   ON public.event_categories
   FOR EACH ROW
   EXECUTE FUNCTION public.validate_tournament_category_registration_deadline();
-
 CREATE OR REPLACE FUNCTION public.snapshot_tournament_registration_terms()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -393,14 +371,12 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.snapshot_tournament_registration_terms() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS snapshot_tournament_registration_terms ON public.event_teams;
 CREATE TRIGGER snapshot_tournament_registration_terms
   BEFORE INSERT ON public.event_teams
   FOR EACH ROW
   EXECUTE FUNCTION public.snapshot_tournament_registration_terms();
-
 CREATE OR REPLACE FUNCTION public.sync_tournament_registration_rejection()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -415,7 +391,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.sync_tournament_registration_rejection() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS sync_tournament_registration_rejection ON public.event_teams;
 CREATE TRIGGER sync_tournament_registration_rejection
@@ -423,7 +398,6 @@ CREATE TRIGGER sync_tournament_registration_rejection
   ON public.event_teams
   FOR EACH ROW
   EXECUTE FUNCTION public.sync_tournament_registration_rejection();
-
 CREATE OR REPLACE FUNCTION public.create_tournament_registration_candidate_rpc(
   p_event_id uuid,
   p_category_id uuid,
@@ -547,7 +521,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_my_tournament_registration_candidates_rpc(
   p_entity_type text,
   p_entity_id uuid
@@ -629,7 +602,6 @@ BEGIN
   ORDER BY candidate_row.created_at DESC;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.respond_tournament_registration_candidate_rpc(
   p_candidate_id uuid,
   p_accept boolean,
@@ -772,7 +744,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_my_tournament_registration_teams_rpc(
   p_entity_type text,
   p_entity_id uuid
@@ -838,7 +809,6 @@ BEGIN
   ORDER BY team_row.created_at DESC;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_manager_tournament_team_rpc(p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -881,7 +851,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_manager_tournament_roster_rpc(p_team_id uuid)
 RETURNS TABLE (
   roster_id uuid,
@@ -917,7 +886,6 @@ BEGIN
   ORDER BY roster_row.jersey_number;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.get_manager_team_roster_candidates_rpc(
   p_team_id uuid,
   p_search text DEFAULT NULL
@@ -977,7 +945,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.save_manager_tournament_roster_rpc(p_team_id uuid, p_roster jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1054,7 +1021,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'screening', v_screening);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.submit_team_deposit_proof_rpc(
   p_team_id uuid,
   p_amount numeric,
@@ -1101,7 +1067,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'submission_id', v_submission_id, 'status', 'PENDING_VERIFICATION');
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.save_manager_tournament_officials_rpc(p_team_id uuid, p_officials jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1158,7 +1123,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'official_count', v_count);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.review_team_deposit_rpc(
   p_team_id uuid,
   p_submission_id uuid,
@@ -1214,7 +1178,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'team_id', p_team_id, 'deposit_status', v_next_status);
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.withdraw_tournament_team_rpc(p_team_id uuid, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1257,7 +1220,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.resolve_tournament_withdrawal_deposit_rpc(
   p_team_id uuid,
   p_decision text,
@@ -1307,7 +1269,6 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'status', v_status, 'team_id', p_team_id);
 END;
 $$;
-
 DROP POLICY IF EXISTS "Team actors and event administrators read teams" ON public.event_teams;
 CREATE POLICY "Team actors and assigned event administrators read teams"
   ON public.event_teams FOR SELECT TO authenticated
@@ -1326,7 +1287,6 @@ CREATE POLICY "Team actors and assigned event administrators read teams"
         )
     )
   );
-
 REVOKE INSERT, UPDATE ON TABLE public.event_teams FROM authenticated;
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.event_team_rosters FROM authenticated;
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.event_team_officials FROM authenticated;
@@ -1336,7 +1296,6 @@ REVOKE UPDATE (
   deposit_proof_path, deposit_verified_at, deposit_verified_by, withdrawn_at,
   withdrawn_by, withdrawal_reason
 ) ON TABLE public.event_teams FROM authenticated;
-
 REVOKE ALL ON FUNCTION public.create_tournament_registration_candidate_rpc(uuid, uuid, uuid, uuid, varchar) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_my_tournament_registration_candidates_rpc(text, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.respond_tournament_registration_candidate_rpc(uuid, boolean, varchar, varchar, varchar, varchar, text) FROM PUBLIC, anon, authenticated;
@@ -1350,7 +1309,6 @@ REVOKE ALL ON FUNCTION public.submit_team_deposit_proof_rpc(uuid, numeric, text)
 REVOKE ALL ON FUNCTION public.review_team_deposit_rpc(uuid, uuid, boolean, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.withdraw_tournament_team_rpc(uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.resolve_tournament_withdrawal_deposit_rpc(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
-
 GRANT EXECUTE ON FUNCTION public.create_tournament_registration_candidate_rpc(uuid, uuid, uuid, uuid, varchar) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_tournament_registration_candidates_rpc(text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.respond_tournament_registration_candidate_rpc(uuid, boolean, varchar, varchar, varchar, varchar, text) TO authenticated;
@@ -1364,5 +1322,4 @@ GRANT EXECUTE ON FUNCTION public.submit_team_deposit_proof_rpc(uuid, numeric, te
 GRANT EXECUTE ON FUNCTION public.review_team_deposit_rpc(uuid, uuid, boolean, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.withdraw_tournament_team_rpc(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.resolve_tournament_withdrawal_deposit_rpc(uuid, text, text, text) TO authenticated;
-
 COMMIT;

@@ -1186,3 +1186,4 @@ BEGIN
   ORDER BY category.created_at, category.name;
 END;
 $$;
+;

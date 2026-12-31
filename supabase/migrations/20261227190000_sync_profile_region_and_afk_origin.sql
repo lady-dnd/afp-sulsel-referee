@@ -4,7 +4,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL
@@ -29,7 +28,6 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.sync_profile_afk_origin_from_region()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -54,17 +52,14 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 DROP TRIGGER IF EXISTS sync_profile_afk_origin_from_region ON public.profiles;
 CREATE TRIGGER sync_profile_afk_origin_from_region
 BEFORE INSERT OR UPDATE ON public.profiles
 FOR EACH ROW
 EXECUTE FUNCTION public.sync_profile_afk_origin_from_region();
-
 UPDATE public.profiles AS profile
 SET afk_origin = 'AFK ' || region.name
 FROM public.kabupaten_kota AS region
 WHERE profile.kabupaten_kota_id = region.id
   AND coalesce(profile.afk_origin, '') IS DISTINCT FROM 'AFK ' || region.name;
-
 COMMIT;

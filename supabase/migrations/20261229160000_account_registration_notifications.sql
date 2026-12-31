@@ -2,7 +2,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL OR to_regclass('public.notifications') IS NULL THEN
@@ -32,14 +31,12 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Preflight failed: auth user creation trigger is missing or disabled'; END IF;
 END;
 $$;
-
 CREATE TABLE IF NOT EXISTS public.account_registration_contacts (
   user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
   whatsapp_number text NOT NULL CHECK (whatsapp_number ~ '^62[0-9]{9,13}$'),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.account_registration_whatsapp_notifications (
   user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
   whatsapp_status text NOT NULL DEFAULT 'pending'
@@ -51,14 +48,12 @@ CREATE TABLE IF NOT EXISTS public.account_registration_whatsapp_notifications (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 ALTER TABLE public.account_registration_contacts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.account_registration_whatsapp_notifications ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.account_registration_contacts FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.account_registration_whatsapp_notifications FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.account_registration_contacts TO service_role;
 GRANT ALL ON TABLE public.account_registration_whatsapp_notifications TO service_role;
-
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -120,8 +115,6 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.handle_new_user() TO service_role;
-
 COMMIT;

@@ -1,10 +1,8 @@
 BEGIN;
-
 ALTER TABLE public.events
   ADD COLUMN IF NOT EXISTS request_letter_number text,
   ADD COLUMN IF NOT EXISTS referee_assignment_letter_number text,
   ADD COLUMN IF NOT EXISTS referee_assignment_letter_token text;
-
 CREATE OR REPLACE FUNCTION public.generate_official_document_number(
   p_document_type text,
   p_year integer DEFAULT EXTRACT(year FROM pg_catalog.now())::integer
@@ -56,7 +54,6 @@ BEGIN
   RETURN pg_catalog.format('%s-%s-%s', v_prefix, p_year, pg_catalog.lpad(v_sequence::text, 6, '0'));
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.issue_referee_assignment_letter_rpc(
   p_event_id uuid,
   p_content_hash text,
@@ -160,7 +157,6 @@ BEGIN
   );
 END;
 $$;
-
 CREATE OR REPLACE FUNCTION public.submit_event_with_details_rpc(
   p_name text,
   p_start_date date,
@@ -250,12 +246,10 @@ BEGIN
   RETURN pg_catalog.to_jsonb(v_created_event);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.generate_official_document_number(text, integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.issue_referee_assignment_letter_rpc(uuid, text, jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.submit_event_with_details_rpc(text,date,date,text,text,text,uuid,text,uuid[],uuid,text,text,text,text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.generate_official_document_number(text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.issue_referee_assignment_letter_rpc(uuid, text, jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_event_with_details_rpc(text,date,date,text,text,text,uuid,text,uuid[],uuid,text,text,text,text,text,text) TO authenticated;
-
 COMMIT;

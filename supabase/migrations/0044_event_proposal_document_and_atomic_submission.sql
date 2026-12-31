@@ -5,7 +5,6 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -24,10 +23,8 @@ BEGIN
     RAISE EXCEPTION 'Preflight failed: required event submission objects are missing';
   END IF;
 END $$;
-
 ALTER TABLE public.events ADD COLUMN IF NOT EXISTS document_path text;
 COMMENT ON COLUMN public.events.document_path IS 'Path berkas proposal resmi event di storage bucket documents';
-
 DO $$
 BEGIN
   IF to_regclass('storage.objects') IS NOT NULL THEN
@@ -53,7 +50,6 @@ BEGIN
     );
   END IF;
 END $$;
-
 CREATE OR REPLACE FUNCTION public.submit_event_with_details_rpc(
   p_name text,
   p_start_date date,
@@ -170,12 +166,10 @@ BEGIN
   RETURN pg_catalog.to_jsonb(v_created_event);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.submit_event_with_details_rpc(
   text, date, date, text, text, text, uuid, text, uuid[], uuid, text, text, text, text, text
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_event_with_details_rpc(
   text, date, date, text, text, text, uuid, text, uuid[], uuid, text, text, text, text, text
 ) TO authenticated;
-
 COMMIT;

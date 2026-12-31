@@ -4,7 +4,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $preflight$
 BEGIN
   IF to_regclass('public.event_matches') IS NULL
@@ -74,13 +73,11 @@ BEGIN
   END IF;
 END;
 $preflight$;
-
 ALTER TABLE public.event_matches
   ADD COLUMN IF NOT EXISTS fouls_a_extra_time_1 INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS fouls_b_extra_time_1 INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS fouls_a_extra_time_2 INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS fouls_b_extra_time_2 INTEGER NOT NULL DEFAULT 0;
-
 DO $column_check$
 BEGIN
   IF EXISTS (
@@ -104,7 +101,6 @@ BEGIN
   END IF;
 END;
 $column_check$;
-
 GRANT SELECT, INSERT ON TABLE public.match_incidents TO authenticated;
 GRANT UPDATE (
   team, team_name, player_number, player_name, minute, period,
@@ -115,7 +111,6 @@ REVOKE ALL ON TABLE public.match_incidents FROM PUBLIC, anon;
 REVOKE ALL ON TABLE public.match_lineups, public.match_card_fines FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.match_lineups TO authenticated;
 GRANT SELECT ON TABLE public.match_card_fines TO authenticated;
-
 CREATE OR REPLACE FUNCTION public.enforce_match_in_progress_incident_insert()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -138,13 +133,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.enforce_match_in_progress_incident_insert() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS enforce_match_in_progress_incident_insert_trigger ON public.match_incidents;
 CREATE TRIGGER enforce_match_in_progress_incident_insert_trigger
 BEFORE INSERT ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.enforce_match_in_progress_incident_insert();
-
 CREATE OR REPLACE FUNCTION public.prevent_settled_card_fine_incident_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -181,13 +174,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.prevent_settled_card_fine_incident_mutation() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS prevent_settled_card_fine_incident_mutation_trigger ON public.match_incidents;
 CREATE TRIGGER prevent_settled_card_fine_incident_mutation_trigger
 BEFORE UPDATE OR DELETE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.prevent_settled_card_fine_incident_mutation();
-
 CREATE OR REPLACE FUNCTION public.sync_card_fine_after_incident_update()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -241,13 +232,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.sync_card_fine_after_incident_update() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS sync_card_fine_after_incident_update_trigger ON public.match_incidents;
 CREATE TRIGGER sync_card_fine_after_incident_update_trigger
 AFTER UPDATE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.sync_card_fine_after_incident_update();
-
 CREATE OR REPLACE FUNCTION public.reconcile_accumulated_red_card_for(
   target_match_id uuid,
   target_team text,
@@ -292,9 +281,7 @@ BEGIN
   END IF;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.reconcile_accumulated_red_card_for(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
-
 CREATE OR REPLACE FUNCTION public.reconcile_accumulated_red_card_after_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -320,13 +307,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.reconcile_accumulated_red_card_after_mutation() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS reconcile_accumulated_red_card_after_mutation_trigger ON public.match_incidents;
 CREATE TRIGGER reconcile_accumulated_red_card_after_mutation_trigger
 AFTER UPDATE OR DELETE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.reconcile_accumulated_red_card_after_mutation();
-
 CREATE OR REPLACE FUNCTION public.record_accumulated_red_card()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -377,13 +362,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.record_accumulated_red_card() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS record_accumulated_red_card_trigger ON public.match_incidents;
 CREATE TRIGGER record_accumulated_red_card_trigger
 AFTER INSERT OR UPDATE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.record_accumulated_red_card();
-
 CREATE OR REPLACE FUNCTION public.recalculate_digital_match_totals()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -451,13 +434,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.recalculate_digital_match_totals() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS recalculate_digital_match_totals_trigger ON public.match_incidents;
 CREATE TRIGGER recalculate_digital_match_totals_trigger
 AFTER INSERT OR UPDATE OR DELETE ON public.match_incidents
 FOR EACH ROW EXECUTE FUNCTION public.recalculate_digital_match_totals();
-
 DROP POLICY IF EXISTS "Assigned crew and regional admins can insert incidents" ON public.match_incidents;
 CREATE POLICY "Assigned crew and regional admins can insert incidents"
 ON public.match_incidents FOR INSERT TO authenticated
@@ -485,7 +466,6 @@ WITH CHECK (
       )
   )
 );
-
 DROP POLICY IF EXISTS "Assigned crew and regional admins can update incidents" ON public.match_incidents;
 CREATE POLICY "Assigned crew and regional admins can update incidents"
 ON public.match_incidents FOR UPDATE TO authenticated
@@ -537,7 +517,6 @@ WITH CHECK (
       )
   )
 );
-
 DROP POLICY IF EXISTS "Assigned crew and regional admins can delete incidents" ON public.match_incidents;
 CREATE POLICY "Assigned crew and regional admins can delete incidents"
 ON public.match_incidents FOR DELETE TO authenticated
@@ -565,7 +544,6 @@ USING (
       )
   )
 );
-
 DROP POLICY IF EXISTS "Match actors can read lineups" ON public.match_lineups;
 CREATE POLICY "Match actors can read lineups"
 ON public.match_lineups FOR SELECT TO authenticated
@@ -597,12 +575,10 @@ USING (
       AND team_row.manager_user_id = (SELECT auth.uid())
   )
 );
-
 DROP POLICY IF EXISTS "Authorized actors can manage lineups" ON public.match_lineups;
 DROP POLICY IF EXISTS "Match crew and administrators can insert lineups" ON public.match_lineups;
 DROP POLICY IF EXISTS "Match crew and administrators can update lineups" ON public.match_lineups;
 DROP POLICY IF EXISTS "Match crew and administrators can delete lineups" ON public.match_lineups;
-
 CREATE POLICY "Match crew and administrators can insert lineups"
 ON public.match_lineups FOR INSERT TO authenticated
 WITH CHECK (
@@ -632,7 +608,6 @@ WITH CHECK (
       )
   )
 );
-
 CREATE POLICY "Match crew and administrators can update lineups"
 ON public.match_lineups FOR UPDATE TO authenticated
 USING (
@@ -689,7 +664,6 @@ WITH CHECK (
       )
   )
 );
-
 CREATE POLICY "Match crew and administrators can delete lineups"
 ON public.match_lineups FOR DELETE TO authenticated
 USING (
@@ -719,7 +693,6 @@ USING (
       )
   )
 );
-
 DROP POLICY IF EXISTS "Authorized actors can read card fines" ON public.match_card_fines;
 CREATE POLICY "Authorized actors can read card fines"
 ON public.match_card_fines FOR SELECT TO authenticated
@@ -746,5 +719,4 @@ USING (
       )
   )
 );
-
 COMMIT;

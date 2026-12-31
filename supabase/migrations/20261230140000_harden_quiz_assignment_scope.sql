@@ -1,7 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
-
 CREATE OR REPLACE FUNCTION public.quiz_create_assignment_rpc(
   p_package_id uuid,
   p_code text,
@@ -103,8 +102,6 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'id', v_assignment.id, 'participant_count', v_participant_count);
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.quiz_create_assignment_rpc(uuid,text,text,text,timestamptz,timestamptz,integer,integer,numeric,text,uuid[],uuid[],text[],text[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.quiz_create_assignment_rpc(uuid,text,text,text,timestamptz,timestamptz,integer,integer,numeric,text,uuid[],uuid[],text[],text[]) TO authenticated;
-
 COMMIT;

@@ -5,7 +5,6 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
-
 DO $$
 BEGIN
   IF to_regclass('public.events') IS NULL
@@ -26,22 +25,18 @@ BEGIN
   END IF;
 END;
 $$;
-
 CREATE TYPE public.tournament_category_type AS ENUM (
   'SEKOLAH_SD', 'SEKOLAH_SMP', 'SEKOLAH_SMA', 'MAHASISWA',
   'AKADEMI_USIA_DINI', 'KLUB_UMUM', 'KEJURDA_AFK'
 );
-
 CREATE TYPE public.event_team_status AS ENUM (
   'DRAFT', 'SUBMITTED', 'NEEDS_REVISION', 'SCREENING_PASSED',
   'OFFICIALLY_APPROVED', 'REJECTED'
 );
-
 CREATE TYPE public.roster_player_status AS ENUM (
   'ELIGIBLE', 'AGE_INVALID', 'AFFILIATION_INVALID', 'DUAL_REPRESENTATION',
   'DOCUMENT_UNVERIFIED', 'SUSPENDED'
 );
-
 CREATE TABLE IF NOT EXISTS public.schools (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name varchar(150) NOT NULL,
@@ -52,7 +47,6 @@ CREATE TABLE IF NOT EXISTS public.schools (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.clubs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name varchar(150) NOT NULL,
@@ -63,7 +57,6 @@ CREATE TABLE IF NOT EXISTS public.clubs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS public.school_managers (
   school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -71,7 +64,6 @@ CREATE TABLE IF NOT EXISTS public.school_managers (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (school_id, user_id)
 );
-
 CREATE TABLE IF NOT EXISTS public.club_managers (
   club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -79,7 +71,6 @@ CREATE TABLE IF NOT EXISTS public.club_managers (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (club_id, user_id)
 );
-
 CREATE TABLE IF NOT EXISTS public.player_club_affiliations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -90,15 +81,12 @@ CREATE TABLE IF NOT EXISTS public.player_club_affiliations (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT uq_player_club_affiliation UNIQUE (player_id, club_id)
 );
-
 ALTER TABLE public.player_academic_history
   ADD COLUMN IF NOT EXISTS school_id uuid REFERENCES public.schools(id) ON DELETE SET NULL;
-
 CREATE INDEX IF NOT EXISTS idx_player_academic_history_school
   ON public.player_academic_history (school_id, player_id, is_current);
 CREATE INDEX IF NOT EXISTS idx_player_club_affiliations_active
   ON public.player_club_affiliations (club_id, player_id, is_active);
-
 CREATE TABLE IF NOT EXISTS public.event_categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id uuid NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
@@ -118,7 +106,6 @@ CREATE TABLE IF NOT EXISTS public.event_categories (
   CONSTRAINT chk_category_player_limits CHECK (min_players > 0 AND max_players >= min_players),
   CONSTRAINT chk_category_birth_limits CHECK (min_birth_date IS NULL OR max_birth_date IS NULL OR min_birth_date <= max_birth_date)
 );
-
 CREATE TABLE IF NOT EXISTS public.event_teams (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   event_id uuid NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
@@ -147,7 +134,6 @@ CREATE TABLE IF NOT EXISTS public.event_teams (
     OR (afk_regency_id IS NOT NULL AND school_id IS NULL AND club_id IS NULL)
   )
 );
-
 CREATE TABLE IF NOT EXISTS public.event_team_rosters (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id uuid NOT NULL REFERENCES public.event_teams(id) ON DELETE CASCADE,
@@ -161,14 +147,12 @@ CREATE TABLE IF NOT EXISTS public.event_team_rosters (
   CONSTRAINT uq_team_jersey UNIQUE (team_id, jersey_number),
   CONSTRAINT uq_team_player UNIQUE (team_id, player_id)
 );
-
 CREATE INDEX IF NOT EXISTS idx_event_categories_event_active
   ON public.event_categories (event_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_event_teams_event_category_status
   ON public.event_teams (event_id, category_id, status);
 CREATE INDEX IF NOT EXISTS idx_event_team_rosters_team_player_status
   ON public.event_team_rosters (team_id, player_id, screening_status);
-
 ALTER TABLE public.schools ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_managers ENABLE ROW LEVEL SECURITY;
@@ -177,7 +161,6 @@ ALTER TABLE public.player_club_affiliations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_team_rosters ENABLE ROW LEVEL SECURITY;
-
 REVOKE ALL ON TABLE public.schools, public.clubs, public.school_managers,
   public.club_managers, public.player_club_affiliations, public.event_categories,
   public.event_teams, public.event_team_rosters FROM PUBLIC, anon, authenticated;
@@ -187,12 +170,10 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.event_team_rosters TO authenticated
 GRANT INSERT, UPDATE ON TABLE public.event_teams TO authenticated;
 GRANT SELECT ON TABLE public.school_managers, public.club_managers,
   public.player_club_affiliations TO authenticated;
-
 DROP POLICY IF EXISTS "Public can read approved event team summaries" ON public.event_teams;
 CREATE POLICY "Public can read approved event team summaries"
   ON public.event_teams FOR SELECT TO anon
   USING (status = 'OFFICIALLY_APPROVED');
-
 DROP POLICY IF EXISTS "Team actors and event administrators read teams" ON public.event_teams;
 CREATE POLICY "Team actors and event administrators read teams"
   ON public.event_teams FOR SELECT TO authenticated
@@ -213,7 +194,6 @@ CREATE POLICY "Team actors and event administrators read teams"
         )
     )
   );
-
 DROP POLICY IF EXISTS "Verified entity managers insert teams" ON public.event_teams;
 CREATE POLICY "Verified entity managers insert teams"
   ON public.event_teams FOR INSERT TO authenticated
@@ -242,7 +222,6 @@ CREATE POLICY "Verified entity managers insert teams"
       ))
     )
   );
-
 DROP POLICY IF EXISTS "Managers revise draft teams" ON public.event_teams;
 CREATE POLICY "Managers revise draft teams"
   ON public.event_teams FOR UPDATE TO authenticated
@@ -254,7 +233,6 @@ CREATE POLICY "Managers revise draft teams"
     manager_user_id = (SELECT auth.uid())
     AND status IN ('DRAFT', 'NEEDS_REVISION', 'SUBMITTED')
   );
-
 DROP POLICY IF EXISTS "Event officials approve or reject teams" ON public.event_teams;
 CREATE POLICY "Event officials approve or reject teams"
   ON public.event_teams FOR UPDATE TO authenticated
@@ -271,7 +249,6 @@ CREATE POLICY "Event officials approve or reject teams"
   WITH CHECK (
     status IN ('SCREENING_PASSED', 'OFFICIALLY_APPROVED', 'REJECTED', 'NEEDS_REVISION')
   );
-
 DROP POLICY IF EXISTS "Roster follows team access" ON public.event_team_rosters;
 CREATE POLICY "Roster follows team access"
   ON public.event_team_rosters FOR ALL TO authenticated
@@ -301,12 +278,10 @@ CREATE POLICY "Roster follows team access"
         AND team_row.status IN ('DRAFT', 'NEEDS_REVISION')
     )
   );
-
 DROP POLICY IF EXISTS "Categories are public to read" ON public.event_categories;
 CREATE POLICY "Categories are public to read"
   ON public.event_categories FOR SELECT TO anon, authenticated
   USING (is_active);
-
 DROP POLICY IF EXISTS "Event organizers manage categories" ON public.event_categories;
 CREATE POLICY "Event organizers manage categories"
   ON public.event_categories FOR ALL TO authenticated
@@ -330,7 +305,6 @@ CREATE POLICY "Event organizers manage categories"
               AND public.is_same_region(event_row.kabupaten_kota_id, (SELECT auth.uid()))))
     )
   );
-
 CREATE OR REPLACE FUNCTION public.validate_team_roster_screening(p_team_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -472,8 +446,6 @@ BEGIN
   );
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.validate_team_roster_screening(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.validate_team_roster_screening(uuid) TO authenticated;
-
 COMMIT;
