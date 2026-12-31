@@ -47,4 +47,4 @@
 - [x] Pemindai membaca QR dan barcode batang; diuji dengan kamera tiruan dari kartu hasil cetak.
 - [ ] Verifikasi kartu dan pemindaian dengan pemain nyata serta kamera ponsel: tertahan karena belum ada data pemain dan sesi login.
 
-- [x] Tombol Scan QR di menu bawah ponsel (panitia dan wasit) membuka pemindai kartu; diuji dengan kamera tiruan dan data contoh.
+- [x] Tombol Scan QR di menu bawah ponsel (panitia dan wasit) menawarkan Scan Check-In (pemindai kartu) dan Scan Tiket; diuji dengan kamera tiruan dan data contoh.

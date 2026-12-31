@@ -39,6 +39,7 @@ import { usePendingEventsCount } from "@/hooks/useEvents";
 import { usePendingHonorsCount } from "@/hooks/useHonors";
 import { usePendingAssignments } from "@/hooks/useRefereeEvents";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ScanChoiceSheet } from "./ScanChoiceSheet";
 
 export const MobileNav = () => {
   const navigate = useNavigate();
@@ -51,6 +52,7 @@ export const MobileNav = () => {
   );
   const { data: pendingAssignments } = usePendingAssignments();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [scanChoiceOpen, setScanChoiceOpen] = useState(false);
 
   // Total pending for badge on "More" button
   const totalPendingCount =
@@ -231,8 +233,8 @@ export const MobileNav = () => {
 
   const canScanQr = isPanitia || isWasit;
   const centerAction = canScanQr
-    ? { icon: ScanLine, label: "Scan QR", path: "/scan" }
-    : { icon: Search, label: "Cari", path: "/events" };
+    ? { icon: ScanLine, label: "Scan QR", onClick: () => setScanChoiceOpen(true) }
+    : { icon: Search, label: "Cari", onClick: () => navigate("/events") };
 
   const handleMoreItemClick = (path: string) => {
     setSheetOpen(false);
@@ -300,7 +302,7 @@ export const MobileNav = () => {
             type="button"
             variant="default"
             size="icon"
-            onClick={() => navigate(centerAction.path)}
+            onClick={centerAction.onClick}
             aria-label={centerAction.label}
             className="absolute top-0 h-14 w-14 -translate-y-4 rounded-full border-4 border-card bg-primary text-primary-foreground shadow-lg"
           >
@@ -393,6 +395,7 @@ export const MobileNav = () => {
           </Sheet>
         ) : null}
       </div>
+      {canScanQr && <ScanChoiceSheet open={scanChoiceOpen} onOpenChange={setScanChoiceOpen} />}
     </nav>
   );
 };

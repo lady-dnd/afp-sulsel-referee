@@ -23,10 +23,15 @@ afterEach(() => {
 });
 
 describe("tombol Scan QR di menu bawah", () => {
-  it.each(["panitia", "wasit"])("membuka pemindai kartu untuk %s", (role) => {
+  it.each(["panitia", "wasit"])("menawarkan Scan Check-In dan Scan Tiket untuk %s", (role) => {
     auth.role = role;
     render(<MobileNav />);
     fireEvent.click(screen.getByRole("button", { name: "Scan QR" }));
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("/scan");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Scan Tiket/ })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Scan Check-In/ }));
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(navigate.mock.calls[0]?.[0]).toBe("/scan");
   });
 });

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { usePublicPlayerPassport } from "@/hooks/usePlayers";
 import { useVerifyCard } from "@/hooks/useRefereeCard";
 import { formatLicenseLevel } from "@/lib/formatters";
+import { useLocation } from "@/lib/navigation";
 import { normalizePlayerCheckinCode } from "@/lib/playerCheckIn";
 import { cn } from "@/lib/utils";
 
@@ -160,24 +161,33 @@ function RefereeResult({ code }: { code: string }) {
   );
 }
 
-function CardScan() {
+function CardReader() {
   const [code, setCode] = useState<string | null>(null);
   const playerCode = code ? normalizePlayerCheckinCode(code) : null;
+
+  if (code === null) {
+    return <QRScanner onScan={setCode} scanPrompt="kartu pemain atau wasit" autoStart />;
+  }
+  return (
+    <>
+      {playerCode ? <PlayerResult code={playerCode} /> : <RefereeResult code={code} />}
+      <Button className="min-h-11 w-full" onClick={() => setCode(null)}>
+        <ScanLine className="mr-2 h-4 w-4" aria-hidden="true" />
+        Scan Kartu Lain
+      </Button>
+    </>
+  );
+}
+
+function CardScan() {
+  const { state } = useLocation();
+  // Choosing "Scan Check-In" again while a result is showing starts a fresh scan.
+  const scanRequest = (state as { scanRequest?: number } | null)?.scanRequest ?? 0;
 
   return (
     <AppLayout title="Scan Kartu" description="Periksa kartu pemain dan wasit.">
       <div className="mx-auto max-w-md space-y-3 p-4 sm:p-6">
-        {code === null ? (
-          <QRScanner onScan={setCode} scanPrompt="kartu pemain atau wasit" autoStart />
-        ) : (
-          <>
-            {playerCode ? <PlayerResult code={playerCode} /> : <RefereeResult code={code} />}
-            <Button className="min-h-11 w-full" onClick={() => setCode(null)}>
-              <ScanLine className="mr-2 h-4 w-4" aria-hidden="true" />
-              Scan Kartu Lain
-            </Button>
-          </>
-        )}
+        <CardReader key={scanRequest} />
       </div>
     </AppLayout>
   );

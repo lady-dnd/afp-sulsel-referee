@@ -103,7 +103,7 @@ const roleItems: Partial<Record<AppRole, QuickMenuItem[]>> = {
     { icon: Calendar, label: "Jadwal Laga", path: "/tournament-schedule" },
     { icon: PlusCircle, label: "Ajukan Event", path: "/events/submit" },
     { icon: CalendarDays, label: "Kalender", path: "/events/calendar" },
-    { icon: SearchCheck, label: "Scan Check-In", path: "/ticketing-preview" },
+    { icon: SearchCheck, label: "Scan Check-In", path: "/scan" },
     { icon: Ticket, label: "Tiketing", path: "/ticketing-preview" },
   ],
 };
