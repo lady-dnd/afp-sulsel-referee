@@ -102,6 +102,66 @@ export type Database = {
           },
         ]
       }
+      account_registration_documents: {
+        Row: {
+          created_at: string
+          document_type: string
+          file_name: string | null
+          file_path: string
+          file_size: number | null
+          id: string
+          mime_type: string | null
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_type: string
+          file_name?: string | null
+          file_path: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          document_type?: string
+          file_name?: string | null
+          file_path?: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_registration_documents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       account_registration_whatsapp_notifications: {
         Row: {
           created_at: string
@@ -174,6 +234,291 @@ export type Database = {
           metadata?: Json | null
         }
         Relationships: []
+      }
+      affiliation_requests: {
+        Row: {
+          club_id: string | null
+          created_at: string
+          created_by: string
+          id: string
+          initiated_by: string
+          note: string | null
+          organization_type: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string | null
+          status: string
+          subject_type: string
+          subject_user_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_id?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          initiated_by: string
+          note?: string | null
+          organization_type: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string | null
+          status?: string
+          subject_type: string
+          subject_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          club_id?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          initiated_by?: string
+          note?: string | null
+          organization_type?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string | null
+          status?: string
+          subject_type?: string
+          subject_user_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliation_requests_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliation_requests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliation_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliation_requests_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliation_requests_subject_user_id_fkey"
+            columns: ["subject_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_banner_interactions: {
+        Row: {
+          banner_id: string
+          created_at: string
+          last_click_at: string | null
+          last_dismiss_at: string | null
+          last_impression_at: string | null
+          last_popup_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          banner_id: string
+          created_at?: string
+          last_click_at?: string | null
+          last_dismiss_at?: string | null
+          last_impression_at?: string | null
+          last_popup_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          banner_id?: string
+          created_at?: string
+          last_click_at?: string | null
+          last_dismiss_at?: string | null
+          last_impression_at?: string | null
+          last_popup_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_banner_interactions_banner_id_fkey"
+            columns: ["banner_id"]
+            isOneToOne: false
+            referencedRelation: "app_banners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_banner_interactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_banner_internal_writes: {
+        Row: {
+          actor_id: string
+          backend_pid: number
+          banner_id: string
+          operation: string
+          transaction_id: unknown
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          backend_pid: number
+          banner_id: string
+          operation: string
+          transaction_id: unknown
+        }
+        Update: {
+          actor_id?: string
+          backend_pid?: number
+          banner_id?: string
+          operation?: string
+          transaction_id?: unknown
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_banner_internal_writes_banner_id_fkey"
+            columns: ["banner_id"]
+            isOneToOne: false
+            referencedRelation: "app_banners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_banners: {
+        Row: {
+          approval_status: string
+          category: string
+          clicks: number
+          created_at: string
+          cta_label: string | null
+          cta_url: string | null
+          desktop_image_path: string | null
+          dismissals: number
+          end_at: string | null
+          id: string
+          impressions: number
+          is_popup: boolean
+          is_sponsor: boolean
+          mobile_image_path: string | null
+          owner_id: string
+          placements: string[]
+          popup_frequency_hours: number
+          priority: number
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sponsor_label: string | null
+          start_at: string | null
+          status: string
+          summary: string | null
+          target_all: boolean
+          target_regions: string[]
+          target_roles: string[]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approval_status?: string
+          category: string
+          clicks?: number
+          created_at?: string
+          cta_label?: string | null
+          cta_url?: string | null
+          desktop_image_path?: string | null
+          dismissals?: number
+          end_at?: string | null
+          id?: string
+          impressions?: number
+          is_popup?: boolean
+          is_sponsor?: boolean
+          mobile_image_path?: string | null
+          owner_id: string
+          placements?: string[]
+          popup_frequency_hours?: number
+          priority?: number
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sponsor_label?: string | null
+          start_at?: string | null
+          status?: string
+          summary?: string | null
+          target_all?: boolean
+          target_regions?: string[]
+          target_roles?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approval_status?: string
+          category?: string
+          clicks?: number
+          created_at?: string
+          cta_label?: string | null
+          cta_url?: string | null
+          desktop_image_path?: string | null
+          dismissals?: number
+          end_at?: string | null
+          id?: string
+          impressions?: number
+          is_popup?: boolean
+          is_sponsor?: boolean
+          mobile_image_path?: string | null
+          owner_id?: string
+          placements?: string[]
+          popup_frequency_hours?: number
+          priority?: number
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sponsor_label?: string | null
+          start_at?: string | null
+          status?: string
+          summary?: string | null
+          target_all?: boolean
+          target_regions?: string[]
+          target_roles?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_banners_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_banners_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       assignment_notifications: {
         Row: {
@@ -419,6 +764,7 @@ export type Database = {
           owner_user_id: string | null
           phone: string | null
           updated_at: string
+          verification_document_path: string | null
           verification_notes: string | null
           verification_status: string
         }
@@ -437,6 +783,7 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           updated_at?: string
+          verification_document_path?: string | null
           verification_notes?: string | null
           verification_status?: string
         }
@@ -454,6 +801,7 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           updated_at?: string
+          verification_document_path?: string | null
           verification_notes?: string | null
           verification_status?: string
         }
@@ -468,6 +816,301 @@ export type Database = {
           {
             foreignKeyName: "clubs_owner_user_id_fkey"
             columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      course_modules: {
+        Row: {
+          created_at: string
+          description: string | null
+          duration_minutes: number
+          id: string
+          package_id: string
+          sequence_number: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          duration_minutes?: number
+          id?: string
+          package_id: string
+          sequence_number?: number
+          title: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          duration_minutes?: number
+          id?: string
+          package_id?: string
+          sequence_number?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_modules_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "course_packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      course_packages: {
+        Row: {
+          category: string | null
+          code: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          level: string | null
+          name: string
+          standard_duration_minutes: number | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          level?: string | null
+          name: string
+          standard_duration_minutes?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          level?: string | null
+          name?: string
+          standard_duration_minutes?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_packages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      course_participants: {
+        Row: {
+          actual_duration_minutes: number | null
+          assessment_score: number | null
+          attendance_status: string
+          completion_status: string
+          created_at: string
+          id: string
+          referee_id: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual_duration_minutes?: number | null
+          assessment_score?: number | null
+          attendance_status?: string
+          completion_status?: string
+          created_at?: string
+          id?: string
+          referee_id: string
+          session_id: string
+        }
+        Update: {
+          actual_duration_minutes?: number | null
+          assessment_score?: number | null
+          attendance_status?: string
+          completion_status?: string
+          created_at?: string
+          id?: string
+          referee_id?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_participants_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_participants_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "course_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      course_sessions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          end_date: string | null
+          id: string
+          instructor_name: string | null
+          organizer: string | null
+          package_id: string
+          session_code: string | null
+          start_date: string | null
+          status: string
+          title: string
+          updated_at: string
+          venue: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          instructor_name?: string | null
+          organizer?: string | null
+          package_id: string
+          session_code?: string | null
+          start_date?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          instructor_name?: string | null
+          organizer?: string | null
+          package_id?: string
+          session_code?: string | null
+          start_date?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_sessions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_sessions_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "course_packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cpd_audit_logs: {
+        Row: {
+          action: string
+          cpd_record_id: string
+          id: string
+          new_values: Json | null
+          old_values: Json | null
+          performed_at: string
+          performed_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          cpd_record_id: string
+          id?: string
+          new_values?: Json | null
+          old_values?: Json | null
+          performed_at?: string
+          performed_by?: string | null
+        }
+        Update: {
+          action?: string
+          cpd_record_id?: string
+          id?: string
+          new_values?: Json | null
+          old_values?: Json | null
+          performed_at?: string
+          performed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cpd_audit_logs_cpd_record_id_fkey"
+            columns: ["cpd_record_id"]
+            isOneToOne: false
+            referencedRelation: "referee_cpd_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cpd_audit_logs_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cpd_evidence: {
+        Row: {
+          cpd_record_id: string
+          created_at: string
+          file_name: string
+          file_type: string | null
+          id: string
+          storage_path: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cpd_record_id: string
+          created_at?: string
+          file_name: string
+          file_type?: string | null
+          id?: string
+          storage_path: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          cpd_record_id?: string
+          created_at?: string
+          file_name?: string
+          file_type?: string | null
+          id?: string
+          storage_path?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cpd_evidence_cpd_record_id_fkey"
+            columns: ["cpd_record_id"]
+            isOneToOne: false
+            referencedRelation: "referee_cpd_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cpd_evidence_uploaded_by_fkey"
+            columns: ["uploaded_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -4266,6 +4909,7 @@ export type Database = {
           registered_school_id: string | null
           rejection_reason: string | null
           updated_at: string
+          user_id: string | null
           verification_status: Database["public"]["Enums"]["player_verification_status"]
           verified_at: string | null
           verified_by: string | null
@@ -4297,6 +4941,7 @@ export type Database = {
           registered_school_id?: string | null
           rejection_reason?: string | null
           updated_at?: string
+          user_id?: string | null
           verification_status?: Database["public"]["Enums"]["player_verification_status"]
           verified_at?: string | null
           verified_by?: string | null
@@ -4327,6 +4972,7 @@ export type Database = {
           registered_school_id?: string | null
           rejection_reason?: string | null
           updated_at?: string
+          user_id?: string | null
           verification_status?: Database["public"]["Enums"]["player_verification_status"]
           verified_at?: string | null
           verified_by?: string | null
@@ -4409,6 +5055,7 @@ export type Database = {
           afk_origin: string | null
           approved_at: string | null
           approved_by: string | null
+          auth_cleanup_after: string | null
           bank_account_holder: string | null
           bank_account_number: string | null
           bank_name: string | null
@@ -4427,9 +5074,12 @@ export type Database = {
           license_photo_url: string | null
           occupation: string | null
           profile_photo_url: string | null
-          registration_status: string | null
-          registration_review_status: string | null
           registration_review_notes: string | null
+          registration_review_status: string
+          registration_review_submitted_at: string | null
+          registration_reviewed_at: string | null
+          registration_reviewed_by: string | null
+          registration_status: string | null
           rejected_reason: string | null
           requested_role: string | null
           updated_at: string | null
@@ -4439,6 +5089,7 @@ export type Database = {
           afk_origin?: string | null
           approved_at?: string | null
           approved_by?: string | null
+          auth_cleanup_after?: string | null
           bank_account_holder?: string | null
           bank_account_number?: string | null
           bank_name?: string | null
@@ -4457,9 +5108,12 @@ export type Database = {
           license_photo_url?: string | null
           occupation?: string | null
           profile_photo_url?: string | null
-          registration_status?: string | null
-          registration_review_status?: string | null
           registration_review_notes?: string | null
+          registration_review_status?: string
+          registration_review_submitted_at?: string | null
+          registration_reviewed_at?: string | null
+          registration_reviewed_by?: string | null
+          registration_status?: string | null
           rejected_reason?: string | null
           requested_role?: string | null
           updated_at?: string | null
@@ -4468,6 +5122,7 @@ export type Database = {
           afk_origin?: string | null
           approved_at?: string | null
           approved_by?: string | null
+          auth_cleanup_after?: string | null
           bank_account_holder?: string | null
           bank_account_number?: string | null
           bank_name?: string | null
@@ -4486,9 +5141,12 @@ export type Database = {
           license_photo_url?: string | null
           occupation?: string | null
           profile_photo_url?: string | null
-          registration_status?: string | null
-          registration_review_status?: string | null
           registration_review_notes?: string | null
+          registration_review_status?: string
+          registration_review_submitted_at?: string | null
+          registration_reviewed_at?: string | null
+          registration_reviewed_by?: string | null
+          registration_status?: string | null
           rejected_reason?: string | null
           requested_role?: string | null
           updated_at?: string | null
@@ -4549,6 +5207,852 @@ export type Database = {
           value?: string | null
         }
         Relationships: []
+      }
+      quiz_answer_reviews: {
+        Row: {
+          attempt_answer_id: string
+          created_at: string
+          decision: string
+          feedback: string | null
+          id: string
+          reviewed_at: string
+          reviewer_id: string
+          score_awarded: number
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_answer_id: string
+          created_at?: string
+          decision: string
+          feedback?: string | null
+          id?: string
+          reviewed_at?: string
+          reviewer_id: string
+          score_awarded?: number
+        }
+        Update: {
+          attempt_answer_id?: string
+          created_at?: string
+          decision?: string
+          feedback?: string | null
+          id?: string
+          reviewed_at?: string
+          reviewer_id?: string
+          score_awarded?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_answer_reviews_attempt_answer_id_fkey"
+            columns: ["attempt_answer_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_attempt_answers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_answer_reviews_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_assignment_participants: {
+        Row: {
+          assigned_at: string
+          assignment_id: string
+          assignment_scope: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          referee_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_at?: string
+          assignment_id: string
+          assignment_scope?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          referee_id: string
+          status?: string
+        }
+        Update: {
+          assigned_at?: string
+          assignment_id?: string
+          assignment_scope?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          referee_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_assignment_participants_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_assignment_participants_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_assignments: {
+        Row: {
+          allow_duplicate_attempt: boolean
+          code: string
+          created_at: string
+          created_by: string | null
+          deadline_at: string | null
+          duration_minutes: number | null
+          id: string
+          instructions: string | null
+          max_attempts: number | null
+          package_id: string
+          passing_score: number | null
+          start_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_duplicate_attempt?: boolean
+          code: string
+          created_at?: string
+          created_by?: string | null
+          deadline_at?: string | null
+          duration_minutes?: number | null
+          id?: string
+          instructions?: string | null
+          max_attempts?: number | null
+          package_id: string
+          passing_score?: number | null
+          start_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allow_duplicate_attempt?: boolean
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          deadline_at?: string | null
+          duration_minutes?: number | null
+          id?: string
+          instructions?: string | null
+          max_attempts?: number | null
+          package_id?: string
+          passing_score?: number | null
+          start_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_assignments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_assignments_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_attempt_answers: {
+        Row: {
+          answered_at: string | null
+          attempt_id: string
+          created_at: string
+          id: string
+          is_correct: boolean | null
+          points_awarded: number
+          question_id: string
+          question_snapshot: NonNullable<Json>
+          question_version: number
+          requires_manual_review: boolean
+          review_status: string
+          selected_option_keys: NonNullable<Json>
+          text_answer: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string | null
+          attempt_id: string
+          created_at?: string
+          id?: string
+          is_correct?: boolean | null
+          points_awarded?: number
+          question_id: string
+          question_snapshot: NonNullable<Json>
+          question_version: number
+          requires_manual_review?: boolean
+          review_status?: string
+          selected_option_keys?: NonNullable<Json>
+          text_answer?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answered_at?: string | null
+          attempt_id?: string
+          created_at?: string
+          id?: string
+          is_correct?: boolean | null
+          points_awarded?: number
+          question_id?: string
+          question_snapshot?: NonNullable<Json>
+          question_version?: number
+          requires_manual_review?: boolean
+          review_status?: string
+          selected_option_keys?: NonNullable<Json>
+          text_answer?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_attempt_answers_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_attempt_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_attempts: {
+        Row: {
+          assignment_id: string
+          attempt_number: number
+          created_at: string
+          duration_seconds: number | null
+          expires_at: string | null
+          id: string
+          package_id: string
+          package_snapshot: NonNullable<Json>
+          participant_id: string
+          referee_id: string
+          scoring_snapshot: Json | null
+          started_at: string
+          status: string
+          submitted_at: string | null
+          submitted_by: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          attempt_number: number
+          created_at?: string
+          duration_seconds?: number | null
+          expires_at?: string | null
+          id?: string
+          package_id: string
+          package_snapshot?: NonNullable<Json>
+          participant_id: string
+          referee_id: string
+          scoring_snapshot?: Json | null
+          started_at?: string
+          status?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assignment_id?: string
+          attempt_number?: number
+          created_at?: string
+          duration_seconds?: number | null
+          expires_at?: string | null
+          id?: string
+          package_id?: string
+          package_snapshot?: NonNullable<Json>
+          participant_id?: string
+          referee_id?: string
+          scoring_snapshot?: Json | null
+          started_at?: string
+          status?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_attempts_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_attempts_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_attempts_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_assignment_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_attempts_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_attempts_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_audit_logs: {
+        Row: {
+          action: string
+          entity_id: string
+          entity_type: string
+          id: string
+          new_values: Json | null
+          old_values: Json | null
+          performed_at: string
+          performed_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          new_values?: Json | null
+          old_values?: Json | null
+          performed_at?: string
+          performed_by?: string | null
+        }
+        Update: {
+          action?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          new_values?: Json | null
+          old_values?: Json | null
+          performed_at?: string
+          performed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_audit_logs_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_categories: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          sport: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          sport: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          sport?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_categories_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_package_questions: {
+        Row: {
+          created_at: string
+          id: string
+          package_id: string
+          points: number
+          question_id: string
+          required: boolean
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          package_id: string
+          points?: number
+          question_id: string
+          required?: boolean
+          sort_order: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          package_id?: string
+          points?: number
+          question_id?: string
+          required?: boolean
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_package_questions_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_package_questions_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_packages: {
+        Row: {
+          answer_review_mode: string
+          code: string
+          competency_level: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          duration_minutes: number | null
+          end_at: string | null
+          id: string
+          max_attempts: number | null
+          passing_score: number
+          publication_status: string
+          randomize_answers: boolean
+          randomize_questions: boolean
+          sport: string
+          start_at: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_review_mode?: string
+          code: string
+          competency_level?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          duration_minutes?: number | null
+          end_at?: string | null
+          id?: string
+          max_attempts?: number | null
+          passing_score?: number
+          publication_status?: string
+          randomize_answers?: boolean
+          randomize_questions?: boolean
+          sport: string
+          start_at?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          answer_review_mode?: string
+          code?: string
+          competency_level?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          duration_minutes?: number | null
+          end_at?: string | null
+          id?: string
+          max_attempts?: number | null
+          passing_score?: number
+          publication_status?: string
+          randomize_answers?: boolean
+          randomize_questions?: boolean
+          sport?: string
+          start_at?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_packages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_question_media: {
+        Row: {
+          alt_text: string | null
+          caption: string | null
+          created_at: string
+          id: string
+          media_type: string
+          question_id: string
+          sort_order: number
+          source_url: string | null
+          storage_path: string | null
+          thumbnail_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alt_text?: string | null
+          caption?: string | null
+          created_at?: string
+          id?: string
+          media_type: string
+          question_id: string
+          sort_order?: number
+          source_url?: string | null
+          storage_path?: string | null
+          thumbnail_url?: string | null
+        }
+        Update: {
+          alt_text?: string | null
+          caption?: string | null
+          created_at?: string
+          id?: string
+          media_type?: string
+          question_id?: string
+          sort_order?: number
+          source_url?: string | null
+          storage_path?: string | null
+          thumbnail_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_question_media_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_question_options: {
+        Row: {
+          created_at: string
+          id: string
+          is_correct: boolean
+          option_key: string
+          option_text: string
+          question_id: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_correct?: boolean
+          option_key: string
+          option_text: string
+          question_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_correct?: boolean
+          option_key?: string
+          option_text?: string
+          question_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_question_options_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_question_versions: {
+        Row: {
+          id: string
+          published_at: string
+          published_by: string | null
+          question_id: string
+          snapshot: NonNullable<Json>
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          published_at?: string
+          published_by?: string | null
+          question_id: string
+          snapshot: NonNullable<Json>
+          version: number
+        }
+        Update: {
+          id?: string
+          published_at?: string
+          published_by?: string | null
+          question_id?: string
+          snapshot?: NonNullable<Json>
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_question_versions_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_question_versions_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_questions: {
+        Row: {
+          category_id: string | null
+          code: string
+          content: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          difficulty: string
+          explanation: string | null
+          id: string
+          is_subjective: boolean
+          lotg_law: string | null
+          publication_status: string
+          question_category: string | null
+          question_type: string
+          reference_material: string | null
+          rule_edition: string | null
+          sport: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          version: number
+          video_asset_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          code: string
+          content: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          difficulty?: string
+          explanation?: string | null
+          id?: string
+          is_subjective?: boolean
+          lotg_law?: string | null
+          publication_status?: string
+          question_category?: string | null
+          question_type: string
+          reference_material?: string | null
+          rule_edition?: string | null
+          sport: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+          video_asset_id?: string | null
+        }
+        Update: {
+          category_id?: string | null
+          code?: string
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          difficulty?: string
+          explanation?: string | null
+          id?: string
+          is_subjective?: boolean
+          lotg_law?: string | null
+          publication_status?: string
+          question_category?: string | null
+          question_type?: string
+          reference_material?: string | null
+          rule_edition?: string | null
+          sport?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+          video_asset_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_questions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_questions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_questions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_questions_video_asset_id_fkey"
+            columns: ["video_asset_id"]
+            isOneToOne: false
+            referencedRelation: "video_test_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_results: {
+        Row: {
+          attempt_id: string
+          calculated_at: string | null
+          calculated_by: string | null
+          correct_answers: number
+          created_at: string
+          id: string
+          incorrect_answers: number
+          lotg_score: number
+          max_score: number
+          overall_score: number
+          passing_status: string
+          referee_id: string
+          unanswered_questions: number
+          updated_at: string
+          video_score: number
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id: string
+          calculated_at?: string | null
+          calculated_by?: string | null
+          correct_answers?: number
+          created_at?: string
+          id?: string
+          incorrect_answers?: number
+          lotg_score?: number
+          max_score?: number
+          overall_score?: number
+          passing_status?: string
+          referee_id: string
+          unanswered_questions?: number
+          updated_at?: string
+          video_score?: number
+        }
+        Update: {
+          attempt_id?: string
+          calculated_at?: string | null
+          calculated_by?: string | null
+          correct_answers?: number
+          created_at?: string
+          id?: string
+          incorrect_answers?: number
+          lotg_score?: number
+          max_score?: number
+          overall_score?: number
+          passing_status?: string
+          referee_id?: string
+          unanswered_questions?: number
+          updated_at?: string
+          video_score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_results_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: true
+            referencedRelation: "quiz_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_results_calculated_by_fkey"
+            columns: ["calculated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quiz_results_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       referee_assessments: {
         Row: {
@@ -4717,6 +6221,102 @@ export type Database = {
           },
         ]
       }
+      referee_cpd_records: {
+        Row: {
+          activity_category: string
+          activity_date: string
+          activity_name: string
+          created_at: string
+          duration_minutes: number
+          id: string
+          instructor_name: string | null
+          learning_description: string | null
+          organizer: string | null
+          participant_id: string | null
+          referee_id: string
+          reflection_notes: string | null
+          rejection_reason: string | null
+          status: string
+          submitted_by: string | null
+          updated_at: string
+          venue: string | null
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activity_category: string
+          activity_date: string
+          activity_name: string
+          created_at?: string
+          duration_minutes: number
+          id?: string
+          instructor_name?: string | null
+          learning_description?: string | null
+          organizer?: string | null
+          participant_id?: string | null
+          referee_id: string
+          reflection_notes?: string | null
+          rejection_reason?: string | null
+          status?: string
+          submitted_by?: string | null
+          updated_at?: string
+          venue?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          activity_category?: string
+          activity_date?: string
+          activity_name?: string
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          instructor_name?: string | null
+          learning_description?: string | null
+          organizer?: string | null
+          participant_id?: string | null
+          referee_id?: string
+          reflection_notes?: string | null
+          rejection_reason?: string | null
+          status?: string
+          submitted_by?: string | null
+          updated_at?: string
+          venue?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referee_cpd_records_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: true
+            referencedRelation: "course_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_cpd_records_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_cpd_records_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_cpd_records_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referee_fitness_tests: {
         Row: {
           assessor_id: string
@@ -4863,6 +6463,121 @@ export type Database = {
           },
         ]
       }
+      registration_documents: {
+        Row: {
+          created_at: string
+          document_type: string
+          file_name: string
+          file_path: string
+          file_size: number | null
+          id: string
+          mime_type: string | null
+          review_status: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision_reason: string | null
+          submission_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_type: string
+          file_name: string
+          file_path: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_reason?: string | null
+          submission_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          document_type?: string
+          file_name?: string
+          file_path?: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_reason?: string | null
+          submission_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_documents_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "registration_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "registration_documents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registration_submissions: {
+        Row: {
+          created_at: string
+          id: string
+          payload: NonNullable<Json>
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision_reason: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          payload?: NonNullable<Json>
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_reason?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          payload?: NonNullable<Json>
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision_reason?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "registration_submissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_managers: {
         Row: {
           created_at: string
@@ -4914,6 +6629,7 @@ export type Database = {
           owner_user_id: string | null
           phone: string | null
           updated_at: string
+          verification_document_path: string | null
           verification_notes: string | null
           verification_status: string
         }
@@ -4931,6 +6647,7 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           updated_at?: string
+          verification_document_path?: string | null
           verification_notes?: string | null
           verification_status?: string
         }
@@ -4947,6 +6664,7 @@ export type Database = {
           owner_user_id?: string | null
           phone?: string | null
           updated_at?: string
+          verification_document_path?: string | null
           verification_notes?: string | null
           verification_status?: string
         }
@@ -5088,6 +6806,7 @@ export type Database = {
           nik: string
           phone: string
           updated_at: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -5101,6 +6820,7 @@ export type Database = {
           nik: string
           phone: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -5113,6 +6833,7 @@ export type Database = {
           nik?: string
           phone?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -5145,6 +6866,673 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      video_test_assets: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          difficulty: string
+          duration_seconds: number | null
+          embed_url: string
+          end_seconds: number | null
+          external_id: string | null
+          id: string
+          lotg_reference: string | null
+          match_reference: string | null
+          provider: string
+          publication_status: string
+          seek_policy: string
+          sport: string
+          start_seconds: number
+          thumbnail_url: string | null
+          title: string
+          updated_at: string
+          video_category: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          difficulty?: string
+          duration_seconds?: number | null
+          embed_url: string
+          end_seconds?: number | null
+          external_id?: string | null
+          id?: string
+          lotg_reference?: string | null
+          match_reference?: string | null
+          provider: string
+          publication_status?: string
+          seek_policy?: string
+          sport: string
+          start_seconds?: number
+          thumbnail_url?: string | null
+          title: string
+          updated_at?: string
+          video_category?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          difficulty?: string
+          duration_seconds?: number | null
+          embed_url?: string
+          end_seconds?: number | null
+          external_id?: string | null
+          id?: string
+          lotg_reference?: string | null
+          match_reference?: string | null
+          provider?: string
+          publication_status?: string
+          seek_policy?: string
+          sport?: string
+          start_seconds?: number
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+          video_category?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_test_assets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+          ip_hash: string | null
+          metadata: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          ip_hash?: string | null
+          metadata?: NonNullable<Json>
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          ip_hash?: string | null
+          metadata?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_audit_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_delivery_events: {
+        Row: {
+          created_at: string
+          event_status: string
+          id: string
+          notification_log_id: string | null
+          provider_message_id: string | null
+          provider_payload_redacted: NonNullable<Json>
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_status: string
+          id?: string
+          notification_log_id?: string | null
+          provider_message_id?: string | null
+          provider_payload_redacted?: NonNullable<Json>
+          received_at?: string
+        }
+        Update: {
+          created_at?: string
+          event_status?: string
+          id?: string
+          notification_log_id?: string | null
+          provider_message_id?: string | null
+          provider_payload_redacted?: NonNullable<Json>
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_delivery_events_notification_log_id_fkey"
+            columns: ["notification_log_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_notification_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_device_health_logs: {
+        Row: {
+          checked_at: string
+          connection_status: string
+          created_at: string
+          device_id: string
+          error_code: string | null
+          http_status: number | null
+          id: string
+          latency_ms: number | null
+          me_response: Json | null
+          previous_status: string | null
+          status_response: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          connection_status: string
+          created_at?: string
+          device_id: string
+          error_code?: string | null
+          http_status?: number | null
+          id?: string
+          latency_ms?: number | null
+          me_response?: Json | null
+          previous_status?: string | null
+          status_response?: Json | null
+        }
+        Update: {
+          checked_at?: string
+          connection_status?: string
+          created_at?: string
+          device_id?: string
+          error_code?: string | null
+          http_status?: number | null
+          id?: string
+          latency_ms?: number | null
+          me_response?: Json | null
+          previous_status?: string | null
+          status_response?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_device_health_logs_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_device_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_device_settings: {
+        Row: {
+          connection_status: string
+          created_at: string
+          created_by: string | null
+          credential_reference: string | null
+          device_name: string
+          id: string
+          is_active: boolean
+          last_connected_at: string | null
+          last_health_check_at: string | null
+          organization_phone: string | null
+          paired_at: string | null
+          provider: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          connection_status?: string
+          created_at?: string
+          created_by?: string | null
+          credential_reference?: string | null
+          device_name: string
+          id?: string
+          is_active?: boolean
+          last_connected_at?: string | null
+          last_health_check_at?: string | null
+          organization_phone?: string | null
+          paired_at?: string | null
+          provider?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          connection_status?: string
+          created_at?: string
+          created_by?: string | null
+          credential_reference?: string | null
+          device_name?: string
+          id?: string
+          is_active?: boolean
+          last_connected_at?: string | null
+          last_health_check_at?: string | null
+          organization_phone?: string | null
+          paired_at?: string | null
+          provider?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_device_settings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_device_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_notification_logs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          device_id: string | null
+          error_code: string | null
+          id: string
+          idempotency_key: string | null
+          provider_message_id: string | null
+          provider_request_id: string | null
+          provider_response_redacted: Json | null
+          provider_status: string | null
+          recipient_id: string | null
+          recipient_phone_masked: string | null
+          request_payload_redacted: NonNullable<Json>
+          sent_at: string | null
+          status: string
+          template_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          device_id?: string | null
+          error_code?: string | null
+          id?: string
+          idempotency_key?: string | null
+          provider_message_id?: string | null
+          provider_request_id?: string | null
+          provider_response_redacted?: Json | null
+          provider_status?: string | null
+          recipient_id?: string | null
+          recipient_phone_masked?: string | null
+          request_payload_redacted?: NonNullable<Json>
+          sent_at?: string | null
+          status?: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          device_id?: string | null
+          error_code?: string | null
+          id?: string
+          idempotency_key?: string | null
+          provider_message_id?: string | null
+          provider_request_id?: string | null
+          provider_response_redacted?: Json | null
+          provider_status?: string | null
+          recipient_id?: string | null
+          recipient_phone_masked?: string | null
+          request_payload_redacted?: NonNullable<Json>
+          sent_at?: string | null
+          status?: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_notification_logs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_notification_logs_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_device_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_notification_logs_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_notification_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_notification_queue: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          claimed_by: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          device_id: string | null
+          expires_at: string | null
+          id: string
+          idempotency_key: string
+          last_error: string | null
+          max_attempts: number
+          next_attempt_at: string
+          notification_type: string
+          payload: NonNullable<Json>
+          priority: number
+          recipient_id: string | null
+          recipient_phone: string | null
+          status: string
+          template_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          claimed_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          device_id?: string | null
+          expires_at?: string | null
+          id?: string
+          idempotency_key: string
+          last_error?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          notification_type: string
+          payload?: NonNullable<Json>
+          priority?: number
+          recipient_id?: string | null
+          recipient_phone?: string | null
+          status?: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          claimed_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          device_id?: string | null
+          expires_at?: string | null
+          id?: string
+          idempotency_key?: string
+          last_error?: string | null
+          max_attempts?: number
+          next_attempt_at?: string
+          notification_type?: string
+          payload?: NonNullable<Json>
+          priority?: number
+          recipient_id?: string | null
+          recipient_phone?: string | null
+          status?: string
+          template_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_notification_queue_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_notification_queue_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_device_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_notification_queue_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_notification_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_notification_recipients: {
+        Row: {
+          consent_status: string
+          consented_at: string | null
+          created_at: string
+          id: string
+          recipient_phone: string | null
+          recipient_phone_hash: string | null
+          recipient_user_id: string | null
+          revoked_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          consent_status?: string
+          consented_at?: string | null
+          created_at?: string
+          id?: string
+          recipient_phone?: string | null
+          recipient_phone_hash?: string | null
+          recipient_user_id?: string | null
+          revoked_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          consent_status?: string
+          consented_at?: string | null
+          created_at?: string
+          id?: string
+          recipient_phone?: string | null
+          recipient_phone_hash?: string | null
+          recipient_user_id?: string | null
+          revoked_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_notification_recipients_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_notification_settings: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          setting_key: string
+          setting_value: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          setting_key: string
+          setting_value?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          setting_key?: string
+          setting_value?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_notification_settings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_notification_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_notification_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          message_text: string
+          name: string
+          provider_template_id: string | null
+          required_variables: string[]
+          template_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          message_text: string
+          name: string
+          provider_template_id?: string | null
+          required_variables?: string[]
+          template_key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          message_text?: string
+          name?: string
+          provider_template_id?: string | null
+          required_variables?: string[]
+          template_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_notification_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_notification_templates_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_otp_challenges: {
+        Row: {
+          attempts: number
+          created_at: string
+          expires_at: string
+          id: string
+          invalidated_at: string | null
+          max_attempts: number
+          otp_hash: string
+          phone: string
+          phone_hash: string
+          purpose: string
+          status: string
+          updated_at: string
+          user_id: string | null
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          expires_at: string
+          id?: string
+          invalidated_at?: string | null
+          max_attempts?: number
+          otp_hash: string
+          phone: string
+          phone_hash: string
+          purpose: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          expires_at?: string
+          id?: string
+          invalidated_at?: string | null
+          max_attempts?: number
+          otp_hash?: string
+          phone?: string
+          phone_hash?: string
+          purpose?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_otp_challenges_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -5349,6 +7737,23 @@ export type Database = {
         }
         Relationships: []
       }
+      referee_cpd_summary: {
+        Row: {
+          referee_id: string | null
+          total_approved_activities: number | null
+          total_hours: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "referee_cpd_records_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referee_performance_index: {
         Row: {
           assessment_count: number | null
@@ -5453,6 +7858,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      banner_audience_matches: {
+        Args: {
+          p_region_id?: string
+          p_target_all: boolean
+          p_target_regions: string[]
+          p_target_roles: string[]
+        }
+        Returns: boolean
+      }
       build_match_sheet_public_snapshot: {
         Args: { _match_id: string }
         Returns: Json
@@ -5470,6 +7884,10 @@ export type Database = {
         Returns: boolean
       }
       can_read_assigned_event: { Args: { _event_id: string }; Returns: boolean }
+      can_read_banner_media: {
+        Args: { p_object_name: string }
+        Returns: boolean
+      }
       can_review_tournament_player: {
         Args: { p_player_id: string }
         Returns: boolean
@@ -5521,6 +7939,13 @@ export type Database = {
         Args: { p_match_id: string; p_player_id: string }
         Returns: Json
       }
+      check_rejected_registration_email: {
+        Args: { _email: string }
+        Returns: {
+          blocked: boolean
+          retry_at: string
+        }[]
+      }
       claim_event_completion_notification: {
         Args: { p_channel: string; p_event_id: string; p_referee_id: string }
         Returns: {
@@ -5551,6 +7976,42 @@ export type Database = {
         Args: { p_assignment_id: string; p_channel: string; p_claim_id: string }
         Returns: string
       }
+      claim_whatsapp_notification_queue: {
+        Args: { p_limit?: number }
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          claimed_by: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          device_id: string | null
+          expires_at: string | null
+          id: string
+          idempotency_key: string
+          last_error: string | null
+          max_attempts: number
+          next_attempt_at: string
+          notification_type: string
+          payload: NonNullable<Json>
+          priority: number
+          recipient_id: string | null
+          recipient_phone: string | null
+          status: string
+          template_id: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_notification_queue"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      cleanup_expired_whatsapp_otp: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       complete_learning_course_rpc: {
         Args: { p_course_id: string }
         Returns: Json
@@ -5567,6 +8028,99 @@ export type Database = {
           _search?: string
         }
         Returns: number
+      }
+      cpd_add_evidence: {
+        Args: {
+          p_file_name: string
+          p_file_type: string
+          p_record_id: string
+          p_storage_path: string
+        }
+        Returns: Json
+      }
+      cpd_create_package: {
+        Args: {
+          p_category: string
+          p_code: string
+          p_description: string
+          p_duration: number
+          p_level: string
+          p_name: string
+        }
+        Returns: Json
+      }
+      cpd_create_record: {
+        Args: {
+          p_category: string
+          p_date: string
+          p_duration: number
+          p_instructor: string
+          p_learning: string
+          p_name: string
+          p_organizer: string
+          p_participant_id: string
+          p_referee_id: string
+          p_reflection: string
+          p_status?: string
+          p_venue: string
+        }
+        Returns: Json
+      }
+      cpd_create_session: {
+        Args: {
+          p_end: string
+          p_instructor: string
+          p_organizer: string
+          p_package_id: string
+          p_session_code: string
+          p_start: string
+          p_title: string
+          p_venue: string
+        }
+        Returns: Json
+      }
+      cpd_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
+      cpd_is_administrator: { Args: { p_user_id: string }; Returns: boolean }
+      cpd_referee_history: { Args: { p_referee_id?: string }; Returns: Json }
+      cpd_referee_participant_guard: {
+        Args: { p_participant_id: string; p_referee_id: string }
+        Returns: boolean
+      }
+      cpd_upsert_participant: {
+        Args: {
+          p_attendance: string
+          p_completion: string
+          p_duration: number
+          p_referee_id: string
+          p_score: number
+          p_session_id: string
+        }
+        Returns: Json
+      }
+      cpd_verify_record: {
+        Args: { p_action: string; p_reason?: string; p_record_id: string }
+        Returns: Json
+      }
+      create_affiliation_invitation_rpc: {
+        Args: {
+          p_club_id: string
+          p_note?: string
+          p_organization_type: string
+          p_school_id: string
+          p_subject_type: string
+          p_subject_user_id: string
+        }
+        Returns: string
+      }
+      create_affiliation_request_rpc: {
+        Args: {
+          p_club_id: string
+          p_note?: string
+          p_organization_type: string
+          p_school_id: string
+          p_subject_type: string
+        }
+        Returns: string
       }
       create_tournament_registration_candidate_rpc: {
         Args: {
@@ -5742,6 +8296,25 @@ export type Database = {
         Returns: Json
       }
       get_accessible_regions: { Args: { _user_id: string }; Returns: string[] }
+      get_active_banners: {
+        Args: { p_placement: string; p_region_id?: string; p_role?: string }
+        Returns: {
+          category: string
+          cta_label: string
+          cta_url: string
+          desktop_image_path: string
+          id: string
+          is_popup: boolean
+          is_sponsor: boolean
+          mobile_image_path: string
+          popup_frequency_hours: number
+          priority: number
+          sponsor_label: string
+          summary: string
+          target_all: boolean
+          title: string
+        }[]
+      }
       get_admin_coach_directory_rpc: {
         Args: {
           p_limit?: number
@@ -5791,6 +8364,10 @@ export type Database = {
           new_data: Json
           old_data: Json
         }[]
+      }
+      get_banner_popup_last_seen: {
+        Args: { p_banner_id: string }
+        Returns: string
       }
       get_booked_event_dates: {
         Args: { p_exclude_event_id?: string; p_kabupaten_kota_id: string }
@@ -5997,6 +8574,29 @@ export type Database = {
           verified_players: number
         }[]
       }
+      get_my_organization_summary_v2_rpc: {
+        Args: { p_entity_type: string }
+        Returns: {
+          address: string
+          code: string
+          email: string
+          entity_id: string
+          entity_type: string
+          is_verified: boolean
+          kabupaten_kota_id: string
+          legal_doc_url: string
+          logo_url: string
+          name: string
+          npsn: string
+          phone: string
+          region_name: string
+          total_players: number
+          verification_document_path: string
+          verification_notes: string
+          verification_status: string
+          verified_players: number
+        }[]
+      }
       get_my_organization_teams_rpc: {
         Args: { p_entity_id: string; p_entity_type: string }
         Returns: {
@@ -6017,6 +8617,17 @@ export type Database = {
           team_id: string
           team_name: string
           team_status: string
+        }[]
+      }
+      get_my_organization_verification_history_rpc: {
+        Args: { p_entity_id: string; p_entity_type: string }
+        Returns: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          new_data: Json
+          old_data: Json
         }[]
       }
       get_my_player_mutations_rpc: {
@@ -6412,6 +9023,7 @@ export type Database = {
           profile_photo_url: string
         }[]
       }
+      get_registration_dossier: { Args: { _user_id: string }; Returns: Json }
       get_registration_history: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -6494,6 +9106,7 @@ export type Database = {
         Args: { _school_id: string }
         Returns: boolean
       }
+      is_super_admin: { Args: { _user_id: string }; Returns: boolean }
       issue_learning_course_certificate_rpc: {
         Args: { p_content_hash?: string; p_course_id: string }
         Returns: Json
@@ -6562,6 +9175,72 @@ export type Database = {
         Args: { p_kabupaten_kota_id?: string }
         Returns: Json
       }
+      list_admin_banners: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          approval_status: string
+          category: string
+          clicks: number
+          created_at: string
+          cta_label: string | null
+          cta_url: string | null
+          desktop_image_path: string | null
+          dismissals: number
+          end_at: string | null
+          id: string
+          impressions: number
+          is_popup: boolean
+          is_sponsor: boolean
+          mobile_image_path: string | null
+          owner_id: string
+          placements: string[]
+          popup_frequency_hours: number
+          priority: number
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sponsor_label: string | null
+          start_at: string | null
+          status: string
+          summary: string | null
+          target_all: boolean
+          target_regions: string[]
+          target_roles: string[]
+          title: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "app_banners"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      list_affiliation_requests_rpc: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          club_id: string | null
+          created_at: string
+          created_by: string
+          id: string
+          initiated_by: string
+          note: string | null
+          organization_type: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string | null
+          status: string
+          subject_type: string
+          subject_user_id: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "affiliation_requests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       lock_team_roster_rpc: {
         Args: { p_locked: boolean; p_team_id: string }
         Returns: Json
@@ -6621,6 +9300,245 @@ export type Database = {
         Args: { p_match_id: string; p_player_id: string }
         Returns: Json
       }
+      quiz_admin_analytics_rpc: {
+        Args: {
+          p_end_at?: string
+          p_kabupaten_kota_id?: string
+          p_license_level?: string
+          p_start_at?: string
+        }
+        Returns: Json
+      }
+      quiz_archive_package_rpc: {
+        Args: { p_package_id: string }
+        Returns: Json
+      }
+      quiz_archive_question_rpc: {
+        Args: { p_question_id: string }
+        Returns: Json
+      }
+      quiz_archive_video_asset_rpc: {
+        Args: { p_asset_id: string }
+        Returns: Json
+      }
+      quiz_bulk_import_questions_rpc: { Args: { p_rows: Json }; Returns: Json }
+      quiz_create_assignment_rpc: {
+        Args: {
+          p_afk_ids?: string[]
+          p_categories?: string[]
+          p_code: string
+          p_deadline_at: string
+          p_duration_minutes: number
+          p_instructions: string
+          p_license_levels?: string[]
+          p_max_attempts: number
+          p_package_id: string
+          p_passing_score: number
+          p_referee_ids?: string[]
+          p_scope: string
+          p_start_at: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      quiz_create_package_rpc: {
+        Args: {
+          p_answer_review_mode: string
+          p_code: string
+          p_competency_level: string
+          p_description: string
+          p_duration_minutes: number
+          p_end_at: string
+          p_max_attempts: number
+          p_passing_score: number
+          p_randomize_answers: boolean
+          p_randomize_questions: boolean
+          p_sport: string
+          p_start_at: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      quiz_create_question_rpc: {
+        Args: {
+          p_category_id: string
+          p_code: string
+          p_content: string
+          p_description: string
+          p_difficulty: string
+          p_explanation: string
+          p_is_subjective?: boolean
+          p_lotg_law: string
+          p_options?: Json
+          p_question_category: string
+          p_question_type: string
+          p_reference_material: string
+          p_rule_edition: string
+          p_sport: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      quiz_create_video_asset_rpc: {
+        Args: {
+          p_code: string
+          p_description: string
+          p_difficulty: string
+          p_duration_seconds: number
+          p_embed_url: string
+          p_end_seconds: number
+          p_external_id: string
+          p_lotg_reference: string
+          p_match_reference: string
+          p_provider: string
+          p_seek_policy: string
+          p_sport: string
+          p_start_seconds: number
+          p_thumbnail_url: string
+          p_title: string
+          p_video_category: string
+        }
+        Returns: Json
+      }
+      quiz_create_video_question_rpc: {
+        Args: {
+          p_category_id: string
+          p_code: string
+          p_content: string
+          p_description: string
+          p_difficulty: string
+          p_explanation: string
+          p_is_subjective?: boolean
+          p_lotg_law: string
+          p_options: Json
+          p_question_category: string
+          p_reference_material: string
+          p_rule_edition: string
+          p_sport: string
+          p_title: string
+          p_video_asset_id: string
+        }
+        Returns: Json
+      }
+      quiz_duplicate_question_rpc: {
+        Args: { p_question_id: string }
+        Returns: Json
+      }
+      quiz_get_assessment_rpc: {
+        Args: { p_assignment_id: string }
+        Returns: Json
+      }
+      quiz_get_assigned_assessments_rpc: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      quiz_get_attempt_result_rpc: {
+        Args: { p_attempt_id: string }
+        Returns: Json
+      }
+      quiz_individual_history_rpc: {
+        Args: { p_referee_id?: string }
+        Returns: Json
+      }
+      quiz_is_administrator: { Args: { p_user_id: string }; Returns: boolean }
+      quiz_is_assigned: {
+        Args: { p_assignment_id: string; p_referee_id: string }
+        Returns: boolean
+      }
+      quiz_is_reviewer: { Args: { p_user_id: string }; Returns: boolean }
+      quiz_manual_review_rpc: {
+        Args: {
+          p_attempt_answer_id: string
+          p_decision: string
+          p_feedback?: string
+          p_score_awarded: number
+        }
+        Returns: Json
+      }
+      quiz_publish_package_rpc: {
+        Args: { p_package_id: string }
+        Returns: Json
+      }
+      quiz_publish_question_rpc: {
+        Args: { p_question_id: string }
+        Returns: Json
+      }
+      quiz_publish_video_asset_rpc: {
+        Args: { p_asset_id: string }
+        Returns: Json
+      }
+      quiz_save_answer_rpc: {
+        Args: {
+          p_attempt_id: string
+          p_question_id: string
+          p_selected_keys?: Json
+          p_text_answer?: string
+        }
+        Returns: Json
+      }
+      quiz_set_assignment_status_rpc: {
+        Args: { p_assignment_id: string; p_status: string }
+        Returns: Json
+      }
+      quiz_set_package_questions_rpc: {
+        Args: { p_package_id: string; p_questions: Json }
+        Returns: Json
+      }
+      quiz_start_attempt: { Args: { p_assignment_id: string }; Returns: Json }
+      quiz_submit_attempt_rpc: { Args: { p_attempt_id: string }; Returns: Json }
+      quiz_update_package_rpc: {
+        Args: {
+          p_answer_review_mode: string
+          p_competency_level: string
+          p_description: string
+          p_duration_minutes: number
+          p_end_at: string
+          p_max_attempts: number
+          p_package_id: string
+          p_passing_score: number
+          p_randomize_answers: boolean
+          p_randomize_questions: boolean
+          p_start_at: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      quiz_update_question_rpc: {
+        Args: {
+          p_category_id: string
+          p_content: string
+          p_description: string
+          p_difficulty: string
+          p_explanation: string
+          p_lotg_law: string
+          p_options?: Json
+          p_question_category: string
+          p_question_id: string
+          p_reference_material: string
+          p_rule_edition: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      quiz_update_video_asset_rpc: {
+        Args: {
+          p_asset_id: string
+          p_description: string
+          p_difficulty: string
+          p_duration_seconds: number
+          p_embed_url: string
+          p_end_seconds: number
+          p_external_id: string
+          p_lotg_reference: string
+          p_match_reference: string
+          p_seek_policy: string
+          p_start_seconds: number
+          p_thumbnail_url: string
+          p_title: string
+          p_video_category: string
+        }
+        Returns: Json
+      }
       reconcile_accumulated_red_card_for: {
         Args: {
           target_match_id: string
@@ -6630,6 +9548,12 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_banner_metric:
+        | { Args: { p_banner_id: string; p_metric: string }; Returns: boolean }
+        | {
+            Args: { p_banner_id: string; p_metric: string; p_placement: string }
+            Returns: boolean
+          }
       regenerate_my_referee_card: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -6709,6 +9633,10 @@ export type Database = {
         Args: { _reason: string; _user_id: string }
         Returns: undefined
       }
+      request_registration_changes: {
+        Args: { _reason: string; _user_id: string }
+        Returns: undefined
+      }
       resolve_tournament_withdrawal_deposit_rpc: {
         Args: {
           p_decision: string
@@ -6717,6 +9645,10 @@ export type Database = {
           p_team_id: string
         }
         Returns: Json
+      }
+      respond_affiliation_request_rpc: {
+        Args: { p_decision: string; p_request_id: string }
+        Returns: boolean
       }
       respond_tournament_registration_candidate_rpc: {
         Args: {
@@ -6729,6 +9661,24 @@ export type Database = {
           p_official_color_secondary?: string
         }
         Returns: Json
+      }
+      resubmit_organization_verification: {
+        Args: {
+          p_address: string
+          p_email: string
+          p_entity_id: string
+          p_entity_type: string
+          p_kabupaten_kota_id: string
+          p_name: string
+          p_npsn_or_code: string
+          p_phone: string
+          p_verification_document_path?: string
+        }
+        Returns: boolean
+      }
+      review_banner: {
+        Args: { p_banner_id: string; p_decision: string; p_notes?: string }
+        Returns: boolean
       }
       review_player_identity_correction_rpc: {
         Args: {
@@ -6798,6 +9748,10 @@ export type Database = {
         Args: { p_match_id: string; p_players: Json; p_team_id: string }
         Returns: Json
       }
+      save_registration_onboarding_payload: {
+        Args: { p_payload: Json }
+        Returns: boolean
+      }
       save_tournament_groups_rpc: {
         Args: {
           p_assignments: Json
@@ -6866,6 +9820,10 @@ export type Database = {
               total_count: number
             }[]
           }
+      set_banner_delivery_status: {
+        Args: { p_banner_id: string; p_status: string }
+        Returns: boolean
+      }
       set_entity_verification_status: {
         Args: {
           p_entity_id: string
@@ -6873,6 +9831,10 @@ export type Database = {
           p_notes: string
           p_status: string
         }
+        Returns: boolean
+      }
+      submit_banner_for_review: {
+        Args: { p_banner_id: string }
         Returns: boolean
       }
       submit_event_with_details_rpc:
@@ -6949,6 +9911,10 @@ export type Database = {
           p_target_school_name?: string
         }
         Returns: string
+      }
+      submit_registration_review: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       submit_team_deposit_proof_rpc: {
         Args: { p_amount: number; p_proof_path: string; p_team_id: string }
@@ -7032,6 +9998,16 @@ export type Database = {
         }
         Returns: string
       }
+      upsert_registration_document: {
+        Args: {
+          p_document_type: string
+          p_file_name?: string
+          p_file_path: string
+          p_file_size?: number
+          p_mime_type?: string
+        }
+        Returns: string
+      }
       validate_team_roster_screening: {
         Args: { p_team_id: string }
         Returns: Json
@@ -7094,7 +10070,6 @@ export type Database = {
     }
     Enums: {
       app_role:
-        | "super_admin"
         | "admin_provinsi"
         | "admin_kab_kota"
         | "panitia"
@@ -7102,6 +10077,10 @@ export type Database = {
         | "evaluator"
         | "manajer_klub"
         | "official_sekolah"
+        | "super_admin"
+        | "pelatih"
+        | "pemantau"
+        | "pemain"
       event_team_status:
         | "DRAFT"
         | "SUBMITTED"
@@ -7319,6 +10298,10 @@ export const Constants = {
         "evaluator",
         "manajer_klub",
         "official_sekolah",
+        "super_admin",
+        "pelatih",
+        "pemantau",
+        "pemain",
       ],
       event_team_status: [
         "DRAFT",
