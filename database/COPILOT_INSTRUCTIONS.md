@@ -4,9 +4,20 @@ Lampirkan file ini ke konteks Copilot bersama `AGENTS.md`, `TECHNICAL_DOCUMENTAT
 
 > Bangun satu vertical slice hingga selesai: SQL draft, akses role/RLS, server, hook, UI, automated test, dan runbook deploy. Baca kontrak kode dan skema nyata; jangan menyimpulkan sinkron hanya dari nama tabel. Jangan menghubungkan pengujian penulisan ke production. Jangan menjalankan migrasi, reset, push, seed, atau mengubah secrets tanpa persetujuan eksplisit. Untuk proyek yang masih dikelola Lovable, ikuti blok managed di AGENTS.md.
 
+## Kontrak wajib untuk database live
+
+Database Supabase remote adalah database live. Aturan ini mengalahkan instruksi umum lain yang tampak membolehkan perubahan langsung.
+
+- Agent dilarang menjalankan `supabase db pull` atau `supabase migration repair` pada target mana pun, serta dilarang mereset database live. Reset hanya boleh dilakukan pada container Docker test lokal yang disposable sesuai workflow. Jangan mengubah `supabase_migrations.schema_migrations` secara langsung.
+- Jangan mengedit, menimpa, mengganti nama, atau menghapus file migrasi yang sudah ada/applied untuk memperbaiki database. Setiap perbaikan SQL harus berupa file migrasi baru yang additive di `database/migrations/` sebagai draft offline.
+- Uji draft hanya pada database Docker lokal yang terisolasi dengan kredensial test dari `.env.local`; jangan pernah gunakan kredensial production. Reset hanya diizinkan untuk container test lokal yang disposable dan mengikuti urutan workflow di bawah.
+- Setelah seluruh tes dan verifikasi draft lulus, promosikan dengan menyalin SQL yang sama persis ke file timestamped baru di `supabase/migrations/`. Pertahankan draft offline dan pastikan kedua file identik. Jangan promosikan draft yang belum lulus tes.
+- `supabase db push`/deploy remote tetap memerlukan persetujuan eksplisit user untuk target dan migrasi yang disebutkan. Sebelum push, tampilkan target project/environment, nama migrasi, hasil tes, serta precondition. Jangan push bila history remote/local tidak sinkron.
+- Jika push terhalang migration history yang hilang/drift, berhenti. Jangan jalankan pull, reset, repair, atau menebak isi migrasi. Laporkan versi yang berbeda dan minta keputusan user setelah menyediakan diagnosis read-only serta rencana pemulihan.
+
 ## Aturan kerja
 
-1. Simpan SQL eksternal sebagai draft di `database/migrations/`; jangan edit riwayat applied atau journal terkelola. Periksa nomor terakhir sebelum memilih nomor baru.
+1. Simpan SQL eksternal sebagai draft baru di `database/migrations/`; setelah tes lulus, promosikan salinan identiknya ke `supabase/migrations/`. Jangan edit riwayat applied atau file migrasi lama. Periksa nomor lokal terakhir sebelum memilih nomor baru.
 2. Prioritaskan perubahan additive dan backward-compatible. Jangan DROP TABLE/COLUMN, TRUNCATE, rename, perubahan tipe in-place, atau hapus data untuk menyelaraskan skema.
 3. Preflight struktur, tipe, default, constraints, grants, policies, fungsi, serta data yang mungkin melanggar aturan baru. `IF NOT EXISTS` bukan validasi struktur.
 4. Kolom baru pada tabel berisi data harus nullable atau mempunyai default yang sesuai. Uji dampak default dan lock pada ukuran staging realistis.
