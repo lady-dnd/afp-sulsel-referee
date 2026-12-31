@@ -101,6 +101,9 @@ const ROLE_LABELS: Record<AppRole, string> = {
   evaluator: "Evaluator",
   manajer_klub: "Manajer Klub",
   official_sekolah: "Official / Pembina Sekolah",
+  pelatih: "Pelatih Futsal",
+  pemantau: "Pemantau & Pengawas Pertandingan",
+  pemain: "Pemain Futsal",
 };
 
 const ROLE_COLORS: Record<AppRole, string> = {
@@ -112,6 +115,9 @@ const ROLE_COLORS: Record<AppRole, string> = {
   evaluator: "bg-muted text-muted-foreground",
   manajer_klub: "bg-primary/10 text-primary",
   official_sekolah: "bg-accent text-accent-foreground",
+  pelatih: "bg-success/10 text-success",
+  pemantau: "bg-warning/10 text-warning",
+  pemain: "bg-muted text-muted-foreground",
 };
 
 function UserManagement() {

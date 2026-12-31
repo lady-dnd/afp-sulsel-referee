@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { APP_ROLES, isAppRole } from "./auth-types";
 
-describe("Production role contract", () => {
-  it("accepts exactly the roles verified in public.app_role", () => {
+describe("Application role contract", () => {
+  it("accepts the baseline and additive coach, observer, and player roles", () => {
     expect(APP_ROLES).toEqual([
       "super_admin",
       "admin_provinsi",
@@ -12,6 +12,9 @@ describe("Production role contract", () => {
       "evaluator",
       "manajer_klub",
       "official_sekolah",
+      "pelatih",
+      "pemantau",
+      "pemain",
     ]);
   });
 

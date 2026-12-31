@@ -3,6 +3,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/ui/date-input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -120,8 +121,8 @@ export function OperationalChecklistTab({ event }: Props) {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-2"><Label>Kategori/Level</Label><Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></div>
                     <div className="space-y-2"><Label>Estimasi Jumlah Tim</Label><Input type="number" min="1" value={form.teamCountEstimate} onChange={(e) => setForm({ ...form, teamCountEstimate: e.target.value })} /></div>
-                    <div className="space-y-2"><Label>Tanggal Mulai</Label><Input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
-                    <div className="space-y-2"><Label>Tanggal Selesai</Label><Input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></div>
+                    <div className="space-y-2"><Label>Tanggal Mulai</Label><DateInput value={form.startDate} onChange={(startDate) => setForm({ ...form, startDate })} /></div>
+                    <div className="space-y-2"><Label>Tanggal Selesai</Label><DateInput value={form.endDate} onChange={(endDate) => setForm({ ...form, endDate })} /></div>
                     <div className="space-y-2 sm:col-span-2"><Label>Venue/Lapangan</Label><Input value={form.venueName} onChange={(e) => setForm({ ...form, venueName: e.target.value })} /></div>
                     <div className="space-y-2 sm:col-span-2"><Label>Catatan Khusus</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
                   </div>

@@ -21,6 +21,7 @@ import {
 } from "@/lib/tournamentCategoryUtils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateInput, DateTimeInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
@@ -496,15 +497,15 @@ export function EventCategoriesTab({ event, canManage }: EventCategoriesTabProps
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category-deadline">Batas pendaftaran</Label>
-                <Input id="category-deadline" type="datetime-local" value={form.registration_deadline} onChange={(e) => updateForm("registration_deadline", e.target.value)} />
+                <DateTimeInput id="category-deadline" value={form.registration_deadline} onChange={(value) => updateForm("registration_deadline", value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category-min-birth">Tanggal lahir minimum</Label>
-                <Input id="category-min-birth" type="date" value={form.min_birth_date ?? ""} onChange={(e) => updateForm("min_birth_date", e.target.value || null)} />
+                <DateInput id="category-min-birth" value={form.min_birth_date} onChange={(value) => updateForm("min_birth_date", value || null)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category-max-birth">Tanggal lahir maksimum</Label>
-                <Input id="category-max-birth" type="date" value={form.max_birth_date ?? ""} onChange={(e) => updateForm("max_birth_date", e.target.value || null)} />
+                <DateInput id="category-max-birth" value={form.max_birth_date} onChange={(value) => updateForm("max_birth_date", value || null)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category-fee">Biaya pendaftaran (Rp)</Label>

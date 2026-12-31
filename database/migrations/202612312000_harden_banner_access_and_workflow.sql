@@ -2,6 +2,17 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
+CREATE TABLE public.app_banner_internal_writes (
+  backend_pid integer NOT NULL,
+  transaction_id xid8 NOT NULL,
+  actor_id uuid NOT NULL,
+  banner_id uuid NOT NULL REFERENCES public.app_banners(id) ON DELETE CASCADE,
+  operation text NOT NULL CHECK (operation IN ('metric', 'submit_review')),
+  PRIMARY KEY (backend_pid, transaction_id, actor_id, banner_id, operation)
+);
+ALTER TABLE public.app_banner_internal_writes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.app_banner_internal_writes FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.banner_audience_matches(
   p_target_all boolean,
   p_target_roles text[],
@@ -120,11 +131,33 @@ DECLARE
   v_actor uuid := auth.uid();
   v_can_review boolean;
   v_content_changed boolean;
-  v_metric_write boolean := COALESCE(current_setting('app.banner_metric_write', true) = 'on', false);
-  v_review_write boolean := COALESCE(current_setting('app.banner_review_write', true) = 'on', false);
+  v_metric_write boolean := false;
+  v_review_write boolean := false;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'BANNER_AUTHENTICATION_REQUIRED';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND ROW(NEW.impressions, NEW.clicks, NEW.dismissals)
+    IS DISTINCT FROM ROW(OLD.impressions, OLD.clicks, OLD.dismissals) THEN
+    DELETE FROM public.app_banner_internal_writes
+    WHERE backend_pid = pg_backend_pid()
+      AND transaction_id = pg_current_xact_id()
+      AND actor_id = v_actor
+      AND banner_id = OLD.id
+      AND operation = 'metric';
+    v_metric_write := FOUND;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND ROW(NEW.status, NEW.approval_status, NEW.reviewed_by, NEW.reviewed_at, NEW.review_notes)
+    IS DISTINCT FROM ROW(OLD.status, OLD.approval_status, OLD.reviewed_by, OLD.reviewed_at, OLD.review_notes) THEN
+    DELETE FROM public.app_banner_internal_writes
+    WHERE backend_pid = pg_backend_pid()
+      AND transaction_id = pg_current_xact_id()
+      AND actor_id = v_actor
+      AND banner_id = OLD.id
+      AND operation = 'submit_review';
+    v_review_write := FOUND;
   END IF;
 
   v_can_review := public.is_admin_provinsi(v_actor)
@@ -220,10 +253,6 @@ BEGIN
     RAISE EXCEPTION 'BANNER_MEDIA_PATH_MUST_MATCH_OWNER_AND_ID';
   END IF;
 
-  IF v_actor <> OLD.owner_id AND NOT v_can_review THEN
-    RAISE EXCEPTION 'FORBIDDEN_BANNER_UPDATE';
-  END IF;
-
   v_content_changed := ROW(
     NEW.title, NEW.summary, NEW.category, NEW.placements,
     NEW.desktop_image_path, NEW.mobile_image_path, NEW.cta_label, NEW.cta_url,
@@ -235,6 +264,11 @@ BEGIN
     OLD.target_all, OLD.target_roles, OLD.target_regions, OLD.start_at, OLD.end_at,
     OLD.priority, OLD.is_popup, OLD.popup_frequency_hours, OLD.is_sponsor, OLD.sponsor_label
   );
+
+  IF v_actor <> OLD.owner_id AND NOT v_can_review
+    AND NOT (v_metric_write AND NOT v_content_changed) THEN
+    RAISE EXCEPTION 'FORBIDDEN_BANNER_UPDATE';
+  END IF;
 
   IF NOT v_can_review AND NOT v_review_write THEN
     NEW.status := OLD.status;
@@ -298,14 +332,14 @@ AS $$
 DECLARE v_actor uuid := auth.uid();
 BEGIN
   IF v_actor IS NULL THEN RAISE EXCEPTION 'UNAUTHORIZED_ACTOR'; END IF;
-  PERFORM set_config('app.banner_review_write', 'on', true);
+  INSERT INTO public.app_banner_internal_writes (backend_pid, transaction_id, actor_id, banner_id, operation)
+  VALUES (pg_backend_pid(), pg_current_xact_id(), v_actor, p_banner_id, 'submit_review');
   UPDATE public.app_banners
   SET approval_status = 'pending', status = 'scheduled', reviewed_by = NULL,
       reviewed_at = NULL, review_notes = NULL, updated_at = now()
   WHERE id = p_banner_id AND owner_id = v_actor
     AND approval_status IN ('draft','rejected');
   IF NOT FOUND THEN RAISE EXCEPTION 'BANNER_NOT_SUBMITTABLE'; END IF;
-  PERFORM set_config('app.banner_review_write', 'off', true);
   RETURN true;
 END;
 $$;
@@ -431,7 +465,8 @@ BEGIN
   GET DIAGNOSTICS v_rows = ROW_COUNT;
   IF v_rows = 0 THEN RETURN false; END IF;
 
-  PERFORM set_config('app.banner_metric_write', 'on', true);
+  INSERT INTO public.app_banner_internal_writes (backend_pid, transaction_id, actor_id, banner_id, operation)
+  VALUES (pg_backend_pid(), pg_current_xact_id(), v_actor, p_banner_id, 'metric');
   IF p_metric = 'impression' THEN
     UPDATE public.app_banners SET impressions = impressions + 1, updated_at = now() WHERE id = p_banner_id;
   ELSIF p_metric = 'click' THEN
@@ -439,7 +474,6 @@ BEGIN
   ELSE
     UPDATE public.app_banners SET dismissals = dismissals + 1, updated_at = now() WHERE id = p_banner_id;
   END IF;
-  PERFORM set_config('app.banner_metric_write', 'off', true);
   RETURN true;
 END;
 $$;

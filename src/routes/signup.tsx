@@ -305,6 +305,11 @@ function Signup() {
                   ))}
                 </SelectContent>
               </Select>
+              {(formData.requestedRole === "pelatih" || formData.requestedRole === "pemain") && (
+                <p className="text-xs text-muted-foreground">
+                  Anda dapat mendaftar tanpa organisasi dan mengajukan penautan setelah akun aktif.
+                </p>
+              )}
               {(formData.requestedRole === "manajer_klub" || formData.requestedRole === "official_sekolah") && (
                 <Alert className="mt-2">
                   <AlertCircle className="h-4 w-4" />

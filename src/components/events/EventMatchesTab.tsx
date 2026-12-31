@@ -6,6 +6,7 @@ import { useEventAssignments } from "@/hooks/useEventAssignments";
 import { useCreateEventMatch, useEventMatches, useUpdateMatchOfficials, type EventMatch } from "@/hooks/useMatchSheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -192,11 +193,10 @@ export function EventMatchesTab({ eventId, eventDate, canManageSchedule = false,
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="match-date">Tanggal</Label>
-                    <Input
+                    <DateInput
                       id="match-date"
-                      type="date"
                       value={matchDate}
-                      onChange={(event) => setMatchDate(event.target.value)}
+                      onChange={setMatchDate}
                       required
                     />
                   </div>

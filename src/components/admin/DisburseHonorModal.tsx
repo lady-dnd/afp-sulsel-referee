@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,7 +99,7 @@ export function DisburseHonorModal({
             </div>
             <div className="space-y-2">
               <Label htmlFor="transfer-date">Tanggal transfer</Label>
-              <Input id="transfer-date" type="date" value={transferDate} onChange={(event) => setTransferDate(event.target.value)} required />
+              <DateInput id="transfer-date" value={transferDate} onChange={setTransferDate} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="transfer-reference">Referensi transfer</Label>

@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -435,13 +436,10 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                   </div>
                   <div className="space-y-2">
                     <Label>Tanggal terbit</Label>
-                    <Input
-                      type="date"
+                    <DateInput
                       max={today()}
                       value={licenseForm.issuedDate}
-                      onChange={(event) =>
-                        setLicenseForm({ ...licenseForm, issuedDate: event.target.value })
-                      }
+                      onChange={(issuedDate) => setLicenseForm({ ...licenseForm, issuedDate })}
                     />
                   </div>
                   <Button
@@ -566,13 +564,10 @@ export function RefereeLogbook({ refereeId, refereeName, regionId }: RefereeLogb
                 <CardContent className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Tanggal tes</Label>
-                    <Input
-                      type="date"
+                    <DateInput
                       max={today()}
                       value={fitnessForm.testDate}
-                      onChange={(event) =>
-                        setFitnessForm({ ...fitnessForm, testDate: event.target.value })
-                      }
+                      onChange={(testDate) => setFitnessForm({ ...fitnessForm, testDate })}
                     />
                   </div>
                   <div className="space-y-2">

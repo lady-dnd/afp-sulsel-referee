@@ -637,6 +637,7 @@ function UserApprovals() {
 }
 
 function PaginatedUserApprovals() {
+  const { role } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterRole, setFilterRole] = useState("all");
   const [page, setPage] = useState(1);

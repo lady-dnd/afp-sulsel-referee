@@ -4,6 +4,7 @@ import { ArrowLeft, ClipboardCheck, Loader2, Radio, Trophy } from "lucide-react"
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -136,11 +137,10 @@ function PublicMatchCenter() {
                   ))}
                 </SelectContent>
               </Select>
-              <Input
+              <DateInput
                 aria-label="Filter tanggal pertandingan"
-                type="date"
                 value={dateFilter}
-                onChange={(changeEvent) => setDateFilter(changeEvent.target.value)}
+                onChange={setDateFilter}
               />
             </div>
           </div>

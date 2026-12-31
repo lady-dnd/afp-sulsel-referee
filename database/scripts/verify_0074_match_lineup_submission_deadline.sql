@@ -44,9 +44,9 @@ ORDER BY routine_row.proname;
 
 SELECT index_row.indexrelid::regclass AS index_name, pg_catalog.pg_get_indexdef(index_row.indexrelid) AS definition
 FROM pg_catalog.pg_index index_row
-WHERE index_row.indexrelid::regclass::text IN (
-  'public.idx_match_lineup_change_requests_match_status_time',
-  'public.uq_match_lineup_change_requests_pending_team'
+WHERE index_row.indexrelid IN (
+  to_regclass('public.idx_match_lineup_change_requests_match_status_time'),
+  to_regclass('public.uq_match_lineup_change_requests_pending_team')
 )
 ORDER BY index_row.indexrelid::regclass::text;
 

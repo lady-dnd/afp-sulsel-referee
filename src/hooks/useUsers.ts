@@ -1,6 +1,7 @@
 import { invokeServerTask } from "@/lib/server-tasks";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/contexts/AuthContext";
 import { escapeCsvCell } from "@/lib/csv";
 
@@ -87,14 +88,15 @@ export function useUsers(params?: UsersParams) {
   const pageSize = params?.pageSize || 50;
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  
+
   return useQuery({
     queryKey: ["users", page, pageSize],
     queryFn: async () => {
       // Fetch profiles with kabupaten_kota
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
-        .select(`
+        .select(
+          `
           id,
           full_name,
           email,
@@ -108,8 +110,10 @@ export function useUsers(params?: UsersParams) {
             id,
             name
           )
-        `, { count: 'exact' })
-        .or('registration_status.eq.approved,registration_status.is.null')
+        `,
+          { count: "exact" },
+        )
+        .or("registration_status.eq.approved,registration_status.is.null")
         .order("created_at", { ascending: false })
         .range(from, to);
 
@@ -118,8 +122,8 @@ export function useUsers(params?: UsersParams) {
       // Get total count
       const { count } = await supabase
         .from("profiles")
-        .select("id", { count: 'exact', head: true })
-        .or('registration_status.eq.approved,registration_status.is.null');
+        .select("id", { count: "exact", head: true })
+        .or("registration_status.eq.approved,registration_status.is.null");
 
       // Fetch all user roles
       const { data: roles, error: rolesError } = await supabase
@@ -129,7 +133,10 @@ export function useUsers(params?: UsersParams) {
       if (rolesError) throw rolesError;
 
       const profileIds = (profiles || []).map((profile) => profile.id);
-      const [{ data: clubManagers, error: clubManagersError }, { data: schoolManagers, error: schoolManagersError }] = await Promise.all([
+      const [
+        { data: clubManagers, error: clubManagersError },
+        { data: schoolManagers, error: schoolManagersError },
+      ] = await Promise.all([
         supabase
           .from("club_managers")
           .select("user_id, is_active, clubs:club_id(id, name, email, phone, address, is_verified)")
@@ -137,7 +144,9 @@ export function useUsers(params?: UsersParams) {
           .eq("is_active", true),
         supabase
           .from("school_managers")
-          .select("user_id, is_active, schools:school_id(id, name, email, phone, address, is_verified)")
+          .select(
+            "user_id, is_active, schools:school_id(id, name, email, phone, address, is_verified)",
+          )
           .in("user_id", profileIds)
           .eq("is_active", true),
       ]);
@@ -151,14 +160,56 @@ export function useUsers(params?: UsersParams) {
           .filter((userRole) => userRole.user_id === profile.id)
           .map((userRole) => userRole.role as AppRole);
         const organizations: OrganizationMembership[] = [
-          ...(clubManagers || []).filter((membership) => membership.user_id === profile.id).flatMap((membership) => {
-            const club = membership.clubs as unknown as { id: string; name: string; email: string | null; phone: string | null; address: string | null; is_verified: boolean } | null;
-            return club ? [{ id: club.id, name: club.name, email: club.email, phone: club.phone, address: club.address, isVerified: club.is_verified, type: "club" as const }] : [];
-          }),
-          ...(schoolManagers || []).filter((membership) => membership.user_id === profile.id).flatMap((membership) => {
-            const school = membership.schools as unknown as { id: string; name: string; email: string | null; phone: string | null; address: string | null; is_verified: boolean } | null;
-            return school ? [{ id: school.id, name: school.name, email: school.email, phone: school.phone, address: school.address, isVerified: school.is_verified, type: "school" as const }] : [];
-          }),
+          ...(clubManagers || [])
+            .filter((membership) => membership.user_id === profile.id)
+            .flatMap((membership) => {
+              const club = membership.clubs as unknown as {
+                id: string;
+                name: string;
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+                is_verified: boolean;
+              } | null;
+              return club
+                ? [
+                    {
+                      id: club.id,
+                      name: club.name,
+                      email: club.email,
+                      phone: club.phone,
+                      address: club.address,
+                      isVerified: club.is_verified,
+                      type: "club" as const,
+                    },
+                  ]
+                : [];
+            }),
+          ...(schoolManagers || [])
+            .filter((membership) => membership.user_id === profile.id)
+            .flatMap((membership) => {
+              const school = membership.schools as unknown as {
+                id: string;
+                name: string;
+                email: string | null;
+                phone: string | null;
+                address: string | null;
+                is_verified: boolean;
+              } | null;
+              return school
+                ? [
+                    {
+                      id: school.id,
+                      name: school.name,
+                      email: school.email,
+                      phone: school.phone,
+                      address: school.address,
+                      isVerified: school.is_verified,
+                      type: "school" as const,
+                    },
+                  ]
+                : [];
+            }),
         ];
 
         return {
@@ -190,10 +241,7 @@ export function useKabupatenKota() {
   return useQuery({
     queryKey: ["kabupaten_kota"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("kabupaten_kota")
-        .select("*")
-        .order("name");
+      const { data, error } = await supabase.from("kabupaten_kota").select("*").order("name");
 
       if (error) throw error;
       return data;
@@ -206,8 +254,10 @@ export function useCreateUser() {
 
   return useMutation({
     mutationFn: async (userData: CreateUserData) => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         throw new Error("Not authenticated");
       }
@@ -248,7 +298,7 @@ export function useUpdateUserRole() {
         // Update existing role
         const { error } = await supabase
           .from("user_roles")
-          .update({ role })
+          .update({ role: role as unknown as Database["public"]["Enums"]["app_role"] })
           .eq("user_id", userId);
 
         if (error) throw error;
@@ -256,7 +306,10 @@ export function useUpdateUserRole() {
         // Insert new role
         const { error } = await supabase
           .from("user_roles")
-          .insert({ user_id: userId, role });
+          .insert({
+            user_id: userId,
+            role: role as unknown as Database["public"]["Enums"]["app_role"],
+          });
 
         if (error) throw error;
       }
@@ -275,7 +328,11 @@ export function getUserRoleSyncDelta(currentRoles: AppRole[], selectedRoles: App
   };
 }
 
-export function canManageUser(user: User, isRegionalAdmin: boolean, kabupatenKotaId: string | null) {
+export function canManageUser(
+  user: User,
+  isRegionalAdmin: boolean,
+  kabupatenKotaId: string | null,
+) {
   if (!isRegionalAdmin) return true;
   const hasAdminProvinsi = user.roles?.includes("admin_provinsi") || user.role === "admin_provinsi";
   return !hasAdminProvinsi && user.kabupaten_kota_id === kabupatenKotaId;
@@ -301,9 +358,12 @@ export function useUpdateUserRoles() {
       const { toAdd, toRemove } = getUserRoleSyncDelta(currentRoles, roles);
 
       if (toAdd.length > 0) {
-        const { error: insertError } = await supabase
-          .from("user_roles")
-          .insert(toAdd.map((role) => ({ user_id: userId, role })));
+        const { error: insertError } = await supabase.from("user_roles").insert(
+          toAdd.map((role) => ({
+            user_id: userId,
+            role: role as unknown as Database["public"]["Enums"]["app_role"],
+          })),
+        );
 
         if (insertError) throw insertError;
       }
@@ -313,7 +373,7 @@ export function useUpdateUserRoles() {
           .from("user_roles")
           .delete()
           .eq("user_id", userId)
-          .in("role", toRemove);
+          .in("role", toRemove as unknown as Database["public"]["Enums"]["app_role"][]);
 
         if (deleteError) throw deleteError;
       }
@@ -328,7 +388,13 @@ export function useUpdateUserKabupatenKota() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ userId, kabupatenKotaId }: { userId: string; kabupatenKotaId: string | null }) => {
+    mutationFn: async ({
+      userId,
+      kabupatenKotaId,
+    }: {
+      userId: string;
+      kabupatenKotaId: string | null;
+    }) => {
       const { error } = await supabase
         .from("profiles")
         .update({ kabupaten_kota_id: kabupatenKotaId })
@@ -347,8 +413,10 @@ export function useDeleteUser() {
 
   return useMutation({
     mutationFn: async (userId: string) => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         throw new Error("Not authenticated");
       }
@@ -376,8 +444,10 @@ export function useDeleteUser() {
 export function useResetUserPassword() {
   return useMutation({
     mutationFn: async ({ userId, newPassword }: { userId: string; newPassword: string }) => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         throw new Error("Not authenticated");
       }
@@ -404,8 +474,10 @@ export function useUpdateUserEmail() {
 
   return useMutation({
     mutationFn: async ({ userId, newEmail }: { userId: string; newEmail: string }) => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         throw new Error("Not authenticated");
       }
@@ -435,8 +507,10 @@ export function useBulkCreateUsers() {
 
   return useMutation({
     mutationFn: async (users: BulkUserData[]): Promise<BulkCreateResponse> => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         throw new Error("Not authenticated");
       }
@@ -472,8 +546,15 @@ export function exportUsersToCSV(users: User[], filename: string = "users-export
   };
 
   // CSV Headers
-  const headers = ["No", "Nama Lengkap", "Role", "Kabupaten/Kota", "Status Profil", "Tanggal Daftar"];
-  
+  const headers = [
+    "No",
+    "Nama Lengkap",
+    "Role",
+    "Kabupaten/Kota",
+    "Status Profil",
+    "Tanggal Daftar",
+  ];
+
   // CSV Data rows
   const rows = users.map((user, index) => [
     index + 1,
@@ -490,14 +571,14 @@ export function exportUsersToCSV(users: User[], filename: string = "users-export
 
   // Combine headers and rows
   const csvContent = [
-    headers.map(h => escapeCsvCell(h)).join(","),
-    ...rows.map(row => row.map(cell => escapeCsvCell(cell)).join(","))
+    headers.map((h) => escapeCsvCell(h)).join(","),
+    ...rows.map((row) => row.map((cell) => escapeCsvCell(cell)).join(",")),
   ].join("\n");
 
   // Add BOM for Excel compatibility
   const BOM = "\uFEFF";
   const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
-  
+
   // Create download link
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
@@ -512,7 +593,7 @@ export function exportUsersToCSV(users: User[], filename: string = "users-export
 
 // Filter users based on filters
 export function filterUsers(users: User[], filters: UserExportFilters): User[] {
-  return users.filter(user => {
+  return users.filter((user) => {
     // Filter by role
     if (filters.role) {
       if (user.roles && user.roles.length > 0) {
@@ -521,12 +602,12 @@ export function filterUsers(users: User[], filters: UserExportFilters): User[] {
         return false;
       }
     }
-    
+
     // Filter by kabupaten/kota
     if (filters.kabupatenKotaId && user.kabupaten_kota_id !== filters.kabupatenKotaId) {
       return false;
     }
-    
+
     // Filter by search query
     if (filters.searchQuery) {
       const query = filters.searchQuery.toLowerCase();
@@ -536,7 +617,7 @@ export function filterUsers(users: User[], filters: UserExportFilters): User[] {
         return false;
       }
     }
-    
+
     return true;
   });
 }

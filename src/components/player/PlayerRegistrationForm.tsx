@@ -12,6 +12,7 @@ import {
 } from "@/lib/playerRegistrationValidation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -318,11 +319,10 @@ export function PlayerRegistrationForm({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="player-date-of-birth">Tanggal lahir</Label>
-                <Input
+                <DateInput
                   id="player-date-of-birth"
-                  type="date"
                   value={values.dateOfBirth}
-                  onChange={(event) => change("dateOfBirth", event.target.value)}
+                  onChange={(value) => change("dateOfBirth", value)}
                   max={new Date().toISOString().slice(0, 10)}
                   required
                 />

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { ImageUpload } from "@/components/ui/image-upload";
+import { DateInput } from "@/components/ui/date-input";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,7 @@ const licenseOptions = [
   { value: "level_2", label: "Level 2", description: "Lisensi Menengah" },
   { value: "level_1", label: "Level 1", description: "Lisensi Tertinggi" },
 ];
+const coachLicenseOptions = ["Nasional", "AFC Level 1", "AFC Level 2", "AFC Level 3"];
 
 interface FormData {
   profilePhoto: string | null;
@@ -947,6 +949,10 @@ function ProfileComplete() {
               <h2 className="text-base font-semibold text-center">Data Organisasi</h2>
               {activeRole === "wasit" ? (
                 <p className="text-sm text-muted-foreground text-center">Wasit tidak memerlukan data organisasi tambahan.</p>
+              ) : activeRole === "pelatih" || activeRole === "pemain" ? (
+                <p className="text-sm text-muted-foreground text-center">
+                  Penautan klub atau sekolah dilakukan dari workspace setelah akun aktif.
+                </p>
               ) : activeRole === "official_sekolah" ? (
                 <>
                   <div className="space-y-2">
@@ -1045,13 +1051,30 @@ function ProfileComplete() {
               {isWasit && (
                 <div className="space-y-2">
                   <Label>Tanggal Kadaluarsa Lisensi *</Label>
-                  <Input type="date" value={formData.licenseExpiry ? format(formData.licenseExpiry, "yyyy-MM-dd") : ""} onChange={(e) => updateFormData("licenseExpiry", e.target.value ? new Date(`${e.target.value}T00:00:00`) : undefined)} className="h-12" />
+                  <DateInput value={formData.licenseExpiry ? format(formData.licenseExpiry, "yyyy-MM-dd") : ""} onChange={(value) => updateFormData("licenseExpiry", value ? new Date(`${value}T00:00:00`) : undefined)} className="h-12" />
                 </div>
               )}
 
               {activeRole === "pelatih" && (
                 <div className="space-y-3">
-                  <div className="space-y-2"><Label>Level Lisensi Kepelatihan</Label><Input value={formData.coachLicenseLevel} onChange={(event) => updateFormData("coachLicenseLevel", event.target.value)} placeholder="Contoh: Lisensi C / AFC" className="h-12" /></div>
+                  <div className="space-y-2">
+                    <Label htmlFor="coach-license-level">Lisensi Kepelatihan</Label>
+                    <Select value={formData.coachLicenseLevel} onValueChange={(value) => updateFormData("coachLicenseLevel", value)}>
+                      <SelectTrigger id="coach-license-level" className="h-12">
+                        <SelectValue placeholder="Pilih lisensi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {formData.coachLicenseLevel && !coachLicenseOptions.includes(formData.coachLicenseLevel) && (
+                          <SelectItem value={formData.coachLicenseLevel}>
+                            Tersimpan: {formData.coachLicenseLevel}
+                          </SelectItem>
+                        )}
+                        {coachLicenseOptions.map((license) => (
+                          <SelectItem key={license} value={license}>{license}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div className="space-y-2"><Label>Nomor Lisensi Kepelatihan</Label><Input value={formData.coachLicenseNumber} onChange={(event) => updateFormData("coachLicenseNumber", event.target.value)} placeholder="Nomor lisensi" className="h-12" /></div>
                   <div className="space-y-2"><Label>NIK Pelatih <span className="text-destructive">*</span></Label><Input value={formData.coachNik} onChange={(event) => updateFormData("coachNik", event.target.value)} inputMode="numeric" maxLength={16} placeholder="16 digit NIK" className="h-12" /></div>
                 </div>

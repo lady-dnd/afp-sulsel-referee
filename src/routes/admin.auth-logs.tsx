@@ -4,6 +4,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
  import { FileDown, RefreshCw, Search, Filter as FilterIcon } from "lucide-react";
  import { Button } from "@/components/ui/button";
  import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
  import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
  import {
    Select,
@@ -191,19 +192,17 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
  
                    <div className="space-y-2">
                      <Label>Tanggal Mulai</Label>
-                     <Input
-                       type="date"
+                     <DateInput
                        value={startDate}
-                       onChange={(e) => setStartDate(e.target.value)}
+                       onChange={setStartDate}
                      />
                    </div>
  
                    <div className="space-y-2">
                      <Label>Tanggal Akhir</Label>
-                     <Input
-                       type="date"
+                     <DateInput
                        value={endDate}
-                       onChange={(e) => setEndDate(e.target.value)}
+                       onChange={setEndDate}
                      />
                    </div>
  
@@ -250,19 +249,17 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
                  </SelectContent>
                </Select>
  
-               <Input
-                 type="date"
+               <DateInput
                  value={startDate}
-                 onChange={(e) => setStartDate(e.target.value)}
-                 placeholder="Dari tanggal"
+                 onChange={setStartDate}
+                 aria-label="Dari tanggal"
                  className="w-[160px]"
                />
  
-               <Input
-                 type="date"
+               <DateInput
                  value={endDate}
-                 onChange={(e) => setEndDate(e.target.value)}
-                 placeholder="Sampai tanggal"
+                 onChange={setEndDate}
+                 aria-label="Sampai tanggal"
                  className="w-[160px]"
                />
  

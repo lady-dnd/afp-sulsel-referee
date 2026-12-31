@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -35,6 +36,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { OrganizationMatchesTab } from "@/components/organization/OrganizationMatchesTab";
+import { AffiliationInvitationPanel } from "@/components/organization/AffiliationInvitationPanel";
 import { supabase } from "@/integrations/supabase/client";
 import type { PlayerRow } from "@/integrations/supabase/playerTypes";
 import { useOrganizationCompetitions } from "@/hooks/useOrganizationCompetitions";
@@ -637,6 +639,10 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
           regionId={profile?.kabupaten_kota_id ?? kabupatenKotaId ?? undefined}
           role={role ?? undefined}
         />
+
+        {entity?.is_verified && entity.entity_id && (
+          <AffiliationInvitationPanel entityType={entityType} entityId={entity.entity_id} />
+        )}
 
         {otherEntity && (
           <Card>
@@ -1508,7 +1514,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                     <div><Label>NIK</Label><Input value={editDraft.nik ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, nik: event.target.value }))} /></div>
                     <div><Label>Nama Lengkap</Label><Input value={editDraft.full_name ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, full_name: event.target.value }))} /></div>
                     <div><Label>Tempat Lahir</Label><Input value={editDraft.birth_place ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, birth_place: event.target.value }))} /></div>
-                    <div><Label>Tanggal Lahir</Label><Input type="date" value={editDraft.date_of_birth ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, date_of_birth: event.target.value }))} /></div>
+                    <div><Label>Tanggal Lahir</Label><DateInput value={editDraft.date_of_birth} max={new Date().toISOString().slice(0, 10)} onChange={(date_of_birth) => setEditDraft((draft) => ({ ...draft, date_of_birth }))} /></div>
                   </>
                 )}
                 <div><Label>Nama Panggilan</Label><Input value={editDraft.nickname ?? ""} onChange={(event) => setEditDraft((draft) => ({ ...draft, nickname: event.target.value }))} /></div>
@@ -1537,7 +1543,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
                 <div><Label>NIK</Label><Input value={correctionDraft.nik ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, nik: event.target.value }))} /></div>
                 <div><Label>Nama Lengkap</Label><Input value={correctionDraft.full_name ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, full_name: event.target.value }))} /></div>
                 <div><Label>Tempat Lahir</Label><Input value={correctionDraft.birth_place ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, birth_place: event.target.value }))} /></div>
-                <div><Label>Tanggal Lahir</Label><Input type="date" value={correctionDraft.date_of_birth ?? ""} onChange={(event) => setCorrectionDraft((draft) => ({ ...draft, date_of_birth: event.target.value }))} /></div>
+                <div><Label>Tanggal Lahir</Label><DateInput value={correctionDraft.date_of_birth} max={new Date().toISOString().slice(0, 10)} onChange={(date_of_birth) => setCorrectionDraft((draft) => ({ ...draft, date_of_birth }))} /></div>
                 <div className="sm:col-span-2"><Label>Alasan koreksi</Label><Input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} required /></div>
                 <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setSelectedCorrectionPlayer(null)}>Batal</Button><Button type="submit" disabled={submitIdentityCorrection.isPending}>{submitIdentityCorrection.isPending ? "Mengirim..." : "Ajukan Perubahan"}</Button></div>
               </form>
@@ -1570,7 +1576,7 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
               }}>
                 <div><Label>Jenis Mutasi</Label><Select value={mutationType} onValueChange={(value) => setMutationType(value as typeof mutationType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{isSchool ? <><SelectItem value="school_move">Pindah Sekolah</SelectItem><SelectItem value="graduated">Tamat / Lulus</SelectItem></> : <><SelectItem value="transfer">Transfer</SelectItem><SelectItem value="loan">Peminjaman</SelectItem></>}</SelectContent></Select></div>
                 {mutationType !== "graduated" && (isSchool ? <><div><Label>ID Sekolah Tujuan (jika terdaftar)</Label><Input value={mutationTargetId} onChange={(event) => setMutationTargetId(event.target.value)} /></div><div><Label>Nama Sekolah Tujuan</Label><Input value={mutationTargetName} onChange={(event) => setMutationTargetName(event.target.value)} /></div></> : <div><Label>ID Klub Tujuan</Label><Input value={mutationTargetId} onChange={(event) => setMutationTargetId(event.target.value)} required /></div>)}
-                {mutationType === "loan" && <div><Label>Tanggal Akhir Pinjaman</Label><Input type="date" value={mutationLoanEnd} onChange={(event) => setMutationLoanEnd(event.target.value)} required /></div>}
+                {mutationType === "loan" && <div><Label>Tanggal Akhir Pinjaman</Label><DateInput value={mutationLoanEnd} onChange={setMutationLoanEnd} required /></div>}
                 <div><Label>Alasan / Catatan</Label><Input value={mutationReason} onChange={(event) => setMutationReason(event.target.value)} /></div>
                 <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setMutationPlayer(null)}>Batal</Button><Button type="submit" disabled={submitMutation.isPending || markGraduated.isPending}>{mutationType === "graduated" ? "Tandai Tamat" : "Ajukan Mutasi"}</Button></div>
               </form>

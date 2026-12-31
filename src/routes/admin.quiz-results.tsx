@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,7 +20,7 @@ function AdminQuizResultsPage() {
 
   return <AppLayout><div className="mx-auto max-w-7xl space-y-5 px-4 py-5">
     <div><h1 className="text-2xl font-bold">Hasil &amp; Analisis Kuis</h1><p className="text-sm text-muted-foreground">Analitik LOTG, Video Test, AFK, lisensi, dan kualitas soal.</p></div>
-    <Card><CardHeader><CardTitle className="text-base">Filter laporan</CardTitle></CardHeader><CardContent className="grid gap-2 md:grid-cols-4"><Input type="date" value={filters.startAt} onChange={(event)=>setFilters({...filters,startAt:event.target.value})}/><Input type="date" value={filters.endAt} onChange={(event)=>setFilters({...filters,endAt:event.target.value})}/><select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.afkId} onChange={(event)=>setFilters({...filters,afkId:event.target.value})}><option value="">Semua AFK</option>{(regions.data||[]).map((region:any)=><option key={region.id} value={region.id}>{region.name}</option>)}</select><select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.licenseLevel} onChange={(event)=>setFilters({...filters,licenseLevel:event.target.value})}><option value="">Semua lisensi</option>{["Lisensi A","Lisensi B","Lisensi C","Lisensi D","level_1","level_2","level_3"].map((level)=><option key={level} value={level}>{level}</option>)}</select></CardContent></Card>
+    <Card><CardHeader><CardTitle className="text-base">Filter laporan</CardTitle></CardHeader><CardContent className="grid gap-2 md:grid-cols-4"><DateInput value={filters.startAt} onChange={(startAt)=>setFilters({...filters,startAt})} aria-label="Tanggal mulai"/><DateInput value={filters.endAt} onChange={(endAt)=>setFilters({...filters,endAt})} aria-label="Tanggal akhir"/><select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.afkId} onChange={(event)=>setFilters({...filters,afkId:event.target.value})}><option value="">Semua AFK</option>{(regions.data||[]).map((region:any)=><option key={region.id} value={region.id}>{region.name}</option>)}</select><select className="h-10 rounded-md border bg-background px-3 text-sm" value={filters.licenseLevel} onChange={(event)=>setFilters({...filters,licenseLevel:event.target.value})}><option value="">Semua lisensi</option>{["Lisensi A","Lisensi B","Lisensi C","Lisensi D","level_1","level_2","level_3"].map((level)=><option key={level} value={level}>{level}</option>)}</select></CardContent></Card>
 
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[
       ["Total assessments",summary.total_assessments||0],["Peserta",summary.total_participants||0],["Attempt selesai",summary.completed_attempts||0],["Rata-rata skor",`${summary.average_score||0}%`],

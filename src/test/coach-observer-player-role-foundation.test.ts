@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 
 const enumMigration = readFileSync(resolve(process.cwd(), "database/migrations/0078_add_coach_observer_player_app_roles.sql"), "utf8");
 const foundationMigration = readFileSync(resolve(process.cwd(), "database/migrations/0079_add_coach_observer_player_role_foundation.sql"), "utf8");
+const profileCompletion = readFileSync(resolve(process.cwd(), "src/routes/profile.complete.tsx"), "utf8");
+const signup = readFileSync(resolve(process.cwd(), "src/routes/signup.tsx"), "utf8");
 
 describe("coach, observer, and player role foundation", () => {
   it("adds all three app_role values", () => {
@@ -31,5 +33,18 @@ describe("coach, observer, and player role foundation", () => {
     expect(roleLabels).toContain('return "/coach-dashboard"');
     expect(roleLabels).toContain('return "/observer-dashboard"');
     expect(roleLabels).toContain('return "/player-dashboard"');
+  });
+
+  it("keeps coach and player signup independent from organization selection", () => {
+    expect(profileCompletion).toContain('activeRole === "pelatih" || activeRole === "pemain"');
+    expect(profileCompletion).toContain("Penautan klub atau sekolah dilakukan dari workspace");
+    expect(signup).toContain("Anda dapat mendaftar tanpa organisasi");
+  });
+
+  it("uses the requested coach license levels in a select control", () => {
+    for (const license of ["Nasional", "AFC Level 1", "AFC Level 2", "AFC Level 3"]) {
+      expect(profileCompletion).toContain(`"${license}"`);
+    }
+    expect(profileCompletion).toContain('<SelectTrigger id="coach-license-level"');
   });
 });

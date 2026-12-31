@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -1223,14 +1224,13 @@ function DigitalMatchSheet() {
                                       }
                                     />
                                   </div>
-                                  <Input
+                                  <DateInput
                                     aria-label="Tanggal pembayaran"
-                                    type="date"
                                     value={paidDates[fine.id] ?? new Date().toISOString().slice(0, 10)}
-                                    onChange={(event) =>
+                                    onChange={(value) =>
                                       setPaidDates((current) => ({
                                         ...current,
-                                        [fine.id]: event.target.value,
+                                        [fine.id]: value,
                                       }))
                                     }
                                     className="w-36"

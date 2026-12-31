@@ -5,6 +5,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Settings2 } from "lucide-react";
@@ -182,7 +183,7 @@ function AdminCpd() {
               <option value="offline_workshop">Workshop</option><option value="offline_seminar">Seminar</option><option value="offline_clinic">Klinik</option><option value="other">Lainnya</option>
             </select>
             <Input placeholder="Judul kegiatan" value={cpdForm.title} onChange={(event) => setCpdForm((current) => ({ ...current, title: event.target.value }))} />
-            <Input type="date" value={cpdForm.activityDate} onChange={(event) => setCpdForm((current) => ({ ...current, activityDate: event.target.value }))} />
+            <DateInput value={cpdForm.activityDate} onChange={(activityDate) => setCpdForm((current) => ({ ...current, activityDate }))} aria-label="Tanggal kegiatan" />
             <div className="grid grid-cols-2 gap-2"><Input type="number" min="0" step="0.25" placeholder="Jam" value={cpdForm.cpdHours} onChange={(event) => setCpdForm((current) => ({ ...current, cpdHours: event.target.value }))} /><Input type="number" min="0" step="0.25" placeholder="Poin" value={cpdForm.cpdPoints} onChange={(event) => setCpdForm((current) => ({ ...current, cpdPoints: event.target.value }))} /></div>
             <Input placeholder="URL bukti (opsional)" value={cpdForm.evidenceUrl} onChange={(event) => setCpdForm((current) => ({ ...current, evidenceUrl: event.target.value }))} />
             <Textarea className="md:col-span-2" placeholder="Keterangan kegiatan" value={cpdForm.description} onChange={(event) => setCpdForm((current) => ({ ...current, description: event.target.value }))} />

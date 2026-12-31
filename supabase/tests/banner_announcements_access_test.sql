@@ -4,7 +4,7 @@ SET LOCAL statement_timeout = '30s';
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT extensions.plan(14);
+SELECT extensions.plan(17);
 
 DO $$
 DECLARE
@@ -14,9 +14,9 @@ DECLARE
 BEGIN
   INSERT INTO auth.users (id, email, raw_user_meta_data)
   VALUES
-    (v_panitia_id, 'banner-panitia-' || left(v_panitia_id::text, 8) || '@example.test', '{"full_name":"Banner Panitia"}'::jsonb),
-    (v_province_admin_id, 'banner-admin-' || left(v_province_admin_id::text, 8) || '@example.test', '{"full_name":"Banner Admin"}'::jsonb),
-    (v_referee_id, 'banner-referee-' || left(v_referee_id::text, 8) || '@example.test', '{"full_name":"Banner Wasit"}'::jsonb);
+    (v_panitia_id, 'banner-panitia-' || left(v_panitia_id::text, 8) || '@example.test', '{"full_name":"Banner Panitia","whatsapp_number":"6281200000001"}'::jsonb),
+    (v_province_admin_id, 'banner-admin-' || left(v_province_admin_id::text, 8) || '@example.test', '{"full_name":"Banner Admin","whatsapp_number":"6281200000002"}'::jsonb),
+    (v_referee_id, 'banner-referee-' || left(v_referee_id::text, 8) || '@example.test', '{"full_name":"Banner Wasit","whatsapp_number":"6281200000003"}'::jsonb);
 
   INSERT INTO public.user_roles (user_id, email, role)
   VALUES
@@ -34,8 +34,8 @@ SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('banner_fixture.panitia_id'), true);
 
 SELECT extensions.throws_ok(
-  $$INSERT INTO public.app_banners (id, owner_id, title, category, status, approval_status)
-    VALUES ('00000000-0000-4000-8000-000000000001', auth.uid(), 'Must remain draft', 'official', 'active', 'approved')$$,
+  $$INSERT INTO public.app_banners (id, owner_id, title, category, placements, status, approval_status)
+    VALUES ('00000000-0000-4000-8000-000000000001', auth.uid(), 'Must remain draft', 'official', ARRAY['home'], 'active', 'approved')$$,
   'P0001', 'BANNER_INITIAL_STATE_REQUIRED',
   'an owner cannot insert an already-approved banner'
 );
@@ -72,6 +72,35 @@ SELECT extensions.lives_ok(
   $$SELECT public.review_banner('00000000-0000-4000-8000-000000000002', 'approved', NULL)$$,
   'a provincial admin can approve a pending banner'
 );
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('banner_fixture.referee_id'), true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('banner_fixture.panitia_id'), true);
+SELECT pg_catalog.set_config('app.banner_review_write', 'on', true);
+UPDATE public.app_banners
+SET approval_status = 'approved', status = 'active'
+WHERE id = '00000000-0000-4000-8000-000000000002';
+SELECT pg_catalog.set_config('app.banner_review_write', 'off', true);
+SELECT extensions.is(
+  (SELECT approval_status FROM public.app_banners WHERE id = '00000000-0000-4000-8000-000000000002'),
+  'approved'::text,
+  'a caller cannot spoof the internal review-write marker'
+);
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('banner_fixture.referee_id'), true);
+SELECT pg_catalog.set_config('app.banner_metric_write', 'on', true);
+RESET ROLE;
+SELECT extensions.throws_ok(
+  $$UPDATE public.app_banners SET title = 'Unauthorized content change' WHERE id = '00000000-0000-4000-8000-000000000002'$$,
+  'P0001', 'FORBIDDEN_BANNER_UPDATE',
+  'the metric write path cannot change banner content'
+);
+SELECT extensions.throws_ok(
+  $$UPDATE public.app_banners SET impressions = impressions + 1 WHERE id = '00000000-0000-4000-8000-000000000002'$$,
+  'P0001', 'BANNER_METRICS_ARE_SERVER_MANAGED',
+  'a caller cannot spoof the internal metric-write marker'
+);
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config('app.banner_metric_write', 'off', true);
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub', current_setting('banner_fixture.panitia_id'), true);
 SELECT extensions.is(
@@ -114,11 +143,13 @@ SELECT extensions.is(
   false,
   'duplicate impressions within the rate-limit window are ignored'
 );
+RESET ROLE;
 SELECT extensions.is(
   (SELECT impressions FROM public.app_banners WHERE id = '00000000-0000-4000-8000-000000000002'),
   1::bigint,
   'the counter increments only once'
 );
+SET LOCAL ROLE authenticated;
 
 SELECT * FROM extensions.finish();
 ROLLBACK;

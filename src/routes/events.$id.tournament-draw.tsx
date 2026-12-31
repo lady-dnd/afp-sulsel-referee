@@ -6,6 +6,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -679,7 +680,7 @@ function TournamentDrawStudio() {
           <TabsContent value="schedule" className="mt-4 space-y-4">
             <Card>
               <CardContent className="grid gap-4 pt-6 md:grid-cols-3">
-                <div className="space-y-2"><Label>Tanggal Mulai</Label><Input type="date" value={scheduleStartDate} onChange={(event) => setStartDate(event.target.value)} /></div>
+                <div className="space-y-2"><Label>Tanggal Mulai</Label><DateInput value={scheduleStartDate} onChange={setStartDate} /></div>
                 <div className="space-y-2"><Label>Jam Operasional Mulai</Label><Input type="time" value={dailyStartTime} onChange={(event) => setDailyStartTime(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Jam Operasional Selesai</Label><Input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></div>
                 <div className="space-y-2"><Label>Durasi Pertandingan (menit)</Label><Input type="number" min={1} value={duration} onChange={(event) => setDuration(Number(event.target.value))} /></div>
