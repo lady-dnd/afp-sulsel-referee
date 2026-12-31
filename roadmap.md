@@ -42,3 +42,7 @@
 - [x] Selesaikan kesalahan pemeriksaan kode yang menghambat pembaruan preview; pemeriksaan otomatis berhasil.
 - [x] Uji izin dan regresi: 371 tes lulus; pembukaan event tanpa sesi mengarah ke login tanpa kesalahan runtime.
 - [ ] Verifikasi detail event setelah login: terhalang sesi yang tidak dapat disediakan untuk akun backend yang dikelola pengguna.
+
+- [x] Buat latar dan kartu pemain dua sisi ukuran 85,6 × 54 mm, siap cetak.
+- [x] Pemindai membaca QR dan barcode batang; diuji dengan kamera tiruan dari kartu hasil cetak.
+- [ ] Verifikasi kartu dan pemindaian dengan pemain nyata serta kamera ponsel: tertahan karena belum ada data pemain dan sesi login.

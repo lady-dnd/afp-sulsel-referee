@@ -35,6 +35,11 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-player-card: var(--player-card);
+  --color-player-card-foreground: var(--player-card-foreground);
+  --color-player-card-accent: var(--player-card-accent);
+  --color-scan-surface: var(--scan-surface);
+  --color-scan-ink: var(--scan-ink);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
@@ -98,6 +103,12 @@
   --border: oklch(0.912 0.008 164.9);
   --input: oklch(0.912 0.008 164.9);
   --ring: oklch(0.387 0.063 159.6);
+  /* Printed card and scan surfaces keep the same colours in both themes. */
+  --player-card: oklch(0.230 0.040 165.0);
+  --player-card-foreground: oklch(1.000 0 0);
+  --player-card-accent: oklch(0.770 0.150 72.0);
+  --scan-surface: oklch(1.000 0 0);
+  --scan-ink: oklch(0.000 0 0);
   --sidebar: oklch(0.298 0.041 160.7);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.666 0.134 157.5);
@@ -211,8 +222,24 @@
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 
-.official-match-print {
+.official-match-print,
+.player-card-print {
   display: none;
+}
+
+/* ISO ID-1 card: every inner size uses cqw, so screen and print keep the same layout. */
+.player-card {
+  container-type: inline-size;
+  width: 100%;
+}
+.player-card-face {
+  position: relative;
+  aspect-ratio: 85.6 / 54;
+  overflow: hidden;
+  border-radius: 3.7cqw;
+  background: var(--player-card);
+  color: var(--player-card-foreground);
+  print-color-adjust: exact;
 }
 
 @media print {
@@ -227,6 +254,17 @@
   body {
     background: white !important;
     color: #111827 !important;
+  }
+  body:has(> .player-card-print) > :not(.player-card-print) {
+    display: none !important;
+  }
+  .player-card-print {
+    display: flex !important;
+    gap: 4mm;
+  }
+  .player-card-print .player-card {
+    flex: none;
+    width: 85.6mm;
   }
   .print\:hidden,
   nav,

@@ -41,10 +41,10 @@ export function TournamentPlayerScanPanel({ eventId }: { eventId: string }) {
     <section className="space-y-4" aria-labelledby="tournament-player-scan-heading">
       <header>
         <h3 id="tournament-player-scan-heading" className="font-semibold">
-          Pemeriksaan barcode pemain
+          Pemeriksaan kartu pemain
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Scan barcode pada kartu pemain untuk memeriksa validasi dan roster kompetisi ini.
+          Pindai QR atau barcode pada kartu pemain untuk memeriksa validasi dan roster kompetisi ini.
         </p>
       </header>
       <Button
@@ -60,12 +60,12 @@ export function TournamentPlayerScanPanel({ eventId }: { eventId: string }) {
       </Button>
       {resultMessage && (
         <div
-          className={`flex items-start gap-3 border p-4 ${isValid ? "border-emerald-600/40 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100" : "border-destructive/40 bg-destructive/5 text-destructive"}`}
+          className={`flex items-start gap-3 border p-4 ${isValid ? "border-success/40 bg-success/10 text-foreground" : "border-destructive/40 bg-destructive/5 text-destructive"}`}
           role="status"
           aria-live="polite"
         >
           {isValid ? (
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
           ) : (
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           )}
@@ -93,7 +93,7 @@ export function TournamentPlayerScanPanel({ eventId }: { eventId: string }) {
               setResultMessage(message);
             }}
             onClose={() => setScannerOpen(false)}
-            scanPrompt="barcode pemain"
+            scanPrompt="kartu pemain"
           />
         </DialogContent>
       </Dialog>

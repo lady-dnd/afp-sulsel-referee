@@ -59,7 +59,7 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, 
       const invalidResult: MatchPlayerCheckinResult = {
         verdict: "INVALID",
         reason_code: "INVALID_BARCODE",
-        reason: "QR tidak berisi kode ID Card pemain AFP yang valid.",
+        reason: "Kode yang dipindai bukan ID Card pemain AFP yang valid.",
         player_id: null,
         player_name: null,
         player_id_number: null,
@@ -433,7 +433,7 @@ export function MatchPlayerCheckIn({ matchId, isCheckInOpen, isLateCheckInOpen, 
       <Dialog open={scannerOpen} onOpenChange={setScannerOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{isLateCheckInOpen ? "Scan kedatangan terlambat pemain DSP" : "Scan QR ID Card Pemain"}</DialogTitle>
+            <DialogTitle>{isLateCheckInOpen ? "Scan kedatangan terlambat pemain DSP" : "Scan ID Card Pemain"}</DialogTitle>
           </DialogHeader>
           <QRScanner
             onScan={submitCheckIn}

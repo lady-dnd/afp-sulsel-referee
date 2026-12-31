@@ -200,10 +200,10 @@ describe("match player check-in contract", () => {
     expect(checkinComponent).toContain("useUndoMatchPlayerCheckin");
   });
 
-  it("supports repeated QR Code scans using a unique scanner container", () => {
+  it("supports repeated QR and Code 128 scans using a unique scanner container", () => {
     expect(qrScanner).toContain("useId()");
     expect(qrScanner).toContain("Html5QrcodeSupportedFormats.QR_CODE");
-    expect(qrScanner).not.toContain("Html5QrcodeSupportedFormats.CODE_128");
+    expect(qrScanner).toContain("Html5QrcodeSupportedFormats.CODE_128");
     expect(qrScanner).toContain("continuous = false");
     expect(qrScanner).toContain("now - lastScan.current.at < 1600");
     expect(checkinComponent).toContain("continuous");

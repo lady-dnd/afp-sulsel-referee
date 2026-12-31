@@ -82,7 +82,7 @@ describe("player identity and public verification contract", () => {
     expect(playerIdCardRoute).toContain('requireRole={["manajer_klub", "official_sekolah"]}');
     expect(playerIdCardRoute).toContain("useOrganizationSquad(entityType, selectedEntity?.entity_id)");
     expect(playerIdCardRoute).toContain("usePublicPlayerPassport(selectedPlayer?.barcode_value ?? \"\")");
-    expect(playerIdCardRoute).toContain("<PlayerCardDigital passport={passport.data} />");
+    expect(playerIdCardRoute).toContain("<PlayerCardDigital passport={passport.data} organizationName={selectedEntity?.name} />");
     expect(playerIdCardRoute).toContain("/players/verify/${encodeURIComponent(selectedPlayer.barcode_value)}");
     expect(desktopSidebar).toContain('{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }');
     expect(mobileNav).toContain('{ icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" }');

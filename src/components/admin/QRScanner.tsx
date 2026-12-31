@@ -2,7 +2,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Camera, CameraOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ensureBarcodeDetector } from "@/lib/barcodeDetector";
+import { extractScannedCode } from "@/lib/scanCode";
 import { cn } from "@/lib/utils";
+
+// The library decodes at the viewfinder's layout size. A phone-sized viewfinder leaves about
+// one pixel per bar, too few for Code 128, so it is laid out larger and scaled to fit.
+const VIEWFINDER_WIDTH = 800;
 
 interface QRScannerProps {
   onScan: (result: string) => void | Promise<void>;
@@ -27,13 +33,21 @@ export function QRScanner({
   const [isScanning, setIsScanning] = useState(false);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const reactId = useId();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const viewfinderRef = useRef<HTMLDivElement>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
+  const [viewfinderHeight, setViewfinderHeight] = useState(0);
+  const scale = frameWidth / VIEWFINDER_WIDTH;
+  // The camera picture gets its height a moment after scanning starts.
+  const hasVideo = isScanning && viewfinderHeight > VIEWFINDER_WIDTH * 0.4;
   const containerId = `qr-scanner-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const startScanner = async () => {
     try {
+      await ensureBarcodeDetector();
       const html5QrCode = new Html5Qrcode(containerId, {
         verbose: false,
-        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128],
       });
       scannerRef.current = html5QrCode;
 
@@ -42,16 +56,18 @@ export function QRScanner({
         {
           fps: 10,
           qrbox: (width, height) => ({
-            width: Math.min(420, Math.floor(width * 0.9)),
-            height: Math.min(150, Math.floor(height * 0.5)),
+            // Tall enough for a square QR, wide enough for a full barcode.
+            width: Math.floor(width * 0.9),
+            height: Math.floor(Math.min(height * 0.85, width * 0.7)),
           }),
-          aspectRatio: 16 / 9,
+          videoConstraints: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 960 },
+          },
         },
         (decodedText) => {
-          let code = decodedText;
-          if (decodedText.includes("/verify/")) {
-            code = decodedText.split("/verify/").pop() || decodedText;
-          }
+          const code = extractScannedCode(decodedText);
           const now = Date.now();
           if (isProcessingScan.current || (lastScan.current.text === code && now - lastScan.current.at < 1600)) {
             return;
@@ -66,7 +82,7 @@ export function QRScanner({
           if (!continuous) void stopScanner();
         },
         () => {
-          // Ignore scan errors (no QR found)
+          // Ignore scan errors (no code found)
         }
       );
 
@@ -87,6 +103,21 @@ export function QRScanner({
   };
 
   useEffect(() => {
+    const frame = frameRef.current;
+    const viewfinder = viewfinderRef.current;
+    if (!frame || !viewfinder) return;
+    const measure = () => {
+      setFrameWidth(frame.clientWidth);
+      setViewfinderHeight(viewfinder.offsetHeight);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(viewfinder);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (scannerRef.current?.isScanning) {
         scannerRef.current.stop().catch(() => {});
@@ -97,12 +128,18 @@ export function QRScanner({
   return (
     <div className={cn("relative", className)}>
       {/* Scanner Container */}
-      <div className="relative overflow-hidden rounded-md bg-black">
+      <div
+        ref={frameRef}
+        className="relative overflow-hidden rounded-md bg-muted"
+        style={{ height: hasVideo ? viewfinderHeight * scale : Math.max(240, frameWidth * 0.75) }}
+      >
         <div
-          id={containerId}
-          className="aspect-video w-full"
-          style={{ minHeight: 240 }}
-        />
+          ref={viewfinderRef}
+          className="absolute left-0 top-0 origin-top-left"
+          style={{ width: VIEWFINDER_WIDTH, transform: `scale(${scale})` }}
+        >
+          <div id={containerId} />
+        </div>
 
         {/* Overlay when not scanning */}
         {!isScanning && (
@@ -137,7 +174,7 @@ export function QRScanner({
           <Button
             variant="ghost"
             size="icon"
-            className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white"
+            className="absolute top-2 right-2 bg-background/80 text-foreground hover:bg-background"
             onClick={() => {
               stopScanner();
               onClose();
@@ -150,13 +187,19 @@ export function QRScanner({
         {/* Scanning indicator */}
         {isScanning && (
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
-            <div className="bg-black/70 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2">
+            <div className="bg-background/90 text-foreground text-xs px-3 py-1.5 rounded-full flex items-center gap-2">
               <span className="h-2 w-2 animate-pulse rounded-full bg-success" />
               {continuous ? "Scan beruntun aktif" : "Memindai..."}
             </div>
           </div>
         )}
       </div>
+
+      {isScanning && (
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          Arahkan QR atau barcode ke tengah kotak.
+        </p>
+      )}
 
       {/* Stop button */}
       {isScanning && (

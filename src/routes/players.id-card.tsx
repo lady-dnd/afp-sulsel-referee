@@ -168,7 +168,7 @@ function PlayerIdCardsPage() {
                         </a>
                       </Button>
                     </div>
-                    <PlayerCardDigital passport={passport.data} />
+                    <PlayerCardDigital passport={passport.data} organizationName={selectedEntity?.name} />
                   </>
                 ) : selectedPlayer && (passport.isError || !passport.isLoading) ? (
                   <p className="py-8 text-center text-sm text-destructive print:hidden" role="alert">
