@@ -52,7 +52,7 @@ function formatEventDateRange(event: PublicEvent) {
   return `${format(parseISO(startStr), "d MMM", { locale: localeId })} – ${format(parseISO(endStr), "d MMM yyyy", { locale: localeId })}`;
 }
 
-export function PublicEventCalendar({ regionId }: { regionId?: string }) {
+export function PublicEventCalendar({ regionId, onRegionChange }: { regionId?: string; onRegionChange?: (regionId: string) => void }) {
   const todayDate = useMemo(() => parseISO(getToday()), []);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(todayDate);
   const [currentMonth, setCurrentMonth] = useState<Date>(todayDate);
@@ -61,6 +61,11 @@ export function PublicEventCalendar({ regionId }: { regionId?: string }) {
   useEffect(() => {
     setRegionFilter(regionId ?? "all");
   }, [regionId]);
+
+  const handleRegionChange = (nextRegion: string) => {
+    setRegionFilter(nextRegion);
+    onRegionChange?.(nextRegion);
+  };
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const { data: events = [], isLoading: eventsLoading, isError } = usePublicEvents();
@@ -118,7 +123,7 @@ export function PublicEventCalendar({ regionId }: { regionId?: string }) {
               <Filter className="h-4 w-4 text-primary" />
               <span>Filter Wilayah:</span>
             </div>
-            <Select value={regionFilter} onValueChange={setRegionFilter}>
+            <Select value={regionFilter} onValueChange={handleRegionChange}>
               <SelectTrigger className="w-full sm:w-[230px]" aria-label="Pilih Kabupaten/Kota">
                 <SelectValue placeholder="Semua Kab/Kota" />
               </SelectTrigger>
@@ -149,7 +154,7 @@ export function PublicEventCalendar({ regionId }: { regionId?: string }) {
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  setRegionFilter("all");
+                  handleRegionChange("all");
                   setStatusFilter("all");
                 }}
                 className="text-muted-foreground"

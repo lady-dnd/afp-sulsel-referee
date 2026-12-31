@@ -39,7 +39,7 @@ interface AuthContextType {
   requestedRole: string | null;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: (options?: { silent?: boolean }) => Promise<void>;
   hasRole: (requiredRole: AppRole) => boolean;
   hasAnyRole: (requiredRoles: readonly AppRole[]) => boolean;
   hasAllRoles: (requiredRoles: readonly AppRole[]) => boolean;
@@ -69,9 +69,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRoleResolution(emptyRoles);
   }, []);
 
-  const resolveUser = useCallback(async (nextUser: User, request: number) => {
-    setProfileResolution({ status: "loading" });
-    setRoleResolution({ status: "loading" });
+  const resolveUser = useCallback(async (nextUser: User, request: number, options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setProfileResolution({ status: "loading" });
+      setRoleResolution({ status: "loading" });
+    }
     const [profileResult, roleResult] = await Promise.all([
       profileRepository.findByUserId(nextUser.id),
       roleRepository.findRolesByUserId(nextUser.id),
@@ -93,10 +95,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const establishSession = useCallback(async (nextSession: Session | null) => {
+  const establishSession = useCallback(async (nextSession: Session | null, options?: { silent?: boolean }) => {
     const request = ++requestId.current;
     const nextUserId = nextSession?.user?.id ?? null;
-    if (activeRoleUserId.current !== nextUserId) {
+    const isSameUser = nextUserId !== null && nextUserId === activeRoleUserId.current;
+    const silent = options?.silent === true || (isSameUser && profileResolution.status === "ready" && roleResolution.status === "ready");
+    if (!isSameUser) {
       queryClient.clear();
       activeRoleUserId.current = nextUserId;
       setActiveRoleOverride(null);
@@ -109,17 +113,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
       return;
     }
-    setIsLoading(true);
+    if (!silent) setIsLoading(true);
     try {
-      await resolveUser(nextSession.user, request);
+      await resolveUser(nextSession.user, request, { silent });
     } catch {
       if (request !== requestId.current) return;
       setAuthError("Tidak dapat memulihkan konteks autentikasi.");
-      setProfileResolution({ status: "error", message: "Profile tidak dapat dimuat." });
-      setRoleResolution({ status: "error", message: "Role tidak dapat dimuat." });
+      if (!silent) {
+        setProfileResolution({ status: "error", message: "Profile tidak dapat dimuat." });
+        setRoleResolution({ status: "error", message: "Role tidak dapat dimuat." });
+      }
       setIsLoading(false);
     }
-  }, [clearResolvedState, queryClient, resolveUser]);
+  }, [clearResolvedState, profileResolution.status, queryClient, roleResolution.status, resolveUser]);
 
   useEffect(() => {
     let active = true;
@@ -130,7 +136,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void logAuthAudit({ action: "AUTH_LOGIN", userId: nextSession.user.id });
       }
       window.setTimeout(() => {
-        if (active) void establishSession(nextSession);
+        if (!active) return;
+        const nextUserId = nextSession?.user?.id ?? null;
+        const isSameUser = nextUserId !== null && nextUserId === activeRoleUserId.current;
+        void establishSession(nextSession, {
+          silent: event === "TOKEN_REFRESHED" || (event === "SIGNED_IN" && isSameUser),
+        });
       }, 0);
     });
     void authRepository.getSession().then(({ session: restoredSession, error }) => {
@@ -198,8 +209,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw error;
         await establishSession(null);
       },
-      async refreshProfile() {
-        if (user) await establishSession(session);
+      async refreshProfile(options?: { silent?: boolean }) {
+        if (user) await establishSession(session, options);
       },
       hasRole, hasAnyRole, hasAllRoles,
       isAdmin: () => activeRole === "super_admin" || activeRole === "admin_provinsi" || activeRole === "admin_kab_kota",

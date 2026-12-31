@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { BANNER_CATEGORY_PRESETS, BANNER_PLACEMENTS, BANNER_IMAGE_GUIDANCE } from "@/lib/banner-presets";
+
+describe("banner presets", () => {
+  it("provides a valid default for every category", () => {
+    for (const preset of Object.values(BANNER_CATEGORY_PRESETS)) {
+      expect(preset.label.length).toBeGreaterThan(0);
+      expect(preset.description.length).toBeGreaterThan(0);
+      expect(preset.priority).toBeGreaterThanOrEqual(0);
+      for (const placement of [...preset.placements, ...preset.optionalPlacements]) {
+        expect(BANNER_PLACEMENTS[placement]).toBeDefined();
+      }
+    }
+  });
+
+  it("uses the sponsorship preset for commercial banners", () => {
+    expect(BANNER_CATEGORY_PRESETS.sponsorship.placements).toEqual(["home", "events"]);
+    expect(BANNER_CATEGORY_PRESETS.sponsorship.isPopup).toBe(false);
+    expect(BANNER_CATEGORY_PRESETS.sponsorship.isSponsor).toBe(true);
+  });
+
+  it("documents image guidance", () => {
+    expect(BANNER_IMAGE_GUIDANCE.desktop).toContain("16:9");
+    expect(BANNER_IMAGE_GUIDANCE.mobile).toContain("4:5");
+    expect(BANNER_IMAGE_GUIDANCE.maxSizeMb).toBe(10);
+  });
+
+  it("adds public media and impression session contracts", () => {
+    const hook = readFileSync("src/hooks/useAppBanners.ts", "utf8");
+    const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
+    expect(hook).toContain("/api/public/banner-media/${banner.id}/${variant}");
+    expect(hook).toContain("p_placement: placement");
+    expect(carousel).toContain("document.visibilityState === \"visible\"");
+    expect(carousel).toContain("afp-banner-popup-shown:");
+  });
+});

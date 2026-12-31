@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { getBannerImageSignedUrl, getBannerPopupLastSeen, recordBannerMetric, useActiveBanners, type ActiveBanner } from "@/hooks/useAppBanners";
+import { getBannerMediaUrl, getBannerPopupLastSeen, recordBannerMetric, useActiveBanners, type ActiveBanner } from "@/hooks/useAppBanners";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -44,16 +44,18 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
   const [paused, setPaused] = useState(false);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const popupStorageScope = user?.id ?? "anonymous";
+  const recordedImpressions = useRef(new Set<string>());
+  const popupSessionKey = `afp-banner-popup-shown:${placement}:${popupStorageScope}`;
 
   const popups = useMemo(() => rows.filter((banner) => banner.is_popup), [rows]);
 
   useEffect(() => {
     let cancelled = false;
     const entries = rows.flatMap((banner) => [
-      ...(banner.desktop_image_path ? [[`${banner.id}:desktop`, banner.desktop_image_path] as const] : []),
-      ...(banner.mobile_image_path ? [[`${banner.id}:mobile`, banner.mobile_image_path] as const] : []),
+      ...(banner.desktop_image_path ? [[`${banner.id}:desktop`, banner] as const] : []),
+      ...(banner.mobile_image_path ? [[`${banner.id}:mobile`, banner] as const] : []),
     ]);
-    void Promise.all(entries.map(async ([key, path]) => [key, await getBannerImageSignedUrl(path)] as const)).then((results) => {
+    void Promise.all(entries.map(async ([key, banner]) => [key, await getBannerMediaUrl(banner, key.endsWith(":desktop") ? "desktop" : "mobile")] as const)).then((results) => {
       if (cancelled) return;
       const nextUrls: Record<string, string> = {};
       for (const [key, url] of results) {
@@ -66,6 +68,7 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
 
   useEffect(() => {
     if (popups.length === 0) return;
+    if (window.sessionStorage.getItem(popupSessionKey) === "1") return;
     let cancelled = false;
 
     const findCandidate = async () => {
@@ -82,13 +85,19 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
         }
 
         if (!lastSeen) {
-          if (!cancelled) setPopup(banner);
+          if (!cancelled) {
+            window.sessionStorage.setItem(popupSessionKey, "1");
+            setPopup(banner);
+          }
           return;
         }
 
         const elapsedHours = (Date.now() - lastSeen) / 3_600_000;
         if (elapsedHours >= banner.popup_frequency_hours) {
-          if (!cancelled) setPopup(banner);
+          if (!cancelled) {
+            window.sessionStorage.setItem(popupSessionKey, "1");
+            setPopup(banner);
+          }
           return;
         }
       }
@@ -96,7 +105,7 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
 
     void findCandidate();
     return () => { cancelled = true; };
-  }, [popups, popupStorageScope]);
+  }, [popups, popupStorageScope, popupSessionKey]);
 
   useEffect(() => {
     if (!carouselApi || rows.length === 0) return;
@@ -104,7 +113,13 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
       const index = carouselApi.selectedScrollSnap();
       setSelectedIndex(index);
       const visibleBanner = rows[index];
-      if (visibleBanner) void recordBannerMetric(visibleBanner.id, "impression", placement);
+      if (visibleBanner && document.visibilityState === "visible") {
+        const key = `${placement}:${visibleBanner.id}`;
+        if (!recordedImpressions.current.has(key)) {
+          recordedImpressions.current.add(key);
+          void recordBannerMetric(visibleBanner.id, "impression", placement);
+        }
+      }
     };
     onSelect();
     carouselApi.on("select", onSelect);
@@ -201,12 +216,9 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
                 {(banner.summary || banner.cta_label) && (
                   <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
-                      <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-primary">{banner.is_sponsor ? "Sponsor" : categoryLabel[banner.category]}</span>
-                        {banner.is_sponsor && banner.sponsor_label && (
-                          <span className="text-xs text-muted-foreground">{banner.sponsor_label}</span>
-                        )}
-                      </div>
+                      {banner.is_sponsor && banner.sponsor_label && (
+                        <span className="mb-1 block text-xs text-muted-foreground">{banner.sponsor_label}</span>
+                      )}
                       <h2 className="text-base font-semibold">{banner.title}</h2>
                       {banner.summary && <p className="mt-1 text-sm text-muted-foreground">{banner.summary}</p>}
                     </div>

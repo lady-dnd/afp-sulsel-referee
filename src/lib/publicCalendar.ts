@@ -25,6 +25,9 @@ export interface PublicEvent {
   status: PublicEventStatus;
   kabupaten_kota_id: string | null;
   kabupaten_kota: PublicRegion | null;
+  flyer_path?: string | null;
+  has_flyer?: boolean;
+  registration_open_count?: number;
 }
 
 export const PUBLIC_EVENT_STATUSES: readonly PublicEventStatus[] = [

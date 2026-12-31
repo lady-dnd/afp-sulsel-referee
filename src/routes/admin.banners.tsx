@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -16,6 +16,8 @@ import { Plus, Upload, Check, Send, Eye, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createUuidV4 } from "@/lib/uuid";
 import { getBannerFormError } from "@/lib/banner-validation";
+import { usePublicEvents } from "@/hooks/usePublicEvents";
+import { BANNER_CATEGORY_PRESETS, BANNER_PLACEMENTS, BANNER_IMAGE_GUIDANCE, type BannerCategoryPreset } from "@/lib/banner-presets";
 import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import {
@@ -27,7 +29,7 @@ import {
   useDeleteBanner,
   useSetBannerDeliveryStatus,
   useSubmitBanner,
-  getBannerImageSignedUrl,
+  getBannerMediaUrl,
   uploadBannerImage,
 } from "@/hooks/useAppBanners";
 
@@ -52,6 +54,9 @@ const targetRoles = [
   { value: "panitia", label: "Panitia" },
   { value: "manajer_klub", label: "Manajer klub" },
   { value: "official_sekolah", label: "Pengurus sekolah" },
+  { value: "pelatih", label: "Pelatih" },
+  { value: "pemantau", label: "Pemantau & Pengawas" },
+  { value: "pemain", label: "Pemain" },
   { value: "admin_kab_kota", label: "Admin kabupaten/kota" },
   { value: "admin_provinsi", label: "Admin provinsi" },
   { value: "super_admin", label: "Super admin" },
@@ -74,6 +79,7 @@ const createEmptyForm = () => ({
   popup_frequency_hours: 24,
   is_sponsor: false,
   sponsor_label: "",
+  event_id: null as string | null,
 });
 
 const toDateTimeLocal = (value: string | null) => {
@@ -91,6 +97,7 @@ function AdminBanners() {
   const deleteBanner = useDeleteBanner();
   const setBannerStatus = useSetBannerDeliveryStatus();
   const regions = useKabupatenKotaList();
+  const publicEvents = usePublicEvents();
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<AppBanner | null>(null);
   const [previewImages, setPreviewImages] = useState<{ bannerId: string; desktop: string | null; mobile: string | null } | null>(null);
@@ -103,11 +110,34 @@ function AdminBanners() {
   const [existingDesktopPath, setExistingDesktopPath] = useState<string | null>(null);
   const [existingMobilePath, setExistingMobilePath] = useState<string | null>(null);
   const [form, setForm] = useState(createEmptyForm);
+  const [searchFilter, setSearchFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [placementFilter, setPlacementFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [previewMode, setPreviewMode] = useState<"desktop" | "mobile" | "popup">("desktop");
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const canPublishDirect = role === "super_admin" || isAdminProvinsi();
 
   const toggle = (values: string[], value: string) =>
     values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
+
+  const applyCategoryPreset = (category: BannerCategory, overwrite: boolean) => {
+    const preset = BANNER_CATEGORY_PRESETS[category as BannerCategoryPreset];
+    if (!preset) return;
+    setForm((current) => ({
+      ...current,
+      category,
+      ...(overwrite ? {
+        placements: [...preset.placements],
+        priority: preset.priority,
+        is_sponsor: preset.isSponsor,
+        is_popup: preset.isPopup,
+        target_all: preset.targetAll,
+        target_roles: [...preset.targetRoles],
+      } : {}),
+    }));
+  };
 
   const createBanner = async (submitForReview: boolean) => {
     if (!user) return;
@@ -144,6 +174,7 @@ function AdminBanners() {
         popup_frequency_hours: form.popup_frequency_hours,
         is_sponsor: form.category === "sponsorship",
         sponsor_label: form.sponsor_label,
+        event_id: form.category === "flyer_turnamen" ? form.event_id : null,
       };
       const saved = await saveBanner.mutateAsync({
         ...(editingBanner ? { id: editingBanner.id } : { insertId: bannerId }),
@@ -168,9 +199,30 @@ function AdminBanners() {
     }
   };
 
+  const allRows = banners.data ?? [];
+  const filteredRows = useMemo(() => allRows.filter((row) => {
+    const matchesSearch = row.title.toLowerCase().includes(searchFilter.toLowerCase());
+    const matchesCategory = categoryFilter === "all" || row.category === categoryFilter;
+    const matchesPlacement = placementFilter === "all" || row.placements.includes(placementFilter);
+    const matchesStatus = statusFilter === "all"
+      || (statusFilter === "active" && row.status === "active")
+      || (statusFilter === "paused" && row.status === "paused")
+      || (statusFilter === "pending" && row.approval_status === "pending")
+      || (statusFilter === "approved" && row.approval_status === "approved")
+      || (statusFilter === "expired" && Boolean(row.end_at && new Date(row.end_at).getTime() < Date.now()));
+    return matchesSearch && matchesCategory && matchesPlacement && matchesStatus;
+  }), [allRows, searchFilter, categoryFilter, placementFilter, statusFilter]);
+
+  const totalImpressions = allRows.reduce((sum, row) => sum + row.impressions, 0);
+  const totalClicks = allRows.reduce((sum, row) => sum + row.clicks, 0);
+  const ctr = totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0;
+
+  const approvalLabel = (approvalStatus: AppBanner["approval_status"]) => ({ draft: "Draf", pending: "Menunggu Review", approved: "Disetujui", rejected: "Ditolak", archived: "Diarsipkan" })[approvalStatus];
+  const deliveryLabel = (status: AppBanner["status"]) => ({ draft: "Draf", scheduled: "Terjadwal", active: "Aktif", paused: "Dijeda", ended: "Berakhir", archived: "Diarsipkan" })[status];
+
   const columns: ResponsiveDataTableColumn<AppBanner>[] = [
     { key: "title", label: "Konten", className: "min-w-56", render: (row) => <div><p className="font-medium">{row.title}</p><p className="mt-1 text-xs text-muted-foreground">{categories.find((item) => item.value === row.category)?.label}</p></div> },
-    { key: "status", label: "Status", render: (row) => <div className="space-y-1"><Badge variant={row.approval_status === "approved" ? "default" : row.approval_status === "pending" ? "secondary" : "outline"}>{row.approval_status}</Badge><p className="text-xs text-muted-foreground">{row.status}</p>{row.review_notes && <p className="max-w-52 text-xs text-destructive">{row.review_notes}</p>}</div> },
+    { key: "status", label: "Status", render: (row) => <div className="space-y-1"><Badge variant={row.approval_status === "approved" ? "default" : row.approval_status === "pending" ? "secondary" : "outline"}>{approvalLabel(row.approval_status)}</Badge><p className="text-xs text-muted-foreground">{deliveryLabel(row.status)}</p>{Boolean(row.end_at && new Date(row.end_at).getTime() < Date.now()) && <Badge variant="outline" className="text-destructive">Kedaluwarsa</Badge>} {row.review_notes && <p className="max-w-52 text-xs text-destructive">{row.review_notes}</p>}</div> },
     { key: "placement", label: "Lokasi", render: (row) => <span className="text-sm">{row.placements.map((item) => placements.find((slot) => slot.value === item)?.label || item).join(", ")}</span> },
     { key: "metrics", label: "Tayang/Klik/Tutup", render: (row) => <span className="text-sm">{row.impressions}/{row.clicks}/{row.dismissals}</span> },
   ];
@@ -179,8 +231,8 @@ function AdminBanners() {
     setPreview(row);
     setPreviewImages(null);
     const [desktop, mobile] = await Promise.all([
-      getBannerImageSignedUrl(row.desktop_image_path),
-      getBannerImageSignedUrl(row.mobile_image_path),
+      getBannerMediaUrl(row, "desktop"),
+      getBannerMediaUrl(row, "mobile"),
     ]);
     setPreviewImages({ bannerId: row.id, desktop, mobile });
   };
@@ -204,6 +256,7 @@ function AdminBanners() {
       popup_frequency_hours: row.popup_frequency_hours,
       is_sponsor: row.is_sponsor,
       sponsor_label: row.sponsor_label ?? "",
+      event_id: row.event_id ?? null,
     });
     setExistingDesktopPath(row.desktop_image_path);
     setExistingMobilePath(row.mobile_image_path);
@@ -247,7 +300,12 @@ function AdminBanners() {
               <div className="space-y-3">
                 <label className="block space-y-1.5 text-sm font-medium">Judul <span className="text-destructive">*</span><Input maxLength={120} placeholder="Contoh: Pendaftaran turnamen dibuka" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} /><span className="block text-xs font-normal text-muted-foreground">Judul utama yang tampil pada banner, maksimal 120 karakter.</span></label>
                 <label className="block space-y-1.5 text-sm font-medium">Ringkasan<Textarea maxLength={500} placeholder="Jelaskan informasi penting dalam 1–2 kalimat" value={form.summary} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} /><span className="block text-xs font-normal text-muted-foreground">Keterangan singkat di bawah judul, maksimal 500 karakter. Boleh dikosongkan.</span></label>
-                <label className="block space-y-1.5 text-sm font-medium">Kategori<select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm font-normal" value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as BannerCategory }))}>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><span className="block text-xs font-normal text-muted-foreground">Pilih jenis konten agar label banner sesuai dengan isinya.</span></label>
+                <label className="block space-y-1.5 text-sm font-medium">Kategori<select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm font-normal" value={form.category} onChange={(event) => applyCategoryPreset(event.target.value as BannerCategory, !editingBanner)}>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><span className="block text-xs font-normal text-muted-foreground">Pilih jenis konten agar label banner sesuai dengan isinya.</span></label>
+                <Card className="border-border bg-muted/40 shadow-none"><CardContent className="space-y-2 p-3 text-xs text-muted-foreground"><p className="font-medium text-foreground">Panduan {BANNER_CATEGORY_PRESETS[form.category as BannerCategoryPreset].label}</p><p>{BANNER_CATEGORY_PRESETS[form.category as BannerCategoryPreset].description}</p><p>Lokasi utama: {BANNER_CATEGORY_PRESETS[form.category as BannerCategoryPreset].placements.map((item) => BANNER_PLACEMENTS[item].label).join(", ")}</p><p>Lokasi opsional: {BANNER_CATEGORY_PRESETS[form.category as BannerCategoryPreset].optionalPlacements.map((item) => BANNER_PLACEMENTS[item].label).join(", ")}</p><p>Pop-up default: {BANNER_CATEGORY_PRESETS[form.category as BannerCategoryPreset].isPopup ? "Aktif" : "Mati"} · Prioritas: {BANNER_CATEGORY_PRESETS[form.category as BannerCategoryPreset].priority}</p></CardContent></Card>
+                {editingBanner && <Button type="button" variant="outline" size="sm" onClick={() => applyCategoryPreset(form.category, true)}>Terapkan rekomendasi kategori</Button>}
+                {form.category === "flyer_turnamen" && (
+                  <label className="block space-y-1.5 text-sm font-medium">Tautkan ke Event<select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm font-normal" value={form.event_id ?? ""} onChange={(event) => setForm((current) => ({ ...current, event_id: event.target.value || null }))}><option value="">Tidak ditautkan</option>{(publicEvents.data ?? []).map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}</select><span className="block text-xs font-normal text-muted-foreground">Opsional: pilih event agar banner flyer terhubung dengan detail turnamen publik.</span></label>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block space-y-1.5 text-sm font-medium">Mulai tayang<DateTimeInput value={form.start_at} onChange={(value) => setForm((current) => ({ ...current, start_at: value }))} /><span className="block text-xs font-normal text-muted-foreground">Waktu paling awal banner terlihat, mengikuti zona waktu perangkat. Kosongkan untuk mulai segera.</span></label>
                   <label className="block space-y-1.5 text-sm font-medium">Selesai tayang<DateTimeInput value={form.end_at} onChange={(value) => setForm((current) => ({ ...current, end_at: value }))} /><span className="block text-xs font-normal text-muted-foreground">Waktu akhir harus setelah waktu mulai. Kosongkan agar tidak kedaluwarsa otomatis.</span></label>
@@ -263,9 +321,10 @@ function AdminBanners() {
                   <p className="pl-6 text-xs text-muted-foreground">Pop-up tampil terpisah dari carousel dan pengunjung dapat menutupnya.</p>
                 </div>
                 {form.is_popup && <label className="block space-y-1.5 text-sm font-medium">Jeda pop-up (jam)<Input type="number" min="1" step="1" value={form.popup_frequency_hours} onChange={(event) => setForm((current) => ({ ...current, popup_frequency_hours: event.target.value === "" ? Number.NaN : Number(event.target.value) }))} /><span className="block text-xs font-normal text-muted-foreground">Berapa jam sebelum pengumuman ini boleh muncul lagi setelah ditutup.</span></label>}
+                {(form.category === "sponsorship" || form.category === "general") && form.is_popup && <p className="rounded-md border border-border bg-muted/40 p-2 text-xs text-muted-foreground">Peringatan: kategori {form.category === "sponsorship" ? "Iklan Sponsorship" : "Informasi Umum / Promo"} direkomendasikan tampil sebagai carousel, bukan pop-up berulang.</p>}
               </div>
               <div className="space-y-4">
-                <Card><CardHeader><CardTitle className="text-sm">Lokasi Tayang</CardTitle><p className="text-xs text-muted-foreground">Pilih satu atau lebih halaman tempat banner akan muncul.</p></CardHeader><CardContent className="space-y-2">{placements.map((item) => <label key={item.value} className="flex min-h-9 items-center gap-2 text-sm"><Checkbox checked={form.placements.includes(item.value)} onCheckedChange={() => setForm((current) => ({ ...current, placements: toggle(current.placements, item.value) }))} />{item.label}</label>)}</CardContent></Card>
+                <Card><CardHeader><CardTitle className="text-sm">Lokasi Tayang</CardTitle><p className="text-xs text-muted-foreground">Pilih satu atau lebih halaman tempat banner akan muncul.</p></CardHeader><CardContent className="space-y-2">{placements.map((item) => { const guidance = BANNER_PLACEMENTS[item.value as keyof typeof BANNER_PLACEMENTS]; return <label key={item.value} className="flex min-h-9 items-start gap-2 text-sm"><Checkbox className="mt-0.5" checked={form.placements.includes(item.value)} onCheckedChange={() => setForm((current) => ({ ...current, placements: toggle(current.placements, item.value) }))} /><span><span className="font-medium">{item.label}</span><span className="block text-xs text-muted-foreground">{guidance.description}</span></span></label>; })}</CardContent></Card>
                 <Card>
                   <CardHeader><CardTitle className="text-sm">Audiens</CardTitle></CardHeader>
                   <CardContent className="space-y-2">
@@ -310,8 +369,8 @@ function AdminBanners() {
                   </CardContent>
                 </Card>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground"><Upload className="mb-2 h-5 w-5" /><span className="font-medium text-foreground">Gambar desktop</span><span className="mt-1">JPG, PNG, WebP · maks. 10 MB</span><span className="mt-1 max-w-full truncate">{desktopFile?.name ?? "Opsional · lanskap, mis. 16:9"}</span><input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDesktopFile(event.target.files?.[0] ?? null)} /></label>
-                  <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground"><Upload className="mb-2 h-5 w-5" /><span className="font-medium text-foreground">Gambar ponsel</span><span className="mt-1">JPG, PNG, WebP · maks. 10 MB</span><span className="mt-1 max-w-full truncate">{mobileFile?.name ?? "Opsional · potret, mis. 4:5"}</span><input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMobileFile(event.target.files?.[0] ?? null)} /></label>
+                  <div className="space-y-2"><label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground"><Upload className="mb-2 h-5 w-5" /><span className="font-medium text-foreground">Gambar desktop</span><span className="mt-1">JPG, PNG, WebP · maks. 10 MB</span><span className="mt-1 max-w-full truncate">{desktopFile?.name ?? (existingDesktopPath ? "Gambar desktop terpasang" : "Opsional · lanskap, mis. 16:9")}</span><input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDesktopFile(event.target.files?.[0] ?? null)} /></label>{editingBanner && existingDesktopPath && <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setExistingDesktopPath(null)}>Hapus gambar desktop</Button>}</div>
+                  <div className="space-y-2"><label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground"><Upload className="mb-2 h-5 w-5" /><span className="font-medium text-foreground">Gambar ponsel</span><span className="mt-1">JPG, PNG, WebP · maks. 10 MB</span><span className="mt-1 max-w-full truncate">{mobileFile?.name ?? (existingMobilePath ? "Gambar ponsel terpasang" : "Opsional · potret, mis. 4:5")}</span><input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMobileFile(event.target.files?.[0] ?? null)} /></label>{editingBanner && existingMobilePath && <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setExistingMobilePath(null)}>Hapus gambar ponsel</Button>}</div>
                 </div>
               </div>
             </div>
@@ -325,9 +384,13 @@ function AdminBanners() {
         </Dialog>
       </div>
 
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5"><Card className="shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Aktif</p><p className="text-xl font-bold">{allRows.filter((row) => row.status === "active").length}</p></CardContent></Card><Card className="shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Menunggu Review</p><p className="text-xl font-bold">{allRows.filter((row) => row.approval_status === "pending").length}</p></CardContent></Card><Card className="shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Total Tayang</p><p className="text-xl font-bold">{totalImpressions}</p></CardContent></Card><Card className="shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Total Klik</p><p className="text-xl font-bold">{totalClicks}</p></CardContent></Card><Card className="col-span-2 shadow-none md:col-span-1"><CardContent className="p-3"><p className="text-xs text-muted-foreground">CTR</p><p className="text-xl font-bold">{ctr.toFixed(2)}%</p></CardContent></Card></div>
+      <Card className="shadow-none"><CardContent className="grid gap-2 p-3 md:grid-cols-5"><Input placeholder="Cari judul" value={searchFilter} onChange={(event) => setSearchFilter(event.target.value)} /><select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">Semua kategori</option>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={placementFilter} onChange={(event) => setPlacementFilter(event.target.value)}><option value="all">Semua lokasi</option>{placements.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="paused">Dijeda</option><option value="pending">Menunggu Review</option><option value="approved">Disetujui</option><option value="expired">Kedaluwarsa</option></select><Button variant="outline" onClick={() => { setSearchFilter(""); setCategoryFilter("all"); setPlacementFilter("all"); setStatusFilter("all"); }}>Reset filter</Button></CardContent></Card>
+      <button type="button" className="flex w-full items-center justify-between rounded-md border border-border px-4 py-3 text-left" onClick={() => setGuideOpen((current) => !current)}><span><span className="block text-sm font-semibold">Panduan Penempatan Banner &amp; Iklan</span><span className="text-xs text-muted-foreground">Matriks kategori, lokasi, ukuran gambar, dan rekomendasi</span></span><span className="text-xs text-muted-foreground">{guideOpen ? "Tutup" : "Buka"}</span></button>
+      {guideOpen && <Card className="shadow-none"><CardContent className="space-y-3 p-4 text-sm"><div className="grid gap-2 md:grid-cols-2">{Object.entries(BANNER_CATEGORY_PRESETS).map(([key, preset]) => <div key={key} className="rounded-md border border-border p-3"><p className="font-semibold">{preset.label}</p><p className="mt-1 text-xs text-muted-foreground">Utama: {preset.placements.map((item) => BANNER_PLACEMENTS[item].label).join(", ")} · Opsional: {preset.optionalPlacements.map((item) => BANNER_PLACEMENTS[item].label).join(", ")}</p></div>)}</div><p className="text-xs text-muted-foreground">Ukuran: {BANNER_IMAGE_GUIDANCE.desktop}, {BANNER_IMAGE_GUIDANCE.mobile}; maksimal {BANNER_IMAGE_GUIDANCE.maxSizeMb} MB.</p></CardContent></Card>}
       <ResponsiveDataTable
         ariaLabel="Daftar banner dan pengumuman"
-        rows={banners.data ?? []}
+        rows={filteredRows}
         getRowId={(row) => row.id}
         isLoading={banners.isLoading}
         isError={banners.isError}
@@ -340,7 +403,7 @@ function AdminBanners() {
       />
 
       <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
-        <DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>Pratinjau Banner</DialogTitle></DialogHeader>{preview && <div className="grid gap-4 sm:grid-cols-2"><div>{previewImages?.bannerId === preview.id && previewImages.desktop ? <img src={previewImages.desktop} alt={preview.title} className="w-full rounded-md border object-contain" /> : <p className="text-sm text-muted-foreground">Gambar desktop belum tersedia.</p>}</div><div>{previewImages?.bannerId === preview.id && previewImages.mobile ? <img src={previewImages.mobile} alt={`${preview.title} versi ponsel`} className="mx-auto max-h-72 rounded-md border object-contain" /> : <p className="text-sm text-muted-foreground">Gambar ponsel belum tersedia.</p>}</div></div>}</DialogContent>
+        <DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>Pratinjau Banner</DialogTitle></DialogHeader>{preview && <div className="space-y-3"><div className="grid grid-cols-3 rounded-md border border-border p-1"><Button type="button" size="sm" variant={previewMode === "desktop" ? "secondary" : "ghost"} onClick={() => setPreviewMode("desktop")}>Carousel Desktop</Button><Button type="button" size="sm" variant={previewMode === "mobile" ? "secondary" : "ghost"} onClick={() => setPreviewMode("mobile")}>Carousel Ponsel</Button><Button type="button" size="sm" variant={previewMode === "popup" ? "secondary" : "ghost"} onClick={() => setPreviewMode("popup")}>Pop-up</Button></div>{previewMode === "popup" ? <div className="mx-auto max-w-md overflow-hidden rounded-lg border border-border bg-card"><div className="relative aspect-[16/10] bg-muted">{previewImages?.bannerId === preview.id && (previewImages.mobile ?? previewImages.desktop) && <img src={previewImages.mobile ?? previewImages.desktop ?? undefined} alt={preview.title} className="h-full w-full object-contain" />}<Badge className="absolute left-3 top-3">{preview.is_sponsor ? `Sponsor${preview.sponsor_label ? ` · ${preview.sponsor_label}` : ""}` : categories.find((item) => item.value === preview.category)?.label}</Badge></div><div className="space-y-2 p-4"><h2 className="text-lg font-semibold">{preview.title}</h2>{preview.summary && <p className="text-sm text-muted-foreground">{preview.summary}</p>}{preview.cta_label && <Button className="w-full">{preview.cta_label}</Button>}</div></div> : <article className="overflow-hidden rounded-lg border border-border bg-card"><div className={previewMode === "mobile" ? "mx-auto max-w-xs" : "relative w-full"}>{previewMode === "mobile" ? previewImages?.mobile ? <img src={previewImages.mobile} alt={`${preview.title} versi ponsel`} className="max-h-72 w-full object-contain" /> : <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">Gambar ponsel belum tersedia</div> : previewImages?.desktop ? <img src={previewImages.desktop} alt={preview.title} className="max-h-72 w-full object-contain" /> : <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">Gambar desktop belum tersedia</div>}<Badge className="absolute left-3 top-3">{preview.is_sponsor ? `Sponsor${preview.sponsor_label ? ` · ${preview.sponsor_label}` : ""}` : categories.find((item) => item.value === preview.category)?.label}</Badge></div><div className="space-y-2 p-4"><h2 className="text-base font-semibold">{preview.title}</h2>{preview.summary && <p className="text-sm text-muted-foreground">{preview.summary}</p>}{preview.cta_label && <Button size="sm">{preview.cta_label}</Button>}</div></article>}</div>}</DialogContent>
       </Dialog>
 
       <AlertDialog open={Boolean(deletingBanner)} onOpenChange={(isOpen) => { if (!isOpen) setDeletingBanner(null); }}>
@@ -391,6 +454,16 @@ function AdminBanners() {
 
 export const Route = createFileRoute("/admin/banners")({
   ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Banner & Pengumuman - AFP Sulsel" },
+      { name: "description", content: "Kelola banner, pengumuman, sponsor, jadwal tayang, dan pratinjau konten AFP Sulsel." },
+      { property: "og:title", content: "Banner & Pengumuman - AFP Sulsel" },
+      { property: "og:description", content: "Kelola banner, pengumuman, sponsor, jadwal tayang, dan pratinjau konten AFP Sulsel." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: () => (
     <ProtectedRoute requireRole={["super_admin", "admin_provinsi", "admin_kab_kota", "panitia"]} requireProfileComplete>
       <AppLayout><AdminBanners /></AppLayout>

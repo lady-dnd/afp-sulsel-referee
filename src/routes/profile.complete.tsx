@@ -33,6 +33,7 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { supabase } from "@/integrations/supabase/client";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { useRegistrationDossier } from "@/hooks/useRegistrations";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   findUniqueSchoolByNpsn,
   getSchoolRegistrationFields,
@@ -96,6 +97,7 @@ function ProfileComplete() {
   const { data: profile, isLoading: profileLoading } = useProfile();
   const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const updateProfile = useUpdateProfile();
+  const queryClient = useQueryClient();
   const { data: dossier } = useRegistrationDossier(user?.id);
 
   const metadataRequestedRole = user?.user_metadata?.requested_role;
@@ -103,6 +105,8 @@ function ProfileComplete() {
   const isWasit = activeRole === "wasit";
   const totalSteps = 5;
   const initializedDraftUserId = useRef<string | null>(null);
+  const initializedDossierUserId = useRef<string | null>(null);
+  const [uploadingFields, setUploadingFields] = useState<Set<string>>(new Set());
   
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
@@ -148,6 +152,10 @@ function ProfileComplete() {
   );
   const { data: signedKtpPhoto } = useSignedUrl(
     formData.ktpPhoto,
+    "account-registration-documents",
+  );
+  const { data: signedRoleDocument } = useSignedUrl(
+    isDataUrl(formData.roleDocument) ? null : formData.roleDocument,
     "account-registration-documents",
   );
 
@@ -211,7 +219,7 @@ function ProfileComplete() {
     }
     setFormData((current) => ({
       ...current,
-      profilePhoto: typeof draft?.profilePhoto === "string" ? draft.profilePhoto : profile.profile_photo_url || null,
+      profilePhoto: typeof draft?.profilePhoto === "string" && !draft.profilePhoto.startsWith("data:") ? draft.profilePhoto : profile.profile_photo_url || null,
       profilePhotoFile: null,
       fullName: typeof draft?.fullName === "string" ? draft.fullName : profile.full_name || "",
       birthDate: typeof draft?.birthDate === "string" ? new Date(draft.birthDate) : profile.birth_date ? new Date(profile.birth_date) : undefined,
@@ -219,13 +227,13 @@ function ProfileComplete() {
       occupation: typeof draft?.occupation === "string" ? draft.occupation : profile.occupation || "",
       licenseLevel: typeof draft?.licenseLevel === "string" ? draft.licenseLevel : profile.license_level || "",
       licenseExpiry: typeof draft?.licenseExpiry === "string" ? new Date(draft.licenseExpiry) : profile.license_expiry ? new Date(profile.license_expiry) : undefined,
-      licensePhoto: typeof draft?.licensePhoto === "string" ? draft.licensePhoto : profile.license_photo_url || null,
+      licensePhoto: typeof draft?.licensePhoto === "string" && !draft.licensePhoto.startsWith("data:") ? draft.licensePhoto : profile.license_photo_url || null,
       licensePhotoFile: null,
       organizationName: typeof draft?.organizationName === "string" ? draft.organizationName : "",
       organizationNpsn: typeof draft?.organizationNpsn === "string" ? draft.organizationNpsn : "",
-      ktpPhoto: typeof draft?.ktpPhoto === "string" ? draft.ktpPhoto : profile.ktp_photo_url || null,
+      ktpPhoto: typeof draft?.ktpPhoto === "string" && !draft.ktpPhoto.startsWith("data:") ? draft.ktpPhoto : profile.ktp_photo_url || null,
       ktpPhotoFile: null,
-      roleDocument: typeof draft?.roleDocument === "string" ? draft.roleDocument : null,
+      roleDocument: typeof draft?.roleDocument === "string" && !draft.roleDocument.startsWith("data:") ? draft.roleDocument : null,
       roleDocumentFile: null,
       coachLicenseLevel: typeof draft?.coachLicenseLevel === "string" ? draft.coachLicenseLevel : "",
       coachLicenseNumber: typeof draft?.coachLicenseNumber === "string" ? draft.coachLicenseNumber : "",
@@ -243,18 +251,18 @@ function ProfileComplete() {
       try {
         window.localStorage.setItem(`afp-registration-draft-${user.id}`, JSON.stringify({
           step,
-          profilePhoto: formData.profilePhoto,
+          profilePhoto: isDataUrl(formData.profilePhoto) ? null : formData.profilePhoto,
           fullName: formData.fullName,
           birthDate: formData.birthDate?.toISOString() ?? null,
           afk: formData.afk,
           occupation: formData.occupation,
           licenseLevel: formData.licenseLevel,
           licenseExpiry: formData.licenseExpiry?.toISOString() ?? null,
-          licensePhoto: formData.licensePhoto,
+          licensePhoto: isDataUrl(formData.licensePhoto) ? null : formData.licensePhoto,
           organizationName: formData.organizationName,
           organizationNpsn: formData.organizationNpsn,
-          ktpPhoto: formData.ktpPhoto,
-          roleDocument: formData.roleDocument,
+          ktpPhoto: isDataUrl(formData.ktpPhoto) ? null : formData.ktpPhoto,
+          roleDocument: isDataUrl(formData.roleDocument) ? null : formData.roleDocument,
           coachLicenseLevel: formData.coachLicenseLevel,
           coachLicenseNumber: formData.coachLicenseNumber,
           coachNik: formData.coachNik,
@@ -272,8 +280,14 @@ function ProfileComplete() {
   }, [formData, draftPaths, step, user, profileLoading]);
 
   useEffect(() => {
-    const payload = dossier?.profile?.payload as Record<string, unknown> | undefined;
-    if (!payload) return;
+    if (!user || !dossier) return;
+    if (initializedDossierUserId.current === user.id) return;
+    initializedDossierUserId.current = user.id;
+
+    const payload = dossier.profile?.payload as Record<string, unknown> | undefined;
+    if (!payload) {
+      return;
+    }
     setFormData((current) => ({
       ...current,
       fullName: typeof payload.full_name === "string" ? payload.full_name : current.fullName,
@@ -300,28 +314,44 @@ function ProfileComplete() {
     const licenseDocument = dossier?.documents.find((document) => document.document_type === "license");
     if (ktpDocument?.file_path) {
       setDraftPaths((current) => ({ ...current, ktp: ktpDocument.file_path }));
-      setFormData((current) => ({ ...current, ktpPhoto: ktpDocument.file_path, ktpPhotoFile: null }));
+      setFormData((current) => current.ktpPhotoFile ? current : {
+        ...current,
+        ktpPhoto: current.ktpPhoto && !isDataUrl(current.ktpPhoto) ? current.ktpPhoto : ktpDocument.file_path,
+        ktpPhotoFile: null,
+      });
     }
     if (licenseDocument?.file_path) {
       setDraftPaths((current) => ({ ...current, license: licenseDocument.file_path }));
-      setFormData((current) => ({ ...current, licensePhoto: licenseDocument.file_path, licensePhotoFile: null }));
+      setFormData((current) => current.licensePhotoFile ? current : {
+        ...current,
+        licensePhoto: current.licensePhoto && !isDataUrl(current.licensePhoto) ? current.licensePhoto : licenseDocument.file_path,
+        licensePhotoFile: null,
+      });
     }
 
-    const roleDocumentType = activeRole === "panitia"
-      ? "organizer_assignment"
+    const roleDocumentTypes = activeRole === "panitia"
+      ? ["organizer_assignment"]
       : activeRole === "manajer_klub"
-        ? "club_assignment"
+        ? ["club_assignment"]
         : activeRole === "official_sekolah"
-          ? "school_assignment"
-          : null;
-    if (roleDocumentType) {
-      const roleDocument = dossier?.documents.find((document) => document.document_type === roleDocumentType);
-      if (roleDocument?.file_path) {
-        setDraftPaths((current) => ({ ...current, roleDocument: roleDocument.file_path }));
-        setFormData((current) => ({ ...current, roleDocument: roleDocument.file_path, roleDocumentFile: null }));
-      }
+          ? ["school_assignment"]
+          : activeRole === "pelatih"
+            ? ["coach_license", "coach_recommendation"]
+            : activeRole === "pemantau"
+              ? ["observer_assignment"]
+              : activeRole === "pemain"
+                ? ["player_identity", "birth_certificate", "ktp"]
+                : [];
+    const roleDocument = dossier.documents.find((document) => roleDocumentTypes.includes(document.document_type));
+    if (roleDocument?.file_path) {
+      setDraftPaths((current) => ({ ...current, roleDocument: roleDocument.file_path }));
+      setFormData((current) => current.roleDocumentFile ? current : {
+        ...current,
+        roleDocument: current.roleDocument && !isDataUrl(current.roleDocument) ? current.roleDocument : roleDocument.file_path,
+        roleDocumentFile: null,
+      });
     }
-  }, [dossier, activeRole]);
+  }, [dossier, activeRole, user]);
 
   useEffect(() => {
     if (activeRole !== "official_sekolah") return;
@@ -391,6 +421,7 @@ function ProfileComplete() {
       return;
     }
 
+    setUploadingFields((current) => new Set(current).add(field));
     void (async () => {
       try {
         const bucket = field === "profilePhoto" ? "avatars" : "account-registration-documents";
@@ -404,6 +435,7 @@ function ProfileComplete() {
         const uploadedPath = await uploadProfileImage(user.id, file, bucket, type);
         const pathKey = field === "roleDocument" ? "roleDocument" : field === "profilePhoto" ? "profile" : field === "licensePhoto" ? "license" : "ktp";
         setDraftPaths((current) => ({ ...current, [pathKey]: uploadedPath }));
+        setFormData((current) => ({ ...current, [field]: uploadedPath, [fileField]: null }));
 
         if (field !== "profilePhoto") {
           const documentType = field === "licensePhoto"
@@ -435,9 +467,19 @@ function ProfileComplete() {
           });
           if (error) throw error;
         }
+        await queryClient.invalidateQueries({ queryKey: ["registration-dossier", user.id] });
         toast.success("Dokumen berhasil diunggah dan disimpan sebagai draft.");
       } catch (error) {
+        const pathKey = field === "roleDocument" ? "roleDocument" : field === "profilePhoto" ? "profile" : field === "licensePhoto" ? "license" : "ktp";
+        setDraftPaths((current) => ({ ...current, [pathKey]: null }));
+        setFormData((current) => ({ ...current, [field]: null, [fileField]: null }));
         toast.error(error instanceof Error ? error.message : "Gagal mengunggah dokumen.");
+      } finally {
+        setUploadingFields((current) => {
+          const next = new Set(current);
+          next.delete(field);
+          return next;
+        });
       }
     })();
   };
@@ -491,14 +533,14 @@ function ProfileComplete() {
     return hasKtp;
   };
 
-  const saveDraft = async () => {
+  const saveDraft = async (nextStep?: number) => {
     if (!user) return;
     const registrationRpc = supabase as unknown as {
       rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
     };
     await registrationRpc.rpc("save_registration_onboarding_payload", {
       p_payload: {
-        step,
+        step: nextStep ?? step,
         full_name: formData.fullName || null,
         birth_date: formData.birthDate ? format(formData.birthDate, "yyyy-MM-dd") : null,
         kabupaten_kota_id: formData.afk || null,
@@ -518,11 +560,14 @@ function ProfileComplete() {
   };
 
   const handleNext = () => {
-    void saveDraft();
-    if (step === 1 && isStep1Valid) setStep(2);
-    else if (step === 2 && isStep2Valid()) setStep(3);
-    else if (step === 3 && isStep3Valid()) setStep(4);
-    else if (step === 4 && isStep4Valid()) setStep(5);
+    let nextStep: number | null = null;
+    if (step === 1 && isStep1Valid) nextStep = 2;
+    else if (step === 2 && isStep2Valid()) nextStep = 3;
+    else if (step === 3 && isStep3Valid()) nextStep = 4;
+    else if (step === 4 && isStep4Valid()) nextStep = 5;
+    if (nextStep === null) return;
+    setStep(nextStep);
+    void saveDraft(nextStep);
   };
 
   const handleBack = () => {
@@ -531,6 +576,10 @@ function ProfileComplete() {
 
 
   const handleSubmit = async () => {
+    if (uploadingFields.size > 0) {
+      toast.warning("Tunggu unggahan dokumen selesai sebelum mengirim pendaftaran.");
+      return;
+    }
     if (!isStep2Valid() || !user) return;
     if (!isRegistrationRole(activeRole)) {
       toast.error("Peran pendaftaran tidak ditemukan. Silakan hubungi Admin Provinsi.");
@@ -734,7 +783,7 @@ function ProfileComplete() {
       const { error: submitError } = await registrationRpc.rpc("submit_registration_review");
       if (submitError) throw submitError;
 
-      await refreshProfile();
+      await refreshProfile({ silent: true });
       window.localStorage.removeItem(`afp-registration-draft-${user.id}`);
       toast.success("Profil dan dokumen dikirim untuk review Admin Provinsi!");
       navigate("/pending-approval", { replace: true });
@@ -975,7 +1024,7 @@ function ProfileComplete() {
               <Button
                 className="w-full h-12 text-base font-semibold mt-4"
                 onClick={handleNext}
-                disabled={!isStep1Valid}
+                disabled={!isStep1Valid || uploadingFields.size > 0}
               >
                 Lanjutkan
                 <ChevronRight className="ml-2 h-5 w-5" />
@@ -992,7 +1041,7 @@ function ProfileComplete() {
                 <p className="text-xs text-muted-foreground">Wilayah yang dipilih</p>
                 <p className="mt-1 font-medium">{kabupatenKotaList.find((region) => region.id === formData.afk)?.name || "Belum dipilih"}</p>
               </div>
-              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleNext} disabled={!isStep2Valid()}>Lanjutkan<ChevronRight className="ml-2 h-5 w-5" /></Button></div>
+              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleNext} disabled={!isStep2Valid() || uploadingFields.size > 0}>{uploadingFields.size > 0 ? "Mengunggah..." : <>Lanjutkan<ChevronRight className="ml-2 h-5 w-5" /></>}</Button></div>
             </div>
           ) : step === 3 ? (
             <div className="space-y-5">
@@ -1047,7 +1096,7 @@ function ProfileComplete() {
                   <div className="space-y-2"><Label>Nama {activeRole === "panitia" ? "Penyelenggara" : "Klub"} *</Label><Input value={formData.organizationName} onChange={(e) => updateFormData("organizationName", e.target.value)} placeholder="Nama organisasi" className="h-12" /></div>
                 </>
               )}
-              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleNext} disabled={!isStep3Valid()}>Lanjutkan<ChevronRight className="ml-2 h-5 w-5" /></Button></div>
+              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleNext} disabled={!isStep3Valid() || uploadingFields.size > 0}>{uploadingFields.size > 0 ? "Mengunggah..." : <>Lanjutkan<ChevronRight className="ml-2 h-5 w-5" /></>}</Button></div>
             </div>
           ) : step === 4 ? (
             <div className="space-y-5">
@@ -1164,42 +1213,42 @@ function ProfileComplete() {
               {activeRole === "panitia" && (
                 <ImageUpload
                   label="Surat Penugasan / Dokumen Penyelenggara *"
-                  value={formData.roleDocument || undefined}
+                  value={isDataUrl(formData.roleDocument) ? formData.roleDocument : signedRoleDocument || formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
               {activeRole === "manajer_klub" && (
                 <ImageUpload
                   label="Surat Penugasan Klub / Dokumen Legal Klub *"
-                  value={formData.roleDocument || undefined}
+                  value={isDataUrl(formData.roleDocument) ? formData.roleDocument : signedRoleDocument || formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
               {activeRole === "pelatih" && (
                 <ImageUpload
                   label="Lisensi atau Surat Rekomendasi Kepelatihan"
-                  value={formData.roleDocument || undefined}
+                  value={isDataUrl(formData.roleDocument) ? formData.roleDocument : signedRoleDocument || formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
               {activeRole === "pemantau" && (
                 <ImageUpload
                   label="Surat Tugas / Rekomendasi Pemantauan"
-                  value={formData.roleDocument || undefined}
+                  value={isDataUrl(formData.roleDocument) ? formData.roleDocument : signedRoleDocument || formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
               {activeRole === "pemain" && (
                 <ImageUpload
                   label="Dokumen Identitas / Akta Kelahiran"
-                  value={formData.roleDocument || undefined}
+                  value={isDataUrl(formData.roleDocument) ? formData.roleDocument : signedRoleDocument || formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
               {activeRole === "official_sekolah" && (
                 <ImageUpload
                   label="Surat Tugas Sekolah / Dokumen Pembina *"
-                  value={formData.roleDocument || undefined}
+                  value={isDataUrl(formData.roleDocument) ? formData.roleDocument : signedRoleDocument || formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />
               )}
@@ -1217,7 +1266,7 @@ function ProfileComplete() {
                 <Button
                   className="flex-1 h-12 text-base font-semibold"
                   onClick={handleNext}
-                  disabled={!isStep4Valid()}
+                  disabled={!isStep4Valid() || uploadingFields.size > 0}
                 >
                   Lanjutkan
                   <ChevronRight className="ml-2 h-5 w-5" />
@@ -1233,7 +1282,7 @@ function ProfileComplete() {
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Wilayah</p><p className="mt-1 font-medium">{kabupatenKotaList.find((region) => region.id === formData.afk)?.name || "-"}</p></div>
                 {activeRole !== "wasit" && <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Organisasi</p><p className="mt-1 font-medium">{formData.organizationName}</p>{activeRole === "official_sekolah" && <p className="text-xs text-muted-foreground">NPSN: {formData.organizationNpsn}</p>}</div>}
               </div>
-              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleSubmit} disabled={isLoading}>{isLoading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Mengirim...</> : "Kirim untuk Persetujuan"}</Button></div>
+              <div className="flex gap-3"><Button variant="outline" className="flex-1 h-12" onClick={handleBack}><ChevronLeft className="mr-2 h-5 w-5" />Kembali</Button><Button className="flex-1 h-12" onClick={handleSubmit} disabled={isLoading || uploadingFields.size > 0}>{isLoading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Mengirim...</> : uploadingFields.size > 0 ? "Mengunggah..." : "Kirim untuk Persetujuan"}</Button></div>
             </div>
           )}
         </div>

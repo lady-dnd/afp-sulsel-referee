@@ -28,6 +28,7 @@ export interface AppBanner {
   is_sponsor: boolean;
   sponsor_label: string | null;
   owner_id: string;
+  event_id: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_notes: string | null;
@@ -52,6 +53,7 @@ export interface ActiveBanner {
   is_popup: boolean;
   popup_frequency_hours: number;
   priority: number;
+  target_all?: boolean;
 }
 
 export type BannerForm = Omit<AppBanner,
@@ -249,11 +251,16 @@ export async function getBannerPopupLastSeen(bannerId: string) {
   return data;
 }
 
-export async function recordBannerMetric(bannerId: string, metric: "impression" | "click" | "dismiss", placement: string) {
+export async function recordBannerMetric(bannerId: string, metric: "impression" | "click" | "dismiss", placement: string): Promise<boolean> {
   const rpc = supabase as unknown as {
-    rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
+    rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ data: boolean | null; error: { message?: string } | null }>;
   };
-  await rpc.rpc("record_banner_metric", { p_banner_id: bannerId, p_metric: metric, p_placement: placement });
+  const { data, error } = await rpc.rpc("record_banner_metric", { p_banner_id: bannerId, p_metric: metric, p_placement: placement });
+  if (error) {
+    console.warn("Gagal mencatat metric banner:", error.message);
+    return false;
+  }
+  return data === true;
 }
 
 export async function getBannerImageSignedUrl(path: string | null) {
@@ -261,4 +268,16 @@ export async function getBannerImageSignedUrl(path: string | null) {
   const { data, error } = await supabase.storage.from("app-banners").createSignedUrl(path, 3600);
   if (error) return null;
   return data.signedUrl;
+}
+
+export async function getBannerMediaUrl(
+  banner: { id: string; desktop_image_path: string | null; mobile_image_path: string | null; target_all?: boolean },
+  variant: "desktop" | "mobile",
+): Promise<string | null> {
+  const path = variant === "mobile" ? banner.mobile_image_path : banner.desktop_image_path;
+  if (!path) return null;
+  if (banner.target_all === true) {
+    return `/api/public/banner-media/${banner.id}/${variant}`;
+  }
+  return getBannerImageSignedUrl(path);
 }

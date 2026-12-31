@@ -3,18 +3,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, PlusCircle } from "lucide-react";
 import { Link } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
-import { isPendingApprovalAccount, resolveAuthenticatedRedirect } from "@/lib/routeUtils";
 import { PublicEventCalendar } from "@/components/home/PublicEventCalendar";
 import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { PublicHeader } from "@/components/home/PublicHeader";
 import { UpcomingEventsRail } from "@/components/home/UpcomingEventsRail";
 
 function PublicHomePage() {
-  const [regionId, setRegionId] = useState<string | undefined>(() => {
-    if (typeof window === "undefined") return undefined;
+  const [regionId, setRegionId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
     const saved = window.localStorage.getItem("afp-selected-region");
-    return saved && saved !== "all" ? saved : undefined;
-  });
+    setRegionId(saved && saved !== "all" ? saved : undefined);
+  }, []);
 
   useEffect(() => {
     const handleRegionChange = (event: Event) => {
@@ -66,14 +66,19 @@ function PublicHomePage() {
         </div>
       </section>
 
-      <main className="container space-y-8 py-5">
+      <main className="container flex-1 space-y-8 py-5 sm:py-8">
         <BannerCarousel placement="home" regionId={regionId} />
-        <UpcomingEventsRail />
-      </main>
-
-      {/* Public Event Calendar Section */}
-      <main id="kalender-publik" className="flex-1 container py-6 sm:py-8">
-        <PublicEventCalendar regionId={regionId} />
+        <UpcomingEventsRail regionId={regionId} />
+        <section id="kalender-publik" className="scroll-mt-20">
+          <PublicEventCalendar
+            regionId={regionId}
+            onRegionChange={(nextRegion) => {
+              setRegionId(nextRegion === "all" ? undefined : nextRegion);
+              window.localStorage.setItem("afp-selected-region", nextRegion);
+              window.dispatchEvent(new CustomEvent("afp-region-change", { detail: nextRegion }));
+            }}
+          />
+        </section>
       </main>
 
       {/* Footer */}

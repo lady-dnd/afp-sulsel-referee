@@ -19,6 +19,18 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_enum e
     WHERE e.enumtypid = 'public.app_role'::regtype
       AND e.enumlabel = 'official_sekolah'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_enum e
+    WHERE e.enumtypid = 'public.app_role'::regtype
+      AND e.enumlabel = 'pelatih'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_enum e
+    WHERE e.enumtypid = 'public.app_role'::regtype
+      AND e.enumlabel = 'pemantau'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_enum e
+    WHERE e.enumtypid = 'public.app_role'::regtype
+      AND e.enumlabel = 'pemain'
   ) THEN
     RAISE EXCEPTION 'BANNER_PREFLIGHT_BLOCKED: organization roles are missing from app_role';
   END IF;
@@ -29,7 +41,7 @@ SELECT
   count(*) AS banner_rows,
   count(*) FILTER (WHERE cardinality(target_roles) > 0 AND NOT (target_roles <@ ARRAY[
     'super_admin', 'admin_provinsi', 'admin_kab_kota', 'panitia', 'wasit',
-    'evaluator', 'manajer_klub', 'official_sekolah'
+    'evaluator', 'manajer_klub', 'official_sekolah', 'pelatih', 'pemantau', 'pemain'
   ]::text[])) AS rows_with_unknown_target_roles,
   count(*) FILTER (WHERE start_at IS NOT NULL AND end_at IS NOT NULL AND end_at <= start_at) AS rows_with_invalid_schedule,
   count(*) FILTER (WHERE category = 'sponsorship' AND NULLIF(btrim(sponsor_label), '') IS NULL) AS sponsorship_rows_without_label,

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { Camera, X, Upload, AlertCircle } from "lucide-react";
+import { Camera, X, Upload, AlertCircle, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getAvatarExtension } from "@/lib/profileImage";
 
@@ -62,6 +62,7 @@ export function ImageUpload({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     handleFileChange(file);
+    e.target.value = "";
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -177,11 +178,22 @@ export function ImageUpload({
       >
         {value ? (
           <div className="relative aspect-[4/3] w-full">
-            <img
-              src={value}
-              alt="Preview"
-              className="w-full h-full object-contain rounded-lg p-2"
-            />
+            {(() => {
+              const isPdf = value.startsWith("data:application/pdf") || /\.pdf(?:$|\?)/i.test(value);
+              return isPdf ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
+                  <FileText className="h-10 w-10 text-primary" />
+                  <p className="text-sm font-medium text-foreground">Dokumen PDF terpilih</p>
+                  {label && <p className="text-xs text-muted-foreground">{label}</p>}
+                </div>
+              ) : (
+                <img
+                  src={value}
+                  alt="Preview"
+                  className="w-full h-full object-contain rounded-lg p-2"
+                />
+              );
+            })()}
             {!disabled && (
               <button
                 type="button"

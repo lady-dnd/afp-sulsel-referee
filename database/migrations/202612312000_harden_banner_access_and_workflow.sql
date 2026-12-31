@@ -166,7 +166,7 @@ BEGIN
   IF (TG_OP = 'INSERT' OR NEW.target_roles IS DISTINCT FROM OLD.target_roles)
     AND NEW.target_roles IS NOT NULL AND NOT (NEW.target_roles <@ ARRAY[
     'super_admin', 'admin_provinsi', 'admin_kab_kota', 'panitia', 'wasit',
-    'evaluator', 'manajer_klub', 'official_sekolah'
+    'evaluator', 'manajer_klub', 'official_sekolah', 'pelatih', 'pemantau', 'pemain'
   ]::text[]) THEN
     RAISE EXCEPTION 'INVALID_BANNER_TARGET_ROLE';
   END IF;
@@ -297,11 +297,14 @@ CREATE TRIGGER enforce_app_banner_write_boundaries
 BEFORE INSERT OR UPDATE ON public.app_banners
 FOR EACH ROW EXECUTE FUNCTION public.enforce_app_banner_write_boundaries();
 
+DROP FUNCTION IF EXISTS public.get_active_banners(text, uuid, text);
+
 CREATE OR REPLACE FUNCTION public.get_active_banners(p_placement text, p_region_id uuid DEFAULT NULL, p_role text DEFAULT NULL)
 RETURNS TABLE (
   id uuid, title text, summary text, category text, desktop_image_path text,
   mobile_image_path text, cta_label text, cta_url text, is_sponsor boolean,
-  sponsor_label text, is_popup boolean, popup_frequency_hours integer, priority integer
+  sponsor_label text, is_popup boolean, popup_frequency_hours integer, priority integer,
+  target_all boolean
 )
 LANGUAGE sql
 STABLE
@@ -310,7 +313,7 @@ SET search_path = public
 AS $$
   SELECT b.id, b.title, b.summary, b.category, b.desktop_image_path,
          b.mobile_image_path, b.cta_label, b.cta_url, b.is_sponsor,
-         b.sponsor_label, b.is_popup, b.popup_frequency_hours, b.priority
+         b.sponsor_label, b.is_popup, b.popup_frequency_hours, b.priority, b.target_all
   FROM public.app_banners b
   WHERE b.approval_status = 'approved'
     AND b.status IN ('active', 'scheduled')

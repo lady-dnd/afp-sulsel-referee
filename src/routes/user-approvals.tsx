@@ -141,9 +141,20 @@ function UserApprovals() {
       setSelectedApprovalRole("");
       setSelectedUser(null);
     } catch (error: any) {
+      const code = String(error?.code || "");
+      const message = String(error?.message || "");
+      const description = code === "42P10"
+        ? "Data akun tidak dapat disimpan karena constraint database belum sinkron. Hubungi administrator sistem."
+        : code === "FORBIDDEN_OBSERVER_APPROVAL"
+          ? "Persetujuan pemantau harus dilakukan oleh Admin Provinsi."
+          : code === "FORBIDDEN_REGION_SCOPE"
+            ? "Anda tidak berwenang menyetujui akun dari wilayah lain."
+            : /REGISTRATION_.*_INCOMPLETE/.test(code) || message.includes("INCOMPLETE")
+              ? "Dokumen atau data pendaftaran belum lengkap. Tampilkan pendaftar pada alur revisi."
+              : message || "Terjadi kesalahan saat menyetujui pendaftaran.";
       toast({
         title: "Gagal Menyetujui",
-        description: error.message || "Terjadi kesalahan",
+        description,
         variant: "destructive",
       });
     }
@@ -637,6 +648,7 @@ function UserApprovals() {
 }
 
 function PaginatedUserApprovals() {
+  const { toast } = useToast();
   const { role } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterRole, setFilterRole] = useState("all");
@@ -681,36 +693,66 @@ function PaginatedUserApprovals() {
 
   const handleApprove = async () => {
     if (!selectedUser || !selectedApprovalRole) return;
-    await approveRegistration.mutateAsync({
-      userId: selectedUser.id,
-      role: selectedApprovalRole,
-      userKabupatenKotaId: selectedUser.kabupaten_kota_id,
-    });
-    setShowApproveDialog(false);
-    setSelectedUser(null);
+    try {
+      const approvalResult = await approveRegistration.mutateAsync({
+        userId: selectedUser.id,
+        role: selectedApprovalRole,
+        userKabupatenKotaId: selectedUser.kabupaten_kota_id,
+      });
+      toast({
+        title: "Pendaftaran disetujui",
+        description: `${selectedUser.full_name} disetujui sebagai ${roleLabel(selectedApprovalRole)}. WhatsApp: ${approvalResult.whatsappStatus}.`,
+      });
+      setShowApproveDialog(false);
+      setSelectedApprovalRole("");
+      setSelectedUser(null);
+    } catch (error: any) {
+      const code = String(error?.code || "");
+      const message = String(error?.message || "");
+      const description = code === "42P10"
+        ? "Data akun tidak dapat disimpan karena constraint database belum sinkron. Hubungi administrator sistem."
+        : code === "FORBIDDEN_OBSERVER_APPROVAL"
+          ? "Persetujuan pemantau harus dilakukan oleh Admin Provinsi."
+          : code === "FORBIDDEN_REGION_SCOPE"
+            ? "Anda tidak berwenang menyetujui akun dari wilayah lain."
+            : /REGISTRATION_.*_INCOMPLETE/.test(code) || message.includes("INCOMPLETE")
+              ? "Dokumen atau data pendaftaran belum lengkap. Gunakan aksi revisi."
+              : message || "Terjadi kesalahan saat menyetujui pendaftaran.";
+      toast({ title: "Gagal menyetujui", description, variant: "destructive" });
+    }
   };
 
   const handleRevision = async () => {
     if (!selectedUser || !revisionReason.trim()) return;
-    await requestRegistrationChanges.mutateAsync({
-      userId: selectedUser.id,
-      reason: revisionReason.trim(),
-    });
-    setShowRevisionDialog(false);
-    setRevisionReason("");
-    setSelectedUser(null);
+    try {
+      await requestRegistrationChanges.mutateAsync({
+        userId: selectedUser.id,
+        reason: revisionReason.trim(),
+      });
+      toast({ title: "Permintaan revisi dikirim", description: `Revisi dikirim kepada ${selectedUser.full_name}.` });
+      setShowRevisionDialog(false);
+      setRevisionReason("");
+      setSelectedUser(null);
+    } catch (error: any) {
+      toast({ title: "Gagal mengirim revisi", description: error?.message || "Terjadi kesalahan.", variant: "destructive" });
+    }
   };
 
   const handleReject = async () => {
     if (!selectedUser || !rejectReason.trim()) return;
-    await rejectRegistration.mutateAsync({
-      userId: selectedUser.id,
-      reason: rejectReason.trim(),
-      userKabupatenKotaId: selectedUser.kabupaten_kota_id,
-    });
-    setShowRejectDialog(false);
-    setRejectReason("");
-    setSelectedUser(null);
+    try {
+      await rejectRegistration.mutateAsync({
+        userId: selectedUser.id,
+        reason: rejectReason.trim(),
+        userKabupatenKotaId: selectedUser.kabupaten_kota_id,
+      });
+      toast({ title: "Pendaftaran ditolak", description: `${selectedUser.full_name} telah ditolak.`, variant: "destructive" });
+      setShowRejectDialog(false);
+      setRejectReason("");
+      setSelectedUser(null);
+    } catch (error: any) {
+      toast({ title: "Gagal menolak", description: error?.message || "Terjadi kesalahan.", variant: "destructive" });
+    }
   };
 
   const roleLabel = (role: string | null) => {

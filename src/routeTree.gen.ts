@@ -80,6 +80,7 @@ import { Route as ReportsRefereePerformanceRouteImport } from './routes/reports.
 import { Route as ReviewIndexRouteImport } from './routes/review.index'
 import { Route as ReviewSuccessRouteImport } from './routes/review.success'
 import { Route as SchoolsIndexRouteImport } from './routes/schools.index'
+import { Route as TurnamenIdRouteImport } from './routes/turnamen.$id'
 import { Route as VerifyCodeRouteImport } from './routes/verify.$code'
 import { Route as AdminOnegateWhatsappApiRouteImport } from './routes/admin.onegate-whatsapp.api'
 import { Route as AdminOnegateWhatsappDeviceRouteImport } from './routes/admin.onegate-whatsapp.device'
@@ -119,6 +120,7 @@ import { Route as ReviewIdIndexRouteImport } from './routes/review.$id.index'
 import { Route as ReviewIdDetailRouteImport } from './routes/review.$id.detail'
 import { Route as ApiPublicAvatarsSplatRouteImport } from './routes/api/public/avatars.$'
 import { Route as ApiPublicBannerMediaSplatRouteImport } from './routes/api/public/banner-media.$'
+import { Route as ApiPublicEventFlyerSplatRouteImport } from './routes/api/public/event-flyer.$'
 import { Route as EventsIdMatchesMatchIdRouteImport } from './routes/events.$id.matches.$matchId'
 import { Route as EventsIdTeamTeamIdRouteImport } from './routes/events.$id.team.$teamId'
 import { Route as ApiPublicPlayersBarcodePhotoRouteImport } from './routes/api/public/players.$barcode.photo'
@@ -482,6 +484,11 @@ const SchoolsIndexRoute = SchoolsIndexRouteImport.update({
   path: '/schools/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TurnamenIdRoute = TurnamenIdRouteImport.update({
+  id: '/turnamen/$id',
+  path: '/turnamen/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyCodeRoute = VerifyCodeRouteImport.update({
   id: '/verify/$code',
   path: '/verify/$code',
@@ -689,6 +696,12 @@ const ApiPublicBannerMediaSplatRoute =
     path: '/api/public/banner-media/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEventFlyerSplatRoute =
+  ApiPublicEventFlyerSplatRouteImport.update({
+    id: '/api/public/event-flyer/$',
+    path: '/api/public/event-flyer/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EventsIdMatchesMatchIdRoute = EventsIdMatchesMatchIdRouteImport.update({
   id: '/events/$id/matches/$matchId',
   path: '/events/$id/matches/$matchId',
@@ -781,6 +794,7 @@ export interface FileRoutesByFullPath {
   '/reports/event-analytics': typeof ReportsEventAnalyticsRoute
   '/reports/referee-performance': typeof ReportsRefereePerformanceRoute
   '/review/success': typeof ReviewSuccessRoute
+  '/turnamen/$id': typeof TurnamenIdRoute
   '/verify/$code': typeof VerifyCodeRoute
   '/clubs/': typeof ClubsIndexRoute
   '/evaluations/': typeof EvaluationsIndexRoute
@@ -829,6 +843,7 @@ export interface FileRoutesByFullPath {
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/api/public/banner-media/$': typeof ApiPublicBannerMediaSplatRoute
+  '/api/public/event-flyer/$': typeof ApiPublicEventFlyerSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
@@ -898,6 +913,7 @@ export interface FileRoutesByTo {
   '/reports/event-analytics': typeof ReportsEventAnalyticsRoute
   '/reports/referee-performance': typeof ReportsRefereePerformanceRoute
   '/review/success': typeof ReviewSuccessRoute
+  '/turnamen/$id': typeof TurnamenIdRoute
   '/verify/$code': typeof VerifyCodeRoute
   '/clubs': typeof ClubsIndexRoute
   '/evaluations': typeof EvaluationsIndexRoute
@@ -946,6 +962,7 @@ export interface FileRoutesByTo {
   '/review/$id': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/api/public/banner-media/$': typeof ApiPublicBannerMediaSplatRoute
+  '/api/public/event-flyer/$': typeof ApiPublicEventFlyerSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
@@ -1016,6 +1033,7 @@ export interface FileRoutesById {
   '/reports/event-analytics': typeof ReportsEventAnalyticsRoute
   '/reports/referee-performance': typeof ReportsRefereePerformanceRoute
   '/review/success': typeof ReviewSuccessRoute
+  '/turnamen/$id': typeof TurnamenIdRoute
   '/verify/$code': typeof VerifyCodeRoute
   '/clubs/': typeof ClubsIndexRoute
   '/evaluations/': typeof EvaluationsIndexRoute
@@ -1064,6 +1082,7 @@ export interface FileRoutesById {
   '/review/$id/': typeof ReviewIdIndexRoute
   '/api/public/avatars/$': typeof ApiPublicAvatarsSplatRoute
   '/api/public/banner-media/$': typeof ApiPublicBannerMediaSplatRoute
+  '/api/public/event-flyer/$': typeof ApiPublicEventFlyerSplatRoute
   '/events/$id/matches/$matchId': typeof EventsIdMatchesMatchIdRoute
   '/events/$id/team/$teamId': typeof EventsIdTeamTeamIdRoute
   '/api/public/players/$barcode/photo': typeof ApiPublicPlayersBarcodePhotoRoute
@@ -1135,6 +1154,7 @@ export interface FileRouteTypes {
     | '/reports/event-analytics'
     | '/reports/referee-performance'
     | '/review/success'
+    | '/turnamen/$id'
     | '/verify/$code'
     | '/clubs/'
     | '/evaluations/'
@@ -1183,6 +1203,7 @@ export interface FileRouteTypes {
     | '/review/$id/'
     | '/api/public/avatars/$'
     | '/api/public/banner-media/$'
+    | '/api/public/event-flyer/$'
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
@@ -1252,6 +1273,7 @@ export interface FileRouteTypes {
     | '/reports/event-analytics'
     | '/reports/referee-performance'
     | '/review/success'
+    | '/turnamen/$id'
     | '/verify/$code'
     | '/clubs'
     | '/evaluations'
@@ -1300,6 +1322,7 @@ export interface FileRouteTypes {
     | '/review/$id'
     | '/api/public/avatars/$'
     | '/api/public/banner-media/$'
+    | '/api/public/event-flyer/$'
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
@@ -1369,6 +1392,7 @@ export interface FileRouteTypes {
     | '/reports/event-analytics'
     | '/reports/referee-performance'
     | '/review/success'
+    | '/turnamen/$id'
     | '/verify/$code'
     | '/clubs/'
     | '/evaluations/'
@@ -1417,6 +1441,7 @@ export interface FileRouteTypes {
     | '/review/$id/'
     | '/api/public/avatars/$'
     | '/api/public/banner-media/$'
+    | '/api/public/event-flyer/$'
     | '/events/$id/matches/$matchId'
     | '/events/$id/team/$teamId'
     | '/api/public/players/$barcode/photo'
@@ -1487,6 +1512,7 @@ export interface RootRouteChildren {
   ReportsEventAnalyticsRoute: typeof ReportsEventAnalyticsRoute
   ReportsRefereePerformanceRoute: typeof ReportsRefereePerformanceRoute
   ReviewSuccessRoute: typeof ReviewSuccessRoute
+  TurnamenIdRoute: typeof TurnamenIdRoute
   VerifyCodeRoute: typeof VerifyCodeRoute
   ClubsIndexRoute: typeof ClubsIndexRoute
   EvaluationsIndexRoute: typeof EvaluationsIndexRoute
@@ -1526,6 +1552,7 @@ export interface RootRouteChildren {
   ReviewIdIndexRoute: typeof ReviewIdIndexRoute
   ApiPublicAvatarsSplatRoute: typeof ApiPublicAvatarsSplatRoute
   ApiPublicBannerMediaSplatRoute: typeof ApiPublicBannerMediaSplatRoute
+  ApiPublicEventFlyerSplatRoute: typeof ApiPublicEventFlyerSplatRoute
   EventsIdMatchesMatchIdRoute: typeof EventsIdMatchesMatchIdRoute
   EventsIdTeamTeamIdRoute: typeof EventsIdTeamTeamIdRoute
   ApiPublicPlayersBarcodePhotoRoute: typeof ApiPublicPlayersBarcodePhotoRoute
@@ -2032,6 +2059,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SchoolsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/turnamen/$id': {
+      id: '/turnamen/$id'
+      path: '/turnamen/$id'
+      fullPath: '/turnamen/$id'
+      preLoaderRoute: typeof TurnamenIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify/$code': {
       id: '/verify/$code'
       path: '/verify/$code'
@@ -2305,6 +2339,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBannerMediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/event-flyer/$': {
+      id: '/api/public/event-flyer/$'
+      path: '/api/public/event-flyer/$'
+      fullPath: '/api/public/event-flyer/$'
+      preLoaderRoute: typeof ApiPublicEventFlyerSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/$id/matches/$matchId': {
       id: '/events/$id/matches/$matchId'
       path: '/events/$id/matches/$matchId'
@@ -2433,6 +2474,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsEventAnalyticsRoute: ReportsEventAnalyticsRoute,
   ReportsRefereePerformanceRoute: ReportsRefereePerformanceRoute,
   ReviewSuccessRoute: ReviewSuccessRoute,
+  TurnamenIdRoute: TurnamenIdRoute,
   VerifyCodeRoute: VerifyCodeRoute,
   ClubsIndexRoute: ClubsIndexRoute,
   EvaluationsIndexRoute: EvaluationsIndexRoute,
@@ -2472,6 +2514,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewIdIndexRoute: ReviewIdIndexRoute,
   ApiPublicAvatarsSplatRoute: ApiPublicAvatarsSplatRoute,
   ApiPublicBannerMediaSplatRoute: ApiPublicBannerMediaSplatRoute,
+  ApiPublicEventFlyerSplatRoute: ApiPublicEventFlyerSplatRoute,
   EventsIdMatchesMatchIdRoute: EventsIdMatchesMatchIdRoute,
   EventsIdTeamTeamIdRoute: EventsIdTeamTeamIdRoute,
   ApiPublicPlayersBarcodePhotoRoute: ApiPublicPlayersBarcodePhotoRoute,

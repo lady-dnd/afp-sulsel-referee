@@ -43,6 +43,8 @@ export interface Event {
   recommendation_number?: string | null;
   recommendation_status?: "pending_approval" | "waiting_referee_assignment" | "issued" | null;
   referee_assignment_finalized_at?: string | null;
+  flyer_path?: string | null;
+  public_description?: string | null;
   yellow_card_fine?: number;
   red_card_fine?: number;
   document_path?: string | null;

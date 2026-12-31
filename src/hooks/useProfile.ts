@@ -82,7 +82,7 @@ export function useUpdateProfile() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile", user?.id] });
-      refreshProfile();
+      void refreshProfile({ silent: true });
       toast.success("Profil berhasil diperbarui");
     },
     onError: (error) => {

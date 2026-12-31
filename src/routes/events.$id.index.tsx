@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Calendar, MapPin, Edit, UserPlus, CheckCircle, XCircle, Clock, Loader2, History, User, Ban, Trash2, Download, Copy, ExternalLink, Trophy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useParams, useNavigate } from "@/lib/navigation";
@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useCompleteEvent, useDeleteEvent, useActiveAssignmentsCount, useIssueEventRecommendation, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
+import { useEvent, useEventApprovals, useApproveEvent, useRejectEvent, useCompleteEvent, useDeleteEvent, useUpdateEvent, useActiveAssignmentsCount, useIssueEventRecommendation, getEventStatusDisplay, EventStatus } from "@/hooks/useEvents";
 import { useEventAssignments, getRoleBadgeVariant, getStatusBadgeVariant, RefereeRole, AssignmentStatus, useCancelConfirmedAssignment, EventAssignment } from "@/hooks/useEventAssignments";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent, canApproveEvent, canAssignRefereesToEvent, canEditEvent } from "@/lib/eventPermissions";
@@ -35,6 +35,7 @@ import { OperationalChecklistTab } from "@/components/events/OperationalChecklis
 import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompetitions";
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { BannerCarousel } from "@/components/banners/BannerCarousel";
+import { supabase } from "@/integrations/supabase/client";
 
 function EventDetail() {
   const { id: eventId } = useParams();
@@ -86,6 +87,14 @@ function EventDetail() {
   const [selectedAssignment, setSelectedAssignment] = useState<EventAssignment | null>(null);
   const [notes, setNotes] = useState("");
   const [cancelReason, setCancelReason] = useState("");
+  const [publicDescription, setPublicDescription] = useState("");
+  const [flyerFile, setFlyerFile] = useState<File | null>(null);
+  const [isSavingPublicInfo, setIsSavingPublicInfo] = useState(false);
+  const updateEvent = useUpdateEvent();
+
+  useEffect(() => {
+    setPublicDescription(event?.public_description ?? "");
+  }, [event?.id, event?.public_description]);
 
   if (organizationEntityType) {
     if (safeDetail.isLoading || organizationSummary.isLoading) {
@@ -170,6 +179,41 @@ function EventDetail() {
       </AppLayout>
     );
   }
+
+  const savePublicEventInfo = async (removeFlyer = false) => {
+    if (!event?.id) return;
+    if (flyerFile && !["image/jpeg", "image/png", "image/webp"].includes(flyerFile.type)) {
+      toast.error("Flyer harus berformat JPG, PNG, atau WebP.");
+      return;
+    }
+    if (flyerFile && flyerFile.size > 10 * 1024 * 1024) {
+      toast.error("Ukuran flyer maksimal 10 MB.");
+      return;
+    }
+
+    setIsSavingPublicInfo(true);
+    try {
+      let flyerPath = removeFlyer ? null : event.flyer_path ?? null;
+      if (flyerFile) {
+        const extension = flyerFile.type === "image/png" ? "png" : flyerFile.type === "image/webp" ? "webp" : "jpg";
+        const path = `${event.id}/flyer.${extension}`;
+        const { error } = await supabase.storage.from("event-flyers").upload(path, flyerFile, { cacheControl: "300", upsert: true, contentType: flyerFile.type });
+        if (error) throw error;
+        flyerPath = path;
+      }
+      await updateEvent.mutateAsync({
+        id: event.id,
+        flyer_path: flyerPath,
+        public_description: publicDescription.trim().slice(0, 2000) || null,
+      });
+      setFlyerFile(null);
+      toast.success(removeFlyer ? "Flyer publik dihapus" : "Informasi publik event disimpan");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan informasi publik event");
+    } finally {
+      setIsSavingPublicInfo(false);
+    }
+  };
 
   const canManageCategories = isAdminProvinsi()
     || (role === "admin_kab_kota" && event.kabupaten_kota_id === kabupatenKotaId)
@@ -575,6 +619,15 @@ function EventDetail() {
           </TabsList>
 
           <TabsContent value="history" className="mt-4 space-y-3">
+            {canManageCategories && (
+              <Card><CardContent className="space-y-3 p-4">
+                <div><p className="font-semibold">Flyer &amp; Deskripsi Publik</p><p className="text-xs text-muted-foreground">JPG, PNG, atau WebP maksimal 10 MB. Flyer disimpan ke bucket flyer publik terkontrol.</p></div>
+                <label className="block space-y-1 text-sm font-medium">Deskripsi singkat publik<Textarea maxLength={2000} value={publicDescription} onChange={(event) => setPublicDescription(event.target.value)} placeholder="Ringkasan turnamen, lokasi, atau informasi pendaftaran" /></label>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(uploadEvent) => setFlyerFile(uploadEvent.target.files?.[0] ?? null)} />
+                {flyerFile && <p className="text-xs text-muted-foreground">Flyer baru: {flyerFile.name}</p>}
+                <div className="flex flex-wrap gap-2"><Button size="sm" disabled={isSavingPublicInfo} onClick={() => void savePublicEventInfo(false)}>{isSavingPublicInfo ? "Menyimpan..." : "Simpan Flyer &amp; Deskripsi"}</Button>{event.flyer_path && <Button size="sm" variant="outline" disabled={isSavingPublicInfo} onClick={() => void savePublicEventInfo(true)}>Hapus Flyer</Button>}</div>
+              </CardContent></Card>
+            )}
             {approvals && approvals.length > 0 ? (
               approvals.map((approval) => (
                 <Card key={approval.id}>
