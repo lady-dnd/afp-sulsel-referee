@@ -20,7 +20,7 @@ import { z } from "zod";
 import { signupSchema } from "@/lib/validations";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 
-type RequestedRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
+type RequestedRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah" | "pelatih" | "pemantau" | "pemain";
 
 function Signup() {
   const navigate = useNavigate();
@@ -96,6 +96,11 @@ function Signup() {
         throw new Error("Gagal membuat akun");
       }
 
+      if (!authData.session) {
+        setError("Pendaftaran berhasil. Periksa email Anda untuk mengonfirmasi akun sebelum melanjutkan.");
+        return;
+      }
+
       // Direct the role-aware onboarding wizard after account creation
       navigate("/profile/complete", { replace: true });
     } catch (err: any) {
@@ -117,6 +122,9 @@ function Signup() {
     { value: "panitia", label: "Penyelenggara / Panitia Turnamen" },
     { value: "manajer_klub", label: "Manajer Klub Futsal" },
     { value: "official_sekolah", label: "Official / Pembina Tim Sekolah" },
+    { value: "pelatih", label: "Pelatih Futsal" },
+    { value: "pemantau", label: "Pemantau & Pengawas Pertandingan" },
+    { value: "pemain", label: "Pemain Futsal" },
   ];
 
   return (
@@ -134,7 +142,7 @@ function Signup() {
             <h2 className="text-lg font-bold text-center">Daftar Akun Baru</h2>
           </div>
           <p className="text-sm text-muted-foreground text-center mb-6">
-            Isi formulir untuk mendaftar sebagai wasit atau panitia
+            Isi formulir untuk mendaftar sebagai wasit, pelatih, pemantau, pemain, atau penyelenggara
           </p>
 
           {/* Error Alert */}

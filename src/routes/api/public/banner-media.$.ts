@@ -12,13 +12,29 @@ export const Route = createFileRoute("/api/public/banner-media/$")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const bannerClient = supabaseAdmin as unknown as { from: (table: string) => any };
+        type BannerMedia = {
+          desktop_image_path: string | null;
+          mobile_image_path: string | null;
+          status: string;
+          approval_status: string;
+          start_at: string | null;
+          end_at: string | null;
+          target_all: boolean;
+        };
+        type BannerQuery = {
+          select: (columns: string) => BannerQuery;
+          eq: (column: string, value: string | boolean) => BannerQuery;
+          in: (column: string, values: string[]) => BannerQuery;
+          maybeSingle: () => PromiseLike<{ data: BannerMedia | null; error: unknown }>;
+        };
+        const bannerClient = supabaseAdmin as unknown as { from: (table: string) => BannerQuery };
         const { data: banner, error } = await bannerClient
           .from("app_banners")
-          .select("desktop_image_path,mobile_image_path,status,approval_status,start_at,end_at")
+          .select("desktop_image_path,mobile_image_path,status,approval_status,start_at,end_at,target_all")
           .eq("id", bannerId)
           .in("status", ["active", "scheduled"])
           .eq("approval_status", "approved")
+          .eq("target_all", true)
           .maybeSingle();
         if (error || !banner) return new Response("Not found", { status: 404 });
 

@@ -64,6 +64,13 @@ interface FormData {
   ktpPhotoFile: File | null;
   roleDocument: string | null;
   roleDocumentFile: File | null;
+  coachLicenseLevel: string;
+  coachLicenseNumber: string;
+  coachNik: string;
+  observerExperience: string;
+  playerNik: string;
+  birthPlace: string;
+  primaryPosition: string;
 }
 
 function ProfileComplete() {
@@ -80,6 +87,12 @@ function ProfileComplete() {
   
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [draftPaths, setDraftPaths] = useState<{ profile: string | null; license: string | null; ktp: string | null; roleDocument: string | null }>({
+    profile: null,
+    license: null,
+    ktp: null,
+    roleDocument: null,
+  });
   const [formData, setFormData] = useState<FormData>({
     profilePhoto: null,
     profilePhotoFile: null,
@@ -97,6 +110,13 @@ function ProfileComplete() {
     ktpPhotoFile: null,
     roleDocument: null,
     roleDocumentFile: null,
+    coachLicenseLevel: "",
+    coachLicenseNumber: "",
+    coachNik: "",
+    observerExperience: "",
+    playerNik: "",
+    birthPlace: "",
+    primaryPosition: "",
   });
   const [schoolSearch, setSchoolSearch] = useState("");
   const [schoolResults, setSchoolResults] = useState<KemdikbudSchoolItem[]>([]);
@@ -139,40 +159,142 @@ function ProfileComplete() {
     }
   }, [isProfileComplete, registrationStatus, profileLoading, navigate, role]);
 
-  // Initialize form data from profile when loaded
+  // Initialize form data from profile and restore the local resume draft.
   useEffect(() => {
-    if (profile) {
-      setFormData({
-        profilePhoto: profile.profile_photo_url || null,
-        profilePhotoFile: null,
-        fullName: profile.full_name || "",
-        birthDate: profile.birth_date ? new Date(profile.birth_date) : undefined,
-        afk: profile.kabupaten_kota_id || profile.kabupaten_kota?.id || "",
-        occupation: profile.occupation || "",
-        licenseLevel: profile.license_level || "",
-        licenseExpiry: profile.license_expiry ? new Date(profile.license_expiry) : undefined,
-        licensePhoto: profile.license_photo_url || null,
-        licensePhotoFile: null,
-        organizationName: "",
-        organizationNpsn: "",
-        ktpPhoto: profile.ktp_photo_url || null,
-        ktpPhotoFile: null,
-        roleDocument: null,
-        roleDocumentFile: null,
+    if (!profile || profileLoading || !user) return;
+
+    let draft: Record<string, unknown> | null = null;
+    try {
+      const stored = window.localStorage.getItem(`afp-registration-draft-${user.id}`);
+      draft = stored ? JSON.parse(stored) as Record<string, unknown> : null;
+    } catch {
+      draft = null;
+    }
+
+    const savedStep = typeof draft?.step === "number" ? draft.step : 1;
+    setStep(Math.max(1, Math.min(savedStep, 5)));
+    if (draft?.draftPaths && typeof draft.draftPaths === "object") {
+      const savedPaths = draft.draftPaths as Record<string, unknown>;
+      setDraftPaths({
+        profile: typeof savedPaths.profile === "string" ? savedPaths.profile : null,
+        license: typeof savedPaths.license === "string" ? savedPaths.license : null,
+        ktp: typeof savedPaths.ktp === "string" ? savedPaths.ktp : null,
+        roleDocument: typeof savedPaths.roleDocument === "string" ? savedPaths.roleDocument : null,
       });
     }
-  }, [profile]);
+    setFormData((current) => ({
+      ...current,
+      profilePhoto: typeof draft?.profilePhoto === "string" ? draft.profilePhoto : profile.profile_photo_url || null,
+      profilePhotoFile: null,
+      fullName: typeof draft?.fullName === "string" ? draft.fullName : profile.full_name || "",
+      birthDate: typeof draft?.birthDate === "string" ? new Date(draft.birthDate) : profile.birth_date ? new Date(profile.birth_date) : undefined,
+      afk: typeof draft?.afk === "string" ? draft.afk : profile.kabupaten_kota_id || profile.kabupaten_kota?.id || "",
+      occupation: typeof draft?.occupation === "string" ? draft.occupation : profile.occupation || "",
+      licenseLevel: typeof draft?.licenseLevel === "string" ? draft.licenseLevel : profile.license_level || "",
+      licenseExpiry: typeof draft?.licenseExpiry === "string" ? new Date(draft.licenseExpiry) : profile.license_expiry ? new Date(profile.license_expiry) : undefined,
+      licensePhoto: typeof draft?.licensePhoto === "string" ? draft.licensePhoto : profile.license_photo_url || null,
+      licensePhotoFile: null,
+      organizationName: typeof draft?.organizationName === "string" ? draft.organizationName : "",
+      organizationNpsn: typeof draft?.organizationNpsn === "string" ? draft.organizationNpsn : "",
+      ktpPhoto: typeof draft?.ktpPhoto === "string" ? draft.ktpPhoto : profile.ktp_photo_url || null,
+      ktpPhotoFile: null,
+      roleDocument: typeof draft?.roleDocument === "string" ? draft.roleDocument : null,
+      roleDocumentFile: null,
+      coachLicenseLevel: typeof draft?.coachLicenseLevel === "string" ? draft.coachLicenseLevel : "",
+      coachLicenseNumber: typeof draft?.coachLicenseNumber === "string" ? draft.coachLicenseNumber : "",
+      coachNik: typeof draft?.coachNik === "string" ? draft.coachNik : "",
+      observerExperience: typeof draft?.observerExperience === "string" ? draft.observerExperience : "",
+      playerNik: typeof draft?.playerNik === "string" ? draft.playerNik : "",
+      birthPlace: typeof draft?.birthPlace === "string" ? draft.birthPlace : "",
+      primaryPosition: typeof draft?.primaryPosition === "string" ? draft.primaryPosition : "",
+    }));
+  }, [profile, profileLoading, user]);
+
+  useEffect(() => {
+    if (!user || profileLoading) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(`afp-registration-draft-${user.id}`, JSON.stringify({
+          step,
+          profilePhoto: formData.profilePhoto,
+          fullName: formData.fullName,
+          birthDate: formData.birthDate?.toISOString() ?? null,
+          afk: formData.afk,
+          occupation: formData.occupation,
+          licenseLevel: formData.licenseLevel,
+          licenseExpiry: formData.licenseExpiry?.toISOString() ?? null,
+          licensePhoto: formData.licensePhoto,
+          organizationName: formData.organizationName,
+          organizationNpsn: formData.organizationNpsn,
+          ktpPhoto: formData.ktpPhoto,
+          roleDocument: formData.roleDocument,
+          coachLicenseLevel: formData.coachLicenseLevel,
+          coachLicenseNumber: formData.coachLicenseNumber,
+          coachNik: formData.coachNik,
+          observerExperience: formData.observerExperience,
+          playerNik: formData.playerNik,
+          birthPlace: formData.birthPlace,
+          primaryPosition: formData.primaryPosition,
+          draftPaths,
+        }));
+      } catch {
+        // Storage can be unavailable in private/restricted browser modes.
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [formData, draftPaths, step, user, profileLoading]);
 
   useEffect(() => {
     const payload = dossier?.profile?.payload as Record<string, unknown> | undefined;
     if (!payload) return;
-    if (typeof payload.organization_name === "string") {
-      setFormData((current) => ({ ...current, organizationName: payload.organization_name as string }));
+    setFormData((current) => ({
+      ...current,
+      fullName: typeof payload.full_name === "string" ? payload.full_name : current.fullName,
+      birthDate: typeof payload.birth_date === "string" ? new Date(payload.birth_date) : current.birthDate,
+      afk: typeof payload.kabupaten_kota_id === "string" ? payload.kabupaten_kota_id : current.afk,
+      occupation: typeof payload.occupation === "string" ? payload.occupation : current.occupation,
+      licenseLevel: typeof payload.license_level === "string" ? payload.license_level : current.licenseLevel,
+      licenseExpiry: typeof payload.license_expiry === "string" ? new Date(payload.license_expiry) : current.licenseExpiry,
+      organizationName: typeof payload.organization_name === "string" ? payload.organization_name : current.organizationName,
+      organizationNpsn: typeof payload.organization_npsn === "string" ? payload.organization_npsn : current.organizationNpsn,
+      coachLicenseLevel: typeof payload.coach_license_level === "string" ? payload.coach_license_level : current.coachLicenseLevel,
+      coachLicenseNumber: typeof payload.coach_license_number === "string" ? payload.coach_license_number : current.coachLicenseNumber,
+      coachNik: typeof payload.nik === "string" ? payload.nik : current.coachNik,
+      observerExperience: typeof payload.observer_experience === "string" ? payload.observer_experience : current.observerExperience,
+      playerNik: typeof payload.nik === "string" ? payload.nik : current.playerNik,
+      birthPlace: typeof payload.birth_place === "string" ? payload.birth_place : current.birthPlace,
+      primaryPosition: typeof payload.primary_position === "string" ? payload.primary_position : current.primaryPosition,
+    }));
+    if (typeof payload.step === "number") {
+      setStep(Math.max(1, Math.min(payload.step, 5)));
     }
-    if (typeof payload.organization_npsn === "string") {
-      setFormData((current) => ({ ...current, organizationNpsn: payload.organization_npsn as string }));
+
+    const ktpDocument = dossier?.documents.find((document) => document.document_type === "ktp");
+    const licenseDocument = dossier?.documents.find((document) => document.document_type === "license");
+    if (ktpDocument?.file_path) {
+      setDraftPaths((current) => ({ ...current, ktp: ktpDocument.file_path }));
+      setFormData((current) => ({ ...current, ktpPhoto: ktpDocument.file_path, ktpPhotoFile: null }));
     }
-  }, [dossier]);
+    if (licenseDocument?.file_path) {
+      setDraftPaths((current) => ({ ...current, license: licenseDocument.file_path }));
+      setFormData((current) => ({ ...current, licensePhoto: licenseDocument.file_path, licensePhotoFile: null }));
+    }
+
+    const roleDocumentType = activeRole === "panitia"
+      ? "organizer_assignment"
+      : activeRole === "manajer_klub"
+        ? "club_assignment"
+        : activeRole === "official_sekolah"
+          ? "school_assignment"
+          : null;
+    if (roleDocumentType) {
+      const roleDocument = dossier?.documents.find((document) => document.document_type === roleDocumentType);
+      if (roleDocument?.file_path) {
+        setDraftPaths((current) => ({ ...current, roleDocument: roleDocument.file_path }));
+        setFormData((current) => ({ ...current, roleDocument: roleDocument.file_path, roleDocumentFile: null }));
+      }
+    }
+  }, [dossier, activeRole]);
 
   useEffect(() => {
     if (activeRole !== "official_sekolah") return;
@@ -231,17 +353,78 @@ function ProfileComplete() {
       [field]: value || null,
       [fileField]: file || null,
     }));
+
+    if (!file || !user) {
+      if (!file) {
+        setDraftPaths((current) => ({
+          ...current,
+          [field === "roleDocument" ? "roleDocument" : field === "profilePhoto" ? "profile" : field === "licensePhoto" ? "license" : "ktp"]: null,
+        }));
+      }
+      return;
+    }
+
+    void (async () => {
+      try {
+        const bucket = field === "profilePhoto" ? "avatars" : "account-registration-documents";
+        const type = field === "profilePhoto"
+          ? "profile"
+          : field === "licensePhoto"
+            ? "license"
+            : field === "ktpPhoto"
+              ? "ktp"
+              : "role-document";
+        const uploadedPath = await uploadProfileImage(user.id, file, bucket, type);
+        const pathKey = field === "roleDocument" ? "roleDocument" : field === "profilePhoto" ? "profile" : field === "licensePhoto" ? "license" : "ktp";
+        setDraftPaths((current) => ({ ...current, [pathKey]: uploadedPath }));
+
+        if (field !== "profilePhoto") {
+          const documentType = field === "licensePhoto"
+            ? "license"
+            : field === "ktpPhoto"
+              ? "ktp"
+              : activeRole === "panitia"
+                ? "organizer_assignment"
+                : activeRole === "manajer_klub"
+                  ? "club_assignment"
+                  : activeRole === "official_sekolah"
+                    ? "school_assignment"
+                    : activeRole === "pelatih"
+                      ? "coach_recommendation"
+                      : activeRole === "pemantau"
+                        ? "observer_assignment"
+                        : activeRole === "pemain"
+                          ? "player_identity"
+                          : "school_assignment";
+          const registrationRpc = supabase as unknown as {
+            rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
+          };
+          const { error } = await registrationRpc.rpc("upsert_registration_document", {
+            p_document_type: documentType,
+            p_file_path: uploadedPath,
+            p_file_name: file.name,
+            p_mime_type: file.type,
+            p_file_size: file.size,
+          });
+          if (error) throw error;
+        }
+        toast.success("Dokumen berhasil diunggah dan disimpan sebagai draft.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Gagal mengunggah dokumen.");
+      }
+    })();
   };
 
+  const requiresProfilePhoto = isWasit || activeRole === "pelatih" || activeRole === "pemantau" || activeRole === "pemain";
   const isStep1Valid =
     formData.fullName.trim() !== "" &&
     formData.birthDate !== undefined &&
-    (!isWasit || formData.profilePhoto !== null || formData.profilePhotoFile !== null);
+    (!requiresProfilePhoto || formData.profilePhoto !== null || formData.profilePhotoFile !== null);
 
   const isStep2Valid = () => formData.afk !== "";
 
   const isStep3Valid = () => {
-    if (activeRole === "wasit") return true;
+    if (activeRole === "wasit" || activeRole === "pelatih" || activeRole === "pemantau" || activeRole === "pemain") return true;
     if (activeRole === "official_sekolah") {
       return Boolean(
         selectedSchool
@@ -261,6 +444,19 @@ function ProfileComplete() {
         return hasLicense && hasKtp;
     }
 
+    if (activeRole === "pelatih") {
+      return hasKtp && /^\d{16}$/.test(formData.coachNik) && (
+        Boolean(formData.coachLicenseLevel || formData.coachLicenseNumber)
+        || formData.roleDocument !== null
+        || formData.roleDocumentFile !== null
+      );
+    }
+    if (activeRole === "pemantau") {
+      return hasKtp && (Boolean(formData.observerExperience.trim()) || formData.roleDocument !== null || formData.roleDocumentFile !== null);
+    }
+    if (activeRole === "pemain") {
+      return hasKtp && Boolean(formData.birthPlace.trim()) && Boolean(formData.primaryPosition);
+    }
     if (activeRole === "panitia" || activeRole === "manajer_klub" || activeRole === "official_sekolah") {
       return hasKtp && (formData.roleDocument !== null || formData.roleDocumentFile !== null);
     }
@@ -275,9 +471,21 @@ function ProfileComplete() {
     };
     await registrationRpc.rpc("save_registration_onboarding_payload", {
       p_payload: {
+        step,
+        full_name: formData.fullName || null,
+        birth_date: formData.birthDate ? format(formData.birthDate, "yyyy-MM-dd") : null,
+        kabupaten_kota_id: formData.afk || null,
+        occupation: formData.occupation || null,
+        license_level: formData.licenseLevel || null,
+        license_expiry: formData.licenseExpiry ? format(formData.licenseExpiry, "yyyy-MM-dd") : null,
         organization_name: formData.organizationName || null,
         organization_npsn: formData.organizationNpsn || null,
-        occupation: formData.occupation || null,
+        coach_license_level: formData.coachLicenseLevel || null,
+        coach_license_number: formData.coachLicenseNumber || null,
+        nik: activeRole === "pelatih" ? formData.coachNik || null : formData.playerNik || null,
+        observer_experience: formData.observerExperience || null,
+        birth_place: formData.birthPlace || null,
+        primary_position: formData.primaryPosition || null,
       },
     });
   };
@@ -301,9 +509,9 @@ function ProfileComplete() {
     setIsLoading(true);
     
     try {
-      let profilePhotoUrl = formData.profilePhoto;
-      let licensePhotoUrl = formData.licensePhoto;
-      let ktpPhotoUrl = formData.ktpPhoto;
+      let profilePhotoUrl = draftPaths.profile ?? formData.profilePhoto;
+      let licensePhotoUrl = draftPaths.license ?? formData.licensePhoto;
+      let ktpPhotoUrl = draftPaths.ktp ?? formData.ktpPhoto;
 
       // Upload profile photo if new file selected
       if (formData.profilePhotoFile) {
@@ -361,9 +569,21 @@ function ProfileComplete() {
       };
       const { error: payloadError } = await payloadRpc.rpc("save_registration_onboarding_payload", {
         p_payload: {
+          step,
+          full_name: formData.fullName || null,
+          birth_date: formData.birthDate ? format(formData.birthDate, "yyyy-MM-dd") : null,
+          kabupaten_kota_id: formData.afk || null,
+          occupation: formData.occupation || null,
+          license_level: formData.licenseLevel || null,
+          license_expiry: formData.licenseExpiry ? format(formData.licenseExpiry, "yyyy-MM-dd") : null,
           organization_name: formData.organizationName || null,
           organization_npsn: formData.organizationNpsn || null,
-          occupation: formData.occupation || null,
+          coach_license_level: formData.coachLicenseLevel || null,
+          coach_license_number: formData.coachLicenseNumber || null,
+          nik: activeRole === "pelatih" ? formData.coachNik || null : formData.playerNik || null,
+          observer_experience: formData.observerExperience || null,
+          birth_place: formData.birthPlace || null,
+          primary_position: formData.primaryPosition || null,
         },
       });
       if (payloadError) throw payloadError;
@@ -408,9 +628,21 @@ function ProfileComplete() {
             ? "club_assignment"
             : activeRole === "official_sekolah"
               ? "school_assignment"
-              : null;
+              : activeRole === "pelatih"
+                ? "coach_recommendation"
+                : activeRole === "pemantau"
+                  ? "observer_assignment"
+                  : activeRole === "pemain"
+                    ? "player_identity"
+                    : activeRole === "pelatih"
+                ? "coach_recommendation"
+                : activeRole === "pemantau"
+                  ? "observer_assignment"
+                  : activeRole === "pemain"
+                    ? "player_identity"
+                    : null;
         if (roleDocumentType) {
-          const roleDocumentUrl = await uploadProfileImage(
+          const roleDocumentUrl = draftPaths.roleDocument ?? await uploadProfileImage(
             user.id,
             formData.roleDocumentFile,
             "account-registration-documents",
@@ -451,6 +683,7 @@ function ProfileComplete() {
       if (submitError) throw submitError;
 
       await refreshProfile();
+      window.localStorage.removeItem(`afp-registration-draft-${user.id}`);
       toast.success("Profil dan dokumen dikirim untuk review Admin Provinsi!");
       navigate("/pending-approval", { replace: true });
     } catch (error: any) {
@@ -464,6 +697,11 @@ function ProfileComplete() {
           LICENSE_EXPIRY: "Isi tanggal kadaluarsa lisensi",
           LICENSE_DOCUMENT: "Unggah dokumen lisensi",
           ORGANIZER_NAME: "Isi nama penyelenggara",
+          COACH_CREDENTIAL: "Unggah lisensi/rekomendasi kepelatihan",
+          OBSERVER_ASSIGNMENT: "Unggah surat tugas atau isi pengalaman pemantauan",
+          PRIMARY_POSITION: "Pilih posisi utama pemain",
+          BIRTH_PLACE: "Isi tempat lahir pemain",
+          PLAYER_IDENTITY_DOCUMENT: "Unggah dokumen identitas pemain",
           ORGANIZER_ASSIGNMENT: "Unggah surat tugas/pengangkatan",
           CLUB_NAME: "Isi nama klub",
           CLUB_ASSIGNMENT: "Unggah surat tugas klub",
@@ -505,6 +743,12 @@ function ProfileComplete() {
         return "Manajer Klub";
       case "official_sekolah":
         return "Official / Pembina Sekolah";
+      case "pelatih":
+        return "Pelatih Futsal";
+      case "pemantau":
+        return "Pemantau & Pengawas Pertandingan";
+      case "pemain":
+        return "Pemain Futsal";
       default:
         return "User";
     }
@@ -805,6 +1049,29 @@ function ProfileComplete() {
                 </div>
               )}
 
+              {activeRole === "pelatih" && (
+                <div className="space-y-3">
+                  <div className="space-y-2"><Label>Level Lisensi Kepelatihan</Label><Input value={formData.coachLicenseLevel} onChange={(event) => updateFormData("coachLicenseLevel", event.target.value)} placeholder="Contoh: Lisensi C / AFC" className="h-12" /></div>
+                  <div className="space-y-2"><Label>Nomor Lisensi Kepelatihan</Label><Input value={formData.coachLicenseNumber} onChange={(event) => updateFormData("coachLicenseNumber", event.target.value)} placeholder="Nomor lisensi" className="h-12" /></div>
+                  <div className="space-y-2"><Label>NIK Pelatih <span className="text-destructive">*</span></Label><Input value={formData.coachNik} onChange={(event) => updateFormData("coachNik", event.target.value)} inputMode="numeric" maxLength={16} placeholder="16 digit NIK" className="h-12" /></div>
+                </div>
+              )}
+
+              {activeRole === "pemantau" && (
+                <div className="space-y-2">
+                  <Label>Pengalaman Pemantauan</Label>
+                  <Input value={formData.observerExperience} onChange={(event) => updateFormData("observerExperience", event.target.value)} placeholder="Ringkasan pengalaman atau penugasan" className="h-12" />
+                </div>
+              )}
+
+              {activeRole === "pemain" && (
+                <div className="space-y-3">
+                  <div className="space-y-2"><Label>NIK Pemain</Label><Input value={formData.playerNik} onChange={(event) => updateFormData("playerNik", event.target.value)} inputMode="numeric" maxLength={16} placeholder="16 digit NIK" className="h-12" /></div>
+                  <div className="space-y-2"><Label>Tempat Lahir <span className="text-destructive">*</span></Label><Input value={formData.birthPlace} onChange={(event) => updateFormData("birthPlace", event.target.value)} placeholder="Kota/kabupaten lahir" className="h-12" /></div>
+                  <div className="space-y-2"><Label>Posisi Utama <span className="text-destructive">*</span></Label><Select value={formData.primaryPosition} onValueChange={(value) => updateFormData("primaryPosition", value)}><SelectTrigger className="h-12"><SelectValue placeholder="Pilih posisi" /></SelectTrigger><SelectContent><SelectItem value="anchor">Anchor</SelectItem><SelectItem value="flank">Flank</SelectItem><SelectItem value="pivot">Pivot</SelectItem><SelectItem value="goalkeeper">Kiper</SelectItem></SelectContent></Select></div>
+                </div>
+              )}
+
               {/* License Photo - Only for Wasit */}
               {isWasit && (
                 <ImageUpload
@@ -831,6 +1098,27 @@ function ProfileComplete() {
               {activeRole === "manajer_klub" && (
                 <ImageUpload
                   label="Surat Penugasan Klub / Dokumen Legal Klub *"
+                  value={formData.roleDocument || undefined}
+                  onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
+                />
+              )}
+              {activeRole === "pelatih" && (
+                <ImageUpload
+                  label="Lisensi atau Surat Rekomendasi Kepelatihan"
+                  value={formData.roleDocument || undefined}
+                  onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
+                />
+              )}
+              {activeRole === "pemantau" && (
+                <ImageUpload
+                  label="Surat Tugas / Rekomendasi Pemantauan"
+                  value={formData.roleDocument || undefined}
+                  onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
+                />
+              )}
+              {activeRole === "pemain" && (
+                <ImageUpload
+                  label="Dokumen Identitas / Akta Kelahiran"
                   value={formData.roleDocument || undefined}
                   onChange={(val, file) => handleImageChange("roleDocument", "roleDocumentFile", val, file)}
                 />

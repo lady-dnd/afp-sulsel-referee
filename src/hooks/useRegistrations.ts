@@ -6,7 +6,7 @@ import { invokeServerTask } from "@/lib/server-tasks";
 import type { Database } from "@/integrations/supabase/types";
 import type { OrganizationMembership } from "@/hooks/useUsers";
 
-export type RegistrationApprovalRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah";
+export type RegistrationApprovalRole = "wasit" | "panitia" | "manajer_klub" | "official_sekolah" | "pelatih" | "pemantau" | "pemain";
 
 export function normalizeRegistrationApprovalRole(
   role: string | null | undefined,
@@ -16,6 +16,9 @@ export function normalizeRegistrationApprovalRole(
     || role === "panitia"
     || role === "manajer_klub"
     || role === "official_sekolah"
+    || role === "pelatih"
+    || role === "pemantau"
+    || role === "pemain"
   ) {
     return role;
   }

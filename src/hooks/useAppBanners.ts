@@ -103,28 +103,49 @@ export function useSaveBanner() {
         cta_label: value.cta_label?.trim() || null,
         cta_url: value.cta_url?.trim() || null,
         sponsor_label: value.sponsor_label?.trim() || null,
-        owner_id: userId,
+        ...(id ? {} : { owner_id: userId }),
       };
       if (payload.cta_url) {
+        const isInternalPath = payload.cta_url.startsWith("/") && !payload.cta_url.startsWith("//");
+        let isSecureExternalUrl = false;
         try {
           const url = new URL(payload.cta_url);
-          if (url.protocol !== "https:" || !url.hostname) throw new Error();
+          isSecureExternalUrl = url.protocol === "https:" && Boolean(url.hostname);
         } catch {
-          throw new Error("Tautan CTA harus menggunakan https://");
+          isSecureExternalUrl = false;
+        }
+        if (!isInternalPath && !isSecureExternalUrl) {
+          throw new Error("Tautan harus berupa alamat HTTPS atau path internal.");
         }
       }
-      const bannerClient = supabase as unknown as {
-        from: (table: string) => {
-          update: (value: Record<string, unknown>) => any;
-          insert: (value: Record<string, unknown>) => any;
+      type BannerSaveResult = PromiseLike<{
+        data: { id: string }[] | { id: string } | null;
+        error: { message?: string } | null;
+      }>;
+      type BannerSaveQuery = {
+        update: (value: Record<string, unknown>) => {
+          eq: (column: string, value: string) => {
+            select: (columns: string) => BannerSaveResult;
+          };
+        };
+        insert: (value: Record<string, unknown>) => {
+          select: (columns: string) => { single: () => BannerSaveResult };
         };
       };
+      const bannerClient = supabase as unknown as { from: (table: string) => BannerSaveQuery };
       const table = bannerClient.from("app_banners");
       const result = id
-        ? await table.update(payload).eq("id", id).select("id").single()
+        ? await table.update(payload).eq("id", id).select("id")
         : await table.insert(payload).select("id").single();
-      if (result.error) throw result.error;
-      return result.data;
+      if (result.error) throw new Error(result.error.message ?? "Gagal menyimpan banner.");
+      if (id) {
+        const updatedRows = Array.isArray(result.data) ? result.data : [];
+        if (updatedRows.length !== 1) {
+          throw new Error("Perubahan tidak tersimpan. Pastikan akun memiliki izin mengedit banner ini.");
+        }
+        return updatedRows[0];
+      }
+      return result.data as { id: string } | null;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["app-banners-admin"] });
@@ -166,6 +187,47 @@ export function useReviewBanner() {
   });
 }
 
+export function useDeleteBanner() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bannerId, desktopImagePath, mobileImagePath }: { bannerId: string; desktopImagePath: string | null; mobileImagePath: string | null }) => {
+      const bannerClient = supabase as unknown as {
+        from: (table: string) => {
+          delete: () => { eq: (column: string, value: string) => PromiseLike<{ error: { message?: string } | null }> };
+        };
+      };
+      const { error } = await bannerClient.from("app_banners").delete().eq("id", bannerId);
+      if (error) throw new Error(error.message ?? "Gagal menghapus banner.");
+
+      const imagePaths = [desktopImagePath, mobileImagePath].filter((path): path is string => Boolean(path));
+      if (imagePaths.length) {
+        await supabase.storage.from("app-banners").remove(imagePaths);
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["app-banners-admin"] });
+      void queryClient.invalidateQueries({ queryKey: ["app-banners-active"] });
+    },
+  });
+}
+
+export function useSetBannerDeliveryStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bannerId, status }: { bannerId: string; status: "active" | "paused" | "archived" }) => {
+      const rpc = supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
+      };
+      const { error } = await rpc.rpc("set_banner_delivery_status", { p_banner_id: bannerId, p_status: status });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["app-banners-admin"] });
+      void queryClient.invalidateQueries({ queryKey: ["app-banners-active"] });
+    },
+  });
+}
+
 export async function uploadBannerImage(userId: string, bannerId: string, variant: "desktop" | "mobile", file: File) {
   const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
   const path = `${userId}/${bannerId}/${variant}.${extension}`;
@@ -187,9 +249,16 @@ export async function getBannerPopupLastSeen(bannerId: string) {
   return data;
 }
 
-export async function recordBannerMetric(bannerId: string, metric: "impression" | "click" | "dismiss") {
+export async function recordBannerMetric(bannerId: string, metric: "impression" | "click" | "dismiss", placement: string) {
   const rpc = supabase as unknown as {
     rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
   };
-  await rpc.rpc("record_banner_metric", { p_banner_id: bannerId, p_metric: metric });
+  await rpc.rpc("record_banner_metric", { p_banner_id: bannerId, p_metric: metric, p_placement: placement });
+}
+
+export async function getBannerImageSignedUrl(path: string | null) {
+  if (!path) return null;
+  const { data, error } = await supabase.storage.from("app-banners").createSignedUrl(path, 3600);
+  if (error) return null;
+  return data.signedUrl;
 }

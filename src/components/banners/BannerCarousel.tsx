@@ -3,9 +3,10 @@ import { ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { getBannerPopupLastSeen, recordBannerMetric, useActiveBanners, type ActiveBanner } from "@/hooks/useAppBanners";
+import { getBannerImageSignedUrl, getBannerPopupLastSeen, recordBannerMetric, useActiveBanners, type ActiveBanner } from "@/hooks/useAppBanners";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "@/lib/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface BannerCarouselApi {
   selectedScrollSnap: () => number;
@@ -30,16 +31,38 @@ const categoryLabel: Record<ActiveBanner["category"], string> = {
   general: "Informasi",
 };
 
-export function BannerCarousel({ placement, role, className = "" }: BannerCarouselProps) {
+const emptyBanners: ActiveBanner[] = [];
+
+export function BannerCarousel({ placement, regionId, role, className = "" }: BannerCarouselProps) {
   const navigate = useNavigate();
-  const banners = useActiveBanners(placement, undefined, role);
-  const rows = banners.data ?? [];
+  const { user } = useAuth();
+  const banners = useActiveBanners(placement, regionId, role);
+  const rows = banners.data ?? emptyBanners;
   const [popup, setPopup] = useState<ActiveBanner | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [carouselApi, setCarouselApi] = useState<BannerCarouselApi | null>(null);
   const [paused, setPaused] = useState(false);
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const popupStorageScope = user?.id ?? "anonymous";
 
   const popups = useMemo(() => rows.filter((banner) => banner.is_popup), [rows]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const entries = rows.flatMap((banner) => [
+      ...(banner.desktop_image_path ? [[`${banner.id}:desktop`, banner.desktop_image_path] as const] : []),
+      ...(banner.mobile_image_path ? [[`${banner.id}:mobile`, banner.mobile_image_path] as const] : []),
+    ]);
+    void Promise.all(entries.map(async ([key, path]) => [key, await getBannerImageSignedUrl(path)] as const)).then((results) => {
+      if (cancelled) return;
+      const nextUrls: Record<string, string> = {};
+      for (const [key, url] of results) {
+        if (url) nextUrls[key] = url;
+      }
+      setMediaUrls(nextUrls);
+    });
+    return () => { cancelled = true; };
+  }, [rows]);
 
   useEffect(() => {
     if (popups.length === 0) return;
@@ -47,7 +70,7 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
 
     const findCandidate = async () => {
       for (const banner of popups) {
-        const key = `afp-banner-popup-${banner.id}`;
+        const key = `afp-banner-popup-${popupStorageScope}-${banner.id}`;
         const localLast = window.localStorage.getItem(key);
         let lastSeen: number | null = localLast ? Number(localLast) : null;
 
@@ -73,7 +96,7 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
 
     void findCandidate();
     return () => { cancelled = true; };
-  }, [popups]);
+  }, [popups, popupStorageScope]);
 
   useEffect(() => {
     if (!carouselApi || rows.length === 0) return;
@@ -81,7 +104,7 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
       const index = carouselApi.selectedScrollSnap();
       setSelectedIndex(index);
       const visibleBanner = rows[index];
-      if (visibleBanner) void recordBannerMetric(visibleBanner.id, "impression");
+      if (visibleBanner) void recordBannerMetric(visibleBanner.id, "impression", placement);
     };
     onSelect();
     carouselApi.on("select", onSelect);
@@ -90,7 +113,7 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
       carouselApi.off("select", onSelect);
       carouselApi.off("reInit", onSelect);
     };
-  }, [carouselApi, rows]);
+  }, [carouselApi, placement, rows]);
 
   useEffect(() => {
     if (!carouselApi || rows.length < 2 || paused) return;
@@ -100,18 +123,18 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
 
   const closePopup = () => {
     if (popup) {
-      window.localStorage.setItem(`afp-banner-popup-${popup.id}`, String(Date.now()));
-      void recordBannerMetric(popup.id, "dismiss");
+      window.localStorage.setItem(`afp-banner-popup-${popupStorageScope}-${popup.id}`, String(Date.now()));
+      void recordBannerMetric(popup.id, "dismiss", placement);
     }
     setPopup(null);
   };
 
   const openBanner = (banner: ActiveBanner) => {
     if (!banner.cta_url) return;
-    void recordBannerMetric(banner.id, "click");
+    void recordBannerMetric(banner.id, "click", placement);
     if (/^https:\/\//.test(banner.cta_url)) {
       window.open(banner.cta_url, "_blank", "noopener,noreferrer");
-    } else {
+    } else if (/^\/(?!\/)/.test(banner.cta_url)) {
       navigate(banner.cta_url);
     }
   };
@@ -123,7 +146,9 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
   if (rows.length === 0) return null;
 
   const renderMedia = (banner: ActiveBanner, popupMedia = false) => {
-    if (!banner.desktop_image_path && !banner.mobile_image_path) return null;
+    const desktopUrl = mediaUrls[`${banner.id}:desktop`];
+    const mobileUrl = mediaUrls[`${banner.id}:mobile`];
+    if (!desktopUrl && !mobileUrl) return null;
     return (
       <picture
         className={popupMedia
@@ -131,11 +156,11 @@ export function BannerCarousel({ placement, role, className = "" }: BannerCarous
           : "block h-[clamp(140px,32vw,260px)] w-full overflow-hidden bg-muted sm:h-[220px] lg:h-[260px]"
         }
       >
-        {banner.mobile_image_path && (
-          <source media="(max-width: 639px)" srcSet={`/api/public/banner-media/${banner.id}/mobile`} />
+        {mobileUrl && (
+          <source media="(max-width: 639px)" srcSet={mobileUrl} />
         )}
         <img
-          src={banner.desktop_image_path ? `/api/public/banner-media/${banner.id}/desktop` : `/api/public/banner-media/${banner.id}/mobile`}
+          src={desktopUrl ?? mobileUrl}
           alt={banner.title}
           className={popupMedia
             ? "h-auto max-h-[min(55vh,420px)] w-full object-contain"

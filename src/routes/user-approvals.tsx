@@ -64,7 +64,7 @@ interface PendingUser {
 
 function UserApprovals() {
   const { toast } = useToast();
-  const { isAdminProvinsi, kabupatenKotaId } = useAuth();
+  const { isAdminProvinsi, kabupatenKotaId, role } = useAuth();
   const isRegionalAdmin = !isAdminProvinsi();
   const [activeTab, setActiveTab] = useState("pending");
   const [searchQuery, setSearchQuery] = useState("");
@@ -194,6 +194,12 @@ function UserApprovals() {
         return "Manajer Klub Futsal";
       case "official_sekolah":
         return "Official / Pembina Tim Sekolah";
+      case "pelatih":
+        return "Pelatih Futsal";
+      case "pemantau":
+        return "Pemantau & Pengawas Pertandingan";
+      case "pemain":
+        return "Pemain Futsal";
       default:
         return role || "-";
     }
@@ -281,6 +287,9 @@ function UserApprovals() {
                 <SelectItem value="panitia">Panitia</SelectItem>
                 <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
                 <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
+                <SelectItem value="pelatih">Pelatih Futsal</SelectItem>
+                <SelectItem value="pemantau">Pemantau & Pengawas Pertandingan</SelectItem>
+                <SelectItem value="pemain">Pemain Futsal</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -550,8 +559,9 @@ function UserApprovals() {
                 <SelectItem value="panitia">Panitia</SelectItem>
                 <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
                 <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
-                <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
-                <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
+                <SelectItem value="pelatih">Pelatih Futsal</SelectItem>
+                <SelectItem value="pemantau">Pemantau & Pengawas Pertandingan</SelectItem>
+                <SelectItem value="pemain">Pemain Futsal</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -559,7 +569,10 @@ function UserApprovals() {
             <Button variant="outline" onClick={() => setShowApproveDialog(false)}>
               Batal
             </Button>
-            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole}>
+            {role === "admin_kab_kota" && selectedUser?.requested_role === "pemantau" && (
+              <p className="mr-auto max-w-xs text-sm text-destructive">Hanya Admin Provinsi yang dapat menyetujui akun Pemantau</p>
+            )}
+            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole || (role === "admin_kab_kota" && selectedUser?.requested_role === "pemantau")}>
               {approveRegistration.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -705,6 +718,9 @@ function PaginatedUserApprovals() {
       case "panitia": return "Panitia";
       case "manajer_klub": return "Manajer Klub Futsal";
       case "official_sekolah": return "Official / Pembina Tim Sekolah";
+      case "pelatih": return "Pelatih Futsal";
+      case "pemantau": return "Pemantau & Pengawas Pertandingan";
+      case "pemain": return "Pemain Futsal";
       default: return role || "-";
     }
   };
@@ -776,6 +792,9 @@ function PaginatedUserApprovals() {
                   <SelectItem value="panitia">Panitia</SelectItem>
                   <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
                   <SelectItem value="official_sekolah">Official / Pembina Sekolah</SelectItem>
+                  <SelectItem value="pelatih">Pelatih Futsal</SelectItem>
+                  <SelectItem value="pemantau">Pemantau & Pengawas Pertandingan</SelectItem>
+                  <SelectItem value="pemain">Pemain Futsal</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -922,11 +941,17 @@ function PaginatedUserApprovals() {
               <SelectItem value="panitia">Panitia</SelectItem>
               <SelectItem value="manajer_klub">Manajer Klub Futsal</SelectItem>
               <SelectItem value="official_sekolah">Official / Pembina Tim Sekolah</SelectItem>
+              <SelectItem value="pelatih">Pelatih Futsal</SelectItem>
+              <SelectItem value="pemantau">Pemantau & Pengawas Pertandingan</SelectItem>
+              <SelectItem value="pemain">Pemain Futsal</SelectItem>
             </SelectContent>
           </Select>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowApproveDialog(false)}>Batal</Button>
-            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole || !dossierComplete}>{approveRegistration.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Setujui</Button>
+            {role === "admin_kab_kota" && selectedUser?.requested_role === "pemantau" && (
+              <p className="mr-auto max-w-xs text-sm text-destructive">Hanya Admin Provinsi yang dapat menyetujui akun Pemantau</p>
+            )}
+            <Button onClick={handleApprove} disabled={approveRegistration.isPending || !selectedApprovalRole || !dossierComplete || (role === "admin_kab_kota" && selectedUser?.requested_role === "pemantau")}>{approveRegistration.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Setujui</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

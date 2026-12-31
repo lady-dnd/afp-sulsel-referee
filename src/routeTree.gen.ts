@@ -14,6 +14,7 @@ import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as ApprovalsRouteImport } from './routes/approvals'
 import { Route as AuditLogsRouteImport } from './routes/audit-logs'
 import { Route as ClubDashboardRouteImport } from './routes/club-dashboard'
+import { Route as CoachDashboardRouteImport } from './routes/coach-dashboard'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -21,10 +22,12 @@ import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyOrganizationRouteImport } from './routes/my-organization'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as ObserverDashboardRouteImport } from './routes/observer-dashboard'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrganizationRouteImport } from './routes/organization'
 import { Route as OrganizerDashboardRouteImport } from './routes/organizer-dashboard'
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
+import { Route as PlayerDashboardRouteImport } from './routes/player-dashboard'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SchoolDashboardRouteImport } from './routes/school-dashboard'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -146,6 +149,11 @@ const ClubDashboardRoute = ClubDashboardRouteImport.update({
   path: '/club-dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CoachDashboardRoute = CoachDashboardRouteImport.update({
+  id: '/coach-dashboard',
+  path: '/coach-dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -181,6 +189,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ObserverDashboardRoute = ObserverDashboardRouteImport.update({
+  id: '/observer-dashboard',
+  path: '/observer-dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -199,6 +212,11 @@ const OrganizerDashboardRoute = OrganizerDashboardRouteImport.update({
 const PendingApprovalRoute = PendingApprovalRouteImport.update({
   id: '/pending-approval',
   path: '/pending-approval',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayerDashboardRoute = PlayerDashboardRouteImport.update({
+  id: '/player-dashboard',
+  path: '/player-dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -700,6 +718,7 @@ export interface FileRoutesByFullPath {
   '/approvals': typeof ApprovalsRoute
   '/audit-logs': typeof AuditLogsRoute
   '/club-dashboard': typeof ClubDashboardRoute
+  '/coach-dashboard': typeof CoachDashboardRoute
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -707,10 +726,12 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
+  '/observer-dashboard': typeof ObserverDashboardRoute
   '/onboarding': typeof OnboardingRoute
   '/organization': typeof OrganizationRoute
   '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
+  '/player-dashboard': typeof PlayerDashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
@@ -813,6 +834,7 @@ export interface FileRoutesByTo {
   '/approvals': typeof ApprovalsRoute
   '/audit-logs': typeof AuditLogsRoute
   '/club-dashboard': typeof ClubDashboardRoute
+  '/coach-dashboard': typeof CoachDashboardRoute
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -820,10 +842,12 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
+  '/observer-dashboard': typeof ObserverDashboardRoute
   '/onboarding': typeof OnboardingRoute
   '/organization': typeof OrganizationRoute
   '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
+  '/player-dashboard': typeof PlayerDashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
@@ -927,6 +951,7 @@ export interface FileRoutesById {
   '/approvals': typeof ApprovalsRoute
   '/audit-logs': typeof AuditLogsRoute
   '/club-dashboard': typeof ClubDashboardRoute
+  '/coach-dashboard': typeof CoachDashboardRoute
   '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -934,10 +959,12 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/my-organization': typeof MyOrganizationRoute
   '/notifications': typeof NotificationsRoute
+  '/observer-dashboard': typeof ObserverDashboardRoute
   '/onboarding': typeof OnboardingRoute
   '/organization': typeof OrganizationRoute
   '/organizer-dashboard': typeof OrganizerDashboardRoute
   '/pending-approval': typeof PendingApprovalRoute
+  '/player-dashboard': typeof PlayerDashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/school-dashboard': typeof SchoolDashboardRoute
   '/settings': typeof SettingsRoute
@@ -1042,6 +1069,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/audit-logs'
     | '/club-dashboard'
+    | '/coach-dashboard'
     | '/dashboard'
     | '/export'
     | '/forgot-password'
@@ -1049,10 +1077,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-organization'
     | '/notifications'
+    | '/observer-dashboard'
     | '/onboarding'
     | '/organization'
     | '/organizer-dashboard'
     | '/pending-approval'
+    | '/player-dashboard'
     | '/reset-password'
     | '/school-dashboard'
     | '/settings'
@@ -1155,6 +1185,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/audit-logs'
     | '/club-dashboard'
+    | '/coach-dashboard'
     | '/dashboard'
     | '/export'
     | '/forgot-password'
@@ -1162,10 +1193,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-organization'
     | '/notifications'
+    | '/observer-dashboard'
     | '/onboarding'
     | '/organization'
     | '/organizer-dashboard'
     | '/pending-approval'
+    | '/player-dashboard'
     | '/reset-password'
     | '/school-dashboard'
     | '/settings'
@@ -1268,6 +1301,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/audit-logs'
     | '/club-dashboard'
+    | '/coach-dashboard'
     | '/dashboard'
     | '/export'
     | '/forgot-password'
@@ -1275,10 +1309,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-organization'
     | '/notifications'
+    | '/observer-dashboard'
     | '/onboarding'
     | '/organization'
     | '/organizer-dashboard'
     | '/pending-approval'
+    | '/player-dashboard'
     | '/reset-password'
     | '/school-dashboard'
     | '/settings'
@@ -1382,6 +1418,7 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute
   AuditLogsRoute: typeof AuditLogsRoute
   ClubDashboardRoute: typeof ClubDashboardRoute
+  CoachDashboardRoute: typeof CoachDashboardRoute
   DashboardRoute: typeof DashboardRoute
   ExportRoute: typeof ExportRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -1389,10 +1426,12 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MyOrganizationRoute: typeof MyOrganizationRoute
   NotificationsRoute: typeof NotificationsRoute
+  ObserverDashboardRoute: typeof ObserverDashboardRoute
   OnboardingRoute: typeof OnboardingRoute
   OrganizationRoute: typeof OrganizationRoute
   OrganizerDashboardRoute: typeof OrganizerDashboardRoute
   PendingApprovalRoute: typeof PendingApprovalRoute
+  PlayerDashboardRoute: typeof PlayerDashboardRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SchoolDashboardRoute: typeof SchoolDashboardRoute
   SettingsRoute: typeof SettingsRoute
@@ -1518,6 +1557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/coach-dashboard': {
+      id: '/coach-dashboard'
+      path: '/coach-dashboard'
+      fullPath: '/coach-dashboard'
+      preLoaderRoute: typeof CoachDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -1567,6 +1613,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/observer-dashboard': {
+      id: '/observer-dashboard'
+      path: '/observer-dashboard'
+      fullPath: '/observer-dashboard'
+      preLoaderRoute: typeof ObserverDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding': {
       id: '/onboarding'
       path: '/onboarding'
@@ -1593,6 +1646,13 @@ declare module '@tanstack/react-router' {
       path: '/pending-approval'
       fullPath: '/pending-approval'
       preLoaderRoute: typeof PendingApprovalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/player-dashboard': {
+      id: '/player-dashboard'
+      path: '/player-dashboard'
+      fullPath: '/player-dashboard'
+      preLoaderRoute: typeof PlayerDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -2296,6 +2356,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   AuditLogsRoute: AuditLogsRoute,
   ClubDashboardRoute: ClubDashboardRoute,
+  CoachDashboardRoute: CoachDashboardRoute,
   DashboardRoute: DashboardRoute,
   ExportRoute: ExportRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
@@ -2303,10 +2364,12 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MyOrganizationRoute: MyOrganizationRoute,
   NotificationsRoute: NotificationsRoute,
+  ObserverDashboardRoute: ObserverDashboardRoute,
   OnboardingRoute: OnboardingRoute,
   OrganizationRoute: OrganizationRoute,
   OrganizerDashboardRoute: OrganizerDashboardRoute,
   PendingApprovalRoute: PendingApprovalRoute,
+  PlayerDashboardRoute: PlayerDashboardRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SchoolDashboardRoute: SchoolDashboardRoute,
   SettingsRoute: SettingsRoute,

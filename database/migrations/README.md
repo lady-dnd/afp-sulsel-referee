@@ -94,6 +94,8 @@ Migrasi bernomor yang sudah memiliki padanan timestamp dipetakan sebagai berikut
 | `0064_referee_assignment_integrity_and_cancelled_visibility.sql` | `20261227120200_0064_referee_assignment_integrity_and_cancelled_visibility.sql` |
 | `0065_match_player_checkin_enhancements.sql` | `20261227180000_match_player_checkin_enhancements.sql` |
 
+Draft `202612312000_harden_banner_access_and_workflow.sql` memperketat approval banner dengan trigger write-boundary, mencocokkan targeting role terhadap `user_roles` caller dan wilayah dari profil, membatasi pembacaan media melalui Storage RLS, serta mengautentikasi dan membatasi metrik per akun. Draft juga menambah kontrol review/status untuk UI admin. Sebelum staging, jalankan `database/scripts/preflight_202612312000_banner_access.sql`; sesudahnya jalankan `database/scripts/verify_202612312000_banner_access.sql` dan fixture `supabase/tests/banner_announcements_access_test.sql` dalam transaksi terhadap database disposable. Uji role Panitia, Wasit, Admin Provinsi, anon, owner media, serta akses lintas wilayah. Draft ini belum diterapkan dan belum dipromosikan ke antrean Supabase CLI; Docker daemon harus aktif dan seluruh tes database harus lulus sebelum promosi.
+
 Padanan timestamp adalah mirror audit/deploy. Kode/nomor pada nama lama tidak menjadi bukti bahwa migrasi sudah diterapkan.
 
 `private_whatsapp_settings` sudah didefinisikan pada migrasi historis `0003`. Draft `0011` hanya untuk production eksternal yang kekurangan objek tersebut. **Jangan replay migrasi 0000–0010 pada database live**: beberapa berisi penggantian skema dan data baseline.

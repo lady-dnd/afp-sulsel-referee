@@ -60,6 +60,9 @@ export const MobileNav = () => {
   const isEvaluator = role === "evaluator";
   const isClubManager = role === "manajer_klub";
   const isSchoolOfficial = role === "official_sekolah";
+  const isPelatih = role === "pelatih";
+  const isPemantau = role === "pemantau";
+  const isPemain = role === "pemain";
   const isAssociationAdmin = role === "admin_provinsi" || role === "admin_kab_kota";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
 
@@ -98,6 +101,21 @@ export const MobileNav = () => {
   const roleMainNavItems: { icon: LucideIcon; label: string; path: string; badge?: number }[] =
     !role
       ? publicMainNavItems
+      : isPelatih
+      ? [
+          { icon: LayoutDashboard, label: "Pelatih", path: "/coach-dashboard" },
+          { icon: Users, label: "Skuad", path: "/coach-dashboard" },
+        ]
+      : isPemantau
+        ? [
+            { icon: LayoutDashboard, label: "Pemantau", path: "/observer-dashboard" },
+            { icon: ClipboardCheck, label: "Laporan", path: "/observer-dashboard" },
+          ]
+        : isPemain
+          ? [
+              { icon: LayoutDashboard, label: "Pemain", path: "/player-dashboard" },
+              { icon: IdCard, label: "ID Card", path: "/players/id-card" },
+            ]
       : isClubManager
       ? [
           { icon: Building2, label: "Dashboard", path: "/club-dashboard" },

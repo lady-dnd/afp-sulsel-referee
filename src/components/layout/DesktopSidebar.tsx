@@ -69,6 +69,9 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
   const isSchoolOfficial = role === "official_sekolah";
   const isWasit = role === "wasit";
   const isEvaluator = role === "evaluator";
+  const isPelatih = role === "pelatih";
+  const isPemantau = role === "pemantau";
+  const isPemain = role === "pemain";
   const isAssociationAdmin = role === "super_admin" || role === "admin_provinsi" || role === "admin_kab_kota";
   const pendingAssignmentsCount = pendingAssignments?.length ?? 0;
   const wasitNavItems: SidebarNavItem[] = [
@@ -93,7 +96,22 @@ export const DesktopSidebar = ({ collapsed }: DesktopSidebarProps) => {
     { icon: CalendarDays, label: "Jadwal Event & Laga", path: "/events" },
     { icon: Milestone, label: "Journey Futsal", path: "/journey", statusBadge: "Segera Hadir" },
   ];
-  const mainItems: SidebarNavItem[] = isClubManager
+  const mainItems: SidebarNavItem[] = isPelatih
+    ? [
+        { icon: LayoutDashboard, label: "Dashboard Pelatih", path: "/coach-dashboard" },
+        { icon: Users, label: "Skuad Tim", path: "/coach-dashboard", statusBadge: "Segera Hadir" },
+      ]
+    : isPemantau
+      ? [
+          { icon: LayoutDashboard, label: "Dashboard Pemantau", path: "/observer-dashboard" },
+          { icon: ClipboardCheck, label: "Laporan Pengawas", path: "/observer-dashboard", statusBadge: "Segera Hadir" },
+        ]
+      : isPemain
+        ? [
+            { icon: LayoutDashboard, label: "Dashboard Pemain", path: "/player-dashboard" },
+            { icon: IdCard, label: "ID Card Pemain", path: "/players/id-card" },
+          ]
+    : isClubManager
     ? [
         { icon: Building2, label: "Dashboard Klub", path: "/club-dashboard" },
         { icon: Users, label: "Pemain Futsal", path: "/players" },

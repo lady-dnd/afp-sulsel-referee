@@ -10,6 +10,9 @@ const ROLE_LABELS: Record<string, string> = {
   panitia: "Penyelenggara / Panitia Turnamen",
   manajer_klub: "Manajer Klub Futsal",
   official_sekolah: "Official / Pembina Tim Sekolah",
+  pelatih: "Pelatih Futsal",
+  pemantau: "Pemantau & Pengawas Pertandingan",
+  pemain: "Pemain Futsal",
 };
 
 export function buildAccountRegistrationNotification(

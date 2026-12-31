@@ -9,6 +9,9 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   evaluator: "Evaluator / Penilai",
   manajer_klub: "Manajer Klub Futsal",
   official_sekolah: "Official / Pembina Tim Sekolah",
+  pelatih: "Pelatih Futsal",
+  pemantau: "Pemantau & Pengawas Pertandingan",
+  pemain: "Pemain Futsal",
 };
 
 export function getRoleLabel(role: AppRole | null | undefined): string {
@@ -28,6 +31,12 @@ export function getDefaultRouteForRole(role: AppRole | null): string {
       return "/club-dashboard";
     case "official_sekolah":
       return "/school-dashboard";
+    case "pelatih":
+      return "/coach-dashboard";
+    case "pemantau":
+      return "/observer-dashboard";
+    case "pemain":
+      return "/player-dashboard";
     case "admin_provinsi":
     case "admin_kab_kota":
     default:

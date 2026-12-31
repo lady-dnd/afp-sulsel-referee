@@ -25,7 +25,11 @@ describe("banner and announcement module", () => {
     const route = read("src/routes/admin.banners.tsx");
     expect(route).toContain("Tayang Langsung");
     expect(route).toContain("Ajukan Penerbitan");
-    expect(route).toContain("const directPublish = canPublishDirect && submitForReview");
+    expect(route).toContain("const directPublish = !editingBanner && canPublishDirect && submitForReview");
+    expect(route).toContain("await submitBanner.mutateAsync(saved.id)");
+    expect(route).toContain("await reviewBanner.mutateAsync({ bannerId: saved.id, decision: \"approved\" })");
+    expect(route).toContain("Tolak pengajuan");
+    expect(route).toContain("Simpan Perubahan");
   });
 
   it("renders banners on public and authenticated target slots", () => {
@@ -42,7 +46,20 @@ describe("banner and announcement module", () => {
     const route = read("src/routes/api/public/banner-media.$.ts");
     expect(route).toContain(".eq(\"approval_status\", \"approved\")");
     expect(route).toContain(".in(\"status\", [\"active\", \"scheduled\"])");
+    expect(route).toContain(".eq(\"target_all\", true)");
     expect(route).toContain("from(\"app-banners\")");
+  });
+
+  it("documents the banner form and keeps server-side access boundaries", () => {
+    const route = read("src/routes/admin.banners.tsx");
+    const validation = read("src/lib/banner-validation.ts");
+    const migration = read("database/migrations/202612312000_harden_banner_access_and_workflow.sql");
+    expect(route).toContain("Pilih satu atau lebih halaman tempat banner akan muncul.");
+    expect(validation).toContain("Waktu selesai harus setelah waktu mulai.");
+    expect(validation).toContain("Tautan harus berupa alamat HTTPS atau path internal");
+    expect(migration).toContain("enforce_app_banner_write_boundaries");
+    expect(migration).toContain("banner_audience_matches");
+    expect(migration).toContain("AUTHENTICATED_METRICS_ONLY");
   });
 
   it("adds the banner menu to desktop and mobile navigation", () => {

@@ -530,6 +530,20 @@ function ProfileComplete() {
   );
 }
 
+function LegacyProfileCompleteRedirect() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    navigate("/profile/complete", { replace: true });
+  }, [navigate]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <Loader2 className="h-8 w-8 animate-spin" />
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/referee/profile/complete")({
   ssr: false,
   head: () => ({
@@ -542,7 +556,7 @@ export const Route = createFileRoute("/referee/profile/complete")({
   }),
   component: () => (
     <ProtectedRoute>
-      <ProfileComplete />
+      <LegacyProfileCompleteRedirect />
     </ProtectedRoute>
   ),
 });
