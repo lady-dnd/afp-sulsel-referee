@@ -346,7 +346,7 @@ export function useApproveRegistration() {
         type: "registration",
         action: "approved",
         title: "Pendaftaran Disetujui",
-        message: `Selamat! Pendaftaran Anda sebagai ${variables.role === "wasit" ? "Wasit" : variables.role === "panitia" ? "Panitia" : variables.role === "manajer_klub" ? "Manajer Klub Futsal" : "Official / Pembina Tim Sekolah"} telah disetujui.`,
+        message: `Selamat! Pendaftaran Anda sebagai ${variables.role === "wasit" ? "Wasit Futsal" : variables.role === "panitia" ? "Panitia" : variables.role === "manajer_klub" ? "Manajer Klub Futsal" : variables.role === "official_sekolah" ? "Official / Pembina Tim Sekolah" : variables.role === "pelatih" ? "Pelatih Futsal" : variables.role === "pemantau" ? "Pemantau & Pengawas Pertandingan" : variables.role === "pemain" ? "Pemain Futsal" : String(variables.role)} telah disetujui.`,
         entityType: "profiles",
         entityId: variables.userId,
       });

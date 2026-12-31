@@ -734,11 +734,19 @@ function PaginatedUserApprovals() {
         ? ["ktp", "club_assignment", "organization_legal_document"]
         : role === "official_sekolah"
           ? ["ktp", "school_assignment"]
-          : [];
+          : role === "pelatih"
+            ? ["ktp", "coach_recommendation"]
+            : role === "pemantau"
+              ? ["ktp", "observer_assignment"]
+              : role === "pemain"
+                ? ["ktp", "player_identity"]
+                : [];
 
   const requiredTypes = requiredDocumentTypes(selectedUser?.requested_role ?? null);
   const dossierDocuments = selectedDossier?.documents || [];
   const schoolPayload = (selectedDossier?.profile?.payload as Record<string, unknown> | undefined);
+  const coachPayload = selectedDossier?.profile?.payload as Record<string, unknown> | undefined;
+  const playerPayload = selectedDossier?.profile?.payload as Record<string, unknown> | undefined;
   const dossierSubmitted = String(selectedDossier?.profile?.registration_review_status ?? "draft") === "submitted";
   const dossierComplete = dossierSubmitted && requiredTypes.every((type) =>
     dossierDocuments.some((document) => document.document_type === type && document.status !== "rejected")
@@ -887,6 +895,22 @@ function PaginatedUserApprovals() {
                   <p className="text-xs text-muted-foreground">Profil Sekolah dari Pendaftaran</p>
                   <p className="mt-1 font-medium">{String(schoolPayload?.organization_name || "Nama sekolah belum diisi")}</p>
                   <p className="text-sm text-muted-foreground">NPSN: {String(schoolPayload?.organization_npsn || "Belum diisi")}</p>
+                </div>
+              )}
+              {selectedUser.requested_role === "pelatih" && (
+                <div className="rounded-md border p-3 sm:col-span-2">
+                  <p className="text-xs text-muted-foreground">Data Kepelatihan dari Pendaftaran</p>
+                  <p className="mt-1 font-medium">Lisensi: {String(coachPayload?.coach_license_level || "Belum dipilih")}</p>
+                  <p className="text-sm text-muted-foreground">Nomor lisensi: {String(coachPayload?.coach_license_number || "Belum diisi")}</p>
+                  <p className="text-sm text-muted-foreground">NIK: {String(coachPayload?.nik || "Belum diisi")}</p>
+                </div>
+              )}
+              {selectedUser.requested_role === "pemain" && (
+                <div className="rounded-md border p-3 sm:col-span-2">
+                  <p className="text-xs text-muted-foreground">Data Pemain dari Pendaftaran</p>
+                  <p className="mt-1 font-medium">NIK: {String(playerPayload?.nik || "Belum diisi")}</p>
+                  <p className="text-sm text-muted-foreground">Tempat lahir: {String(playerPayload?.birth_place || "Belum diisi")}</p>
+                  <p className="text-sm text-muted-foreground">Posisi utama: {String(playerPayload?.primary_position || "Belum dipilih")}</p>
                 </div>
               )}
               {selectedUser.organizations?.map((organization) => (

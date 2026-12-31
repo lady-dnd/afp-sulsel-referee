@@ -114,6 +114,16 @@ describe("registration onboarding dossier", () => {
     const approvalRoute = readFileSync(`${process.cwd()}/src/routes/user-approvals.tsx`, "utf8");
     expect(approvalRoute).toContain('? ["ktp", "organizer_assignment"]');
     expect(approvalRoute).toContain('? ["ktp", "school_assignment"]');
+    expect(approvalRoute).toContain('? ["ktp", "coach_recommendation"]');
+    expect(approvalRoute).toContain('? ["ktp", "player_identity"]');
+  });
+
+  it("shows Pelatih and Pemain identity payloads in the approval dossier", () => {
+    const approvalRoute = readFileSync(`${process.cwd()}/src/routes/user-approvals.tsx`, "utf8");
+    expect(approvalRoute).toContain("Data Kepelatihan dari Pendaftaran");
+    expect(approvalRoute).toContain("coach_license_level");
+    expect(approvalRoute).toContain("Data Pemain dari Pendaftaran");
+    expect(approvalRoute).toContain("primary_position");
   });
 
   it("deletes rejected accounts through the server task", () => {

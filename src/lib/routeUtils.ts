@@ -25,6 +25,12 @@ import type { AppRole, RegistrationStatus } from "@/contexts/AuthContext";
       return "/club-dashboard";
      case "official_sekolah":
       return "/school-dashboard";
+    case "pelatih":
+      return "/coach-dashboard";
+    case "pemantau":
+      return "/observer-dashboard";
+    case "pemain":
+      return "/player-dashboard";
      case "admin_provinsi":
      case "admin_kab_kota":
        return "/dashboard";
@@ -88,6 +94,12 @@ export function getRequestedRoleLabel(requestedRole: string | null | undefined):
       return "Manajer Klub Futsal";
     case "official_sekolah":
       return "Official / Pembina Tim Sekolah";
+    case "pelatih":
+      return "Pelatih Futsal";
+    case "pemantau":
+      return "Pemantau & Pengawas Pertandingan";
+    case "pemain":
+      return "Pemain Futsal";
     case "admin_kab_kota":
       return "Admin Kabupaten/Kota";
     case "admin_provinsi":

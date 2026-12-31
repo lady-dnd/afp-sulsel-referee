@@ -24,10 +24,11 @@ function extractPathFromUrl(fullUrl: string, bucket: string): string {
  * Hook to generate signed URLs for private bucket files
  */
 export function useSignedUrl(bucketPath: string | null, bucket: string = 'documents') {
-  return useQuery({
-    queryKey: ['signed-url', bucket, bucketPath],
+  const inlineDataUrl = bucketPath?.startsWith('data:') ? bucketPath : null;
+  const query = useQuery({
+    queryKey: ['signed-url', bucket, inlineDataUrl ? 'inline-data-url' : bucketPath],
     queryFn: async () => {
-      if (!bucketPath) return null;
+      if (!bucketPath || inlineDataUrl) return null;
       
       const path = extractPathFromUrl(bucketPath, bucket);
       if (!path) return null;
@@ -39,9 +40,11 @@ export function useSignedUrl(bucketPath: string | null, bucket: string = 'docume
       if (error) throw error;
       return data.signedUrl;
     },
-    enabled: !!bucketPath,
+    enabled: !!bucketPath && !inlineDataUrl,
     staleTime: 1000 * 60 * 50, // Cache for 50 minutes (before 1 hour expiry)
   });
+
+  return { ...query, data: inlineDataUrl ?? query.data };
 }
 
 /**

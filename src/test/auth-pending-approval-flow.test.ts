@@ -75,6 +75,22 @@ describe("auth pending approval redirect flow", () => {
         registrationStatus: "approved",
       })
     ).toBe("/club-dashboard");
+
+    expect(
+      resolveAuthenticatedRedirect({
+        role: "pelatih",
+        isAdmin: false,
+        registrationStatus: "approved",
+      })
+    ).toBe("/coach-dashboard");
+
+    expect(
+      resolveAuthenticatedRedirect({
+        role: "pemain",
+        isAdmin: false,
+        registrationStatus: "approved",
+      })
+    ).toBe("/player-dashboard");
   });
 
   it("formats requested role labels in Indonesian", () => {
@@ -83,6 +99,8 @@ describe("auth pending approval redirect flow", () => {
     expect(getRequestedRoleLabel("evaluator")).toBe("Evaluator / Pengawas");
     expect(getRequestedRoleLabel("official_sekolah")).toBe("Official / Pembina Tim Sekolah");
     expect(getRequestedRoleLabel("manajer_klub")).toBe("Manajer Klub Futsal");
+    expect(getRequestedRoleLabel("pelatih")).toBe("Pelatih Futsal");
+    expect(getRequestedRoleLabel("pemain")).toBe("Pemain Futsal");
     expect(getRequestedRoleLabel(null)).toBe("-");
   });
 });

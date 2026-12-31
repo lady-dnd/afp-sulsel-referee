@@ -41,6 +41,14 @@ describe("coach, observer, and player role foundation", () => {
     expect(signup).toContain("Anda dapat mendaftar tanpa organisasi");
   });
 
+  it("links coach and player accounts to dedicated post-approval workspaces", () => {
+    const routeUtils = readFileSync(resolve(process.cwd(), "src/lib/routeUtils.ts"), "utf8");
+    expect(routeUtils).toContain('case "pelatih"');
+    expect(routeUtils).toContain('return "/coach-dashboard"');
+    expect(routeUtils).toContain('case "pemain"');
+    expect(routeUtils).toContain('return "/player-dashboard"');
+  });
+
   it("uses the requested coach license levels in a select control", () => {
     for (const license of ["Nasional", "AFC Level 1", "AFC Level 2", "AFC Level 3"]) {
       expect(profileCompletion).toContain(`"${license}"`);

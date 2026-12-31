@@ -48,6 +48,21 @@ const licenseOptions = [
   { value: "level_1", label: "Level 1", description: "Lisensi Tertinggi" },
 ];
 const coachLicenseOptions = ["Nasional", "AFC Level 1", "AFC Level 2", "AFC Level 3"];
+const registrationRoles = ["wasit", "panitia", "manajer_klub", "official_sekolah", "pelatih", "pemantau", "pemain"] as const;
+
+function isRegistrationRole(value: unknown): value is (typeof registrationRoles)[number] {
+  return typeof value === "string" && registrationRoles.includes(value as (typeof registrationRoles)[number]);
+}
+
+function isDataUrl(value: string | null | undefined): value is string {
+  return value?.startsWith("data:") ?? false;
+}
+
+async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  return new File([blob], filename, { type: blob.type || "image/jpeg" });
+}
 
 interface FormData {
   profilePhoto: string | null;
@@ -83,7 +98,8 @@ function ProfileComplete() {
   const updateProfile = useUpdateProfile();
   const { data: dossier } = useRegistrationDossier(user?.id);
 
-  const activeRole = requestedRole ?? role;
+  const metadataRequestedRole = user?.user_metadata?.requested_role;
+  const activeRole = requestedRole ?? (isRegistrationRole(metadataRequestedRole) ? metadataRequestedRole : role);
   const isWasit = activeRole === "wasit";
   const totalSteps = 5;
   
@@ -149,6 +165,12 @@ function ProfileComplete() {
         return "/club-dashboard";
       case "official_sekolah":
         return "/school-dashboard";
+      case "pelatih":
+        return "/coach-dashboard";
+      case "pemantau":
+        return "/observer-dashboard";
+      case "pemain":
+        return "/player-dashboard";
       default:
         return "/";
     }
@@ -507,6 +529,10 @@ function ProfileComplete() {
 
   const handleSubmit = async () => {
     if (!isStep2Valid() || !user) return;
+    if (!isRegistrationRole(activeRole)) {
+      toast.error("Peran pendaftaran tidak ditemukan. Silakan hubungi Admin Provinsi.");
+      return;
+    }
 
     setIsLoading(true);
     
@@ -523,6 +549,13 @@ function ProfileComplete() {
           "avatars",
           "profile"
         );
+      } else if (isDataUrl(profilePhotoUrl)) {
+        profilePhotoUrl = await uploadProfileImage(
+          user.id,
+          await dataUrlToFile(profilePhotoUrl, "profile-photo"),
+          "avatars",
+          "profile",
+        );
       }
 
       // Upload license photo if new file selected (only for wasit)
@@ -532,6 +565,13 @@ function ProfileComplete() {
           formData.licensePhotoFile,
           "account-registration-documents",
           "license"
+        );
+      } else if (isWasit && isDataUrl(licensePhotoUrl)) {
+        licensePhotoUrl = await uploadProfileImage(
+          user.id,
+          await dataUrlToFile(licensePhotoUrl, "license"),
+          "account-registration-documents",
+          "license",
         );
       }
 
@@ -543,10 +583,18 @@ function ProfileComplete() {
           "account-registration-documents",
           "ktp"
         );
+      } else if (isDataUrl(ktpPhotoUrl)) {
+        ktpPhotoUrl = await uploadProfileImage(
+          user.id,
+          await dataUrlToFile(ktpPhotoUrl, "ktp"),
+          "account-registration-documents",
+          "ktp",
+        );
       }
 
       // Build update object
       const updateData: any = {
+        requested_role: activeRole,
         full_name: formData.fullName,
         birth_date: formData.birthDate ? format(formData.birthDate, "yyyy-MM-dd") : null,
         kabupaten_kota_id: formData.afk,
@@ -623,7 +671,12 @@ function ProfileComplete() {
         });
       }
 
-      if (formData.roleDocumentFile) {
+      const roleDocumentFile = formData.roleDocumentFile ?? (
+        isDataUrl(formData.roleDocument)
+          ? await dataUrlToFile(formData.roleDocument, "role-document")
+          : null
+      );
+      if (roleDocumentFile) {
         const roleDocumentType = activeRole === "panitia"
           ? "organizer_assignment"
           : activeRole === "manajer_klub"
@@ -636,17 +689,11 @@ function ProfileComplete() {
                   ? "observer_assignment"
                   : activeRole === "pemain"
                     ? "player_identity"
-                    : activeRole === "pelatih"
-                ? "coach_recommendation"
-                : activeRole === "pemantau"
-                  ? "observer_assignment"
-                  : activeRole === "pemain"
-                    ? "player_identity"
-                    : null;
+                      : null;
         if (roleDocumentType) {
           const roleDocumentUrl = draftPaths.roleDocument ?? await uploadProfileImage(
             user.id,
-            formData.roleDocumentFile,
+            roleDocumentFile,
             "account-registration-documents",
             "role-document",
           );
@@ -654,9 +701,9 @@ function ProfileComplete() {
             user_id: user.id,
             document_type: roleDocumentType,
             file_path: roleDocumentUrl,
-            file_name: formData.roleDocumentFile.name,
-            mime_type: formData.roleDocumentFile.type,
-            file_size: formData.roleDocumentFile.size,
+            file_name: roleDocumentFile.name,
+            mime_type: roleDocumentFile.type,
+            file_size: roleDocumentFile.size,
             status: "pending",
           });
         }
