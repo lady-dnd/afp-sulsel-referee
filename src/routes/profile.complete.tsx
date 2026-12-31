@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "@/lib/navigation";
 import { ChevronLeft, ChevronRight, Loader2, LoaderCircle, Search, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -102,6 +102,7 @@ function ProfileComplete() {
   const activeRole = requestedRole ?? (isRegistrationRole(metadataRequestedRole) ? metadataRequestedRole : role);
   const isWasit = activeRole === "wasit";
   const totalSteps = 5;
+  const initializedDraftUserId = useRef<string | null>(null);
   
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
@@ -186,6 +187,8 @@ function ProfileComplete() {
   // Initialize form data from profile and restore the local resume draft.
   useEffect(() => {
     if (!profile || profileLoading || !user) return;
+    if (initializedDraftUserId.current === user.id) return;
+    initializedDraftUserId.current = user.id;
 
     let draft: Record<string, unknown> | null = null;
     try {

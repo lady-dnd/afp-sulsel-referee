@@ -104,6 +104,12 @@ describe("registration onboarding dossier", () => {
     expect(profileRoute).not.toContain("<Label>AFK / Kabupaten-Kota *</Label>");
   });
 
+  it("does not reinitialize the onboarding draft on profile refetch", () => {
+    const profileRoute = readFileSync(`${process.cwd()}/src/routes/profile.complete.tsx`, "utf8");
+    expect(profileRoute).toContain("initializedDraftUserId.current === user.id");
+    expect(profileRoute).toContain("initializedDraftUserId.current = user.id");
+  });
+
   it("surfaces revision instructions on pending approval", () => {
     const pendingRoute = readFileSync(`${process.cwd()}/src/routes/pending-approval.tsx`, "utf8");
     expect(pendingRoute).toContain("Perbaikan diperlukan");
