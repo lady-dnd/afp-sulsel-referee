@@ -78,6 +78,7 @@ export function useQuizAssessment(assignmentId: string) {
       if (error) throw error;
       return data as any;
     },
+    retry: false,
     enabled: Boolean(assignmentId),
   });
 }

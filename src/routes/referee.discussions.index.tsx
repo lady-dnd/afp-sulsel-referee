@@ -30,7 +30,7 @@ const Discussions = () => {
   });
 
   return (
-    <AppLayout>
+    <AppLayout title="Forum Diskusi" eyebrow="Komunikasi perwasitan" description="Ikuti diskusi dan pertukaran informasi sesama wasit.">
       <div className="p-4 space-y-4">
         {/* Header */}
         <div className="flex flex-col gap-3">

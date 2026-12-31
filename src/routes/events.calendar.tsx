@@ -136,7 +136,7 @@ function EventCalendar() {
 
   if (eventsLoading || kabupatenLoading) {
     return (
-      <AppLayout title="Kalender Event">
+      <AppLayout title="Kalender Event" eyebrow="Agenda kegiatan" description="Pantau jadwal event dan ketersediaan tanggal.">
         <div className="space-y-4 p-4">
           <Skeleton className="h-10 w-full" />
           <div className="grid md:grid-cols-2 gap-4">

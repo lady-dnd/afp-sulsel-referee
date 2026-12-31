@@ -265,7 +265,7 @@ function RefereeHonor() {
 
   if (honorsLoading) {
     return (
-      <AppLayout title="Honor Saya">
+      <AppLayout title="Honor Wasit" eyebrow="Keuangan perwasitan" description="Ringkasan honorarium dan pengajuan Anda.">
         <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Memuat data honor">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
@@ -274,25 +274,8 @@ function RefereeHonor() {
   }
 
   return (
-    <AppLayout title="Honor Saya">
+    <AppLayout title="Honor Wasit" eyebrow="Keuangan perwasitan" description="Ringkasan honorarium dan pengajuan Anda.">
       <div className="min-h-screen bg-background pb-24">
-      <header className="border-b border-primary/10 bg-primary text-primary-foreground">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/65">Keuangan perwasitan</p>
-          <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Honor Wasit</h1>
-              <p className="mt-1 text-sm text-primary-foreground/75">Ringkasan honorarium dan pengajuan Anda.</p>
-            </div>
-            {!showInputForm && (
-              <Button onClick={() => setShowInputForm(true)} className="w-full bg-primary-foreground text-primary hover:bg-primary-foreground/90 sm:w-auto">
-                <Plus className="mr-2 h-4 w-4" /> Input honor baru
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
-
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <section aria-labelledby="honor-summary-heading">
           <div className="mb-3">

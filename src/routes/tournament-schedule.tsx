@@ -27,7 +27,7 @@ function TournamentSchedulePage() {
   };
 
   return (
-    <AppLayout title="Jadwal & Lembar Laga">
+    <AppLayout title="Jadwal & Lembar Laga" eyebrow="Operasional pertandingan" description="Kelola jadwal, wasit, dan lembar pertandingan.">
       <div className="mx-auto max-w-6xl space-y-5 p-4 pb-10 sm:p-6">
         <Card>
           <CardHeader><CardTitle>Pilih Turnamen</CardTitle></CardHeader>

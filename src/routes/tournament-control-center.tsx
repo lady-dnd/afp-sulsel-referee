@@ -79,7 +79,7 @@ function TournamentControlCenter() {
   ] : [];
 
   return (
-    <AppLayout title="Pusat Kendali Turnamen">
+    <AppLayout title="Pusat Kendali Turnamen" eyebrow="Operasional turnamen" description="Kelola kompetisi, tim, jadwal, dan pertandingan.">
       <div className="mx-auto max-w-6xl space-y-5 p-4 pb-10 sm:p-6">
         <Card>
           <CardHeader>

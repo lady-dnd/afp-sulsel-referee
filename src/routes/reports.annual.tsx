@@ -87,7 +87,7 @@ function AnnualReports() {
   };
 
   return (
-    <AppLayout title="Laporan Tahunan">
+    <AppLayout title="Laporan Tahunan" eyebrow="Analisis & pelaporan" description="Tinjau capaian tahunan, kegiatan, dan statistik organisasi.">
       <div className="annual-report-page mx-auto w-full max-w-7xl space-y-5 p-4 pb-28 md:p-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between print:hidden">
           <div>

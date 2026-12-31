@@ -41,7 +41,7 @@ function ActiveRoleProfile() {
 export function ProfilePage() {
   const { role } = useAuth();
   return (
-    <AppLayout title="Profil Saya">
+    <AppLayout title="Profil Saya" eyebrow="Akun pengguna" description="Kelola identitas, data pribadi, dan kelengkapan profil.">
       <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:py-7">
         <ProfileHeaderCard />
         <Tabs defaultValue="overview" className="space-y-4">

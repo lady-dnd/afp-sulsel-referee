@@ -73,7 +73,7 @@ function EvaluationNew() {
 
   if (isLoading) {
     return (
-      <AppLayout title="Buat Evaluasi Baru" showBackButton onBack={() => navigate("/evaluations")}>
+      <AppLayout title="Buat Evaluasi Baru" eyebrow="Performa & penilaian" description="Lengkapi penilaian teknis dan rekomendasi." showBackButton onBack={() => navigate("/evaluations")}>
         <div className="p-4 space-y-4">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
@@ -104,6 +104,8 @@ function EvaluationNew() {
     return (
       <AppLayout
         title="Pilih Wasit"
+        eyebrow="Performa & penilaian"
+        description="Pilih wasit yang akan dinilai pada event terpilih."
         showBackButton
         onBack={() => setSelectedEvent(null)}
       >
@@ -171,7 +173,7 @@ function EvaluationNew() {
   }
 
   return (
-    <AppLayout title="Buat Evaluasi Baru" showBackButton onBack={() => navigate("/evaluations")}>
+    <AppLayout title="Buat Evaluasi Baru" eyebrow="Performa & penilaian" description="Lengkapi penilaian teknis dan rekomendasi." showBackButton onBack={() => navigate("/evaluations")}>
       <div className="p-4 space-y-4">
         <p className="text-sm text-muted-foreground">
           Pilih event yang sudah selesai untuk mengevaluasi wasit:

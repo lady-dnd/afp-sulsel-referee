@@ -82,9 +82,6 @@ function Dashboard() {
         })));
       });
   }, [eventRows]);
-  const roleLabel = role === "admin_provinsi" ? "Admin Provinsi" : 
-                   role === "admin_kab_kota" ? "Admin Kab/Kota" : "Admin";
-
   // Quick Actions for all admins
   const baseQuickActions: QuickActionItem[] = [
     { 
@@ -201,19 +198,8 @@ function Dashboard() {
   };
 
   return (
-    <AppLayout title="Dashboard">
+    <AppLayout title="Dashboard" eyebrow="Administrasi AFP" description="Kelola aktivitas futsal Sulawesi Selatan.">
       <div className="p-4 space-y-5 animate-fade-in pb-24">
-        {/* Header Card */}
-        <div className="gradient-primary rounded-2xl p-5 text-primary-foreground shadow-lg">
-          <StatusBadge status="primary" className="bg-primary-foreground/20 text-primary-foreground border-primary-foreground/30 mb-2">
-            {roleLabel}
-          </StatusBadge>
-          <h2 className="text-xl font-bold mb-1">Selamat Datang, Admin!</h2>
-          <p className="text-sm text-primary-foreground/80">
-            Kelola aktivitas futsal Sulawesi Selatan.
-          </p>
-        </div>
-
         <CurrentYearCard />
 
         {/* Incomplete Profiles Banner */}

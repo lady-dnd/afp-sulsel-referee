@@ -611,7 +611,11 @@ export function OrganizationManagerDashboard({ entityType }: OrganizationManager
   const legalTitle = isSchool ? "Profil & Legalitas Sekolah" : "Legalitas & Berkas Klub";
 
   return (
-    <AppLayout title={title}>
+    <AppLayout
+      title={title}
+      eyebrow={isSchool ? "Manajemen sekolah" : "Manajemen klub"}
+      description={isSchool ? "Kelola siswa-atlet, ofisial, dan turnamen sekolah." : "Kelola skuad, ofisial, dan turnamen klub."}
+    >
       <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
         {summary.isError && (
           <div

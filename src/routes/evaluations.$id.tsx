@@ -157,6 +157,8 @@ function EvaluationForm() {
   return (
     <AppLayout
       title={isReadOnly ? "Detail Evaluasi" : "Form Evaluasi"}
+      eyebrow="Performa & penilaian"
+      description={isReadOnly ? "Tinjau hasil evaluasi dan data penilaian." : "Lengkapi penilaian dan catatan evaluasi."}
       showBackButton
       onBack={() => navigate("/evaluations")}
     >

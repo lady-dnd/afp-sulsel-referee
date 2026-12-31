@@ -123,7 +123,7 @@ function EventAnalyticsReport() {
     .slice(0, 10);
 
   return (
-    <AppLayout title="Analisis Event">
+    <AppLayout title="Analisis Event" eyebrow="Analisis kegiatan" description="Pelajari tren, partisipasi, dan performa penyelenggaraan event.">
       <div className="p-4 space-y-6 pb-24">
         {/* Filter Section */}
         <Card>

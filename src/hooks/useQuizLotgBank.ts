@@ -28,6 +28,7 @@ export interface LotgQuestion {
   reference_material: string | null;
   publication_status: "draft" | "published" | "archived";
   is_subjective: boolean;
+  video_asset_id: string | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -105,7 +106,10 @@ export function useCreateLotgQuestion() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ["quiz-lotg-questions"] }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["quiz-lotg-questions"] });
+      client.invalidateQueries({ queryKey: ["quiz-published-questions"] });
+    },
   });
 }
 

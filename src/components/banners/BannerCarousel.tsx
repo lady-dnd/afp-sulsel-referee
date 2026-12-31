@@ -30,20 +30,9 @@ const categoryLabel: Record<ActiveBanner["category"], string> = {
   general: "Informasi",
 };
 
-export function BannerCarousel({ placement, regionId, role, className = "" }: BannerCarouselProps) {
+export function BannerCarousel({ placement, role, className = "" }: BannerCarouselProps) {
   const navigate = useNavigate();
-  const [effectiveRegionId, setEffectiveRegionId] = useState(regionId);
-
-  useEffect(() => {
-    if (regionId) {
-      setEffectiveRegionId(regionId);
-      return;
-    }
-    const savedRegion = window.localStorage.getItem("afp-selected-region");
-    setEffectiveRegionId(savedRegion && savedRegion !== "all" ? savedRegion : undefined);
-  }, [regionId]);
-
-  const banners = useActiveBanners(placement, effectiveRegionId, role);
+  const banners = useActiveBanners(placement, undefined, role);
   const rows = banners.data ?? [];
   const [popup, setPopup] = useState<ActiveBanner | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);

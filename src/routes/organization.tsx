@@ -256,7 +256,7 @@ function Organization() {
   };
 
   return (
-    <AppLayout title="Struktur Organisasi">
+    <AppLayout title="Struktur Organisasi" eyebrow="Manajemen organisasi" description="Kelola struktur, kepengurusan, dan organisasi AFP.">
       <div className="p-4 space-y-4 animate-fade-in">
         {/* Organization Header */}
         <Card className="bg-gradient-to-br from-primary to-accent text-primary-foreground">

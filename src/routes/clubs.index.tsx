@@ -67,7 +67,7 @@ function ClubsPage() {
   const lockedRegionName = regions.find((region) => region.id === kabupatenKotaId)?.name;
 
   return (
-    <AppLayout title="Klub & Sekolah">
+    <AppLayout title="Klub & Sekolah" eyebrow="Direktori organisasi" description="Kelola klub, sekolah, dan organisasi futsal.">
       <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h1 className="text-2xl font-semibold">Portal Klub</h1><p className="text-sm text-muted-foreground">Direktori klub resmi terverifikasi AFP Sulsel.</p></div>

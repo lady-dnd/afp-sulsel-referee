@@ -66,7 +66,12 @@ function RefereeAssessmentPage() {
   };
 
   if (assessment.isLoading) return <AppLayout><Skeleton className="h-96 w-full"/></AppLayout>;
-  if (assessment.isError || !assessment.data) return <AppLayout><Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Assessment tidak tersedia atau belum ditugaskan.</CardContent></Card></AppLayout>;
+  if (assessment.isError || !assessment.data) {
+    const errorMessage = assessment.error instanceof Error
+      ? assessment.error.message
+      : "Assessment tidak tersedia atau belum ditugaskan.";
+    return <AppLayout><Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Assessment tidak dapat dibuka: {errorMessage}</CardContent></Card></AppLayout>;
+  }
 
   const answered=questions.filter((question:any)=>((answers[question.id]?.length||0)>0)||(textAnswers[question.id]?.trim())).length;
 

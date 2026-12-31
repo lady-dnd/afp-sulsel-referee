@@ -11,6 +11,13 @@ describe("quiz assignment and examination stage 6", () => {
     expect(primary).not.toMatch(/DROP TABLE|DROP COLUMN|TRUNCATE/i);
   });
 
+  it("grants authenticated users table access for the RLS-protected assignment query", () => {
+    const primary = readFileSync(`${root}/supabase/migrations/20261231200000_repair_quiz_assignment_select_grant.sql`, "utf8");
+    const mirror = readFileSync(`${root}/database/migrations/20261231200000_repair_quiz_assignment_select_grant.sql`, "utf8");
+    expect(primary).toBe(mirror);
+    expect(primary).toContain("GRANT SELECT ON public.quiz_assignments TO authenticated;");
+  });
+
   it("supports assignment scopes and server-side attempt scoring", () => {
     const migration = readFileSync(`${root}/supabase/migrations/20261230100000_add_quiz_assignment_attempt_stage6.sql`, "utf8");
     for (const rpc of [
@@ -43,6 +50,14 @@ describe("quiz assignment and examination stage 6", () => {
     const assessmentSection = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.quiz_get_assessment_rpc"), migration.indexOf("CREATE OR REPLACE FUNCTION public.quiz_save_answer_rpc"));
     expect(assessmentSection).not.toContain("is_correct");
     expect(assessmentSection).toContain("'options'");
+  });
+
+  it("shows assessment RPC failures and avoids retrying its attempt-creating query", () => {
+    const hook = readFileSync(`${root}/src/hooks/useQuizAssignments.ts`, "utf8");
+    const route = readFileSync(`${root}/src/routes/referee.assessment.$assignmentId.tsx`, "utf8");
+    expect(hook).toContain("retry: false");
+    expect(route).toContain("assessment.error.message");
+    expect(route).toContain("Assessment tidak dapat dibuka:");
   });
 
   it("contains admin assignment and referee examination routes", () => {

@@ -117,7 +117,7 @@ function RefereeAssessmentForm() {
   };
 
   return (
-    <AppLayout title="Evaluasi teknis wasit">
+    <AppLayout title="Evaluasi teknis wasit" eyebrow="Performa & penilaian" description="Lengkapi penilaian teknis dan hasil evaluasi wasit.">
       <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">

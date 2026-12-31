@@ -99,23 +99,16 @@ function RefereeIDCardPage() {
   return (
     <AppLayout title="Kartu Wasit">
       <div className="min-h-screen bg-background pb-24">
-      {/* Header */}
-      <header className="gradient-primary text-primary-foreground p-4">
-        <div className="flex items-center gap-3">
+      <header className="border-b border-border/70 bg-card px-4 py-4">
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
           <Link to="/referee/profile">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-primary-foreground hover:bg-primary-foreground/10"
-            >
+            <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Kembali ke profil">
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </Link>
           <div>
-            <h1 className="font-bold text-lg">ID Card Wasit</h1>
-            <p className="text-xs text-primary-foreground/80">
-              Kartu identitas digital Anda
-            </p>
+            <h1 className="text-lg font-bold">ID Card Wasit</h1>
+            <p className="text-xs text-muted-foreground">Kartu identitas digital Anda</p>
           </div>
         </div>
       </header>

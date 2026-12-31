@@ -151,7 +151,7 @@ function Referees() {
   };
 
   return (
-    <AppLayout title="Database Wasit">
+    <AppLayout title="Database Wasit" eyebrow="Administrasi perwasitan" description="Kelola data, lisensi, dan status wasit.">
       <div className="p-4 space-y-4 animate-fade-in">
         {/* Stats Summary */}
         <div className="grid grid-cols-3 gap-3">

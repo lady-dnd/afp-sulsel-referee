@@ -70,7 +70,7 @@ const LearningModules = () => {
   }, [catalogMaterials]);
 
   return (
-    <AppLayout>
+    <AppLayout title="Materi Belajar" eyebrow="Pengembangan wasit" description="Pelajari materi, CPD, dan sumber pengetahuan perwasitan.">
       <div className="space-y-6">
         <BannerCarousel placement="learning" role="wasit" />
 

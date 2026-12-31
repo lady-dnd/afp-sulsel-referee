@@ -28,6 +28,15 @@ describe("quiz video test stage 4", () => {
     expect(migration).toContain("p_video_asset_id");
   });
 
+  it("lets administrators publish draft video questions after their asset is published", () => {
+    const component = readFileSync(`${root}/src/components/quiz/VideoTestManager.tsx`, "utf8");
+    const hook = readFileSync(`${root}/src/hooks/useQuizLotgBank.ts`, "utf8");
+    expect(component).toContain('useQuizLotgQuestions({ questionType: "video_test" })');
+    expect(component).toContain("publishQuestion.mutateAsync(question.id)");
+    expect(component).toContain("Terbitkan aset video terlebih dahulu");
+    expect(hook).toContain('"quiz_publish_question_rpc"');
+  });
+
   it("contains Stage 4 route and Vimeo hash parsing", () => {
     const route = readFileSync(`${root}/src/routes/admin.video-tests.tsx`, "utf8");
     const player = readFileSync(`${root}/src/components/learning/LearningVideoPlayer.tsx`, "utf8");

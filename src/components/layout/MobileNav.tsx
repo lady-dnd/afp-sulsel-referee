@@ -249,95 +249,84 @@ export const MobileNav = () => {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card pb-safe shadow-(--mobile-nav-shadow) md:hidden h-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))]">
-      <div className="relative grid h-full grid-cols-[1fr_64px_1fr] items-center px-2">
-        <div className="grid grid-cols-2">
-        {mainNavItems.slice(0, 2).map((item) => {
-          const isActive =
-            location.pathname === item.path ||
+    <nav className="fixed bottom-0 left-0 right-0 z-50 h-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))] border-t border-border bg-card pb-safe shadow-[0_-4px_18px_hsl(var(--foreground)/0.06)] md:hidden">
+      <div className="grid h-[var(--mobile-nav-height)] grid-cols-[1fr_1fr_64px_1fr_1fr] items-stretch px-1">
+        {[mainNavItems[0], mainNavItems[1]].filter(Boolean).map((item) => {
+          const isActive = location.pathname === item.path ||
             (item.path !== "/profile" && location.pathname.startsWith(`${item.path}/`));
           return (
             <NavLink
               key={item.path}
               to={item.path}
               className={cn(
-                "flex h-auto flex-col items-center justify-center gap-1 px-1 py-1 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative whitespace-nowrap",
-                isActive
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground active:bg-muted",
+                "relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-muted-foreground transition-colors",
+                isActive && "text-primary",
               )}
             >
-              {isActive && <span className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-primary" />}
-              <div
-                className={cn(
-                  "flex items-center justify-center w-10 h-10 rounded-xl transition-all",
-                  isActive && "bg-primary/10",
-                )}
-              >
+              {isActive && <span className="absolute bottom-0 h-1 w-5 rounded-full bg-primary" />}
+              <div className={cn("relative flex h-9 w-9 items-center justify-center rounded-lg", isActive && "bg-primary/10")}>
                 <item.icon className={cn("h-5 w-5", isActive && "stroke-[2.5]")} />
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute right-2 top-1 h-4 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground">
+                  <span className="absolute right-0 top-0 h-4 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground">
                     {item.badge > 9 ? "9+" : item.badge}
                   </span>
                 )}
               </div>
-              <span className={cn("text-xs font-medium", isActive && "font-semibold")}>
-                {item.label}
-              </span>
+              <span className={cn("max-w-full truncate text-[11px] font-medium", isActive && "font-semibold")}>{item.label}</span>
             </NavLink>
           );
         })}
+
+        <div className="relative flex items-start justify-center">
+          <Button
+            type="button"
+            variant="default"
+            size="icon"
+            onClick={() => navigate(centerAction.path)}
+            aria-label={centerAction.label}
+            className="absolute top-0 h-14 w-14 -translate-y-4 rounded-full border-4 border-card bg-primary text-primary-foreground shadow-lg"
+          >
+            <centerAction.icon className="h-6 w-6" />
+            <span className="sr-only">{centerAction.label}</span>
+          </Button>
         </div>
 
-        <Button
-          type="button"
-          variant="default"
-          size="icon"
-          onClick={() => navigate(centerAction.path)}
-          aria-label={centerAction.label}
-          className="absolute left-1/2 top-0 h-14 w-14 -translate-x-1/2 -translate-y-4 rounded-full border-4 border-card bg-primary text-primary-foreground shadow-lg"
-        >
-          <centerAction.icon className="h-6 w-6" />
-          <span className="sr-only">{centerAction.label}</span>
-        </Button>
+        {mainNavItems[2] && (() => {
+          const item = mainNavItems[2];
+          const isActive = location.pathname === item.path ||
+            (item.path !== "/profile" && location.pathname.startsWith(`${item.path}/`));
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={cn("relative flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-muted-foreground", isActive && "text-primary")}
+            >
+              {isActive && <span className="absolute bottom-0 h-1 w-5 rounded-full bg-primary" />}
+              <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg", isActive && "bg-primary/10")}>
+                <item.icon className={cn("h-5 w-5", isActive && "stroke-[2.5]")} />
+              </div>
+              <span className="max-w-full truncate text-[11px] font-medium">{item.label}</span>
+            </NavLink>
+          );
+        })()}
 
-        <div className="col-start-3 grid grid-cols-2">
-          {mainNavItems.slice(2, 4).map((item) => {
-            const isActive = location.pathname === item.path || (item.path !== "/profile" && location.pathname.startsWith(`${item.path}/`));
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                className={cn("relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 py-1 flex-1 min-w-0 whitespace-nowrap", isActive ? "text-primary" : "text-muted-foreground")}
-              >
-                {isActive && <span className="absolute bottom-0 h-1.5 w-1.5 rounded-full bg-primary" />}
-                <item.icon className="h-5 w-5" />
-                <span className="text-xs font-medium">{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </div>
-
-        {hasMoreItems && (
+        {hasMoreItems ? (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetTrigger asChild>
               <Button
                 variant="ghost"
                 aria-label="Menu lainnya"
-                className={cn(
-                  "flex h-auto flex-col items-center justify-center gap-1 px-1 py-1 rounded-lg transition-all flex-1 min-w-0 min-h-[44px] relative whitespace-nowrap",
-                  "text-muted-foreground hover:text-foreground active:bg-muted",
-                )}
+                className="relative flex h-full min-h-[44px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-muted-foreground"
               >
-                <div className="relative flex items-center justify-center w-10 h-10 rounded-xl">
+                <div className="relative flex h-9 w-9 items-center justify-center rounded-lg">
                   <MoreHorizontal className="h-5 w-5" />
                   {totalPendingCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 h-4 w-4 bg-destructive text-destructive-foreground text-[10px] rounded-full flex items-center justify-center font-semibold">
+                    <span className="absolute right-0 top-0 h-4 min-w-4 rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground">
                       {totalPendingCount > 9 ? "9+" : totalPendingCount}
                     </span>
                   )}
                 </div>
-                <span className="text-xs font-medium">Lainnya</span>
+                <span className="max-w-full truncate text-[11px] font-medium">Lainnya</span>
               </Button>
             </SheetTrigger>
             <SheetContent
@@ -384,7 +373,7 @@ export const MobileNav = () => {
               )}
             </SheetContent>
           </Sheet>
-        )}
+        ) : null}
       </div>
     </nav>
   );

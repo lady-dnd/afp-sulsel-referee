@@ -162,7 +162,7 @@ function RefereeEvents() {
 
   if (isLoading) {
     return (
-      <AppLayout title="Event Saya">
+      <AppLayout title="Event Saya" eyebrow="Operasional perwasitan" description="Jadwal dan penugasan event Anda.">
         <div className="min-h-screen flex items-center justify-center bg-background">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
@@ -172,7 +172,7 @@ function RefereeEvents() {
 
   if (refereeEventsError) {
     return (
-      <AppLayout title="Event Saya">
+      <AppLayout title="Event Saya" eyebrow="Operasional perwasitan" description="Jadwal dan penugasan event Anda.">
         <div className="min-h-screen flex items-center justify-center bg-background p-4" role="alert">
           <div className="text-center max-w-md">
             <h2 className="text-xl font-semibold mb-2">Event gagal dimuat</h2>
@@ -384,20 +384,8 @@ function RefereeEvents() {
   };
 
   return (
-    <AppLayout title="Event Saya">
+    <AppLayout title="Event Saya" eyebrow="Operasional perwasitan" description="Jadwal dan penugasan event Anda.">
       <div className="min-h-screen bg-background pb-20">
-      <header className="border-b border-primary/10 bg-primary text-primary-foreground">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/65">
-            Operasional perwasitan
-          </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Event Saya</h1>
-          <p className="mt-1 text-sm text-primary-foreground/75">
-            Jadwal dan penugasan event Anda.
-          </p>
-        </div>
-      </header>
-
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <section aria-label="Ringkasan event" className="grid gap-3 sm:grid-cols-3">
           <Card className="border-border/80 shadow-none">

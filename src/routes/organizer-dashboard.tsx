@@ -114,15 +114,15 @@ function OrganizerDashboard() {
   };
 
   return (
-    <AppLayout title="Dashboard Penyelenggara">
+    <AppLayout title="Dashboard Penyelenggara" eyebrow="Operasional panitia" description="Kelola event dan kegiatan penyelenggaraan Anda.">
       <div className="mx-auto max-w-6xl space-y-5 p-4 pb-10 sm:p-6">
-        <Card className="border-primary/20 bg-primary/5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><LayoutDashboard className="h-5 w-5" />Profil Penyelenggara</CardTitle>
+        <Card className="border-border/80 shadow-none">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base"><LayoutDashboard className="h-5 w-5 text-primary" />Profil Penyelenggara</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap items-end justify-between gap-3">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-lg font-semibold">{profile?.full_name || "Panitia Pelaksana"}</p>
+              <p className="font-semibold">{profile?.full_name || "Panitia Pelaksana"}</p>
               <p className="text-sm text-muted-foreground">{regionName || "Wilayah belum ditentukan"}</p>
             </div>
             <Badge variant={registrationStatus === "approved" ? "default" : "outline"}>

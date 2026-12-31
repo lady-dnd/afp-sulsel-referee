@@ -55,7 +55,7 @@ function PlayersPage() {
   const [isRegistering, setIsRegistering] = useState(action === "new");
 
   return (
-    <AppLayout title="Pemain Futsal">
+    <AppLayout title="Pemain Futsal" eyebrow="Manajemen organisasi" description="Kelola skuad pemain, identitas, dan status keanggotaan.">
       <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 lg:py-7">
         <header className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">

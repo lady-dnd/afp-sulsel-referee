@@ -68,7 +68,7 @@ function PublicHomePage() {
 
       <main className="container space-y-8 py-5">
         <BannerCarousel placement="home" regionId={regionId} />
-        <UpcomingEventsRail regionId={regionId} />
+        <UpcomingEventsRail />
       </main>
 
       {/* Public Event Calendar Section */}

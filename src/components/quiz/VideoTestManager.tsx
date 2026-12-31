@@ -17,6 +17,7 @@ import {
   useVideoAssetAction,
   type VideoAsset,
 } from "@/hooks/useQuizVideoTest";
+import { useLotgQuestionAction, useQuizLotgQuestions, type LotgQuestion } from "@/hooks/useQuizLotgBank";
 
 const videoCategories = [
   "Foul Recognition","Handball","Offside","DOGSO","SPA","Disciplinary Decisions",
@@ -38,6 +39,8 @@ export function VideoTestManager() {
   const publishAsset = useVideoAssetAction("publish");
   const archiveAsset = useVideoAssetAction("archive");
   const createQuestion = useCreateVideoQuestion();
+  const videoQuestions = useQuizLotgQuestions({ questionType: "video_test" });
+  const publishQuestion = useLotgQuestionAction("publish");
 
   const [assetDialogOpen, setAssetDialogOpen] = useState(false);
   const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
@@ -181,6 +184,21 @@ export function VideoTestManager() {
   };
 
   const assets = assetsQuery.data || [];
+  const videoQuestionRows = videoQuestions.data || [];
+
+  const publishVideoQuestion = async (question: LotgQuestion) => {
+    const asset = assets.find((item) => item.id === question.video_asset_id);
+    if (asset?.publication_status !== "published") {
+      toast.error("Terbitkan aset video terlebih dahulu");
+      return;
+    }
+    try {
+      await publishQuestion.mutateAsync(question.id);
+      toast.success("Soal video diterbitkan");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menerbitkan soal video");
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -192,6 +210,22 @@ export function VideoTestManager() {
       <Card><CardHeader><CardTitle className="text-base">Aset Video</CardTitle></CardHeader><CardContent>
         {assetsQuery.isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Memuat aset video...</p> : assets.length ? <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Kode</TableHead><TableHead>Video</TableHead><TableHead>Olahraga</TableHead><TableHead>Kategori</TableHead><TableHead>Waktu</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Aksi</TableHead></TableRow></TableHeader><TableBody>{assets.map((asset)=><TableRow key={asset.id}><TableCell className="font-medium">{asset.code}</TableCell><TableCell><p className="max-w-sm font-medium">{asset.title}</p><p className="max-w-sm truncate text-xs text-muted-foreground">{asset.provider} · {asset.external_id || "-"}</p></TableCell><TableCell>{asset.sport}</TableCell><TableCell>{asset.video_category || "-"}</TableCell><TableCell>{asset.start_seconds}-{asset.end_seconds ?? "akhir"} dtk</TableCell><TableCell><Badge variant={asset.publication_status === "published" ? "default" : "outline"}>{asset.publication_status}</Badge></TableCell><TableCell><div className="flex justify-end gap-1"><Button size="icon" variant="ghost" title="Preview" onClick={()=>setPreview(asset)}><Eye className="h-4 w-4"/></Button><Button size="icon" variant="ghost" title="Edit" onClick={()=>openEdit(asset)}>✎</Button><Button size="sm" variant="outline" onClick={()=>openQuestion(asset)}>Tambah Soal</Button><Button size="icon" variant="ghost" title="Terbitkan" onClick={()=>void runAction(publishAsset,asset,"Video Test diterbitkan")}><CheckCircle2 className="h-4 w-4"/></Button><Button size="icon" variant="ghost" title="Arsipkan" onClick={()=>void runAction(archiveAsset,asset,"Video Test diarsipkan")}><Archive className="h-4 w-4"/></Button></div></TableCell></TableRow>)}</TableBody></Table></div> : <p className="py-8 text-center text-sm text-muted-foreground">Belum ada aset video.</p>}
       </CardContent></Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Pertanyaan Video Test</CardTitle></CardHeader>
+        <CardContent>
+          {videoQuestions.isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Memuat pertanyaan video...</p> : videoQuestionRows.length ? <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Kode</TableHead><TableHead>Pertanyaan</TableHead><TableHead>Aset Video</TableHead><TableHead>Status soal</TableHead><TableHead className="text-right">Aksi</TableHead></TableRow></TableHeader><TableBody>{videoQuestionRows.map((question) => {
+            const asset = assets.find((item) => item.id === question.video_asset_id);
+            return <TableRow key={question.id}>
+              <TableCell className="font-medium">{question.code}</TableCell>
+              <TableCell>{question.title}</TableCell>
+              <TableCell>{asset ? <div><p>{asset.title}</p><Badge variant={asset.publication_status === "published" ? "default" : "outline"}>{asset.publication_status}</Badge></div> : "Aset tidak ditemukan"}</TableCell>
+              <TableCell><Badge variant={question.publication_status === "published" ? "default" : "outline"}>{question.publication_status}</Badge></TableCell>
+              <TableCell className="text-right">{question.publication_status !== "published" && <Button size="sm" variant="outline" disabled={publishQuestion.isPending || asset?.publication_status !== "published"} title={asset?.publication_status === "published" ? "Terbitkan soal" : "Terbitkan aset video terlebih dahulu"} onClick={() => void publishVideoQuestion(question)}><CheckCircle2 className="mr-2 h-4 w-4"/>Terbitkan</Button>}</TableCell>
+            </TableRow>;
+          })}</TableBody></Table></div> : <p className="py-8 text-center text-sm text-muted-foreground">Belum ada pertanyaan video.</p>}
+        </CardContent>
+      </Card>
 
       <Dialog open={assetDialogOpen} onOpenChange={setAssetDialogOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{editing ? "Edit Aset Video" : "Tambah Aset Video"}</DialogTitle></DialogHeader><div className="grid gap-3 md:grid-cols-2"><Input placeholder="Kode aset" value={assetForm.code} disabled={Boolean(editing)} onChange={(event)=>setAssetForm({...assetForm,code:event.target.value})}/><Input placeholder="Judul video" value={assetForm.title} onChange={(event)=>setAssetForm({...assetForm,title:event.target.value})}/><select className="h-10 rounded-md border bg-background px-3 text-sm" value={assetForm.provider} disabled={Boolean(editing)} onChange={(event)=>setAssetForm({...assetForm,provider:event.target.value as "youtube"|"vimeo"})}><option value="youtube">YouTube</option><option value="vimeo">Vimeo</option></select><select className="h-10 rounded-md border bg-background px-3 text-sm" value={assetForm.sport} disabled={Boolean(editing)} onChange={(event)=>setAssetForm({...assetForm,sport:event.target.value as "football"|"futsal"})}><option value="football">Sepak Bola</option><option value="futsal">Futsal</option></select><Input className="md:col-span-2" placeholder="URL YouTube atau Vimeo" value={assetForm.sourceUrl} onChange={(event)=>setAssetForm({...assetForm,sourceUrl:event.target.value})}/><Input className="md:col-span-2" placeholder="URL thumbnail (opsional)" value={assetForm.thumbnailUrl} onChange={(event)=>setAssetForm({...assetForm,thumbnailUrl:event.target.value})}/><Textarea className="md:col-span-2" placeholder="Deskripsi" value={assetForm.description} onChange={(event)=>setAssetForm({...assetForm,description:event.target.value})}/><select className="h-10 rounded-md border bg-background px-3 text-sm" value={assetForm.videoCategory} onChange={(event)=>setAssetForm({...assetForm,videoCategory:event.target.value})}>{videoCategories.map((category)=><option key={category} value={category}>{category}</option>)}</select><select className="h-10 rounded-md border bg-background px-3 text-sm" value={assetForm.difficulty} onChange={(event)=>setAssetForm({...assetForm,difficulty:event.target.value as VideoAsset["difficulty"]})}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select><Input placeholder="Rujukan match" value={assetForm.matchReference} onChange={(event)=>setAssetForm({...assetForm,matchReference:event.target.value})}/><Input placeholder="Rujukan LOTG" value={assetForm.lotgReference} onChange={(event)=>setAssetForm({...assetForm,lotgReference:event.target.value})}/><Input type="number" min="0" placeholder="Durasi detik" value={assetForm.durationSeconds} onChange={(event)=>setAssetForm({...assetForm,durationSeconds:event.target.value})}/><Input type="number" min="0" placeholder="Mulai detik" value={assetForm.startSeconds} onChange={(event)=>setAssetForm({...assetForm,startSeconds:event.target.value})}/><Input type="number" min="1" placeholder="Selesai detik" value={assetForm.endSeconds} onChange={(event)=>setAssetForm({...assetForm,endSeconds:event.target.value})}/><select className="h-10 rounded-md border bg-background px-3 text-sm" value={assetForm.seekPolicy} onChange={(event)=>setAssetForm({...assetForm,seekPolicy:event.target.value as VideoAsset["seek_policy"]})}><option value="free">Seek bebas</option><option value="restricted">Seek terbatas</option><option value="no_seek">Tanpa seek</option></select></div><DialogFooter><Button variant="outline" onClick={()=>setAssetDialogOpen(false)}>Batal</Button><Button disabled={createAsset.isPending||updateAsset.isPending} onClick={()=>void saveAsset()}>{editing?"Simpan Perubahan":"Simpan Draft"}</Button></DialogFooter></DialogContent></Dialog>
 

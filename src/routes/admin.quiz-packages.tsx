@@ -5,7 +5,7 @@ import { QuizPackageBuilder } from "@/components/quiz/QuizPackageBuilder";
 
 function AdminQuizPackagesPage() {
   return (
-    <AppLayout>
+    <AppLayout title="Susun Paket Kuis" eyebrow="Performa & penilaian" description="Gabungkan soal LOTG dan Video Test dalam satu paket penilaian.">
       <div className="mx-auto max-w-7xl px-4 py-5">
         <QuizPackageBuilder />
       </div>

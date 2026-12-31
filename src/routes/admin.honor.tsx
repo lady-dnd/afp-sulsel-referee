@@ -314,7 +314,7 @@ function AdminHonorMonitoring() {
   };
 
   return (
-    <AppLayout title="Monitoring Honor Wasit">
+    <AppLayout title="Monitoring Honor Wasit" eyebrow="Keuangan perwasitan" description="Pantau pengajuan, verifikasi, dan pencairan honor.">
       <div className="min-h-screen pb-4 animate-fade-in">
         {/* Summary Cards */}
         <div className="p-4 bg-gradient-to-br from-primary/5 to-accent/5">

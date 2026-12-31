@@ -424,7 +424,7 @@ function UserManagement() {
   };
 
   return (
-    <AppLayout title="Manajemen User">
+    <AppLayout title="Manajemen User" eyebrow="Administrasi pengguna" description="Kelola akun, peran, status, dan akses pengguna.">
       <div className="space-y-4 p-4">
         {pendingCount && pendingCount > 0 ? (
           <Card className="border-warning/30 bg-warning/10">

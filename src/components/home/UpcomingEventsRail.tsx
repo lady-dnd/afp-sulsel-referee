@@ -8,11 +8,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface UpcomingEventsRailProps {
-  regionId?: string;
-}
-
-export function UpcomingEventsRail({ regionId }: UpcomingEventsRailProps) {
+export function UpcomingEventsRail() {
   const { data: events = [], isLoading } = usePublicEvents();
 
   const upcomingEvents = useMemo(() => {
@@ -20,13 +16,13 @@ export function UpcomingEventsRail({ regionId }: UpcomingEventsRailProps) {
     today.setHours(0, 0, 0, 0);
 
     return events
-      .filter((event) => event.status !== "SELESAI" && (!regionId || event.kabupaten_kota_id === regionId))
+      .filter((event) => event.status !== "SELESAI")
       .map((event) => ({ event, date: parseISO(event.start_date ?? event.date) }))
       .filter(({ date }) => isValid(date) && date >= today)
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .slice(0, 8)
       .map(({ event }) => event);
-  }, [events, regionId]);
+  }, [events]);
 
   if (isLoading) {
     return (

@@ -4,7 +4,6 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Link } from "@/lib/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -19,7 +18,6 @@ import {
   ShieldCheck,
   ArrowUpRight,
   CreditCard,
-  UserRound,
   Loader2,
   BookOpen,
   Award,
@@ -163,7 +161,7 @@ function RefereeDashboard() {
 
   if (profileLoading) {
     return (
-      <AppLayout title="Dashboard Wasit">
+      <AppLayout title="Dashboard Wasit" eyebrow="Dashboard Wasit" description="Kelola penugasan dan aktivitas perwasitan Anda.">
         <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Memuat dashboard">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
@@ -173,7 +171,7 @@ function RefereeDashboard() {
 
   if (profileError) {
     return (
-      <AppLayout title="Dashboard Wasit">
+      <AppLayout title="Dashboard Wasit" eyebrow="Dashboard Wasit" description="Kelola penugasan dan aktivitas perwasitan Anda.">
         <div className="min-h-screen flex items-center justify-center bg-background p-6">
           <Card className="w-full max-w-md border-destructive/20">
             <CardContent className="p-6 text-center">
@@ -187,41 +185,8 @@ function RefereeDashboard() {
   }
 
   return (
-    <AppLayout title="Dashboard Wasit">
+    <AppLayout title="Dashboard Wasit" eyebrow="Dashboard Wasit" description="Kelola penugasan dan aktivitas perwasitan Anda.">
       <div className="min-h-screen bg-background pb-24">
-      <header className="border-b border-primary/10 bg-primary text-primary-foreground">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-4">
-              <Avatar className="h-14 w-14 shrink-0 border-2 border-primary-foreground/25 sm:h-16 sm:w-16">
-                <AvatarImage src={profile?.profile_photo_url || ""} alt={profile?.full_name || ""} />
-                <AvatarFallback className="bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
-                  {profile?.full_name?.split(" ").map((name) => name[0]).join("").slice(0, 2) || "?"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/65">Dashboard Wasit</p>
-                <h1 className="mt-1 truncate text-2xl font-bold tracking-tight sm:text-3xl">Halo, {profile?.full_name || "Wasit"}</h1>
-                <p className="mt-1 text-sm text-primary-foreground/75">Kelola penugasan dan aktivitas perwasitan Anda.</p>
-              </div>
-            </div>
-            <Link to="/referee/profile" aria-label="Buka profil saya">
-              <Button variant="outline" size="sm" className="shrink-0 border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
-                <UserRound className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">Profil</span>
-              </Button>
-            </Link>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2 text-sm text-primary-foreground/75">
-            <StatusBadge status="primary" className="border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground">
-              {formatLicenseLevel(profile?.license_level)}
-            </StatusBadge>
-            <span className="text-primary-foreground/40">/</span>
-            <span>{profile?.is_profile_complete ? "Profil lengkap" : "Profil perlu dilengkapi"}</span>
-          </div>
-        </div>
-      </header>
-
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <CurrentYearCard />
         {primaryAssignment && (
@@ -288,33 +253,30 @@ function RefereeDashboard() {
           </Card>
         )}
 
-        <section aria-label="Ringkasan aktivitas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-border/80 shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning"><Clock className="h-5 w-5" /></div>
-              <div><p className="text-2xl font-bold leading-none">{pendingAssignments?.length || 0}</p><p className="mt-1 text-xs text-muted-foreground">Menunggu konfirmasi</p></div>
-            </CardContent>
-          </Card>
-          <Card className="border-border/80 shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Trophy className="h-5 w-5" /></div>
-              <div><p className="text-2xl font-bold leading-none">{upcomingEvents?.length || 0}</p><p className="mt-1 text-xs text-muted-foreground">Event mendatang</p></div>
-            </CardContent>
-          </Card>
-          <Card className="border-border/80 shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success"><CheckCircle2 className="h-5 w-5" /></div>
-              <div><p className="text-lg font-bold leading-none">{formatCompactCurrency(honorStats?.total_earned || 0)}</p><p className="mt-1 text-xs text-muted-foreground">Honor diterima</p></div>
-            </CardContent>
-          </Card>
-          <Card className="border-border/80 shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning"><Award className="h-5 w-5" /></div>
-              <div>
-                <p className="text-2xl font-bold leading-none">
+        <section aria-label="Ringkasan aktivitas">
+          <Card className="overflow-hidden border-border/80 shadow-none">
+            <CardContent className="grid grid-cols-4 divide-x divide-border p-0">
+              <div className="min-w-0 px-2 py-3 text-center sm:px-4 sm:py-4">
+                <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-warning/10 text-warning sm:h-9 sm:w-9"><Clock className="h-4 w-4 sm:h-5 sm:w-5" /></div>
+                <p className="text-xl font-bold leading-none sm:text-2xl">{pendingAssignments?.length || 0}</p>
+                <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground sm:text-xs">Menunggu konfirmasi</p>
+              </div>
+              <div className="min-w-0 px-2 py-3 text-center sm:px-4 sm:py-4">
+                <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-9 sm:w-9"><Trophy className="h-4 w-4 sm:h-5 sm:w-5" /></div>
+                <p className="text-xl font-bold leading-none sm:text-2xl">{upcomingEvents?.length || 0}</p>
+                <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground sm:text-xs">Event mendatang</p>
+              </div>
+              <div className="min-w-0 px-2 py-3 text-center sm:px-4 sm:py-4">
+                <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-success/10 text-success sm:h-9 sm:w-9"><CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5" /></div>
+                <p className="truncate text-lg font-bold leading-none sm:text-xl">{formatCompactCurrency(honorStats?.total_earned || 0)}</p>
+                <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground sm:text-xs">Honor diterima</p>
+              </div>
+              <div className="min-w-0 px-2 py-3 text-center sm:px-4 sm:py-4">
+                <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-warning/10 text-warning sm:h-9 sm:w-9"><Award className="h-4 w-4 sm:h-5 sm:w-5" /></div>
+                <p className="text-xl font-bold leading-none sm:text-2xl">
                   {(cpdEntries.data || []).filter((entry) => entry.activity_date.startsWith(String(new Date().getFullYear()))).reduce((sum, entry) => sum + Number(entry.cpd_hours || 0), 0)} jam
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">CPD tahun berjalan</p>
+                <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground sm:text-xs">CPD tahun berjalan</p>
               </div>
             </CardContent>
           </Card>

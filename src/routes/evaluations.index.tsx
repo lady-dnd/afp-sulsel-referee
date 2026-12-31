@@ -73,7 +73,7 @@ function Evaluations() {
   };
 
   return (
-    <AppLayout title="Evaluasi">
+    <AppLayout title="Evaluasi" eyebrow="Performa & penilaian" description="Kelola evaluasi, penugasan, dan hasil penilaian wasit.">
       <div className="p-4 space-y-4 animate-fade-in">
         {role && ["evaluator", "admin_provinsi", "admin_kab_kota"].includes(role) && (
           <Button

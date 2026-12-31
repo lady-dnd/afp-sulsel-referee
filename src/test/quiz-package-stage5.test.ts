@@ -40,6 +40,14 @@ describe("quiz package builder stage 5", () => {
     expect(primary).toContain("Package must contain at least one published Video Test question");
   });
 
+  it("preflights mixed package contents and maps database errors to readable messages", () => {
+    const hook = readFileSync(`${root}/src/hooks/useQuizPackages.ts`, "utf8");
+    expect(hook).toContain("formatQuizPackageRpcError");
+    expect(hook).toContain("lotgCount");
+    expect(hook).toContain("videoCount");
+    expect(hook).toContain("Paket kuis harus memiliki minimal satu soal LOTG published dan satu Video Test published.");
+  });
+
   it("contains package builder route and LOTG/Video distribution controls", () => {
     const component = readFileSync(`${root}/src/components/quiz/QuizPackageBuilder.tsx`, "utf8");
     const route = readFileSync(`${root}/src/routes/admin.quiz-packages.tsx`, "utf8");

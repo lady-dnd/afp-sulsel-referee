@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { Menu, User, LogOut, Check, ChevronDown, ArrowLeftRight, MapPin } from "lucide-react";
+import { Menu, User, LogOut, Check, ChevronDown, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,44 +12,27 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "@/lib/navigation";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { getDefaultRouteForRole, getRoleLabel } from "@/lib/roleLabels";
-import { usePublicRegions } from "@/hooks/usePublicEvents";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface HeaderProps {
   title?: string;
+  eyebrow?: string;
+  description?: string;
   onMenuClick?: () => void;
 }
 
-export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
-  const { signOut, isAdminProvinsi, roles, activeRole, switchRole, profile, kabupatenKotaId } = useAuth();
-  const { data: regions = [] } = usePublicRegions();
+export const Header = ({ title = "FFSS", eyebrow, description, onMenuClick }: HeaderProps) => {
+  const { signOut, isAdminProvinsi, roles, activeRole, switchRole, profile } = useAuth();
   const navigate = useNavigate();
-  const [regionId, setRegionId] = useState(kabupatenKotaId ?? "all");
-
-  useEffect(() => {
-    if (!window.localStorage.getItem("afp-selected-region")) {
-      setRegionId(kabupatenKotaId ?? "all");
-    } else {
-      setRegionId(window.localStorage.getItem("afp-selected-region") || kabupatenKotaId || "all");
-    }
-  }, [kabupatenKotaId]);
-
-  const handleRegionChange = (nextRegion: string) => {
-    setRegionId(nextRegion);
-    window.localStorage.setItem("afp-selected-region", nextRegion);
-    window.dispatchEvent(new CustomEvent("afp-region-change", { detail: nextRegion }));
-  };
+  const isDashboard = title.toLowerCase().includes("dashboard");
 
   const handleLogout = async () => {
     await signOut();
     navigate("/login");
   };
 
-  const regionName = regionId === "all" ? "Seluruh Sulawesi Selatan" : (regions.find((region) => region.id === regionId)?.name ?? "Wilayah Terpilih");
-
   return (
-    <header className="sticky top-0 z-40 bg-primary text-primary-foreground shadow-md md:rounded-none md:shadow-md rounded-b-[28px]">
+    <header className="sticky top-0 z-40 bg-primary text-primary-foreground shadow-md md:rounded-none rounded-b-[28px]">
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 md:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button
@@ -63,9 +45,13 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-primary-foreground/70">Selamat datang</p>
-            <h1 className="truncate text-base font-bold leading-tight sm:text-lg">{profile?.full_name || title}</h1>
-            <p className="truncate text-[10px] text-primary-foreground/75">{activeRole ? getRoleLabel(activeRole) : title}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/65">
+              {eyebrow || (activeRole ? getRoleLabel(activeRole) : "AFP Sulawesi Selatan")}
+            </p>
+            <h1 className="truncate text-base font-bold leading-tight sm:text-lg">{title}</h1>
+            <p className="mt-0.5 truncate text-[11px] text-primary-foreground/75">
+              {description || "Kelola aktivitas, event, dan layanan perwasitan."}
+            </p>
           </div>
         </div>
 
@@ -76,7 +62,10 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-11 w-11 sm:w-auto sm:max-w-48 gap-1.5 rounded-full bg-primary-foreground/20 px-2.5 text-xs text-primary-foreground hover:bg-primary-foreground/30"
+                  className={isDashboard
+                    ? "h-11 w-11 sm:w-auto sm:max-w-48 gap-1.5 rounded-full bg-primary-foreground/20 px-2.5 text-xs text-primary-foreground hover:bg-primary-foreground/30"
+                    : "h-11 w-11 sm:w-auto sm:max-w-48 gap-1.5 rounded-full px-2.5 text-xs"
+                  }
                   aria-label={`Peran aktif: ${getRoleLabel(activeRole)}`}
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -111,16 +100,22 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="text-primary-foreground hover:bg-primary-foreground/10 min-h-[44px] min-w-[44px]"
+                className={isDashboard
+                  ? "relative text-primary-foreground hover:bg-primary-foreground/10 min-h-[44px] min-w-[44px]"
+                  : "relative min-h-[44px] min-w-[44px]"
+                }
                 aria-label="Menu profil"
               >
-                <Avatar className="h-9 w-9 border border-primary-foreground/25">
+                <Avatar className={isDashboard ? "h-9 w-9 border border-primary-foreground/25" : "h-9 w-9 border border-border"}>
                   <AvatarImage src={profile?.profile_photo_url || undefined} alt={profile?.full_name || "Profil pengguna"} />
-                  <AvatarFallback className="bg-primary-foreground/15 text-xs font-bold text-primary-foreground">
+                  <AvatarFallback className={isDashboard ? "bg-primary-foreground/15 text-xs font-bold text-primary-foreground" : "text-xs font-bold"}>
                     {profile?.full_name?.split(" ").map((name) => name[0]).join("").slice(0, 2) || <User className="h-4 w-4" />}
                   </AvatarFallback>
                 </Avatar>
-                <span className={profile?.is_profile_complete ? "absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-primary bg-success" : "absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-primary bg-warning"} />
+                <span className={profile?.is_profile_complete
+                  ? `absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 ${isDashboard ? "border-primary" : "border-card"} bg-success`
+                  : `absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 ${isDashboard ? "border-primary" : "border-card"} bg-warning`
+                } />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
@@ -140,23 +135,6 @@ export const Header = ({ title = "FFSS", onMenuClick }: HeaderProps) => {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
-      <div className="mx-auto max-w-6xl px-4 pb-3 md:px-6">
-        <Select value={regionId} onValueChange={handleRegionChange}>
-          <SelectTrigger
-            className="h-11 w-full justify-center border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground md:w-[260px]"
-            aria-label="Pilih Kabupaten/Kota"
-          >
-            <MapPin className="mr-2 h-4 w-4 shrink-0" />
-            <SelectValue>{regionName}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Seluruh Sulawesi Selatan</SelectItem>
-            {regions.map((region) => (
-              <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
     </header>
   );

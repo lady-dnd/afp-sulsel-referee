@@ -57,6 +57,8 @@ const DiscussionNew = () => {
   return (
     <AppLayout
       title="Topik Baru"
+      eyebrow="Forum diskusi"
+      description="Mulai diskusi atau bagikan informasi kepada sesama wasit."
       showBackButton
       onBack={() => navigate("/referee/discussions")}
     >

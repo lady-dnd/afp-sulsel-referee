@@ -165,7 +165,7 @@ function Events() {
   const hasActiveFilters = activeFilterCount > 0;
 
   return (
-    <AppLayout title="Event">
+    <AppLayout title="Event" eyebrow="Pengelolaan event" description="Kelola jadwal, status, dan kegiatan event futsal.">
       <div className="p-4 space-y-4 animate-fade-in">
         <BannerCarousel placement="events" role={role ?? undefined} />
 
