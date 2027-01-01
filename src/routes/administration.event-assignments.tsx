@@ -17,6 +17,11 @@ import type { AssignmentStatus, EventAssignment } from "@/hooks/useEventAssignme
 import { toast } from "sonner";
 
 const statuses: AssignmentStatus[] = ["pending", "confirmed", "declined", "cancelled"];
+const validStatusOptions = (status: AssignmentStatus): AssignmentStatus[] => {
+  if (status === "pending") return ["confirmed", "cancelled"];
+  if (status === "confirmed") return ["cancelled"];
+  return [];
+};
 
 function statusLabel(status: string | null) {
   if (status === "confirmed") return "Dikonfirmasi";
@@ -62,7 +67,8 @@ function AdminEventAssignments() {
       return;
     }
     setSelected(assignment);
-    setNextStatus(assignment.status === "pending" ? "confirmed" : assignment.status === "confirmed" ? "cancelled" : assignment.status === "declined" ? "confirmed" : "pending");
+    const options = validStatusOptions(assignment.status);
+    setNextStatus(options[0] ?? assignment.status);
     setCancellationReason("");
     setStatusDialog(true);
   };
@@ -158,7 +164,7 @@ function AdminEventAssignments() {
               <Label>Status baru</Label>
               <Select value={nextStatus} onValueChange={(value) => setNextStatus(value as AssignmentStatus)}>
                 <SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                <SelectContent>{statuses.map((status) => <SelectItem key={status} value={status}><div className="flex items-center gap-2"><AssignmentStatusBadge status={status} className="shrink-0" />{statusLabel(status)}</div></SelectItem>)}</SelectContent>
+                <SelectContent>{selected ? validStatusOptions(selected.status).map((status) => <SelectItem key={status} value={status}><div className="flex items-center gap-2"><AssignmentStatusBadge status={status} className="shrink-0" />{statusLabel(status)}</div></SelectItem>) : null}</SelectContent>
               </Select>
             </div>
             {nextStatus === "cancelled" && <div className="space-y-2">

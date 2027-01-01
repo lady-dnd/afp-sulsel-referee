@@ -28,6 +28,9 @@ import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@
 import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
 import { downloadLearningCertificatePdf } from "@/lib/pdf/learningCertificatePdf";
 import ffiLogo from "@/assets/ffi-logo.png";
+import { useAuth } from "@/contexts/AuthContext";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 function PublicVerification() {
   const { code } = useParams<{ code: string }>();
@@ -39,6 +42,25 @@ function PublicVerification() {
     isLoading: matchSheetLoading,
     error: matchSheetError,
   } = useVerifyMatchSheetDocument(code || "", Boolean(isMatchSheetDocument));
+  const { user } = useAuth();
+  const assignmentLetterDocument = officialResult?.document?.document_type === "referee_assignment_letter"
+    ? officialResult.document
+    : null;
+  const { data: assignmentStatus } = useQuery({
+    queryKey: ["assignment-letter-verification-status", assignmentLetterDocument?.id, user?.id],
+    enabled: Boolean(assignmentLetterDocument?.source_entity_id && user?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("event_assignments")
+        .select("status")
+        .eq("event_id", assignmentLetterDocument!.source_entity_id)
+        .eq("referee_id", user!.id)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.status as "pending" | "confirmed" | "declined" | "cancelled" | null;
+    },
+  });
   const isLoading = cardLoading || officialLoading || (isMatchSheetDocument && matchSheetLoading);
 
   if (isLoading) {
@@ -308,13 +330,24 @@ function PublicVerification() {
                   <p className="text-xs text-muted-foreground">Hash Integritas SHA-256</p>
                   <p className="break-all font-mono text-xs">{document.content_hash}</p>
                 </div>
-                <Button
-                  className="w-full sm:w-auto"
-                  onClick={() => void downloadRefereeAssignmentLetterPdf(payload, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`)}
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Unduh Surat Tugas Wasit (PDF)
-                </Button>
+                {assignmentStatus === "confirmed" ? (
+                  <Button
+                    className="w-full sm:w-auto"
+                    onClick={() => void downloadRefereeAssignmentLetterPdf(payload, `${document.document_number.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`)}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Unduh Surat Tugas Wasit (PDF)
+                  </Button>
+                ) : (
+                  <div className="space-y-3 rounded-md border border-warning/30 bg-warning/10 p-4">
+                    <p className="text-sm font-medium">
+                      Surat Tugas Wasit hanya dapat diunduh setelah Anda mengonfirmasi penugasan.
+                    </p>
+                    <Button asChild className="w-full sm:w-auto">
+                      <Link to="/referee/events">Buka halaman konfirmasi penugasan</Link>
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </main>

@@ -5,6 +5,7 @@ import { buildRecommendationPdfPayload, downloadEventRecommendationPdf } from "@
 import { toast } from "sonner";
 import { invokeServerTask } from "@/lib/server-tasks";
 import { filterEligibleOfficialsForAssignmentLetter, buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
+import { filterEligibleRefereesForAttachment } from "@/lib/eventRecommendation";
 
 export interface IssuedDocument {
   id: string;
@@ -166,6 +167,29 @@ export function useReissueEventRecommendation() {
         .select("full_name")
         .eq("id", userId)
         .maybeSingle();
+      const [{ data: existingPreview }, { data: activeAssignments }] = await Promise.all([
+        supabase
+          .from("issued_documents")
+          .select("snapshot")
+          .eq("source_entity_type", "events")
+          .eq("source_entity_id", eventId)
+          .eq("document_type", "event_recommendation")
+          .maybeSingle(),
+        supabase
+          .from("event_assignments")
+          .select("role, status, deleted_at, referee:referee_id(full_name, license_level, kabupaten_kota:kabupaten_kota_id(name))")
+          .eq("event_id", eventId)
+          .in("status", ["confirmed", "pending"])
+          .is("deleted_at", null),
+      ]);
+      const existingSnapshot = (existingPreview as ReissuedDocumentRecord | null)?.snapshot;
+      const eligibleReferees = filterEligibleRefereesForAttachment(activeAssignments ?? []);
+      const snapshotAssignedReferees = eligibleReferees.length > 0
+        ? eligibleReferees
+        : Array.isArray(existingSnapshot?.assigned_referees)
+          ? existingSnapshot.assigned_referees
+          : [];
+
       const snapshot = {
         event_id: eventId,
         name: event.name,
@@ -179,6 +203,7 @@ export function useReissueEventRecommendation() {
         applicant_phone: contact?.applicant_phone ?? null,
         applicant_email: contact?.applicant_email ?? null,
         request_letter_number: (eventData as typeof eventData & { request_letter_number?: string | null }).request_letter_number ?? null,
+        assigned_referees: snapshotAssignedReferees,
         approved_at: new Date().toISOString(),
         approved_by: approverProfile?.full_name || "Admin AFP Sulsel",
       };

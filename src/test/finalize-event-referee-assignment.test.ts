@@ -7,11 +7,12 @@ const hookPath = `${root}/src/hooks/useEventApprovalActions.ts`;
 const routePath = `${root}/src/routes/events.$id.assign-referees.tsx`;
 
 describe("finalize event referee assignment", () => {
-  it("checks event update errors before assignment-letter delivery", () => {
+  it("issues assignment letter before marking the event issued", () => {
     const source = readFileSync(finalizerPath, "utf8");
+    expect(source).toContain("Minimal 1 wasit aktif");
+    expect(source).toContain("request_letter_number: event.request_letter_number ?? null");
     expect(source).toContain("const { error: eventUpdateError } = await supabase.from(\"events\").update");
-    expect(source).toContain("Gagal memperbarui status penerbitan event:");
-    expect(source.indexOf("eventUpdateError")).toBeLessThan(source.indexOf('rpc("issue_referee_assignment_letter_rpc"'));
+    expect(source.indexOf('rpc("issue_referee_assignment_letter_rpc"')).toBeLessThan(source.indexOf("eventUpdateError"));
   });
 
   it("reissues an existing recommendation with the authenticated caller", () => {
@@ -53,6 +54,13 @@ describe("finalize event referee assignment", () => {
     expect(hook).toContain('body: { eventId, resendMode }');
     expect(hook).toContain('queryKey: ["event-whatsapp-status", variables.eventId]');
     expect(route).toContain('Kirim ulang WhatsApp ke semua wasit (termasuk yang sudah terkirim)');
+  });
+
+  it("separates assignment offer and assignment letter notification kinds", () => {
+    const source = readFileSync(finalizerPath, "utf8");
+    expect(source).toContain('const notificationKind = assignment.status === "confirmed" ? "assignment_letter" : "assignment_offer"');
+    expect(source).toContain('notification_kind: notificationKind');
+    expect(source).toContain('onConflict: "assignment_id,notification_kind"');
   });
 
   it("keeps audit insert non-blocking and the in-app notification table guarded", () => {

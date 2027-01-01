@@ -58,7 +58,7 @@ async function loadEventWhatsAppItems(
     assignmentIds.length > 0
       ? supabase
           .from("assignment_notifications")
-          .select("id, assignment_id, whatsapp_status, whatsapp_provider, whatsapp_message_id, whatsapp_error_code, whatsapp_sent_at, updated_at")
+          .select("id, assignment_id, notification_kind, whatsapp_status, whatsapp_provider, whatsapp_message_id, whatsapp_error_code, whatsapp_sent_at, updated_at")
           .in("assignment_id", assignmentIds)
       : Promise.resolve({ data: [] as any[] }),
     refereeIds.length > 0
@@ -69,14 +69,16 @@ async function loadEventWhatsAppItems(
       : Promise.resolve({ data: [] as any[] }),
   ]);
 
-  const assignNotifMap = new Map((assignNotifs ?? []).map((n) => [n.assignment_id, n]));
+  const assignNotifMap = new Map((assignNotifs ?? []).map((n) => [`${n.assignment_id}:${n.notification_kind ?? "assignment_offer"}`, n]));
   const contactMap = new Map((contacts ?? []).map((c) => [c.referee_id, c.whatsapp_number as string]));
   const roleMap = new Map(assignmentList.map((a) => [a.referee_id, a.role as string | null]));
 
   const items: EventWhatsAppStatusItem[] = [];
 
   for (const assignment of assignmentList) {
-    const notif = assignNotifMap.get(assignment.id);
+    const letterNotif = assignNotifMap.get(`${assignment.id}:assignment_letter`);
+    const offerNotif = assignNotifMap.get(`${assignment.id}:assignment_offer`);
+    const notif = letterNotif ?? offerNotif;
     const referee = assignment.referee as { full_name?: string } | null;
     items.push({
       id: `assignment:${assignment.id}`,
@@ -92,6 +94,9 @@ async function loadEventWhatsAppItems(
       errorCode: notif?.whatsapp_error_code ?? null,
       sentAt: notif?.whatsapp_sent_at ?? null,
       updatedAt: notif?.updated_at ?? null,
+      notificationKind: letterNotif ? "assignment_letter" : "assignment_offer",
+      offerStatus: offerNotif?.whatsapp_status ?? null,
+      letterStatus: letterNotif?.whatsapp_status ?? null,
     });
   }
 
@@ -201,11 +206,12 @@ export const handler = async (req: Request): Promise<Response> => {
           .upsert(
             {
               assignment_id: assignmentId,
+              notification_kind: "assignment_offer",
               whatsapp_status: "pending",
               whatsapp_error_code: null,
               updated_at: new Date().toISOString(),
             },
-            { onConflict: "assignment_id" },
+            { onConflict: "assignment_id,notification_kind" },
           );
 
         const authHeader = req.headers.get("Authorization") ?? "";

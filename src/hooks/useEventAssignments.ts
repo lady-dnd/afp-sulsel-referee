@@ -68,6 +68,7 @@ export interface AvailableReferee {
   kabupaten_kota_id: string | null;
   kabupaten_kota_name: string | null;
   has_conflict: boolean;
+  can_reassign?: boolean;
 }
 
 interface EventAssignmentResponse {
@@ -198,7 +199,7 @@ export function useAvailableReferees(eventId: string) {
       // Get event date first
       const { data: event, error: eventError } = await supabase
         .from("events")
-        .select("start_date, end_date, status, kabupaten_kota_id")
+        .select("start_date, end_date, status, kabupaten_kota_id, tournament_scope")
         .eq("id", eventId)
         .is("deleted_at", null)
         .single();
@@ -211,9 +212,11 @@ export function useAvailableReferees(eventId: string) {
       if (isAfkOnly && event.kabupaten_kota_id !== kabupatenKotaId) return [];
 
       // Get all active referees (wasit role)
+      const provinceWideScope = hasRole("admin_provinsi")
+        && event.tournament_scope !== "LOKAL_KABUPATEN";
       const { data: referees, error: refError } = await supabase.rpc("get_referees", {
         _is_active: true,
-        _kabupaten_kota_id: event.kabupaten_kota_id ?? undefined,
+        _kabupaten_kota_id: provinceWideScope ? undefined : event.kabupaten_kota_id ?? undefined,
       });
 
       if (refError) throw refError;
@@ -261,12 +264,17 @@ export function useAvailableReferees(eventId: string) {
       // Get already assigned referees for this event
       const { data: existingAssignments } = await supabase
         .from("event_assignments")
-        .select("referee_id")
+        .select("referee_id, status")
         .eq("event_id", eventId)
         .is("deleted_at", null)
         .in("status", ["pending", "confirmed"]);
 
-      const assignedRefereeIds = new Set(existingAssignments?.map(a => a.referee_id) || []);
+      const assignedRefereeIds = new Set((existingAssignments || [])
+        .filter(a => ["pending", "confirmed"].includes(a.status ?? ""))
+        .map(a => a.referee_id));
+      const reassignRefereeIds = new Set((existingAssignments || [])
+        .filter(a => ["declined", "cancelled"].includes(a.status ?? ""))
+        .map(a => a.referee_id));
 
       // Filter out already assigned referees and mark conflicts
       const availableReferees: AvailableReferee[] = (referees || [])
@@ -288,6 +296,7 @@ export function useAvailableReferees(eventId: string) {
           kabupaten_kota_id: r.kabupaten_kota_id,
           kabupaten_kota_name: r.kabupaten_kota_name,
           has_conflict: refereesWithConflicts.has(r.id),
+          can_reassign: reassignRefereeIds.has(r.id),
         }));
 
       return availableReferees;
@@ -353,16 +362,36 @@ export function useAssignReferee() {
       refereeId: string;
       role?: RefereeRole;
     }) => {
-      const { data, error } = await supabase
+      const { data: existing } = await supabase
         .from("event_assignments")
-        .insert({
-          event_id: eventId,
-          referee_id: refereeId,
-          role,
-          status: "pending",
-        })
-        .select()
-        .single();
+        .select("id, status")
+        .eq("event_id", eventId)
+        .eq("referee_id", refereeId)
+        .maybeSingle();
+
+      let data: EventAssignment | null = null;
+      let error: { message: string } | null = null;
+      if (existing && ["declined", "cancelled"].includes(existing.status ?? "")) {
+        const reactivated = await (supabase as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> }).rpc("reactivate_event_assignment_rpc", {
+          p_assignment_id: existing.id,
+          p_role: role,
+        });
+        data = reactivated.data as EventAssignment | null;
+        error = reactivated.error;
+      } else {
+        const inserted = await supabase
+          .from("event_assignments")
+          .insert({
+            event_id: eventId,
+            referee_id: refereeId,
+            role,
+            status: "pending",
+          })
+          .select()
+          .single();
+        data = inserted.data as EventAssignment | null;
+        error = inserted.error;
+      }
 
       if (error) {
         // Parse trigger error messages
@@ -406,16 +435,18 @@ export function useAssignReferee() {
         entityId: data.id,
       });
 
-      // Send assignment notification through the canonical orchestrator (async, don't await)
-      invokeServerTask("notification-orchestrator", {
-        body: {
-          assignmentId: data.id,
-        },
-      }).catch((err) => {
-        console.error("Failed to dispatch assignment notification via orchestrator:", err);
-      });
-
-      toast.success("Wasit berhasil ditugaskan");
+      try {
+        const notificationResult = await invokeServerTask("notification-orchestrator", {
+          body: { assignmentId: data.id, notificationKind: "assignment_offer" },
+        });
+        if (notificationResult.error || !notificationResult.data) {
+          throw notificationResult.error ?? new Error("Notifikasi WhatsApp tidak berhasil diproses");
+        }
+        toast.success("Wasit berhasil ditugaskan");
+      } catch (error) {
+        console.error("Failed to dispatch assignment notification via orchestrator:", error);
+        toast.warning("Wasit ditugaskan, tetapi notifikasi WhatsApp gagal terkirim. Periksa status WA pada daftar penugasan.");
+      }
     },
     onError: (error) => {
       toast.error(error.message || "Gagal menugaskan wasit");
@@ -561,6 +592,13 @@ export function useRemoveAssignment() {
         entityType: "event_assignments",
         entityId: data.id,
       });
+      try {
+        await invokeServerTask("notification-orchestrator", {
+          body: { assignmentId: data.id, notificationKind: "assignment_offer", cancellationReason: variables.reason.trim() },
+        });
+      } catch (error) {
+        console.error("Failed to dispatch cancellation WhatsApp:", error);
+      }
       toast.success("Penugasan wasit dibatalkan");
     },
     onError: (error) => {
@@ -652,6 +690,13 @@ export function useCancelConfirmedAssignment() {
         entityType: "event_assignments",
         entityId: data.id,
       });
+      try {
+        await invokeServerTask("notification-orchestrator", {
+          body: { assignmentId: data.id, notificationKind: "assignment_offer", cancellationReason: variables.reason },
+        });
+      } catch (error) {
+        console.error("Failed to dispatch cancellation WhatsApp:", error);
+      }
 
       toast.success("Penugasan berhasil dibatalkan");
     },

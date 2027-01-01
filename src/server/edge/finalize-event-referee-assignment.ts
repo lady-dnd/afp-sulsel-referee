@@ -48,11 +48,25 @@ export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")?.trim();
+    const missingConfiguration = [
+      !supabaseUrl ? "SUPABASE_URL" : null,
+      !serviceRoleKey ? "SUPABASE_SERVICE_ROLE_KEY" : null,
+      !anonKey ? "SUPABASE_ANON_KEY" : null,
+    ].filter(Boolean);
+    if (missingConfiguration.length > 0) {
+      return new Response(JSON.stringify({
+        error: `Konfigurasi server tidak lengkap: ${missingConfiguration.join(", ")}`,
+      }), { status: 500, headers: corsHeaders });
+    }
+
+    const supabase = createClient(supabaseUrl!, serviceRoleKey!);
     const authorization = req.headers.get("authorization") ?? "";
     const callerToken = authorization.replace(/^Bearer\s+/i, "").trim();
     const supabaseUser = callerToken
-      ? createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      ? createClient(supabaseUrl!, anonKey!, {
           global: { headers: { Authorization: `Bearer ${callerToken}` } },
         })
       : supabase;
@@ -95,6 +109,11 @@ export const handler = async (req: Request): Promise<Response> => {
     if (assignmentsError) throw assignmentsError;
 
     const eligible = filterEligibleRefereesForAttachment(assignments ?? []);
+    if (eligible.length === 0) {
+      return new Response(JSON.stringify({
+        error: "Minimal 1 wasit aktif (Menunggu Konfirmasi atau Dikonfirmasi) harus ditugaskan sebelum menyelesaikan penugasan.",
+      }), { status: 422, headers: corsHeaders });
+    }
     const snapshot = {
       event_id: eventId,
       name: event.name,
@@ -105,6 +124,7 @@ export const handler = async (req: Request): Promise<Response> => {
       kabupaten_kota: event.kabupaten_kota?.name ?? null,
       applicant_name: event.applicant_name ?? null,
       applicant_organization: event.applicant_organization ?? null,
+      request_letter_number: event.request_letter_number ?? null,
       assigned_referees: eligible,
     };
     const contentHash = await computeDocumentHash(snapshot);
@@ -141,17 +161,6 @@ export const handler = async (req: Request): Promise<Response> => {
       document = existing as { document_number: string; verification_token: string };
     }
 
-    const { error: eventUpdateError } = await supabase.from("events").update({
-      recommendation_token: document.verification_token,
-      recommendation_number: document.document_number,
-      recommendation_status: "issued",
-      referee_assignment_finalized_at: new Date().toISOString(),
-      referee_assignment_finalized_by: caller.user.id,
-    }).eq("id", eventId);
-    if (eventUpdateError) {
-      throw new Error(`Gagal memperbarui status penerbitan event: ${eventUpdateError.message}`);
-    }
-
     const assignmentLetterOfficials = filterEligibleOfficialsForAssignmentLetter(assignments ?? []);
     const assignmentLetterSnapshot = {
       name: event.name,
@@ -172,10 +181,28 @@ export const handler = async (req: Request): Promise<Response> => {
       p_content_hash: assignmentLetterHash,
       p_snapshot: assignmentLetterSnapshot,
     });
-    if (assignmentLetterError) throw assignmentLetterError;
+    if (assignmentLetterError) {
+      return new Response(JSON.stringify({
+        error: "Surat Tugas Wasit gagal diterbitkan.",
+        detail: assignmentLetterError.message,
+      }), { status: 500, headers: corsHeaders });
+    }
     const assignmentLetter = assignmentLetterResult as { document_number?: string; verification_token?: string } | null;
     if (!assignmentLetter?.document_number || !assignmentLetter.verification_token) {
       throw new Error("Surat Tugas Wasit gagal diterbitkan");
+    }
+
+    const { error: eventUpdateError } = await supabase.from("events").update({
+      recommendation_token: document.verification_token,
+      recommendation_number: document.document_number,
+      recommendation_status: "issued",
+      referee_assignment_finalized_at: new Date().toISOString(),
+      referee_assignment_finalized_by: caller.user.id,
+      recommendation_stale_at: null,
+      assignment_letter_stale_at: null,
+    }).eq("id", eventId);
+    if (eventUpdateError) {
+      throw new Error(`Gagal memperbarui status penerbitan event setelah kedua surat diterbitkan: ${eventUpdateError.message}`);
     }
 
     const assignmentLetterNumber = assignmentLetter.document_number;
@@ -237,20 +264,22 @@ export const handler = async (req: Request): Promise<Response> => {
     if (eligibleAssignmentIds.length > 0) {
       const { data: existingNotifs, error: existingNotifsError } = await supabase
         .from("assignment_notifications")
-        .select("assignment_id, whatsapp_status")
-        .in("assignment_id", eligibleAssignmentIds);
+        .select("assignment_id, notification_kind, whatsapp_status")
+        .in("assignment_id", eligibleAssignmentIds)
+        .in("notification_kind", ["assignment_offer", "assignment_letter"]);
       if (existingNotifsError) {
         console.error("Failed to load existing assignment notifications:", existingNotifsError.message);
       } else {
         for (const row of existingNotifs ?? []) {
-          existingNotificationByAssignment.set(row.assignment_id, { whatsapp_status: row.whatsapp_status ?? null });
+          existingNotificationByAssignment.set(`${row.assignment_id}:${row.notification_kind ?? "assignment_offer"}`, { whatsapp_status: row.whatsapp_status ?? null });
         }
       }
     }
 
     for (const assignment of assignments ?? []) {
       if (assignment.deleted_at != null || !["confirmed", "pending"].includes(assignment.status)) continue;
-      const existingNotif = existingNotificationByAssignment.get(assignment.id);
+      const notificationKind = assignment.status === "confirmed" ? "assignment_letter" : "assignment_offer";
+      const existingNotif = existingNotificationByAssignment.get(`${assignment.id}:${notificationKind}`);
       if (resendMode === "new_or_failed" && existingNotif?.whatsapp_status === "sent") {
         whatsappSkipped++;
         whatsappAlreadySent++;
@@ -267,13 +296,14 @@ export const handler = async (req: Request): Promise<Response> => {
         refereeResults.push({ assignment_id: assignment.id, status: "skipped", reason: "REFEREE_NAME_MISSING" });
         const { error: persistError } = await supabase.from("assignment_notifications").upsert({
           assignment_id: assignment.id,
+          notification_kind: notificationKind,
           whatsapp_status: "skipped",
           whatsapp_provider: provider,
           whatsapp_message_id: null,
           whatsapp_request_id: null,
           whatsapp_error_code: "REFEREE_NAME_MISSING",
           whatsapp_sent_at: null,
-        }, { onConflict: "assignment_id" });
+        }, { onConflict: "assignment_id,notification_kind" });
         if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
         continue;
       }
@@ -284,13 +314,14 @@ export const handler = async (req: Request): Promise<Response> => {
         refereeResults.push({ referee_name: referee.full_name, status: "skipped", reason: "WHATSAPP_CONTACT_MISSING" });
         const { error: persistError } = await supabase.from("assignment_notifications").upsert({
           assignment_id: assignment.id,
+          notification_kind: notificationKind,
           whatsapp_status: "skipped",
           whatsapp_provider: provider,
           whatsapp_message_id: null,
           whatsapp_request_id: null,
           whatsapp_error_code: "WHATSAPP_CONTACT_MISSING",
           whatsapp_sent_at: null,
-        }, { onConflict: "assignment_id" });
+        }, { onConflict: "assignment_id,notification_kind" });
         if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
         continue;
       }
@@ -300,17 +331,41 @@ export const handler = async (req: Request): Promise<Response> => {
       let deliveryErrorCode: string | null = null;
       let deliveryProvider = provider;
       try {
-        const template = buildEventAssignmentWhatsApp({
-          refereeName: referee.full_name,
-          role: assignment.role,
-          eventName: event.name,
-          eventDates,
-          venue: event.location || "Lokasi belum ditentukan",
-          documentNumber: assignmentLetterNumber,
-          confirmationStatus: assignment.status,
-          verificationUrl: assignmentLetterVerificationUrl,
-          onegateTemplateId: Deno.env.get("ONEGATE_REFEREE_ASSIGNMENT_LETTER_TEMPLATE_ID")?.trim() || undefined,
-        });
+        const confirmationUrl = new URL("/referee/events", appOrigin).toString();
+        const template = assignment.status === "confirmed"
+          ? buildEventAssignmentWhatsApp({
+              refereeName: referee.full_name,
+              role: assignment.role,
+              eventName: event.name,
+              eventDates,
+              venue: event.location || "Lokasi belum ditentukan",
+              documentNumber: assignmentLetterNumber,
+              confirmationStatus: "confirmed",
+              verificationUrl: assignmentLetterVerificationUrl,
+              onegateTemplateId: Deno.env.get("ONEGATE_REFEREE_ASSIGNMENT_LETTER_TEMPLATE_ID")?.trim() || undefined,
+            })
+          : {
+              metaTemplateName: "afp_sulsel_referee_assignment_offer",
+              metaTemplateLanguage: "id",
+              metaParameters: [
+                { text: referee.full_name },
+                { text: assignment.role },
+                { text: event.name },
+                { text: eventDates },
+                { text: event.location || "Lokasi belum ditentukan" },
+                { text: confirmationUrl },
+              ],
+              onegateTemplateId: Deno.env.get("ONEGATE_REFEREE_ASSIGNMENT_OFFER_TEMPLATE_ID")?.trim() || undefined,
+              onegateVariables: {
+                referee_name: referee.full_name,
+                role: assignment.role,
+                event_name: event.name,
+                event_dates: eventDates,
+                venue: event.location || "Lokasi belum ditentukan",
+                confirmation_url: confirmationUrl,
+              },
+              text: `Halo *${referee.full_name}*, Anda menerima penugasan sebagai *${assignment.role}* pada kegiatan "${event.name}".\nPelaksanaan: ${eventDates}\nLokasi: ${event.location || "Lokasi belum ditentukan"}\nSilakan konfirmasi atau tolak penugasan di: ${confirmationUrl}\nSurat Tugas Wasit resmi dapat diunduh setelah penugasan Anda dikonfirmasi.`,
+            };
         const result = await sendWhatsAppTemplate(provider, { phone, ...template });
         if (result.ok) {
           whatsappSent++;
@@ -332,13 +387,14 @@ export const handler = async (req: Request): Promise<Response> => {
       }
       const { error: persistError } = await supabase.from("assignment_notifications").upsert({
         assignment_id: assignment.id,
+        notification_kind: notificationKind,
         whatsapp_status: deliveryStatus,
         whatsapp_provider: deliveryProvider,
         whatsapp_message_id: deliveryMessageId,
         whatsapp_request_id: deliveryRequestId,
         whatsapp_error_code: deliveryErrorCode,
         whatsapp_sent_at: deliveryStatus === "sent" ? new Date().toISOString() : null,
-      }, { onConflict: "assignment_id" });
+      }, { onConflict: "assignment_id,notification_kind" });
       if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
     }
 

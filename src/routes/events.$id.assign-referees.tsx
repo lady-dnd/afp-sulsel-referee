@@ -112,6 +112,10 @@ function RefereeAssignment() {
   const { data: event, isLoading: eventLoading, error: eventError, refetch: refetchEvent } = useEvent(eventId || "");
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError, refetch: refetchAssignments } = useEventAssignments(eventId || "");
   const { data: availableReferees, isLoading: refereesLoading, error: refereesError, refetch: refetchReferees } = useAvailableReferees(eventId || "");
+  const activeAssignments = useMemo(
+    () => (assignments ?? []).filter((assignment) => assignment.status === "confirmed" || assignment.status === "pending"),
+    [assignments],
+  );
   const { data: smartSuggestions, isLoading: suggestionsLoading, refetch: refetchSuggestions, error: suggestionsError } = useSmartRefereeSuggestions(
     eventId || "",
     event?.kabupaten_kota_id || null,
@@ -387,6 +391,18 @@ function RefereeAssignment() {
         )}
 
       <main className="p-4 pb-24 max-w-7xl mx-auto">
+        {(event as typeof event & { recommendation_stale_at?: string | null; assignment_letter_stale_at?: string | null }).recommendation_stale_at
+          || (event as typeof event & { recommendation_stale_at?: string | null; assignment_letter_stale_at?: string | null }).assignment_letter_stale_at ? (
+          <Card className="mb-6 border-warning bg-warning/5">
+            <CardContent className="flex items-center gap-3 py-4">
+              <AlertTriangle className="h-5 w-5 text-warning" />
+              <p className="text-sm">
+                Susunan wasit berubah sejak surat terakhir diterbitkan. Klik Penugasan Selesai untuk menerbitkan ulang.
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
+
         {!isApproved && (
           <Card className="mb-6 border-warning bg-warning/5">
             <CardContent className="flex items-center gap-3 py-4">
@@ -496,7 +512,7 @@ function RefereeAssignment() {
                 <div className="pt-2 border-t">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Wasit Ditugaskan</span>
-                    <Badge variant="secondary">{assignments?.length || 0}</Badge>
+                    <Badge variant="secondary">{activeAssignments.length}</Badge>
                   </div>
                 </div>
               </CardContent>
@@ -514,7 +530,7 @@ function RefereeAssignment() {
                     ? "Memuat..."
                     : assignments?.length === 0
                     ? "Belum ada wasit yang ditugaskan"
-                    : `${assignments?.length} wasit telah ditugaskan`}
+                    : `${activeAssignments.length} wasit aktif ditugaskan`}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -554,6 +570,9 @@ function RefereeAssignment() {
                                   {assignment.referee.license_level}
                                 </Badge>
                               )}
+                              <Badge variant="outline" className="text-xs">
+                                {assignment.status === "confirmed" ? "Dikonfirmasi" : assignment.status === "pending" ? "Menunggu Konfirmasi" : assignment.status === "declined" ? "Ditolak" : "Dibatalkan"}
+                              </Badge>
                               <EligibilityWarnings summary={refereeEligibility.data?.[assignment.referee_id]} loading={refereeEligibility.isLoading} />
                               <Select
                                 value={assignment.role}
@@ -677,8 +696,6 @@ function RefereeAssignment() {
                             <SelectContent>
                               <SelectItem value="all">Semua lisensi</SelectItem>
                               <SelectItem value="active">Lisensi aktif</SelectItem>
-                              <SelectItem value="expiring">Segera berakhir</SelectItem>
-                              <SelectItem value="expired">Kedaluwarsa</SelectItem>
                               <SelectItem value="inactive">Nonaktif</SelectItem>
                               <SelectItem value="unknown">Belum tercatat</SelectItem>
                             </SelectContent>
@@ -792,6 +809,9 @@ function RefereeAssignment() {
                                   </Avatar>
                                   <div>
                                     <p className="font-semibold">{referee.full_name}</p>
+                                  {referee.can_reassign && (
+                                    <Badge variant="outline" className="mt-1 w-fit text-xs">Tugaskan Ulang</Badge>
+                                  )}
                                     <div className="flex items-center gap-2 mt-0.5">
                                       {referee.license_level && (
                                         <Badge
@@ -818,7 +838,7 @@ function RefereeAssignment() {
                                   disabled={assignMutation.isPending || !eligibilityReady}
                                 >
                                   <UserPlus className="h-4 w-4 mr-1" />
-                                  Tugaskan
+                                  {referee.can_reassign ? "Tugaskan Ulang" : "Tugaskan"}
                                 </Button>
                               </div>
                             </CardContent>

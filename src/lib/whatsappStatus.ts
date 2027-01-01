@@ -15,6 +15,9 @@ export interface EventWhatsAppStatusItem {
   errorCode: string | null;
   sentAt: string | null;
   updatedAt: string | null;
+  notificationKind?: "assignment_offer" | "assignment_letter";
+  offerStatus?: string | null;
+  letterStatus?: string | null;
 }
 
 export interface EventWhatsAppStatusSummary {

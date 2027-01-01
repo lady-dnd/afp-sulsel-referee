@@ -37,7 +37,7 @@ describe("Phase 8.5G event assignment region and status contract", () => {
   it("uses the canonical status transition RPC for all admin changes", () => {
     expect(hookSource).toContain("p_target_status");
     expect(hookSource).toContain("transition_event_assignment_status");
-    expect(pageSource).toContain("Cancellation Reason");
+    expect(pageSource).toContain("Alasan Pembatalan");
     expect(pageSource).toContain("changeStatus.isPending");
   });
 });

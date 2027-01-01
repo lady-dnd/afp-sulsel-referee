@@ -91,6 +91,7 @@ export function useVerifyOfficialDocument(token: string) {
           id: string;
           document_number: string;
           document_type: string;
+          source_entity_id: string;
           issued_at: string;
           status: string;
           content_hash: string;
