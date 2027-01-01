@@ -27,12 +27,12 @@ BEGIN
 
   INSERT INTO auth.users (id, email, raw_user_meta_data)
   VALUES
-    (v_province_admin_id, 'role-scope-prov-' || left(v_province_admin_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Province Admin')),
-    (v_super_admin_id, 'role-scope-super-' || left(v_super_admin_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Super Admin')),
-    (v_admin_a_id, 'role-scope-a-' || left(v_admin_a_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Admin A')),
-    (v_admin_b_id, 'role-scope-b-' || left(v_admin_b_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Admin B')),
-    (v_target_a_id, 'role-scope-target-a-' || left(v_target_a_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Target A')),
-    (v_target_b_id, 'role-scope-target-b-' || left(v_target_b_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Target B'));
+    (v_province_admin_id, 'role-scope-prov-' || left(v_province_admin_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Province Admin', 'whatsapp_number', '6281200000111')),
+    (v_super_admin_id, 'role-scope-super-' || left(v_super_admin_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Super Admin', 'whatsapp_number', '6281200000112')),
+    (v_admin_a_id, 'role-scope-a-' || left(v_admin_a_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Admin A', 'whatsapp_number', '6281200000113')),
+    (v_admin_b_id, 'role-scope-b-' || left(v_admin_b_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Admin B', 'whatsapp_number', '6281200000114')),
+    (v_target_a_id, 'role-scope-target-a-' || left(v_target_a_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Target A', 'whatsapp_number', '6281200000115')),
+    (v_target_b_id, 'role-scope-target-b-' || left(v_target_b_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Role Scope Target B', 'whatsapp_number', '6281200000116'));
 
   UPDATE public.profiles
   SET kabupaten_kota_id = CASE

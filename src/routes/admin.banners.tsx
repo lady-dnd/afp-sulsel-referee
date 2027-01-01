@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -29,6 +29,7 @@ import {
   useDeleteBanner,
   useSetBannerDeliveryStatus,
   useSubmitBanner,
+  useActivateBannerDraft,
   getBannerMediaUrl,
   uploadBannerImage,
 } from "@/hooks/useAppBanners";
@@ -110,11 +111,21 @@ const formatScheduleRange = (startAt: string | null, endAt: string | null) => {
   return `Sampai ${end}`;
 };
 
+const formatBannerActionError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
+  if (message.includes("BANNER_EXPIRED")) return "Jadwal tayang sudah berakhir. Perbarui tanggal selesai sebelum mengaktifkan banner ini.";
+  if (message.includes("BANNER_NOT_ACTIVATABLE")) return "Banner ini tidak berada pada status yang bisa diaktifkan langsung.";
+  if (message.includes("BANNER_NOT_SUBMITTABLE")) return "Banner hanya bisa diajukan dari status Draf atau Ditolak oleh pembuatnya.";
+  if (message.includes("FORBIDDEN_BANNER_ACTIVATE")) return "Anda tidak memiliki izin untuk mengaktifkan draf secara langsung.";
+  return message;
+};
+
 function AdminBanners() {
   const { user, role, isAdminProvinsi } = useAuth();
   const banners = useAdminBanners();
   const saveBanner = useSaveBanner();
   const submitBanner = useSubmitBanner();
+  const activateBannerDraft = useActivateBannerDraft();
   const reviewBanner = useReviewBanner();
   const deleteBanner = useDeleteBanner();
   const setBannerStatus = useSetBannerDeliveryStatus();
@@ -123,12 +134,18 @@ function AdminBanners() {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<AppBanner | null>(null);
   const [previewImages, setPreviewImages] = useState<{ bannerId: string; desktop: string | null; mobile: string | null } | null>(null);
+  const [existingPreviewImages, setExistingPreviewImages] = useState<{ bannerId: string; desktop: string | null; mobile: string | null } | null>(null);
   const [editingBanner, setEditingBanner] = useState<AppBanner | null>(null);
+  const [activatingBanner, setActivatingBanner] = useState<AppBanner | null>(null);
   const [rejectingBanner, setRejectingBanner] = useState<AppBanner | null>(null);
   const [deletingBanner, setDeletingBanner] = useState<AppBanner | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
   const [desktopFile, setDesktopFile] = useState<File | null>(null);
   const [mobileFile, setMobileFile] = useState<File | null>(null);
+  const [desktopPreviewUrl, setDesktopPreviewUrl] = useState<string | null>(null);
+  const [mobilePreviewUrl, setMobilePreviewUrl] = useState<string | null>(null);
+  const desktopInputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   const [existingDesktopPath, setExistingDesktopPath] = useState<string | null>(null);
   const [existingMobilePath, setExistingMobilePath] = useState<string | null>(null);
   const [form, setForm] = useState(createEmptyForm);
@@ -139,7 +156,46 @@ function AdminBanners() {
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile" | "popup">("desktop");
   const [guideOpen, setGuideOpen] = useState(false);
 
+  useEffect(() => {
+    if (!desktopFile) {
+      setDesktopPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(desktopFile);
+    setDesktopPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [desktopFile]);
+
+  useEffect(() => {
+    if (!mobileFile) {
+      setMobilePreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(mobileFile);
+    setMobilePreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [mobileFile]);
+
   const canPublishDirect = role === "super_admin" || isAdminProvinsi();
+  const desktopFormPreview = desktopPreviewUrl ?? (
+    editingBanner && existingDesktopPath && existingPreviewImages?.bannerId === editingBanner.id
+      ? existingPreviewImages.desktop
+      : null
+  );
+  const mobileFormPreview = mobilePreviewUrl ?? (
+    editingBanner && existingMobilePath && existingPreviewImages?.bannerId === editingBanner.id
+      ? existingPreviewImages.mobile
+      : null
+  );
+  const editingDraftOrRejected = Boolean(
+    editingBanner && ["draft", "rejected"].includes(editingBanner.approval_status),
+  );
+  const canSubmitEditedBanner = Boolean(
+    editingDraftOrRejected && !canPublishDirect && editingBanner?.owner_id === user?.id,
+  );
+  const canActivateEditedBanner = Boolean(editingDraftOrRejected && canPublishDirect);
+  const formActionPending = saveBanner.isPending || submitBanner.isPending
+    || reviewBanner.isPending || activateBannerDraft.isPending;
 
   const toggle = (values: string[], value: string) =>
     values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
@@ -204,20 +260,35 @@ function AdminBanners() {
         value,
       });
 
-      if (!editingBanner && submitForReview && saved?.id) {
-        await submitBanner.mutateAsync(saved.id);
-        if (directPublish) await reviewBanner.mutateAsync({ bannerId: saved.id, decision: "approved" });
+      if (submitForReview && saved?.id) {
+        if (!editingBanner) {
+          await submitBanner.mutateAsync(saved.id);
+          if (directPublish) await reviewBanner.mutateAsync({ bannerId: saved.id, decision: "approved" });
+        } else if (editingDraftOrRejected && canPublishDirect) {
+          await activateBannerDraft.mutateAsync(saved.id);
+        } else if (canSubmitEditedBanner) {
+          await submitBanner.mutateAsync(saved.id);
+        }
       }
-      toast.success(editingBanner ? "Perubahan konten disimpan" : directPublish ? "Banner aktif dan sudah diterbitkan" : submitForReview ? "Banner diajukan untuk persetujuan" : "Banner disimpan sebagai draf");
+      toast.success(editingBanner
+        ? canActivateEditedBanner && submitForReview
+          ? "Banner berhasil diaktifkan"
+          : canSubmitEditedBanner && submitForReview
+            ? "Banner diajukan untuk persetujuan"
+            : "Perubahan konten disimpan"
+        : directPublish ? "Banner aktif dan sudah diterbitkan" : submitForReview ? "Banner diajukan untuk persetujuan" : "Banner disimpan sebagai draf");
       setOpen(false);
       setEditingBanner(null);
       setDesktopFile(null);
       setMobileFile(null);
+      if (desktopInputRef.current) desktopInputRef.current.value = "";
+      if (mobileInputRef.current) mobileInputRef.current.value = "";
       setExistingDesktopPath(null);
       setExistingMobilePath(null);
+      setExistingPreviewImages(null);
       setForm(createEmptyForm());
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan banner");
+      toast.error(formatBannerActionError(error));
     }
   };
 
@@ -231,6 +302,9 @@ function AdminBanners() {
       || (statusFilter === "paused" && row.status === "paused")
       || (statusFilter === "pending" && row.approval_status === "pending")
       || (statusFilter === "approved" && row.approval_status === "approved")
+      || (statusFilter === "draft" && row.approval_status === "draft")
+      || (statusFilter === "rejected" && row.approval_status === "rejected")
+      || (statusFilter === "archived" && (row.status === "archived" || row.approval_status === "archived"))
       || (statusFilter === "expired" && Boolean(row.end_at && new Date(row.end_at).getTime() < Date.now()));
     return matchesSearch && matchesCategory && matchesPlacement && matchesStatus;
   }), [allRows, searchFilter, categoryFilter, placementFilter, statusFilter]);
@@ -312,13 +386,37 @@ function AdminBanners() {
     });
     setExistingDesktopPath(row.desktop_image_path);
     setExistingMobilePath(row.mobile_image_path);
+    setExistingPreviewImages({ bannerId: row.id, desktop: null, mobile: null });
     setDesktopFile(null);
     setMobileFile(null);
+    if (desktopInputRef.current) desktopInputRef.current.value = "";
+    if (mobileInputRef.current) mobileInputRef.current.value = "";
     setOpen(true);
+    void Promise.all([
+      getBannerMediaUrl(row, "desktop"),
+      getBannerMediaUrl(row, "mobile"),
+    ]).then(([desktop, mobile]) => {
+      setExistingPreviewImages((current) =>
+        current?.bannerId === row.id ? { bannerId: row.id, desktop, mobile } : current,
+      );
+    }).catch(() => {
+      setExistingPreviewImages((current) =>
+        current?.bannerId === row.id ? { bannerId: row.id, desktop: null, mobile: null } : current,
+      );
+    });
   };
 
   const renderActions = (row: AppBanner, isMobile = false) => {
     const buttonClassName = isMobile ? "min-h-10 justify-center" : undefined;
+    const isExpired = Boolean(row.end_at && new Date(row.end_at).getTime() < Date.now());
+    const openActivation = () => {
+      if (isExpired) {
+        toast.error("Jadwal tayang sudah berakhir. Perbarui tanggal selesai sebelum banner ini diaktifkan kembali.");
+        startEditing(row);
+        return;
+      }
+      setActivatingBanner(row);
+    };
     return (
     <div className={isMobile ? "grid grid-cols-2 gap-2 pt-2" : "flex flex-wrap justify-end gap-1.5"}>
       <Button className={buttonClassName} size="sm" variant="outline" onClick={() => void openPreview(row)}><Eye className="mr-1 h-4 w-4" />Pratinjau</Button>
@@ -328,8 +426,25 @@ function AdminBanners() {
         <Button className={buttonClassName} size="sm" onClick={() => reviewBanner.mutate({ bannerId: row.id, decision: "approved" }, { onSuccess: () => toast.success("Banner disetujui"), onError: (error) => toast.error(error.message) })}>Setujui</Button>
         <Button className={buttonClassName} size="sm" variant="destructive" onClick={() => { setRejectingBanner(row); setReviewNotes(""); }}>Tolak</Button>
       </>}
+      {!canPublishDirect && row.owner_id === user?.id && (row.approval_status === "draft" || row.approval_status === "rejected") && (
+        <Button className={buttonClassName} size="sm" disabled={submitBanner.isPending} onClick={() => submitBanner.mutate(row.id, { onSuccess: () => toast.success("Banner diajukan untuk persetujuan"), onError: (error) => toast.error(formatBannerActionError(error)) })}>Ajukan</Button>
+      )}
+      {canPublishDirect && (row.approval_status === "draft" || row.approval_status === "rejected") && (
+        <Button className={buttonClassName} size="sm" disabled={activateBannerDraft.isPending} onClick={openActivation}>Aktifkan</Button>
+      )}
       {canPublishDirect && row.approval_status === "approved" && (
-        <Button className={buttonClassName} size="sm" variant="outline" onClick={() => setBannerStatus.mutate({ bannerId: row.id, status: row.status === "active" ? "paused" : "active" }, { onSuccess: () => toast.success(row.status === "active" ? "Banner dijeda" : "Banner diaktifkan"), onError: (error) => toast.error(error.message) })}>
+        <Button className={buttonClassName} size="sm" variant="outline" disabled={setBannerStatus.isPending} onClick={() => {
+          const nextStatus = row.status === "active" ? "paused" : "active";
+          if (nextStatus === "active" && isExpired) {
+            toast.error("Jadwal tayang sudah berakhir. Perbarui tanggal selesai sebelum banner ini diaktifkan kembali.");
+            startEditing(row);
+            return;
+          }
+          setBannerStatus.mutate({ bannerId: row.id, status: nextStatus }, {
+            onSuccess: () => toast.success(row.status === "active" ? "Banner dijeda" : "Banner diaktifkan"),
+            onError: (error) => toast.error(formatBannerActionError(error)),
+          });
+        }}>
           {row.status === "active" ? "Jeda" : row.status === "archived" ? "Pulihkan" : "Aktifkan"}
         </Button>
       )}
@@ -348,7 +463,7 @@ function AdminBanners() {
           <p className="mt-1 text-sm text-muted-foreground">Kelola flyer, sponsor, pengumuman, dan jadwal tayang.</p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button className="min-h-10 w-full shrink-0 sm:w-auto" onClick={() => { setEditingBanner(null); setForm(createEmptyForm()); setExistingDesktopPath(null); setExistingMobilePath(null); setDesktopFile(null); setMobileFile(null); }}><Plus className="mr-2 h-4 w-4" />Tambah Konten</Button></DialogTrigger>
+          <DialogTrigger asChild><Button className="min-h-10 w-full shrink-0 sm:w-auto" onClick={() => { setEditingBanner(null); setForm(createEmptyForm()); setExistingDesktopPath(null); setExistingMobilePath(null); setExistingPreviewImages(null); setDesktopFile(null); setMobileFile(null); }}><Plus className="mr-2 h-4 w-4" />Tambah Konten</Button></DialogTrigger>
           <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-3xl overflow-y-auto overscroll-contain sm:w-[calc(100%-2rem)]">
             <DialogHeader><DialogTitle>{editingBanner ? "Edit Konten" : "Konten Banner"}</DialogTitle></DialogHeader>
             <div className="grid min-w-0 gap-4 md:grid-cols-2">
@@ -425,41 +540,53 @@ function AdminBanners() {
                 </Card>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="min-w-0 space-y-2">
+                    {desktopFormPreview && <img src={desktopFormPreview} alt="Pratinjau gambar desktop" className="aspect-video w-full rounded-md bg-muted object-contain" />}
                     <label className="flex min-h-24 w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">
                       <Upload className="mb-2 h-5 w-5" />
                       <span className="font-medium text-foreground">Gambar desktop</span>
                       <span className="mt-1">JPG, PNG, WebP · maks. 10 MB</span>
                       <span className="mt-1 w-full max-w-full break-all">{desktopFile?.name ?? (existingDesktopPath ? "Gambar desktop terpasang" : "Opsional · lanskap, mis. 16:9")}</span>
-                      <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDesktopFile(event.target.files?.[0] ?? null)} />
+                      <input ref={desktopInputRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setDesktopFile(event.target.files?.[0] ?? null)} />
                     </label>
-                    {editingBanner && existingDesktopPath && <Button type="button" variant="outline" size="sm" className="min-h-10 w-full" onClick={() => setExistingDesktopPath(null)}>Hapus gambar desktop</Button>}
+                    {desktopFile
+                      ? <Button type="button" variant="outline" size="sm" className="min-h-10 w-full" onClick={() => { setDesktopFile(null); if (desktopInputRef.current) desktopInputRef.current.value = ""; }}>Hapus pilihan</Button>
+                      : editingBanner && existingDesktopPath && <Button type="button" variant="outline" size="sm" className="min-h-10 w-full" onClick={() => setExistingDesktopPath(null)}>Hapus gambar desktop</Button>}
                   </div>
                   <div className="min-w-0 space-y-2">
+                    {mobileFormPreview && <div className="mx-auto aspect-[4/5] max-h-40 w-full max-w-32 overflow-hidden rounded-md bg-muted"><img src={mobileFormPreview} alt="Pratinjau gambar ponsel" className="h-full w-full object-contain" /></div>}
                     <label className="flex min-h-24 w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">
                       <Upload className="mb-2 h-5 w-5" />
                       <span className="font-medium text-foreground">Gambar ponsel</span>
                       <span className="mt-1">JPG, PNG, WebP · maks. 10 MB</span>
                       <span className="mt-1 w-full max-w-full break-all">{mobileFile?.name ?? (existingMobilePath ? "Gambar ponsel terpasang" : "Opsional · potret, mis. 4:5")}</span>
-                      <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMobileFile(event.target.files?.[0] ?? null)} />
+                      <input ref={mobileInputRef} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setMobileFile(event.target.files?.[0] ?? null)} />
                     </label>
-                    {editingBanner && existingMobilePath && <Button type="button" variant="outline" size="sm" className="min-h-10 w-full" onClick={() => setExistingMobilePath(null)}>Hapus gambar ponsel</Button>}
+                    {mobileFile
+                      ? <Button type="button" variant="outline" size="sm" className="min-h-10 w-full" onClick={() => { setMobileFile(null); if (mobileInputRef.current) mobileInputRef.current.value = ""; }}>Hapus pilihan</Button>
+                      : editingBanner && existingMobilePath && <Button type="button" variant="outline" size="sm" className="min-h-10 w-full" onClick={() => setExistingMobilePath(null)}>Hapus gambar ponsel</Button>}
                   </div>
                 </div>
               </div>
             </div>
+            {editingBanner?.approval_status === "approved" && <p className="text-xs text-muted-foreground">Mengubah isi banner yang sudah disetujui akan mengirimkannya kembali untuk peninjauan.</p>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              {editingBanner ? <Button className="min-h-10 w-full sm:w-auto" variant="outline" disabled={saveBanner.isPending} onClick={() => void createBanner(false)}>Simpan Perubahan</Button> : <>
-                <Button className="min-h-10 w-full sm:w-auto" variant="outline" disabled={saveBanner.isPending} onClick={() => void createBanner(false)}>Simpan Draf</Button>
-                <Button className="min-h-10 w-full sm:w-auto" disabled={saveBanner.isPending || submitBanner.isPending || reviewBanner.isPending} onClick={() => void createBanner(true)}>{canPublishDirect ? <Check className="mr-2 h-4 w-4" /> : <Send className="mr-2 h-4 w-4" />}{canPublishDirect ? "Tayang Langsung" : "Ajukan Penerbitan"}</Button>
+              {editingBanner ? <>
+                <Button className="min-h-10 w-full sm:w-auto" variant="outline" disabled={formActionPending} onClick={() => void createBanner(false)}>Simpan Perubahan</Button>
+                {canActivateEditedBanner && <Button className="min-h-10 w-full sm:w-auto" disabled={formActionPending} onClick={() => void createBanner(true)}><Check className="mr-2 h-4 w-4" />Simpan &amp; Aktifkan</Button>}
+                {canSubmitEditedBanner && <Button className="min-h-10 w-full sm:w-auto" disabled={formActionPending} onClick={() => void createBanner(true)}><Send className="mr-2 h-4 w-4" />Simpan &amp; Ajukan</Button>}
+              </> : <>
+                <Button className="min-h-10 w-full sm:w-auto" variant="outline" disabled={formActionPending} onClick={() => void createBanner(false)}>Simpan Draf</Button>
+                <Button className="min-h-10 w-full sm:w-auto" disabled={formActionPending} onClick={() => void createBanner(true)}>{canPublishDirect ? <Check className="mr-2 h-4 w-4" /> : <Send className="mr-2 h-4 w-4" />}{canPublishDirect ? "Tayang Langsung" : "Ajukan Penerbitan"}</Button>
               </>}
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <Card className="min-w-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Aktif</p><p className="tabular-nums text-xl font-bold">{allRows.filter((row) => row.status === "active").length}</p></CardContent></Card>
         <Card className="min-w-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Menunggu Review</p><p className="tabular-nums text-xl font-bold">{allRows.filter((row) => row.approval_status === "pending").length}</p></CardContent></Card>
+        <Card className="min-w-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Draf</p><p className="tabular-nums text-xl font-bold">{allRows.filter((row) => row.approval_status === "draft").length}</p></CardContent></Card>
         <Card className="min-w-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Total Tayang</p><p className="tabular-nums text-xl font-bold">{totalImpressions}</p></CardContent></Card>
         <Card className="min-w-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">Total Klik</p><p className="tabular-nums text-xl font-bold">{totalClicks}</p></CardContent></Card>
         <Card className="min-w-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">CTR</p><p className="tabular-nums text-xl font-bold">{ctr.toFixed(2)}%</p></CardContent></Card>
@@ -469,7 +596,7 @@ function AdminBanners() {
           <Input aria-label="Cari judul banner" className="w-full min-w-0" placeholder="Cari judul" value={searchFilter} onChange={(event) => setSearchFilter(event.target.value)} />
           <select aria-label="Filter kategori" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="all">Semua kategori</option>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
           <select aria-label="Filter lokasi tayang" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" value={placementFilter} onChange={(event) => setPlacementFilter(event.target.value)}><option value="all">Semua lokasi</option>{placements.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
-          <select aria-label="Filter status" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="paused">Dijeda</option><option value="pending">Menunggu Review</option><option value="approved">Disetujui</option><option value="expired">Kedaluwarsa</option></select>
+          <select aria-label="Filter status" className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="paused">Dijeda</option><option value="pending">Menunggu Review</option><option value="approved">Disetujui</option><option value="draft">Draf</option><option value="rejected">Ditolak</option><option value="archived">Diarsipkan</option><option value="expired">Kedaluwarsa</option></select>
           <Button className="min-h-10 w-full" variant="outline" onClick={() => { setSearchFilter(""); setCategoryFilter("all"); setPlacementFilter("all"); setStatusFilter("all"); }}>Reset filter</Button>
         </CardContent>
       </Card>
@@ -562,6 +689,47 @@ function AdminBanners() {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(activatingBanner)} onOpenChange={(isOpen) => { if (!isOpen) setActivatingBanner(null); }}>
+        <AlertDialogContent className="w-[calc(100%-1rem)] sm:w-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {activatingBanner?.start_at && new Date(activatingBanner.start_at).getTime() > Date.now()
+                ? "Jadwalkan banner ini?"
+                : "Aktifkan banner ini sekarang?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {activatingBanner && <>
+                <span className="block break-words font-medium text-foreground">{activatingBanner.title}</span>
+                <span className="mt-1 block">Lokasi: {activatingBanner.placements.map((item) => placements.find((slot) => slot.value === item)?.label || item).join(", ") || "Belum ditentukan"}</span>
+                <span className="mt-1 block">Jadwal: {formatScheduleRange(activatingBanner.start_at, activatingBanner.end_at)}</span>
+                {activatingBanner.is_popup && <span className="mt-2 block text-destructive">Perhatian: banner ini akan tampil sebagai pop-up.</span>}
+              </>}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-10 w-full sm:w-auto">Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="min-h-10 w-full sm:w-auto"
+              disabled={activateBannerDraft.isPending}
+              onClick={async (event) => {
+                event.preventDefault();
+                if (!activatingBanner) return;
+                const willSchedule = Boolean(
+                  activatingBanner.start_at && new Date(activatingBanner.start_at).getTime() > Date.now(),
+                );
+                try {
+                  await activateBannerDraft.mutateAsync(activatingBanner.id);
+                  setActivatingBanner(null);
+                  toast.success(willSchedule ? "Banner dijadwalkan" : "Banner diaktifkan");
+                } catch (error) {
+                  toast.error(formatBannerActionError(error));
+                }
+              }}
+            >Ya, Aktifkan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={Boolean(deletingBanner)} onOpenChange={(isOpen) => { if (!isOpen) setDeletingBanner(null); }}>
         <AlertDialogContent>

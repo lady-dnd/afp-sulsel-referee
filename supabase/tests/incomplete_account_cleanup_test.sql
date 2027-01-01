@@ -32,7 +32,7 @@ BEGIN
     (v_super_admin_id, 'cleanup-super-' || left(v_super_admin_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Super Admin', 'requested_role', 'super_admin', 'whatsapp_number', '6281200000102')),
     (v_admin_region_one_id, 'cleanup-region-one-' || left(v_admin_region_one_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Region One Admin', 'requested_role', 'admin_kab_kota', 'kabupaten_kota_id', v_region_one_id, 'whatsapp_number', '6281200000103')),
     (v_admin_region_two_id, 'cleanup-region-two-' || left(v_admin_region_two_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Region Two Admin', 'requested_role', 'admin_kab_kota', 'kabupaten_kota_id', v_region_two_id, 'whatsapp_number', '6281200000104')),
-    (v_evaluator_id, 'cleanup-evaluator-' || left(v_evaluator_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Evaluator', 'requested_role', 'evaluator')),
+    (v_evaluator_id, 'cleanup-evaluator-' || left(v_evaluator_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Evaluator', 'requested_role', 'evaluator', 'whatsapp_number', '6281200000106')),
     (v_regular_user_id, 'cleanup-regular-' || left(v_regular_user_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Regular User', 'requested_role', 'wasit', 'whatsapp_number', '6281200000105'));
 
   UPDATE public.profiles
@@ -63,13 +63,6 @@ BEGIN
   INSERT INTO public.account_cleanup_audit_logs (
     target_user_id, registration_status, outcome
   ) VALUES (v_regular_user_id, 'pending', 'warned');
-
-  UPDATE public.profiles
-  SET incomplete_warned_at = now(),
-      incomplete_cleanup_after = now() + interval '7 days',
-      incomplete_cleanup_status = 'warned',
-      incomplete_cleanup_reason = 'test'
-  WHERE id = v_regular_user_id;
 
   PERFORM set_config('incomplete_cleanup.admin_province_id', v_admin_province_id::text, true);
   PERFORM set_config('incomplete_cleanup.regular_user_id', v_regular_user_id::text, true);
@@ -141,7 +134,8 @@ SELECT extensions.is(
   'evaluator accounts are excluded from automatic cleanup'
 );
 UPDATE public.profiles
-SET incomplete_cleanup_status = 'warned',
+SET incomplete_warned_at = now(),
+    incomplete_cleanup_status = 'warned',
     incomplete_cleanup_claimed_at = NULL,
     incomplete_cleanup_after = now() - interval '1 minute'
 WHERE id = current_setting('incomplete_cleanup.regular_user_id')::uuid;

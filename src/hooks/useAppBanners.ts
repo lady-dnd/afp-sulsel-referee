@@ -172,6 +172,23 @@ export function useSubmitBanner() {
   });
 }
 
+export function useActivateBannerDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (bannerId: string) => {
+      const rpc = supabase as unknown as {
+        rpc: (name: string, args?: Record<string, unknown>) => PromiseLike<{ error: { message?: string } | null }>;
+      };
+      const { error } = await rpc.rpc("activate_banner_draft", { p_banner_id: bannerId });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["app-banners-admin"] });
+      void queryClient.invalidateQueries({ queryKey: ["app-banners-active"] });
+    },
+  });
+}
+
 export function useReviewBanner() {
   const queryClient = useQueryClient();
   return useMutation({

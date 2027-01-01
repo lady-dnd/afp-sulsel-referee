@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(`${process.cwd()}/${path}`, "utf8");
@@ -60,6 +60,36 @@ describe("banner and announcement module", () => {
     expect(migration).toContain("enforce_app_banner_write_boundaries");
     expect(migration).toContain("banner_audience_matches");
     expect(migration).toContain("AUTHENTICATED_METRICS_ONLY");
+  });
+
+  it("supports activating banner drafts and preserves the approval boundary", () => {
+    const route = read("src/routes/admin.banners.tsx");
+    expect(route).toContain('<option value="draft">Draf</option>');
+    expect(route).toContain('<option value="rejected">Ditolak</option>');
+    expect(route).toContain('<option value="archived">Diarsipkan</option>');
+    expect(route).toContain('allRows.filter((row) => row.approval_status === "draft").length');
+    expect(route).toContain(">Aktifkan</Button>");
+    expect(route).toContain("Simpan &amp; Aktifkan");
+    expect(route).toContain("Simpan &amp; Ajukan");
+    expect(route).toContain("Aktifkan banner ini sekarang?");
+    expect(route).toContain("Jadwalkan banner ini?");
+
+    const hooks = read("src/hooks/useAppBanners.ts");
+    expect(hooks).toContain("export function useActivateBannerDraft()");
+    expect(hooks).toContain('rpc("activate_banner_draft", { p_banner_id: bannerId })');
+
+    const draftPath = "database/migrations/20270101070000_banner_draft_activation_and_event_id_boundary.sql";
+    const migration = read(draftPath);
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.activate_banner_draft");
+    expect(migration).toContain("BANNER_EXPIRED");
+    expect(migration).toContain("SECURITY DEFINER");
+    expect(migration).toContain("NEW.event_id");
+    expect(migration).toContain("OLD.event_id");
+
+    const mirrorPath = "supabase/migrations/20270101070000_banner_draft_activation_and_event_id_boundary.sql";
+    if (existsSync(`${process.cwd()}/${mirrorPath}`)) {
+      expect(read(mirrorPath)).toBe(migration);
+    }
   });
 
   it("adds the banner menu to desktop and mobile navigation", () => {
