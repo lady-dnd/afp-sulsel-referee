@@ -135,8 +135,10 @@ describe("registration onboarding dossier", () => {
   it("deletes rejected accounts through the server task", () => {
     const registrationsHook = readFileSync(`${process.cwd()}/src/hooks/useRegistrations.ts`, "utf8");
     const deleteTask = readFileSync(`${process.cwd()}/src/server/edge/delete-user.ts`, "utf8");
+    const cleanupHelper = readFileSync(`${process.cwd()}/src/server/edge/_shared/account-cleanup.ts`, "utf8");
     expect(registrationsHook).toContain('body: { user_id: userId, registration_rejection: true }');
-    expect(deleteTask).toContain("account-registration-documents");
+    expect(deleteTask).toContain("removeRegistrationDocuments");
+    expect(cleanupHelper).toContain('"account-registration-documents"');
     expect(deleteTask).toContain("registration_rejection");
   });
 

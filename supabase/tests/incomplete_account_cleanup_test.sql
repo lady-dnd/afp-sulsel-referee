@@ -4,7 +4,7 @@ SET LOCAL statement_timeout = '60s';
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT extensions.plan(17);
+SELECT extensions.plan(22);
 
 DO $fixture$
 DECLARE
@@ -15,7 +15,9 @@ DECLARE
   v_super_admin_id uuid := gen_random_uuid();
   v_admin_region_one_id uuid := gen_random_uuid();
   v_admin_region_two_id uuid := gen_random_uuid();
+  v_evaluator_id uuid := gen_random_uuid();
   v_regular_user_id uuid := gen_random_uuid();
+  v_notification_id uuid;
 BEGIN
   INSERT INTO public.provinsi (id, name, code)
   VALUES (v_province_id, 'Cleanup Test Province', left(v_province_id::text, 8));
@@ -30,6 +32,7 @@ BEGIN
     (v_super_admin_id, 'cleanup-super-' || left(v_super_admin_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Super Admin', 'requested_role', 'super_admin', 'whatsapp_number', '6281200000102')),
     (v_admin_region_one_id, 'cleanup-region-one-' || left(v_admin_region_one_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Region One Admin', 'requested_role', 'admin_kab_kota', 'kabupaten_kota_id', v_region_one_id, 'whatsapp_number', '6281200000103')),
     (v_admin_region_two_id, 'cleanup-region-two-' || left(v_admin_region_two_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Region Two Admin', 'requested_role', 'admin_kab_kota', 'kabupaten_kota_id', v_region_two_id, 'whatsapp_number', '6281200000104')),
+    (v_evaluator_id, 'cleanup-evaluator-' || left(v_evaluator_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Evaluator', 'requested_role', 'evaluator')),
     (v_regular_user_id, 'cleanup-regular-' || left(v_regular_user_id::text, 8) || '@example.test', jsonb_build_object('full_name', 'Cleanup Regular User', 'requested_role', 'wasit', 'whatsapp_number', '6281200000105'));
 
   UPDATE public.profiles
@@ -40,18 +43,23 @@ BEGIN
       END,
       registration_status = 'approved',
       is_profile_complete = true
-  WHERE id IN (v_admin_province_id, v_super_admin_id, v_admin_region_one_id, v_admin_region_two_id);
+  WHERE id IN (v_admin_province_id, v_super_admin_id, v_admin_region_one_id, v_admin_region_two_id, v_evaluator_id);
+  UPDATE public.profiles
+  SET is_profile_complete = false
+  WHERE id = v_evaluator_id;
 
   INSERT INTO public.user_roles (user_id, email, role)
   VALUES
     (v_admin_province_id, 'cleanup-admin-prov-' || left(v_admin_province_id::text, 8) || '@example.test', 'admin_provinsi'),
     (v_super_admin_id, 'cleanup-super-' || left(v_super_admin_id::text, 8) || '@example.test', 'super_admin'),
     (v_admin_region_one_id, 'cleanup-region-one-' || left(v_admin_region_one_id::text, 8) || '@example.test', 'admin_kab_kota'),
-    (v_admin_region_two_id, 'cleanup-region-two-' || left(v_admin_region_two_id::text, 8) || '@example.test', 'admin_kab_kota');
+    (v_admin_region_two_id, 'cleanup-region-two-' || left(v_admin_region_two_id::text, 8) || '@example.test', 'admin_kab_kota'),
+    (v_evaluator_id, 'cleanup-evaluator-' || left(v_evaluator_id::text, 8) || '@example.test', 'evaluator');
 
   INSERT INTO public.admin_whatsapp_notifications (
     notification_type, entity_id, recipient_phone_hash, recipient_role
-  ) VALUES ('account_registration_pending', v_regular_user_id, repeat('a', 64), 'admin_provinsi');
+  ) VALUES ('account_registration_pending', v_regular_user_id, repeat('a', 64), 'admin_provinsi')
+  RETURNING id INTO v_notification_id;
   INSERT INTO public.account_cleanup_audit_logs (
     target_user_id, registration_status, outcome
   ) VALUES (v_regular_user_id, 'pending', 'warned');
@@ -65,6 +73,8 @@ BEGIN
 
   PERFORM set_config('incomplete_cleanup.admin_province_id', v_admin_province_id::text, true);
   PERFORM set_config('incomplete_cleanup.regular_user_id', v_regular_user_id::text, true);
+  PERFORM set_config('incomplete_cleanup.evaluator_id', v_evaluator_id::text, true);
+  PERFORM set_config('incomplete_cleanup.notification_id', v_notification_id::text, true);
   PERFORM set_config('incomplete_cleanup.region_one_id', v_region_one_id::text, true);
   PERFORM set_config('incomplete_cleanup.region_two_admin_id', v_admin_region_two_id::text, true);
 END;
@@ -118,7 +128,21 @@ SELECT extensions.is(
   'a second concurrent-style claim cannot claim an active warning'
 );
 UPDATE public.profiles
+SET incomplete_cleanup_claimed_at = now() - interval '16 minutes'
+WHERE id = current_setting('incomplete_cleanup.regular_user_id')::uuid;
+SELECT extensions.is(
+  public.claim_incomplete_account_warning(current_setting('incomplete_cleanup.regular_user_id')::uuid),
+  true,
+  'an expired warning lease can be reclaimed'
+);
+SELECT extensions.is(
+  public.claim_incomplete_account_warning(current_setting('incomplete_cleanup.evaluator_id')::uuid),
+  false,
+  'evaluator accounts are excluded from automatic cleanup'
+);
+UPDATE public.profiles
 SET incomplete_cleanup_status = 'warned',
+    incomplete_cleanup_claimed_at = NULL,
     incomplete_cleanup_after = now() - interval '1 minute'
 WHERE id = current_setting('incomplete_cleanup.regular_user_id')::uuid;
 SELECT extensions.is(
@@ -130,6 +154,24 @@ SELECT extensions.is(
   public.claim_due_incomplete_account_cleanup(current_setting('incomplete_cleanup.regular_user_id')::uuid),
   false,
   'a second cleanup claim cannot claim an active cleanup'
+);
+SELECT extensions.is(
+  public.claim_admin_whatsapp_notification(current_setting('incomplete_cleanup.notification_id')::uuid),
+  true,
+  'a pending administrator WhatsApp outbox row can be claimed'
+);
+UPDATE public.admin_whatsapp_notifications
+SET whatsapp_status = 'sending', last_attempt_at = now() - interval '16 minutes'
+WHERE id = current_setting('incomplete_cleanup.notification_id')::uuid;
+SELECT extensions.is(
+  public.claim_admin_whatsapp_notification(current_setting('incomplete_cleanup.notification_id')::uuid),
+  true,
+  'an expired sending lease can be reclaimed'
+);
+SELECT extensions.is(
+  public.claim_admin_whatsapp_notification(current_setting('incomplete_cleanup.notification_id')::uuid),
+  false,
+  'a recent sending claim cannot be duplicated'
 );
 RESET ROLE;
 

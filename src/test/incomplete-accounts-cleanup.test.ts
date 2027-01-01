@@ -116,7 +116,7 @@ function makeClient() {
       update: (values: Record<string, unknown>) => new FakeQuery(table, "update").update(values),
       insert: (values: Record<string, unknown>) => new FakeQuery(table, "insert").insert(values),
     })),
-    auth: { admin: { deleteUser: vi.fn(async () => {
+    auth: { admin: { deleteUser: vi.fn(async (_userId: string): Promise<{ error: { message: string } | null }> => {
       mocks.operations.push({ table: "auth.users", action: "delete" });
       return { error: null };
     }) } },
@@ -247,7 +247,7 @@ describe("incomplete account cleanup endpoint", () => {
     }));
   });
 
-  it("removes private documents and writes audit before deleting a clean auth account", async () => {
+  it("deletes Auth before removing private documents and writes audit first", async () => {
     const due = profile("clean-user");
     const client = makeClient();
     mocks.dueProfiles = [due];
@@ -264,7 +264,22 @@ describe("incomplete account cleanup endpoint", () => {
 
     expect(body).toMatchObject({ deleted: 1, failed: 0 });
     expect(mocks.removeRegistrationDocuments).toHaveBeenCalledWith(client, "clean-user");
-    expect(order.indexOf("storage:remove")).toBeLessThan(order.indexOf("account_cleanup_audit_logs:insert"));
     expect(order.indexOf("account_cleanup_audit_logs:insert")).toBeLessThan(order.indexOf("auth.users:delete"));
+    expect(order.indexOf("auth.users:delete")).toBeLessThan(order.indexOf("storage:remove"));
+  });
+
+  it("keeps registration documents when Auth account deletion fails", async () => {
+    const due = profile("auth-delete-failure-user");
+    const client = makeClient();
+    client.auth.admin.deleteUser.mockResolvedValue({ error: { message: "delete failed" } });
+    mocks.dueProfiles = [due];
+    mocks.profiles = [due];
+    mocks.hasOperationalHistory.mockResolvedValue(false);
+
+    const response = await handler(request({ token: "test-cron-secret" }));
+    const body = await response.json();
+
+    expect(body).toMatchObject({ deleted: 0, failed: 1 });
+    expect(mocks.removeRegistrationDocuments).not.toHaveBeenCalled();
   });
 });

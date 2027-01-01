@@ -334,8 +334,9 @@ export function canManageUser(
   kabupatenKotaId: string | null,
 ) {
   if (!isRegionalAdmin) return true;
-  const hasAdminProvinsi = user.roles?.includes("admin_provinsi") || user.role === "admin_provinsi";
-  return !hasAdminProvinsi && user.kabupaten_kota_id === kabupatenKotaId;
+  const roles = user.roles ?? (user.role ? [user.role] : []);
+  const hasPrivilegedRole = roles.includes("admin_provinsi") || roles.includes("super_admin");
+  return !hasPrivilegedRole && user.kabupaten_kota_id === kabupatenKotaId;
 }
 
 export function useUpdateUserRoles() {

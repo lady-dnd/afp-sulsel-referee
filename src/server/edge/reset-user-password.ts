@@ -29,7 +29,7 @@ export const handler = (async (req: Request): Promise<Response> => {
     });
     const caller = await resolveCaller(req, supabaseAdmin);
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    if (!hasAnyRole(caller, ["admin_provinsi"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!hasAnyRole(caller, ["admin_provinsi", "super_admin"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     // Verify requesting user is admin_provinsi
     const authHeader = req.headers.get("Authorization");
@@ -54,12 +54,12 @@ export const handler = (async (req: Request): Promise<Response> => {
       .from("user_roles")
       .select("role")
       .eq("user_id", requestingUser.id)
-      .eq("role", "admin_provinsi")
+      .in("role", ["admin_provinsi", "super_admin"])
       .maybeSingle();
 
     if (!roleData) {
       return new Response(
-        JSON.stringify({ error: "Only admin_provinsi can reset passwords" }),
+        JSON.stringify({ error: "Only provincial administrators or Super Admins can reset passwords" }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

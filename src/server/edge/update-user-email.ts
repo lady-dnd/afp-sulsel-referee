@@ -29,40 +29,7 @@ export const handler = (async (req: Request): Promise<Response> => {
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    // Verify authorization
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: "Missing authorization header" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: { user: requestingUser }, error: authError } = 
-      await supabaseAdmin.auth.getUser(token);
-    
-    if (authError || !requestingUser) {
-      return new Response(
-        JSON.stringify({ error: "Invalid token" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Check if requesting user is admin
-    const { data: roleData } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", requestingUser.id)
-      .in("role", ["admin_provinsi", "admin_kab_kota"])
-      .maybeSingle();
-
-    if (!roleData) {
-      return new Response(
-        JSON.stringify({ error: "Hanya admin yang dapat mengubah email user" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    const requestingUser = caller.user;
 
     const { user_id, new_email }: UpdateEmailRequest = await req.json();
 
@@ -82,17 +49,32 @@ export const handler = (async (req: Request): Promise<Response> => {
       );
     }
 
-    if (caller.roles.includes("admin_kab_kota")) {
-      const { data: targetProfile, error: targetProfileError } = await supabaseAdmin
-        .from("profiles")
-        .select("kabupaten_kota_id")
-        .eq("id", user_id)
-        .maybeSingle();
+    const isRegionalOnlyAdmin = caller.roles.includes("admin_kab_kota")
+      && !caller.roles.includes("admin_provinsi")
+      && !caller.roles.includes("super_admin");
+    if (isRegionalOnlyAdmin) {
+      const [
+        { data: targetProfile, error: targetProfileError },
+        { data: targetRoles, error: targetRolesError },
+      ] = await Promise.all([
+        supabaseAdmin.from("profiles")
+          .select("kabupaten_kota_id")
+          .eq("id", user_id)
+          .maybeSingle(),
+        supabaseAdmin.from("user_roles")
+          .select("role")
+          .eq("user_id", user_id),
+      ]);
+      const hasPrivilegedRole = (targetRoles ?? []).some(
+        (roleRow) => roleRow.role === "admin_provinsi" || roleRow.role === "super_admin",
+      );
       if (
         targetProfileError ||
+        targetRolesError ||
         !targetProfile ||
         !caller.kabupatenKotaId ||
-        targetProfile.kabupaten_kota_id !== caller.kabupatenKotaId
+        targetProfile.kabupaten_kota_id !== caller.kabupatenKotaId ||
+        hasPrivilegedRole
       ) {
         return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }

@@ -153,7 +153,7 @@ describe("tournament registration wizard", () => {
     expect(registrationRoute).toContain("useTournamentRegistrationEntities");
     expect(registrationRoute).toContain("useTournamentRegistrationRoster");
     expect(registrationRoute).toContain('role === "panitia"');
-    expect(eventDetailRoute).toContain("Tambah Tim Peserta");
+    expect(eventDetailRoute).toContain("Daftarkan Tim");
     expect(hybridMigration).toContain("v_is_event_organizer := public.has_role(v_actor, 'panitia'::public.app_role)");
     expect(hybridMigration).toContain("event_row.organizer_user_id = v_actor");
     expect(hybridMigration).toContain("v_team_manager_id := afp_tournament_private.resolve_registration_manager_user");

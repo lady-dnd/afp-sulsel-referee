@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   canManageUser,
   filterUsers,
@@ -52,5 +53,16 @@ describe("multi-role user management", () => {
     ).toBe(false);
     expect(canManageUser({ ...multiRoleUser, kabupaten_kota_id: "region-2" }, true, "region-1")).toBe(false);
     expect(canManageUser(multiRoleUser, true, "region-1")).toBe(true);
+    expect(
+      canManageUser({ ...multiRoleUser, roles: ["super_admin", "wasit"] }, true, "region-1"),
+    ).toBe(false);
+  });
+
+  it("keeps the password-reset task aligned with the users route administrator roles", () => {
+    const resetTask = readFileSync(
+      `${process.cwd()}/src/server/edge/reset-user-password.ts`,
+      "utf8",
+    );
+    expect(resetTask).toContain('["admin_provinsi", "super_admin"]');
   });
 });

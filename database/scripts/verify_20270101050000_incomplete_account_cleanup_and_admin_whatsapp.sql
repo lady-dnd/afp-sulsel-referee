@@ -14,10 +14,11 @@ BEGIN
     AND (column_name, data_type) IN (
       ('incomplete_warned_at', 'timestamp with time zone'),
       ('incomplete_cleanup_after', 'timestamp with time zone'),
+      ('incomplete_cleanup_claimed_at', 'timestamp with time zone'),
       ('incomplete_cleanup_status', 'text'),
       ('incomplete_cleanup_reason', 'text')
     );
-  IF v_profile_columns <> 4 THEN RAISE EXCEPTION 'Verification failed: incomplete profile lifecycle columns do not match'; END IF;
+  IF v_profile_columns <> 5 THEN RAISE EXCEPTION 'Verification failed: incomplete profile lifecycle columns do not match'; END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint
     WHERE conrelid = 'public.profiles'::regclass

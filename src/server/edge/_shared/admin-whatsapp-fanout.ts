@@ -27,6 +27,7 @@ interface DatabaseResult<T> {
 
 interface NotificationQuery extends PromiseLike<DatabaseResult<unknown>> {
   eq(column: string, value: unknown): NotificationQuery;
+  or(filters: string): NotificationQuery;
 }
 
 interface NotificationDatabase {
@@ -112,7 +113,7 @@ export async function dispatchAdminWhatsAppFanout(input: {
     .select("id, recipient_phone_hash")
     .eq("notification_type", input.notificationType)
     .eq("entity_id", input.entityId)
-    .eq("whatsapp_status", "pending");
+    .or(`whatsapp_status.eq.pending,whatsapp_status.eq.failed,and(whatsapp_status.eq.sending,last_attempt_at.lt.${new Date(Date.now() - 15 * 60 * 1000).toISOString()})`);
   if (pendingError) throw new Error("ADMIN_WHATSAPP_OUTBOX_READ_FAILED");
 
   let provider: WhatsAppProvider | null = null;

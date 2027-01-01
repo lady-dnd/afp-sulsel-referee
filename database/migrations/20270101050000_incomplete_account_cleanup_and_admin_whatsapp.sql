@@ -20,6 +20,7 @@ $preflight$;
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS incomplete_warned_at timestamptz,
   ADD COLUMN IF NOT EXISTS incomplete_cleanup_after timestamptz,
+  ADD COLUMN IF NOT EXISTS incomplete_cleanup_claimed_at timestamptz,
   ADD COLUMN IF NOT EXISTS incomplete_cleanup_status text,
   ADD COLUMN IF NOT EXISTS incomplete_cleanup_reason text;
 
@@ -61,6 +62,7 @@ BEGIN
     OR NEW.registration_status NOT IN ('pending', 'approved') THEN
     NEW.incomplete_warned_at := NULL;
     NEW.incomplete_cleanup_after := NULL;
+    NEW.incomplete_cleanup_claimed_at := NULL;
     NEW.incomplete_cleanup_status := NULL;
     NEW.incomplete_cleanup_reason := NULL;
   END IF;
@@ -84,19 +86,28 @@ AS $$
   WITH claimed AS (
     UPDATE public.profiles AS profile_row
     SET incomplete_cleanup_status = 'active',
+        incomplete_cleanup_claimed_at = now(),
         incomplete_cleanup_reason = NULL
     WHERE profile_row.id = _user_id
       AND profile_row.is_profile_complete IS FALSE
       AND profile_row.registration_status IN ('pending', 'approved')
       AND profile_row.incomplete_warned_at IS NULL
-      AND (profile_row.incomplete_cleanup_status IS NULL OR profile_row.incomplete_cleanup_status = 'skipped')
+      AND (
+        profile_row.incomplete_cleanup_status IS NULL
+        OR profile_row.incomplete_cleanup_status = 'skipped'
+        OR (
+          profile_row.incomplete_cleanup_status = 'active'
+          AND profile_row.incomplete_cleanup_claimed_at <= now() - interval '15 minutes'
+        )
+      )
       AND NOT EXISTS (
         SELECT 1 FROM public.user_roles AS role_row
         WHERE role_row.user_id = profile_row.id
           AND role_row.role IN (
             'super_admin'::public.app_role,
             'admin_provinsi'::public.app_role,
-            'admin_kab_kota'::public.app_role
+            'admin_kab_kota'::public.app_role,
+            'evaluator'::public.app_role
           )
       )
     RETURNING profile_row.id
@@ -115,20 +126,28 @@ SET search_path = public
 AS $$
   WITH claimed AS (
     UPDATE public.profiles AS profile_row
-    SET incomplete_cleanup_status = 'active'
+    SET incomplete_cleanup_status = 'active',
+      incomplete_cleanup_claimed_at = now()
     WHERE profile_row.id = _user_id
       AND profile_row.is_profile_complete IS FALSE
       AND profile_row.registration_status IN ('pending', 'approved')
       AND profile_row.incomplete_warned_at IS NOT NULL
       AND profile_row.incomplete_cleanup_after <= now()
-      AND profile_row.incomplete_cleanup_status = 'warned'
+      AND (
+        profile_row.incomplete_cleanup_status = 'warned'
+        OR (
+          profile_row.incomplete_cleanup_status = 'active'
+          AND profile_row.incomplete_cleanup_claimed_at <= now() - interval '15 minutes'
+        )
+      )
       AND NOT EXISTS (
         SELECT 1 FROM public.user_roles AS role_row
         WHERE role_row.user_id = profile_row.id
           AND role_row.role IN (
             'super_admin'::public.app_role,
             'admin_provinsi'::public.app_role,
-            'admin_kab_kota'::public.app_role
+            'admin_kab_kota'::public.app_role,
+            'evaluator'::public.app_role
           )
       )
     RETURNING profile_row.id
@@ -194,7 +213,14 @@ AS $$
         last_attempt_at = now(),
         updated_at = now()
     WHERE id = _notification_id
-      AND whatsapp_status = 'pending'
+      AND attempts < 5
+      AND (
+        whatsapp_status IN ('pending', 'failed')
+        OR (
+          whatsapp_status = 'sending'
+          AND last_attempt_at <= now() - interval '15 minutes'
+        )
+      )
     RETURNING id
   )
   SELECT EXISTS (SELECT 1 FROM claimed);

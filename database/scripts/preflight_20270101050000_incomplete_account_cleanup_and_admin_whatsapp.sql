@@ -33,7 +33,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'profiles'
-      AND column_name IN ('incomplete_warned_at', 'incomplete_cleanup_after', 'incomplete_cleanup_status', 'incomplete_cleanup_reason')
+      AND column_name IN ('incomplete_warned_at', 'incomplete_cleanup_after', 'incomplete_cleanup_claimed_at', 'incomplete_cleanup_status', 'incomplete_cleanup_reason')
   ) THEN RAISE EXCEPTION 'Preflight failed: incomplete cleanup profile columns already exist and need structural review'; END IF;
   IF to_regclass('public.admin_whatsapp_notifications') IS NOT NULL
     OR to_regclass('public.account_cleanup_audit_logs') IS NOT NULL THEN

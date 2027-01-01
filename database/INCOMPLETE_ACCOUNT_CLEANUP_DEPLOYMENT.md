@@ -33,6 +33,8 @@ Start with `dryRun: true`. Review only the returned candidate IDs and counts; do
 
 Rejected accounts are excluded from this lifecycle and continue to use their existing `auth_cleanup_after` 24-hour process. Privileged administrator roles are excluded. Accounts with operational history are deactivated and audited instead of deleted.
 
+Warning and cleanup claims expire after 15 minutes and may be reclaimed by a later scheduler run. Evaluator accounts are excluded. Failed administrator WhatsApp deliveries may be retried on a later dispatch, with a five-attempt ceiling; this is not a substitute for monitoring and a scheduled retry worker. Auth deletion happens before private document removal so a failed Auth deletion cannot erase the documents; a storage cleanup failure after Auth deletion is recorded for operator follow-up.
+
 ## Validation and release order
 
 1. Build a fresh disposable local database from the current Supabase migration baseline.

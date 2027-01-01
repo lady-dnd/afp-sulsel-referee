@@ -5,8 +5,9 @@ import { hasOperationalHistory, removeRegistrationDocuments } from "./_shared/ac
 import { resolveNotificationAppOrigin } from "./_shared/notification-origin";
 import { getActiveWhatsAppProvider, sendWhatsAppTemplate, type WhatsAppProvider } from "./_shared/whatsapp-template-delivery";
 
-const PRIVILEGED_ROLES = ["super_admin", "admin_provinsi", "admin_kab_kota"] as const;
-const PROFILE_COLUMNS = "id,full_name,email,requested_role,kabupaten_kota_id,registration_status,is_profile_complete,created_at,incomplete_warned_at,incomplete_cleanup_after";
+const PRIVILEGED_ROLES = ["super_admin", "admin_provinsi", "admin_kab_kota", "evaluator"] as const;
+const PROFILE_COLUMNS = "id,full_name,email,requested_role,kabupaten_kota_id,registration_status,is_profile_complete,created_at,incomplete_warned_at,incomplete_cleanup_after,incomplete_cleanup_claimed_at";
+const CLAIM_LEASE_MS = 15 * 60 * 1000;
 
 interface CleanupProfile {
   id: string;
@@ -19,6 +20,7 @@ interface CleanupProfile {
   created_at: string;
   incomplete_warned_at: string | null;
   incomplete_cleanup_after: string | null;
+  incomplete_cleanup_claimed_at: string | null;
 }
 
 interface CleanupResult<T = unknown> {
@@ -268,6 +270,7 @@ async function processWarnings(
       counts[outcome] += 1;
       await database.from("profiles").update({
         incomplete_cleanup_status: "skipped",
+        incomplete_cleanup_claimed_at: null,
         incomplete_cleanup_reason: outcome === "skipped" ? "warning_contact_unavailable" : "warning_delivery_failed",
       }).eq("id", currentProfile.id).eq("incomplete_cleanup_status", "active");
       await writeAudit(database, currentProfile, outcome, outcome === "skipped" ? "warning_contact_unavailable" : "warning_delivery_failed", outcome === "failed" ? "WARNING_DELIVERY_FAILED" : null);
@@ -277,6 +280,7 @@ async function processWarnings(
     const { data: updated, error } = await database.from("profiles").update({
       incomplete_warned_at: new Date().toISOString(),
       incomplete_cleanup_after: deadline.toISOString(),
+      incomplete_cleanup_claimed_at: null,
       incomplete_cleanup_status: "warned",
       incomplete_cleanup_reason: null,
     }).eq("id", currentProfile.id)
@@ -325,6 +329,7 @@ async function processDueCleanup(
         await database.from("profiles").update({
           incomplete_warned_at: null,
           incomplete_cleanup_after: null,
+          incomplete_cleanup_claimed_at: null,
           incomplete_cleanup_status: null,
           incomplete_cleanup_reason: null,
         }).eq("id", profile.id);
@@ -337,6 +342,7 @@ async function processDueCleanup(
         const { error } = await database.from("profiles").update({
           is_active: false,
           incomplete_cleanup_after: null,
+          incomplete_cleanup_claimed_at: null,
           incomplete_cleanup_status: "deactivated",
           incomplete_cleanup_reason: "has_operational_history",
         }).eq("id", profile.id).eq("is_profile_complete", false);
@@ -346,7 +352,6 @@ async function processDueCleanup(
         continue;
       }
 
-      await removeRegistrationDocuments(database as unknown as SupabaseClient, profile.id);
       const finalProfile = await readProfile(database, profile.id);
       const finalPrivileged = await getPrivilegedIds(database, [profile.id]);
       const stillEligible = finalProfile
@@ -361,6 +366,7 @@ async function processDueCleanup(
           await database.from("profiles").update({
             incomplete_warned_at: null,
             incomplete_cleanup_after: null,
+            incomplete_cleanup_claimed_at: null,
             incomplete_cleanup_status: null,
             incomplete_cleanup_reason: null,
           }).eq("id", profile.id);
@@ -373,6 +379,7 @@ async function processDueCleanup(
         await database.from("profiles").update({
           is_active: false,
           incomplete_cleanup_after: null,
+          incomplete_cleanup_claimed_at: null,
           incomplete_cleanup_status: "deactivated",
           incomplete_cleanup_reason: "has_operational_history",
         }).eq("id", profile.id);
@@ -388,7 +395,17 @@ async function processDueCleanup(
       const { error: deleteError } = await supabase.auth.admin.deleteUser(profile.id);
       if (deleteError) {
         await updateAudit(database, auditId, "failed", "AUTH_USER_DELETE_FAILED");
-        await database.from("profiles").update({ incomplete_cleanup_status: "warned" }).eq("id", profile.id);
+        await database.from("profiles").update({
+          incomplete_cleanup_status: "warned",
+          incomplete_cleanup_claimed_at: null,
+        }).eq("id", profile.id);
+        counts.failed += 1;
+        continue;
+      }
+      try {
+        await removeRegistrationDocuments(supabase, profile.id);
+      } catch {
+        await updateAudit(database, auditId, "failed", "REGISTRATION_DOCUMENT_REMOVE_FAILED");
         counts.failed += 1;
         continue;
       }
@@ -398,7 +415,10 @@ async function processDueCleanup(
       const profile = await readProfile(database, candidate.id).catch(() => null);
       if (profile) {
         if (!profile.is_profile_complete && ["pending", "approved"].includes(profile.registration_status)) {
-          await database.from("profiles").update({ incomplete_cleanup_status: "warned" }).eq("id", profile.id);
+          await database.from("profiles").update({
+            incomplete_cleanup_status: "warned",
+            incomplete_cleanup_claimed_at: null,
+          }).eq("id", profile.id);
         }
         await writeAudit(database, profile, "failed", "automatic_cleanup_failed", error instanceof Error ? error.message.slice(0, 80) : "CLEANUP_FAILED");
       }
@@ -423,6 +443,7 @@ export const handler = async (request: Request): Promise<Response> => {
 
   const supabase = createClient(supabaseUrl, serviceRoleKey);
   const database = supabase as unknown as CleanupDatabase;
+  const staleClaimBefore = new Date(Date.now() - CLAIM_LEASE_MS).toISOString();
   const bodyText = await request.text();
   let body: unknown = {};
   if (bodyText.trim()) {
@@ -440,14 +461,14 @@ export const handler = async (request: Request): Promise<Response> => {
       .eq("is_profile_complete", false)
       .in("registration_status", ["pending", "approved"])
       .is("incomplete_warned_at", null)
-      .or("incomplete_cleanup_status.is.null,incomplete_cleanup_status.eq.skipped")
+      .or(`incomplete_cleanup_status.is.null,incomplete_cleanup_status.eq.skipped,and(incomplete_cleanup_status.eq.active,incomplete_cleanup_claimed_at.lt.${staleClaimBefore})`)
       .order("created_at", { ascending: true })
       .limit(batchSize),
     database.from("profiles").select(PROFILE_COLUMNS)
       .eq("is_profile_complete", false)
       .in("registration_status", ["pending", "approved"])
       .not("incomplete_warned_at", "is", null)
-      .eq("incomplete_cleanup_status", "warned")
+      .or(`incomplete_cleanup_status.eq.warned,and(incomplete_cleanup_status.eq.active,incomplete_cleanup_claimed_at.lt.${staleClaimBefore})`)
       .lte("incomplete_cleanup_after", new Date().toISOString())
       .order("incomplete_cleanup_after", { ascending: true })
       .limit(batchSize),
