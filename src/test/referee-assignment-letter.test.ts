@@ -100,6 +100,8 @@ describe("referee assignment letter", () => {
       expect(source).not.toContain("nursalam-" + "signature.png");
       expect(source).not.toContain("loadNursalam" + "SignaturePngBytes");
     }
+    expect(assignmentSource).not.toContain("signatureBarcode");
+    expect(assignmentSource).toContain("const appendixBarcodeBytes = await renderCode128BarcodePngBytes(payload.documentNumber)");
   });
 
   it("migration mirror has no private referee fields", () => {

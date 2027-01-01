@@ -60,7 +60,7 @@ export function canAccessAssignRefereesForEvent(
   userKabupatenKotaId: string | null | undefined,
   event: Pick<EventPermissionTarget, "kabupaten_kota_id">,
 ): boolean {
-  if (role === "admin_provinsi") return true;
+  if (role === "super_admin" || role === "admin_provinsi") return true;
   if (role === "admin_kab_kota") {
     return isRegionalEventMatch(userKabupatenKotaId, event.kabupaten_kota_id);
   }

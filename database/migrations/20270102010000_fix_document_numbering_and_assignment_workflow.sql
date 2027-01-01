@@ -231,4 +231,178 @@ $$;
 REVOKE ALL ON FUNCTION public.reactivate_event_assignment_rpc(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reactivate_event_assignment_rpc(uuid, text) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.reissue_event_recommendation_rpc(
+  p_event_id uuid,
+  p_new_document_hash text,
+  p_new_metadata jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_event public.events%ROWTYPE;
+  v_document public.issued_documents%ROWTYPE;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  SELECT e.* INTO v_event FROM public.events AS e WHERE e.id = p_event_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Event tidak ditemukan'; END IF;
+
+  IF NOT (public.has_role(v_caller, 'super_admin'::public.app_role)
+       OR public.has_role(v_caller, 'admin_provinsi'::public.app_role)
+       OR public.has_role(v_caller, 'admin_kab_kota'::public.app_role)) THEN
+    RAISE EXCEPTION 'Hanya Super Admin, Admin Provinsi, atau Admin Kabupaten/Kota yang dapat memperbarui Surat Rekomendasi';
+  END IF;
+
+  IF NOT public.has_role(v_caller, 'super_admin'::public.app_role)
+     AND NOT public.has_role(v_caller, 'admin_provinsi'::public.app_role)
+     AND public.has_role(v_caller, 'admin_kab_kota'::public.app_role) THEN
+    IF v_event.kabupaten_kota_id IS DISTINCT FROM public.get_user_kabupaten_kota(v_caller) THEN
+      RAISE EXCEPTION 'Admin Kabupaten/Kota hanya dapat memperbarui surat untuk event di wilayahnya';
+    END IF;
+  END IF;
+
+  IF pg_catalog.length(pg_catalog.btrim(coalesce(p_new_document_hash, ''))) = 0 OR p_new_metadata IS NULL THEN
+    RAISE EXCEPTION 'Hash dan metadata dokumen baru wajib diisi';
+  END IF;
+
+  SELECT d.* INTO v_document
+  FROM public.issued_documents AS d
+  WHERE d.source_entity_type = 'events'
+    AND d.source_entity_id = p_event_id
+    AND d.document_type = 'event_recommendation'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN RAISE EXCEPTION 'Surat rekomendasi event belum pernah diterbitkan'; END IF;
+  IF v_document.status = 'revoked' THEN RAISE EXCEPTION 'Surat rekomendasi yang telah dicabut tidak dapat diterbitkan ulang'; END IF;
+
+  UPDATE public.issued_documents
+  SET snapshot = p_new_metadata,
+      content_hash = pg_catalog.btrim(p_new_document_hash),
+      issued_by = v_caller,
+      issued_at = pg_catalog.now(),
+      updated_at = pg_catalog.now()
+  WHERE id = v_document.id;
+
+  UPDATE public.events
+  SET recommendation_status = 'issued', updated_at = pg_catalog.now()
+  WHERE id = p_event_id;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'success', true,
+    'document_number', v_document.document_number,
+    'verification_token', v_document.verification_token,
+    'snapshot', p_new_metadata
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reissue_event_recommendation_rpc(uuid, text, jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.issue_referee_assignment_letter_rpc(
+  p_event_id uuid,
+  p_content_hash text,
+  p_snapshot jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_event public.events%ROWTYPE;
+  v_document public.issued_documents%ROWTYPE;
+  v_document_number text;
+  v_verification_token text;
+BEGIN
+  IF v_caller IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
+
+  SELECT e.* INTO v_event FROM public.events AS e WHERE e.id = p_event_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Event tidak ditemukan'; END IF;
+  IF v_event.status NOT IN ('DISETUJUI', 'SELESAI') THEN RAISE EXCEPTION 'Event belum disetujui'; END IF;
+
+  IF NOT (public.has_role(v_caller, 'super_admin'::public.app_role)
+       OR public.has_role(v_caller, 'admin_provinsi'::public.app_role)
+       OR public.has_role(v_caller, 'admin_kab_kota'::public.app_role)) THEN
+    RAISE EXCEPTION 'Hanya Super Admin, Admin Provinsi, atau Admin Kabupaten/Kota yang dapat menerbitkan Surat Tugas';
+  END IF;
+
+  IF NOT public.has_role(v_caller, 'super_admin'::public.app_role)
+     AND NOT public.has_role(v_caller, 'admin_provinsi'::public.app_role)
+     AND public.has_role(v_caller, 'admin_kab_kota'::public.app_role)
+     AND v_event.kabupaten_kota_id IS DISTINCT FROM public.get_user_kabupaten_kota(v_caller) THEN
+    RAISE EXCEPTION 'Admin Kabupaten/Kota hanya dapat menerbitkan Surat Tugas untuk event di wilayahnya';
+  END IF;
+
+  IF pg_catalog.length(pg_catalog.btrim(coalesce(p_content_hash, ''))) = 0 OR p_snapshot IS NULL THEN
+    RAISE EXCEPTION 'Hash dan snapshot Surat Tugas wajib diisi';
+  END IF;
+
+  SELECT d.* INTO v_document
+  FROM public.issued_documents AS d
+  WHERE d.source_entity_type = 'events'
+    AND d.source_entity_id = p_event_id
+    AND d.document_type = 'referee_assignment_letter'
+  LIMIT 1;
+
+  IF FOUND THEN
+    IF v_document.status = 'revoked' THEN RAISE EXCEPTION 'Surat Tugas yang telah dicabut tidak dapat diterbitkan ulang'; END IF;
+    UPDATE public.issued_documents
+    SET snapshot = p_snapshot,
+        content_hash = pg_catalog.btrim(p_content_hash),
+        issued_by = v_caller,
+        issued_at = pg_catalog.now(),
+        updated_at = pg_catalog.now()
+    WHERE id = v_document.id;
+    v_document_number := v_document.document_number;
+    v_verification_token := v_document.verification_token;
+  ELSE
+    v_document_number := public.generate_official_document_number('referee_assignment_letter', EXTRACT(year FROM pg_catalog.now())::integer);
+    v_verification_token := md5(random()::text || clock_timestamp()::text || gen_random_uuid()::text);
+    INSERT INTO public.issued_documents (
+      document_number, verification_token, document_type, source_entity_type,
+      source_entity_id, snapshot, content_hash, status, issued_by, issued_at
+    ) VALUES (
+      v_document_number, v_verification_token, 'referee_assignment_letter', 'events',
+      p_event_id, p_snapshot, pg_catalog.btrim(p_content_hash), 'issued', v_caller, pg_catalog.now()
+    )
+    RETURNING * INTO v_document;
+  END IF;
+
+  UPDATE public.events
+  SET referee_assignment_letter_number = v_document_number,
+      referee_assignment_letter_token = v_verification_token,
+      updated_at = pg_catalog.now()
+  WHERE id = p_event_id;
+
+  INSERT INTO public.audit_logs (
+    action, entity_type, entity_id, actor_id, new_data, metadata
+  ) VALUES (
+    'REFEREE_ASSIGNMENT_LETTER_ISSUED',
+    'issued_documents',
+    v_document.id,
+    v_caller,
+    pg_catalog.jsonb_build_object('snapshot', p_snapshot, 'content_hash', pg_catalog.btrim(p_content_hash)),
+    pg_catalog.jsonb_build_object('document_number', v_document_number, 'source_entity_id', p_event_id)
+  );
+
+  RETURN pg_catalog.jsonb_build_object(
+    'success', true,
+    'document_number', v_document_number,
+    'verification_token', v_verification_token,
+    'snapshot', p_snapshot
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.issue_referee_assignment_letter_rpc(uuid, text, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.issue_referee_assignment_letter_rpc(uuid, text, jsonb) TO authenticated;
+
 COMMIT;

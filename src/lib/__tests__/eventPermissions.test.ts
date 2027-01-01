@@ -23,6 +23,11 @@ describe("eventPermissions", () => {
     expect(getInitialEventStatusForRole("admin_provinsi")).toBe("DISETUJUI");
   });
 
+  it("allows Super Admin to access assignment operations globally", () => {
+    const approvedGowa = { status: "DISETUJUI", kabupaten_kota_id: GOWA, created_by: "panitia-1" };
+    expect(canAccessAssignRefereesForEvent("super_admin", null, approvedGowa)).toBe(true);
+  });
+
   it("restricts Admin Kab/Kota approval and referee assignment strictly to their own kabupaten", () => {
     const pendingMakassar = { status: "DIAJUKAN", kabupaten_kota_id: MAKASSAR, created_by: "panitia-1" };
     const pendingGowa = { status: "DIAJUKAN", kabupaten_kota_id: GOWA, created_by: "panitia-2" };

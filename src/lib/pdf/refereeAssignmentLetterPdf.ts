@@ -151,6 +151,7 @@ export function buildRefereeAssignmentLetterTextLines(payload: RefereeAssignment
     "4. memperhatikan dan melaksanakan ketentuan-ketentuan yang berkaitan dengan rekomendasi kegiatan;",
     "5. membuat laporan kegiatan dan dikirimkan ke email: Sulsel.afp@gmail.com setelah kegiatan selesai.",
     "Demikian surat ini kami buat, atas perhatiannya kami ucapkan terima kasih. Wassalamu alaikum warahmatullahi wabarakatu.",
+    `Barcode Nomor Surat: ${payload.documentNumber}`,
     `Barcode Verifikasi: ${payload.verificationUrl}`,
     `Hash Integritas SHA-256: ${payload.contentHash}`,
   ];
@@ -307,7 +308,7 @@ export async function generateRefereeAssignmentLetterPdf(payload: RefereeAssignm
     });
   }
 
-  const signatureQrX = signatureX + (190 - signatureQrSize) / 2;
+  const signatureQrX = signatureX + 190 - signatureQrSize;
   const signatureQrY = signaturesY - 18 - signatureQrSize;
   if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
     try {
@@ -393,6 +394,32 @@ export async function generateRefereeAssignmentLetterPdf(payload: RefereeAssignm
       cellX += columns[columnIndex];
     });
   });
+
+  if (typeof document !== "undefined" && !(typeof process !== "undefined" && process.versions?.node)) {
+    try {
+      const appendixBarcodeBytes = await renderCode128BarcodePngBytes(payload.documentNumber);
+      if (appendixBarcodeBytes) {
+        const appendixBarcode = await pdf.embedPng(appendixBarcodeBytes);
+        const appendixBarcodeSize = appendixBarcode.scaleToFit(185, 30);
+        appendix.drawImage(appendixBarcode, {
+          x: PAGE_MARGIN,
+          y: 52,
+          width: appendixBarcodeSize.width,
+          height: appendixBarcodeSize.height,
+        });
+        const appendixDocumentNumberWidth = regular.widthOfTextAtSize(payload.documentNumber, 6.5);
+        appendix.drawText(payload.documentNumber, {
+          x: PAGE_MARGIN + (185 - appendixDocumentNumberWidth) / 2,
+          y: 44,
+          size: 6.5,
+          font: regular,
+          color: DARK_GRAY,
+        });
+      }
+    } catch {
+      // Barcode remains optional.
+    }
+  }
   drawFooter(appendix, regular, appendixSize.width);
 
   return pdf.save();

@@ -73,8 +73,11 @@ export const handler = async (req: Request): Promise<Response> => {
     const appOrigin = resolveAppOrigin(req);
     const caller = await resolveCaller(req, supabase);
     if (!caller) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
-    if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
+    if (!hasAnyRole(caller, ["super_admin", "admin_provinsi", "admin_kab_kota"])) {
+      return new Response(JSON.stringify({
+        error: "Forbidden",
+        detail: "Akun tidak memiliki role super_admin, admin_provinsi, atau admin_kab_kota.",
+      }), { status: 403, headers: corsHeaders });
     }
 
     const body = await req.json().catch(() => null) as {
@@ -96,8 +99,14 @@ export const handler = async (req: Request): Promise<Response> => {
     if (event.status !== "DISETUJUI" && event.status !== "SELESAI") {
       return new Response(JSON.stringify({ error: "Event is not approved" }), { status: 409, headers: corsHeaders });
     }
-    if (caller.roles.includes("admin_kab_kota") && event.kabupaten_kota_id !== caller.kabupatenKotaId) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
+    if (!caller.roles.includes("super_admin")
+      && !caller.roles.includes("admin_provinsi")
+      && caller.roles.includes("admin_kab_kota")
+      && event.kabupaten_kota_id !== caller.kabupatenKotaId) {
+      return new Response(JSON.stringify({
+        error: "Forbidden",
+        detail: "Admin Kabupaten/Kota hanya dapat menyelesaikan penugasan event di wilayahnya sendiri.",
+      }), { status: 403, headers: corsHeaders });
     }
 
     const { data: assignments, error: assignmentsError } = await supabase
