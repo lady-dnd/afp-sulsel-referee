@@ -93,6 +93,8 @@ import { Route as AdminOnegateWhatsappSecurityRouteImport } from './routes/admin
 import { Route as AdminOnegateWhatsappTemplatesRouteImport } from './routes/admin.onegate-whatsapp.templates'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
 import { Route as ApiPublicBackupRunRouteImport } from './routes/api/public/backup-run'
+import { Route as ApiPublicEventAutocompleteRunRouteImport } from './routes/api/public/event-autocomplete-run'
+import { Route as ApiPublicEventRemindersRunRouteImport } from './routes/api/public/event-reminders-run'
 import { Route as ApiPublicIncompleteAccountsCleanupRouteImport } from './routes/api/public/incomplete-accounts-cleanup'
 import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
 import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/public/meta-whatsapp-webhook'
@@ -558,6 +560,18 @@ const ApiPublicBackupRunRoute = ApiPublicBackupRunRouteImport.update({
   path: '/api/public/backup-run',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEventAutocompleteRunRoute =
+  ApiPublicEventAutocompleteRunRouteImport.update({
+    id: '/api/public/event-autocomplete-run',
+    path: '/api/public/event-autocomplete-run',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicEventRemindersRunRoute =
+  ApiPublicEventRemindersRunRouteImport.update({
+    id: '/api/public/event-reminders-run',
+    path: '/api/public/event-reminders-run',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIncompleteAccountsCleanupRoute =
   ApiPublicIncompleteAccountsCleanupRouteImport.update({
     id: '/api/public/incomplete-accounts-cleanup',
@@ -823,6 +837,8 @@ export interface FileRoutesByFullPath {
   '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
+  '/api/public/event-autocomplete-run': typeof ApiPublicEventAutocompleteRunRoute
+  '/api/public/event-reminders-run': typeof ApiPublicEventRemindersRunRoute
   '/api/public/incomplete-accounts-cleanup': typeof ApiPublicIncompleteAccountsCleanupRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
@@ -943,6 +959,8 @@ export interface FileRoutesByTo {
   '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
+  '/api/public/event-autocomplete-run': typeof ApiPublicEventAutocompleteRunRoute
+  '/api/public/event-reminders-run': typeof ApiPublicEventRemindersRunRoute
   '/api/public/incomplete-accounts-cleanup': typeof ApiPublicIncompleteAccountsCleanupRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
@@ -1064,6 +1082,8 @@ export interface FileRoutesById {
   '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
+  '/api/public/event-autocomplete-run': typeof ApiPublicEventAutocompleteRunRoute
+  '/api/public/event-reminders-run': typeof ApiPublicEventRemindersRunRoute
   '/api/public/incomplete-accounts-cleanup': typeof ApiPublicIncompleteAccountsCleanupRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
@@ -1186,6 +1206,8 @@ export interface FileRouteTypes {
     | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
+    | '/api/public/event-autocomplete-run'
+    | '/api/public/event-reminders-run'
     | '/api/public/incomplete-accounts-cleanup'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
@@ -1306,6 +1328,8 @@ export interface FileRouteTypes {
     | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
+    | '/api/public/event-autocomplete-run'
+    | '/api/public/event-reminders-run'
     | '/api/public/incomplete-accounts-cleanup'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
@@ -1426,6 +1450,8 @@ export interface FileRouteTypes {
     | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
+    | '/api/public/event-autocomplete-run'
+    | '/api/public/event-reminders-run'
     | '/api/public/incomplete-accounts-cleanup'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
@@ -1538,6 +1564,8 @@ export interface RootRouteChildren {
   SchoolsIndexRoute: typeof SchoolsIndexRoute
   ApiFunctionsNameRoute: typeof ApiFunctionsNameRoute
   ApiPublicBackupRunRoute: typeof ApiPublicBackupRunRoute
+  ApiPublicEventAutocompleteRunRoute: typeof ApiPublicEventAutocompleteRunRoute
+  ApiPublicEventRemindersRunRoute: typeof ApiPublicEventRemindersRunRoute
   ApiPublicIncompleteAccountsCleanupRoute: typeof ApiPublicIncompleteAccountsCleanupRoute
   ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
@@ -2164,6 +2192,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBackupRunRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/event-autocomplete-run': {
+      id: '/api/public/event-autocomplete-run'
+      path: '/api/public/event-autocomplete-run'
+      fullPath: '/api/public/event-autocomplete-run'
+      preLoaderRoute: typeof ApiPublicEventAutocompleteRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/event-reminders-run': {
+      id: '/api/public/event-reminders-run'
+      path: '/api/public/event-reminders-run'
+      fullPath: '/api/public/event-reminders-run'
+      preLoaderRoute: typeof ApiPublicEventRemindersRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/incomplete-accounts-cleanup': {
       id: '/api/public/incomplete-accounts-cleanup'
       path: '/api/public/incomplete-accounts-cleanup'
@@ -2508,6 +2550,8 @@ const rootRouteChildren: RootRouteChildren = {
   SchoolsIndexRoute: SchoolsIndexRoute,
   ApiFunctionsNameRoute: ApiFunctionsNameRoute,
   ApiPublicBackupRunRoute: ApiPublicBackupRunRoute,
+  ApiPublicEventAutocompleteRunRoute: ApiPublicEventAutocompleteRunRoute,
+  ApiPublicEventRemindersRunRoute: ApiPublicEventRemindersRunRoute,
   ApiPublicIncompleteAccountsCleanupRoute:
     ApiPublicIncompleteAccountsCleanupRoute,
   ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,

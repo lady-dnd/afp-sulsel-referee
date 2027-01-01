@@ -5,7 +5,11 @@ import { Resend } from "resend";
 import { SMTPClient } from "@/server/edge-runtime";
 import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
-import { buildEventRecommendationApprovalWhatsApp, buildEventRecommendationWaitingWhatsApp } from "@/lib/eventRecommendation";
+import {
+  buildEventRecommendationApprovalWhatsApp,
+  buildEventRecommendationWaitingWhatsApp,
+  buildEventRejectionWhatsApp,
+} from "@/lib/eventRecommendation";
 import { buildAdminNewEventNotification } from "@/lib/adminNotifications";
 import { dispatchAdminWhatsAppFanout } from "./_shared/admin-whatsapp-fanout";
 import { resolveNotificationAppOrigin } from "./_shared/notification-origin";
@@ -135,14 +139,7 @@ const handler = async (req: Request): Promise<Response> => {
       : !!(emailSettings.smtp_host && emailSettings.smtp_user && emailSettings.smtp_password);
 
     const senderEmail = `${emailSettings.sender_email_name} <${emailSettings.sender_email_address}>`;
-    console.log("Email settings loaded:", {
-      provider: emailSettings.email_provider,
-      hasSenderEmail: Boolean(emailSettings.sender_email_address),
-      hasAssociationEmail: Boolean(emailSettings.association_email),
-    });
-
     const { eventId, type = "submission", approvalNotes, rejectionReason, notificationStage }: EventNotificationRequest = await req.json();
-    console.log("Processing event notification:", { eventId, type });
 
     if (type === "approval" && notificationStage !== "waiting_referee_assignment" && notificationStage !== "issued") {
       return new Response(JSON.stringify({ success: false, error: "notificationStage is required for approval notifications" }), {
@@ -203,6 +200,7 @@ const handler = async (req: Request): Promise<Response> => {
       applicant_name?: string | null;
       applicant_organization?: string | null;
       organizer_user_id?: string | null;
+      applicant_phone?: string | null;
       recommendation_token?: string | null;
       recommendation_number?: string | null;
     };
@@ -252,8 +250,6 @@ const handler = async (req: Request): Promise<Response> => {
       applicantPhone = applicantContact?.applicant_phone ?? null;
     }
 
-    console.log("Event notification context loaded:", { event_id: eventId, type });
-
     // Format event date
     const eventDate = new Date(event.date).toLocaleDateString("id-ID", {
       weekday: "long",
@@ -273,7 +269,6 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Download document if exists
       if (event.document_path) {
-        console.log("Downloading document:", event.document_path);
         const { data: fileData, error: downloadError } = await supabase.storage
           .from("documents")
           .download(event.document_path);
@@ -289,7 +284,6 @@ const handler = async (req: Request): Promise<Response> => {
             filename,
             content: base64Content,
           });
-          console.log("Document attached:", filename);
         }
       }
 
@@ -583,6 +577,74 @@ const handler = async (req: Request): Promise<Response> => {
         },
       });
       if (auditError) console.error("Event recommendation notification audit failed:", auditError.message);
+
+      const notificationSent = emailStatus === "sent" || whatsappStatus === "sent";
+      return new Response(JSON.stringify({
+        success: notificationSent,
+        emailStatus,
+        emailSent: emailStatus === "sent",
+        emailId,
+        whatsappStatus,
+        whatsappProvider,
+        ...(!notificationSent ? { warning: "All configured notification channels failed or were skipped." } : {}),
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    if (type === "rejection") {
+      const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
+      const organizerUserId = eventWithRecommendation.organizer_user_id || event.created_by;
+      let whatsappStatus: "sent" | "failed" | "skipped" = "skipped";
+      let whatsappProvider: string | null = null;
+      let whatsappErrorCode: string | null = null;
+      let applicantPhone = eventWithRecommendation.applicant_phone ?? null;
+
+      try {
+        if (!applicantPhone && organizerUserId) {
+          const { data: contact, error: contactError } = await supabase
+            .from("account_registration_contacts")
+            .select("whatsapp_number")
+            .eq("user_id", organizerUserId)
+            .maybeSingle();
+          if (contactError) throw new Error("Organizer WhatsApp contact lookup failed");
+          applicantPhone = contact?.whatsapp_number ?? null;
+        }
+
+        const normalizedPhone = normalizeWhatsAppNumber(applicantPhone);
+        if (!normalizedPhone) {
+          whatsappStatus = "skipped";
+          whatsappErrorCode = "WHATSAPP_CONTACT_MISSING";
+        } else {
+          const provider = await getActiveWhatsAppProvider(supabase);
+          const template = buildEventRejectionWhatsApp({
+            applicantName,
+            eventName: event.name,
+            rejectionReason: rejectionReason || "Tidak ada alasan yang diberikan.",
+            onegateTemplateId: Deno.env.get("ONEGATE_EVENT_REJECTION_TEMPLATE_ID")?.trim() || undefined,
+          });
+          const delivery = await sendWhatsAppTemplate(provider, { phone: normalizedPhone, ...template });
+          whatsappStatus = delivery.ok ? "sent" : "failed";
+          whatsappProvider = delivery.provider;
+          whatsappErrorCode = delivery.ok ? null : delivery.errorCode;
+        }
+      } catch {
+        whatsappStatus = "failed";
+        whatsappErrorCode = "WHATSAPP_DELIVERY_FAILED";
+        console.warn("Event rejection WhatsApp delivery failed");
+      }
+
+      const { error: auditError } = await supabase.from("audit_logs").insert({
+        action: "EVENT_REJECTION_NOTIFICATION_DISPATCHED",
+        entity_type: "event",
+        entity_id: eventId,
+        actor_id: caller.user.id,
+        metadata: {
+          email_status: emailStatus,
+          whatsapp_status: whatsappStatus,
+          whatsapp_provider: whatsappProvider,
+          whatsapp_error_code: whatsappErrorCode,
+        },
+      });
+      if (auditError) console.error("Event rejection notification audit failed");
 
       const notificationSent = emailStatus === "sent" || whatsappStatus === "sent";
       return new Response(JSON.stringify({

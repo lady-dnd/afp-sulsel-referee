@@ -21,6 +21,74 @@ export interface EventRecommendationWaitingWhatsAppInput {
   onegateVariables?: Record<string, string>;
 }
 
+export interface EventRejectionWhatsAppInput {
+  applicantName: string;
+  eventName: string;
+  rejectionReason: string;
+  submitUrl?: string;
+  onegateTemplateId?: string;
+}
+
+export interface EventReminderWhatsAppInput {
+  refereeName: string;
+  role: string;
+  eventName: string;
+  eventDates: string;
+  venue: string;
+  daysBeforeEvent: number;
+  onegateTemplateId?: string;
+}
+
+function getOptionalTemplateId(input: string | undefined, envName: string): string | undefined {
+  const fromEnvironment = typeof process !== "undefined" ? process.env[envName] : undefined;
+  return (input ?? fromEnvironment)?.trim() || undefined;
+}
+
+export function buildEventRejectionWhatsApp(input: EventRejectionWhatsAppInput) {
+  const reason = input.rejectionReason.replace(/\s+/g, " ").trim().slice(0, 300);
+  const variables = {
+    applicant_name: input.applicantName.trim(),
+    event_name: input.eventName.trim(),
+    rejection_reason: reason || "Alasan tidak dicantumkan.",
+  };
+  const text = `Halo *${variables.applicant_name}*, pengajuan event *"${variables.event_name}"* telah *DITOLAK*.\nAlasan: ${variables.rejection_reason}\nSilakan perbaiki pengajuan atau ajukan kembali melalui aplikasi AFP Sulsel.${input.submitUrl ? `\n${input.submitUrl}` : ""}`;
+  const templateName = "afp_sulsel_event_rejection";
+  return {
+    templateName,
+    variables,
+    metaTemplateName: templateName,
+    metaTemplateLanguage: "id",
+    metaParameters: Object.values(variables).map((text) => ({ text })),
+    onegateTemplateId: getOptionalTemplateId(input.onegateTemplateId, "ONEGATE_EVENT_REJECTION_TEMPLATE_ID"),
+    onegateVariables: variables,
+    text,
+  };
+}
+
+export function buildEventReminderWhatsApp(input: EventReminderWhatsAppInput) {
+  const timing = input.daysBeforeEvent === 1 ? "dimulai besok" : `dimulai dalam ${input.daysBeforeEvent} hari`;
+  const variables = {
+    referee_name: input.refereeName.trim(),
+    role: input.role.trim(),
+    event_name: input.eventName.trim(),
+    event_dates: input.eventDates.trim(),
+    venue: input.venue.trim(),
+    event_timing: timing,
+  };
+  const templateName = "afp_sulsel_event_reminder";
+  const text = `Halo *${variables.referee_name}*, pengingat: event *"${variables.event_name}"* ${timing}.\nPeran tugas: *${variables.role}*\nLokasi: ${variables.venue}\nTanggal: ${variables.event_dates}\nAFP Sulsel`;
+  return {
+    templateName,
+    variables,
+    metaTemplateName: templateName,
+    metaTemplateLanguage: "id",
+    metaParameters: Object.values(variables).map((text) => ({ text })),
+    onegateTemplateId: getOptionalTemplateId(input.onegateTemplateId, "ONEGATE_EVENT_REMINDER_TEMPLATE_ID"),
+    onegateVariables: variables,
+    text,
+  };
+}
+
 export interface RecommendationRefereeAttachment {
   fullName: string;
   licenseLevel: string | null;

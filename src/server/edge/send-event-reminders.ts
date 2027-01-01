@@ -1,6 +1,10 @@
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
+import { classifyEventAutomationRequest, unauthorizedCronResponse } from "./_shared/event-automation-cron";
+import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
+import { buildEventReminderWhatsApp } from "@/lib/eventRecommendation";
+import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +15,8 @@ interface EventReminderRow {
   id: string;
   name: string;
   start_date: string;
+  end_date?: string | null;
+  date?: string | null;
   location?: string | null;
   kabupaten_kota_id?: string | null;
   created_by?: string | null;
@@ -32,44 +38,65 @@ interface ReminderResult {
   eventId: string;
   eventName: string;
   refereesNotified: number;
+  whatsappSent: number;
+  whatsappFailed: number;
+  whatsappSkipped: number;
   errors: string[];
+}
+
+function formatEventDates(startDate: string, endDate?: string | null): string {
+  const format = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return endDate && endDate !== startDate ? `${format(startDate)} s.d. ${format(endDate)}` : format(startDate);
 }
 
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), {
+    status: 405,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 
   try {
+    const automationAuth = classifyEventAutomationRequest(req);
+    if (automationAuth === "invalid-cron") return unauthorizedCronResponse();
+    const isCron = automationAuth === "cron";
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const caller = await resolveCaller(req, supabase);
-    if (!caller) {
+    const caller = isCron ? null : await resolveCaller(req, supabase);
+    if (!isCron && !caller) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota", "panitia"])) {
+    if (!isCron && caller && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota", "panitia"])) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const body = await req.json() as SendEventRemindersRequest;
-    const daysBeforeEvent = body.daysBeforeEvent || 1; // Default: remind 1 day before
+    const body = await req.json().catch(() => ({})) as SendEventRemindersRequest;
+    const daysBeforeEvent = body.daysBeforeEvent ?? 1;
+    if (!Number.isInteger(daysBeforeEvent) || daysBeforeEvent < 1 || daysBeforeEvent > 14) {
+      return new Response(JSON.stringify({ error: "daysBeforeEvent must be an integer from 1 to 14" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    console.log(`Checking for events starting in ${daysBeforeEvent} day(s)...`);
-
-    // Calculate target date
     const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + daysBeforeEvent);
+    targetDate.setUTCDate(targetDate.getUTCDate() + daysBeforeEvent);
     const targetDateStr = targetDate.toISOString().split("T")[0];
-
-    console.log("Target date:", targetDateStr);
 
     // Find approved events that start on the target date
     const { data: events, error: eventsError } = await supabase
@@ -96,14 +123,12 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     const scopedEvents = ((events ?? []) as EventReminderRow[]).filter((event) => {
-      if (caller.roles.includes("admin_provinsi")) return true;
-      if (caller.roles.includes("admin_kab_kota")) {
+      if (isCron || caller?.roles.includes("admin_provinsi")) return true;
+      if (caller?.roles.includes("admin_kab_kota")) {
         return event.kabupaten_kota_id === caller.kabupatenKotaId;
       }
-      return event.created_by === caller.user.id;
+      return event.created_by === caller?.user.id;
     });
-
-    console.log(`Found ${scopedEvents.length} events starting on ${targetDateStr}`);
 
     const results: ReminderResult[] = [];
 
@@ -113,6 +138,9 @@ const handler = async (req: Request): Promise<Response> => {
         eventId: event.id,
         eventName: event.name,
         refereesNotified: 0,
+        whatsappSent: 0,
+        whatsappFailed: 0,
+        whatsappSkipped: 0,
         errors: [],
       };
 
@@ -131,8 +159,6 @@ const handler = async (req: Request): Promise<Response> => {
         continue;
       }
 
-      console.log(`Event "${event.name}" has ${assignments?.length || 0} confirmed assignments`);
-
       // Send reminder to each referee
       for (const assignment of (assignments ?? []) as AssignmentWithRefereeRow[]) {
         try {
@@ -150,7 +176,9 @@ const handler = async (req: Request): Promise<Response> => {
           // Send email reminder
           const emailResponse = await supabase.functions.invoke("send-assignment-notification", {
             headers: {
-              Authorization: req.headers.get("Authorization") || "",
+              Authorization: isCron
+                ? `Bearer ${Deno.env.get("EVENT_AUTOMATION_CRON_SECRET")}`
+                : req.headers.get("Authorization") || "",
             },
             body: {
               assignmentId: assignment.id,
@@ -169,6 +197,42 @@ const handler = async (req: Request): Promise<Response> => {
         } catch (err: unknown) {
           result.errors.push(`Failed for referee ${assignment.referee_id}: ${err instanceof Error ? err.message : "Unknown error"}`);
         }
+
+        try {
+          const [contactResult, profileResult] = await Promise.all([
+            supabase.from("referee_contacts").select("whatsapp_number").eq("referee_id", assignment.referee_id).maybeSingle(),
+            supabase.from("profiles").select("full_name").eq("id", assignment.referee_id).maybeSingle(),
+          ]);
+          if (contactResult.error || profileResult.error) throw new Error("Contact lookup failed");
+          const phone = normalizeWhatsAppNumber(contactResult.data?.whatsapp_number);
+          if (!phone) {
+            result.whatsappSkipped++;
+            continue;
+          }
+
+          const eventStartDate = event.start_date || event.date || targetDateStr;
+          const provider = await getActiveWhatsAppProvider(supabase);
+          const delivery = await sendWhatsAppTemplate(provider, {
+            phone,
+            ...buildEventReminderWhatsApp({
+              refereeName: profileResult.data?.full_name || "Wasit",
+              role: assignment.role === "UTAMA" ? "Wasit Utama" : assignment.role === "CADANGAN" ? "Wasit Cadangan" : assignment.role,
+              eventName: event.name,
+              eventDates: formatEventDates(eventStartDate, event.end_date),
+              venue: event.location || "Lokasi belum ditentukan",
+              daysBeforeEvent,
+              onegateTemplateId: Deno.env.get("ONEGATE_EVENT_REMINDER_TEMPLATE_ID")?.trim() || undefined,
+            }),
+          });
+          if (delivery.ok) result.whatsappSent++;
+          else {
+            result.whatsappFailed++;
+            result.errors.push(`WhatsApp failed for referee ${assignment.referee_id}: ${delivery.errorCode}`);
+          }
+        } catch {
+          result.whatsappFailed++;
+          result.errors.push(`WhatsApp failed for referee ${assignment.referee_id}`);
+        }
       }
 
       results.push(result);
@@ -178,7 +242,9 @@ const handler = async (req: Request): Promise<Response> => {
     const totalEvents = results.length;
     const failedEvents = results.filter(r => !r.success).length;
 
-    console.log(`Reminder summary: ${totalNotified} referees notified across ${totalEvents} events`);
+    const whatsappSent = results.reduce((sum, result) => sum + result.whatsappSent, 0);
+    const whatsappFailed = results.reduce((sum, result) => sum + result.whatsappFailed, 0);
+    const whatsappSkipped = results.reduce((sum, result) => sum + result.whatsappSkipped, 0);
 
     // Log to audit
     if (totalEvents > 0) {
@@ -186,13 +252,17 @@ const handler = async (req: Request): Promise<Response> => {
         action: "SEND_EVENT_REMINDERS",
         entity_type: "events",
         entity_id: "00000000-0000-0000-0000-000000000000",
-        actor_id: null,
+        actor_id: isCron ? null : caller?.user.id ?? null,
         metadata: {
           daysBeforeEvent,
           targetDate: targetDateStr,
           totalEvents,
           totalNotified,
           failedEvents,
+          whatsapp_sent: whatsappSent,
+          whatsapp_failed: whatsappFailed,
+          whatsapp_skipped: whatsappSkipped,
+          trigger: isCron ? "cron" : "manual",
         },
       });
     }
@@ -205,12 +275,15 @@ const handler = async (req: Request): Promise<Response> => {
         totalEvents,
         totalNotified,
         failedEvents,
+        whatsappSent,
+        whatsappFailed,
+        whatsappSkipped,
         results,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {
-    console.error("Error in send-event-reminders:", error);
+    console.error("Event reminder task failed");
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : "Unknown server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

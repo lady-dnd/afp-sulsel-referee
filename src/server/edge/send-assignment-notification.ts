@@ -3,6 +3,7 @@ import { createClient } from "@/server/edge-runtime";
 import { Resend } from "resend";
 import { SMTPClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
+import { classifyEventAutomationRequest, unauthorizedCronResponse } from "./_shared/event-automation-cron";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +25,7 @@ interface RegionNotificationData {
 interface EventNotificationData {
   id: string;
   name: string;
+  status?: string | null;
   start_date?: string | null;
   end_date?: string | null;
   date?: string | null;
@@ -156,14 +158,17 @@ const handler = async (req: Request): Promise<Response> => {
     if (!supabaseUrl || !supabaseServiceKey) throw new Error("Server configuration unavailable");
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    const caller = await resolveCaller(req, supabase);
-    if (!caller) {
+    const automationAuth = classifyEventAutomationRequest(req);
+    if (automationAuth === "invalid-cron") return unauthorizedCronResponse();
+    const isCron = automationAuth === "cron";
+    const caller = isCron ? null : await resolveCaller(req, supabase);
+    if (!isCron && !caller) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
+    if (!isCron && caller && !hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -172,8 +177,12 @@ const handler = async (req: Request): Promise<Response> => {
 
     const body: AssignmentNotificationRequest = await req.json();
     const { assignmentId, refereeId, eventId, type, role } = body;
-
-    console.log("Processing assignment notification:", body);
+    if (isCron && (type !== "reminder" || !assignmentId)) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Get email settings
     const emailSettings = await getEmailSettings(supabase);
@@ -195,7 +204,7 @@ const handler = async (req: Request): Promise<Response> => {
         .from("event_assignments")
         .select(`
           *,
-          event:event_id (id, name, start_date, end_date, date, location, category, created_by, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id (name)),
+          event:event_id (id, name, status, start_date, end_date, date, location, category, created_by, kabupaten_kota_id, kabupaten_kota:kabupaten_kota_id (name)),
           referee:referee_id (id, full_name)
         `)
         .eq("id", assignmentId)
@@ -211,6 +220,12 @@ const handler = async (req: Request): Promise<Response> => {
       assignment = assignmentData as unknown as AssignmentNotificationData;
       event = assignment.event;
       referee = assignment.referee;
+      if (isCron && (assignmentData.status !== "confirmed" || event?.status !== "DISETUJUI")) {
+        return new Response(JSON.stringify({ error: "Reminder target is not eligible" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     } else if (eventId && refereeId) {
       // Get event and referee separately
       const [eventResult, refereeResult] = await Promise.all([
@@ -237,7 +252,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     if (
-      caller.roles.includes("admin_kab_kota") &&
+      caller?.roles.includes("admin_kab_kota") &&
       event.kabupaten_kota_id !== caller.kabupatenKotaId
     ) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
@@ -411,8 +426,6 @@ const handler = async (req: Request): Promise<Response> => {
       `;
     }
 
-    console.log("Sending assignment email via", emailSettings.email_provider, "for referee:", referee.id);
-
     const emailResult = emailSettings.email_provider === "smtp"
       ? await sendWithSMTP(emailSettings, recipientEmail, emailSubject, emailHtml)
       : await sendWithResend(
@@ -422,8 +435,6 @@ const handler = async (req: Request): Promise<Response> => {
           emailSubject,
           emailHtml
         );
-
-    console.log("Email sent successfully:", emailResult);
 
     return new Response(
       JSON.stringify({ success: true, recipientEmail, emailId: emailResult?.id, emailSent: true }),
