@@ -55,6 +55,12 @@ describe("banner presets", () => {
     expect(carousel).toContain("Belum ada sponsor aktif saat ini.");
   });
 
+  it("memoizes filtered rows so media state updates do not restart the loading effect", () => {
+    const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
+    expect(carousel).toContain("const rows = useMemo(() => mode === \"sponsors\"");
+    expect(carousel).toContain("[activeRows, mode]);");
+  });
+
   it("keeps banner management and carousel surfaces within mobile bounds", () => {
     const admin = readFileSync("src/routes/admin.banners.tsx", "utf8");
     const alertDialog = readFileSync("src/components/ui/alert-dialog.tsx", "utf8");

@@ -40,11 +40,11 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
   const { user } = useAuth();
   const banners = useActiveBanners(placement, regionId, role);
   const activeRows = banners.data ?? emptyBanners;
-  const rows = mode === "sponsors"
+  const rows = useMemo(() => mode === "sponsors"
     ? activeRows.filter((banner) => banner.is_sponsor || banner.category === "sponsorship")
     : mode === "non-sponsors"
       ? activeRows.filter((banner) => !banner.is_sponsor && banner.category !== "sponsorship")
-      : activeRows;
+      : activeRows, [activeRows, mode]);
   const [popup, setPopup] = useState<ActiveBanner | null>(null);
   const [detailBanner, setDetailBanner] = useState<ActiveBanner | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
