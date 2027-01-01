@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { invokeServerTask } from "@/lib/server-tasks";
  import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
  import { supabase } from "@/integrations/supabase/client";
@@ -12,51 +11,60 @@ import { invokeServerTask } from "@/lib/server-tasks";
    kabupaten_kota_name: string | null;
    requested_role: string | null;
    created_at: string;
+   incomplete_warned_at: string | null;
+   incomplete_cleanup_after: string | null;
+   incomplete_cleanup_status: string | null;
  }
+
+interface IncompleteProfileQueryResult {
+  data: unknown[] | null;
+  error: { message: string } | null;
+}
+
+interface IncompleteProfileQuery extends PromiseLike<IncompleteProfileQueryResult> {
+  eq(column: string, value: unknown): IncompleteProfileQuery;
+  in(column: string, values: unknown[]): IncompleteProfileQuery;
+  order(column: string, options?: { ascending?: boolean }): IncompleteProfileQuery;
+}
+
+interface IncompleteProfileReader {
+  from(table: "profiles"): {
+    select(columns: string): IncompleteProfileQuery;
+  };
+}
+
+type IncompleteProfileRow = Omit<IncompleteProfile, "email" | "kabupaten_kota_name">;
  
  export function useIncompleteProfiles() {
    return useQuery({
      queryKey: ["incomplete-profiles"],
      queryFn: async () => {
-       // Get profiles where is_profile_complete = false and registration_status = approved
-       const { data: profiles, error: profilesError } = await supabase
+      const reader = supabase as unknown as IncompleteProfileReader;
+      const { data, error: profilesError } = await reader
          .from("profiles")
-         .select(`
-           id,
-           full_name,
-           kabupaten_kota_id,
-           requested_role,
-           created_at,
-           kabupaten_kota:kabupaten_kota_id (
-             id,
-             name
-           )
-         `)
+        .select("id,full_name,kabupaten_kota_id,requested_role,created_at,incomplete_warned_at,incomplete_cleanup_after,incomplete_cleanup_status")
          .eq("is_profile_complete", false)
-         .eq("registration_status", "approved")
+        .in("registration_status", ["pending", "approved"])
          .order("created_at", { ascending: false });
  
        if (profilesError) throw profilesError;
- 
-       // Get emails from auth.users (need to use RPC or edge function)
-       // For now, we'll use a separate query to get user data
-       const userIds = (profiles || []).map(p => p.id);
-       
-       if (userIds.length === 0) return [];
- 
-       // We can't directly query auth.users, so we'll need to handle this differently
-       // For now, return profiles without email (will be fetched by edge function)
-       const incompleteProfiles: IncompleteProfile[] = (profiles || []).map(profile => ({
-         id: profile.id,
-         full_name: profile.full_name,
-         email: "", // Will be populated by edge function when sending
-         kabupaten_kota_id: profile.kabupaten_kota_id,
-         kabupaten_kota_name: profile.kabupaten_kota?.name || null,
-         requested_role: profile.requested_role,
-         created_at: profile.created_at,
-       }));
- 
-       return incompleteProfiles;
+      const profiles = (data ?? []) as IncompleteProfileRow[];
+      const regionIds = [...new Set(profiles.flatMap((profile) => profile.kabupaten_kota_id ? [profile.kabupaten_kota_id] : []))];
+      const regionNames = new Map<string, string>();
+      if (regionIds.length > 0) {
+        const { data: regions, error: regionError } = await supabase
+          .from("kabupaten_kota")
+          .select("id,name")
+          .in("id", regionIds);
+        if (regionError) throw regionError;
+        for (const region of regions ?? []) regionNames.set(region.id, region.name);
+      }
+
+      return profiles.map((profile) => ({
+        ...profile,
+        email: "",
+        kabupaten_kota_name: profile.kabupaten_kota_id ? regionNames.get(profile.kabupaten_kota_id) ?? null : null,
+      }));
      },
    });
  }
@@ -69,7 +77,7 @@ import { invokeServerTask } from "@/lib/server-tasks";
          .from("profiles")
          .select("id", { count: "exact", head: true })
          .eq("is_profile_complete", false)
-         .eq("registration_status", "approved");
+        .in("registration_status", ["pending", "approved"]);
  
        if (error) throw error;
        return count || 0;

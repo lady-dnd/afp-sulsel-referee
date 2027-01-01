@@ -25,7 +25,7 @@
    useIncompleteProfileCount,
    useSendProfileReminder 
  } from "@/hooks/useIncompleteProfiles";
- import { formatDistanceToNow } from "date-fns";
+ import { format, formatDistanceToNow } from "date-fns";
  import { id as localeId } from "date-fns/locale";
  
  export function IncompleteProfilesBanner() {
@@ -135,7 +135,7 @@
              </div>
            ) : profiles && profiles.length > 0 ? (
              <>
-               <div className="rounded-md border">
+               <div className="overflow-x-auto rounded-md border">
                  <Table>
                    <TableHeader>
                      <TableRow>
@@ -150,6 +150,9 @@
                        <TableHead>Nama</TableHead>
                        <TableHead>Role Diminta</TableHead>
                        <TableHead>Kabupaten/Kota</TableHead>
+                      <TableHead>Peringatan WA</TableHead>
+                      <TableHead>Batas auto-delete</TableHead>
+                      <TableHead>Status cleanup</TableHead>
                        <TableHead>Terdaftar</TableHead>
                        <TableHead className="w-24">Aksi</TableHead>
                      </TableRow>
@@ -180,6 +183,19 @@
                          <TableCell>
                            {profile.kabupaten_kota_name || "-"}
                          </TableCell>
+                        <TableCell className="text-sm">
+                          {profile.incomplete_warned_at
+                            ? `Terkirim ${formatDistanceToNow(new Date(profile.incomplete_warned_at), { addSuffix: true, locale: localeId })}`
+                            : "Belum dikirim"}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {profile.incomplete_cleanup_after
+                            ? format(new Date(profile.incomplete_cleanup_after), "d MMM yyyy", { locale: localeId })
+                            : "-"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{profile.incomplete_cleanup_status || "Belum dijadwalkan"}</Badge>
+                        </TableCell>
                          <TableCell className="text-sm text-muted-foreground">
                            {formatDistanceToNow(new Date(profile.created_at), {
                              addSuffix: true,

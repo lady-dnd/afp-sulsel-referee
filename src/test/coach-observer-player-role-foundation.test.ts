@@ -25,6 +25,18 @@ describe("coach, observer, and player role foundation", () => {
     expect(foundationMigration).toContain("tournament_official_directory_user_id_unique_idx");
   });
 
+  it("returns only the signed-in coach's official license through a server task", () => {
+    const authorization = readFileSync(resolve(process.cwd(), "src/server/edge/_shared/authorization.ts"), "utf8");
+    const licenseTask = readFileSync(resolve(process.cwd(), "src/server/edge/get-own-coach-license.ts"), "utf8");
+    const coachDashboard = readFileSync(resolve(process.cwd(), "src/routes/coach-dashboard.tsx"), "utf8");
+    expect(authorization).toContain('role === "pelatih"');
+    expect(licenseTask).toContain('hasAnyRole(caller, ["pelatih"])');
+    expect(licenseTask).toContain('.eq("user_id", caller.user.id)');
+    expect(licenseTask).not.toContain('req.json(');
+    expect(coachDashboard).toContain("coachLicenseQuery.data?.license_type");
+    expect(coachDashboard).toContain("coachLicenseQuery.data?.license_number");
+  });
+
   it("includes role labels and all three default routes", () => {
     const roleLabels = readFileSync(resolve(process.cwd(), "src/lib/roleLabels.ts"), "utf8");
     expect(roleLabels).toContain('pelatih: "Pelatih Futsal"');

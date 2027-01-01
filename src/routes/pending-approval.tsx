@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useKabupatenKota } from "@/hooks/useUsers";
 import { getDefaultRouteByRole, getRequestedRoleLabel } from "@/lib/routeUtils";
 import { invokeServerTask } from "@/lib/server-tasks";
+import { useOwnIncompleteCleanup } from "@/hooks/useProfile";
+import { IncompleteCleanupWarning } from "@/components/dashboard/IncompleteCleanupWarning";
 
 function PendingApproval() {
   const navigate = useNavigate();
@@ -27,6 +29,7 @@ function PendingApproval() {
     signOut,
   } = useAuth();
   const { data: kabupatenKotaList } = useKabupatenKota();
+  const cleanup = useOwnIncompleteCleanup();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const currentUserId = user?.id;
 
@@ -145,6 +148,12 @@ function PendingApproval() {
                   ? "Revisi Dokumen Diperlukan"
                   : "Menunggu Persetujuan Admin Provinsi"}
             </Badge>
+
+            {!cleanup.data?.isProfileComplete && cleanup.data?.cleanupAfter && (
+              <div className="mb-5 text-left">
+                <IncompleteCleanupWarning cleanupAfter={cleanup.data.cleanupAfter} destination="/onboarding" />
+              </div>
+            )}
 
             {/* Title */}
             <h1 className="text-xl font-bold mb-2">

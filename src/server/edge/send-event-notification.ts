@@ -6,37 +6,14 @@ import { SMTPClient } from "@/server/edge-runtime";
 import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
 import { buildEventRecommendationApprovalWhatsApp, buildEventRecommendationWaitingWhatsApp } from "@/lib/eventRecommendation";
+import { buildAdminNewEventNotification } from "@/lib/adminNotifications";
+import { dispatchAdminWhatsAppFanout } from "./_shared/admin-whatsapp-fanout";
+import { resolveNotificationAppOrigin } from "./_shared/notification-origin";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-app-origin",
 };
-
-function resolveNotificationAppOrigin(req: Request): string {
-  const appOrigin = req.headers.get("x-app-origin")?.trim();
-  if (appOrigin) {
-    try {
-      const url = new URL(appOrigin);
-      if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") {
-        return url.origin;
-      }
-    } catch {}
-  }
-  try {
-    const url = new URL(req.url);
-    if (url.hostname !== "internal.task" && (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost"))) {
-      return url.origin;
-    }
-  } catch {}
-  for (const value of [Deno.env.get("APP_BASE_URL"), Deno.env.get("PUBLIC_APP_URL")]) {
-    if (!value) continue;
-    try {
-      const url = new URL(value);
-      if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") return url.origin;
-    } catch {}
-  }
-  return "https://afpsulsel.com";
-}
 
 interface EventNotificationRequest {
   eventId: string;
@@ -479,6 +456,30 @@ const handler = async (req: Request): Promise<Response> => {
       } catch (error) {
         emailStatus = "failed";
         console.error("Event notification email failed:", error instanceof Error ? error.message : "unknown");
+      }
+    }
+
+    if (type === "submission") {
+      try {
+        const content = buildAdminNewEventNotification({
+          eventName: event.name,
+          organizerName: event.creator?.full_name || "Penyelenggara tidak diketahui",
+          regionName: event.kabupaten_kota?.name || "belum ditentukan",
+          startDate: event.start_date || event.date,
+          category: event.category || "",
+          reviewUrl: new URL(`/events/${encodeURIComponent(eventId)}`, resolveNotificationAppOrigin(req)).toString(),
+        });
+        await dispatchAdminWhatsAppFanout({
+          supabase,
+          notificationType: "event_submission_pending",
+          entityId: eventId,
+          kabupatenKotaId: event.kabupaten_kota_id ?? null,
+          content,
+          metaTemplateName: "afp_sulsel_admin_event_pending",
+          onegateTemplateId: Deno.env.get("ONEGATE_ADMIN_EVENT_PENDING_TEMPLATE_ID")?.trim() || undefined,
+        });
+      } catch {
+        console.warn("Admin event submission WhatsApp fan-out failed", { event_id: eventId });
       }
     }
 

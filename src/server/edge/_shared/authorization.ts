@@ -6,6 +6,7 @@ export type CanonicalRole =
   | "admin_kab_kota"
   | "panitia"
   | "wasit"
+  | "pelatih"
   | "evaluator";
 
 export interface AuthorizedCaller {
@@ -46,6 +47,7 @@ export async function resolveCaller(
       role === "admin_kab_kota" ||
       role === "panitia" ||
       role === "wasit" ||
+      role === "pelatih" ||
       role === "evaluator"
     );
 

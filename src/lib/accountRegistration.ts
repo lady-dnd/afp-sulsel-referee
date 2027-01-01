@@ -45,3 +45,30 @@ export function buildAccountApprovalNotification(details: AccountRegistrationNot
     text: `Halo ${details.fullName}, akun AFP Sulsel Anda telah diverifikasi dan disetujui admin. Peran: ${requestedRole}. Wilayah: ${details.regionName}. Silakan masuk ke aplikasi untuk mulai menggunakan layanan. Jangan bagikan kata sandi atau kode OTP.`,
   };
 }
+
+export interface IncompleteAccountWarningDetails {
+  fullName: string;
+  requestedRole: string;
+  deadlineDate: string;
+  actionUrl: string;
+}
+
+export function buildIncompleteAccountWarningNotification(details: IncompleteAccountWarningDetails) {
+  const requestedRole = ROLE_LABELS[details.requestedRole] ?? "Pendaftar";
+  const deadlineDate = new Date(`${details.deadlineDate}T12:00:00`).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const variables = {
+    full_name: details.fullName,
+    requested_role: requestedRole,
+    deadline_date: deadlineDate,
+    action_url: details.actionUrl,
+  };
+
+  return {
+    variables,
+    text: `Halo ${details.fullName}, akun AFP Sulsel Anda sebagai ${requestedRole} belum lengkap. Lengkapi profil sebelum ${deadlineDate}; akun yang tetap tidak lengkap dapat dihapus otomatis setelah batas tersebut. Lengkapi di ${details.actionUrl}. Jangan bagikan kata sandi atau kode OTP.`,
+  };
+}

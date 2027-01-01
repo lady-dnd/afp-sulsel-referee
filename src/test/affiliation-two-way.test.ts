@@ -29,4 +29,11 @@ describe("two-way coach and player affiliation workflow", () => {
     expect(playerDashboard).toContain("Klub Aktif");
     expect(playerDashboard).toContain("Sekolah Aktif");
   });
+
+  it("shows organization details, supports cross-region discovery, and allows cancellation", () => {
+    expect(coachDashboard).toContain("useVerifiedClubs()");
+    expect(coachDashboard).toContain("useVerifiedSchools()");
+    expect(coachDashboard).toContain("Catatan:");
+    expect(coachDashboard).toContain('decision: "cancelled"');
+  });
 });

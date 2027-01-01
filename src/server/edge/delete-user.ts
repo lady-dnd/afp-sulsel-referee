@@ -1,6 +1,7 @@
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
+import { hasOperationalHistory, removeRegistrationDocuments } from "./_shared/account-cleanup";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -114,6 +115,13 @@ export const handler = (async (req: Request): Promise<Response> => {
       );
     }
 
+    if (await hasOperationalHistory(supabaseAdmin, user_id)) {
+      return new Response(
+        JSON.stringify({ error: "Cannot delete an account with operational history" }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Get user info for logging before deletion
     const { data: targetProfile } = await supabaseAdmin
       .from("profiles")
@@ -136,17 +144,7 @@ export const handler = (async (req: Request): Promise<Response> => {
       }
       });
 
-    const { data: storageObjects } = await supabaseAdmin
-      .storage
-      .from("account-registration-documents")
-      .list(user_id, { limit: 1000, offset: 0 });
-
-    if (storageObjects?.length) {
-      await supabaseAdmin
-        .storage
-        .from("account-registration-documents")
-        .remove(storageObjects.map((object) => `${user_id}/${object.name}`));
-    }
+    await removeRegistrationDocuments(supabaseAdmin, user_id);
 
     // Delete user using admin API
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user_id);

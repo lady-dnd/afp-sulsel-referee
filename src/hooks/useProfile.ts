@@ -29,6 +29,46 @@ export interface BankAccountDetails {
   bank_account_holder: string;
 }
 
+export interface OwnCoachLicense {
+  license_type: string | null;
+  license_number: string | null;
+}
+
+export interface OwnIncompleteCleanup {
+  isProfileComplete: boolean;
+  registrationStatus: string | null;
+  cleanupAfter: string | null;
+  cleanupStatus: string | null;
+}
+
+export function useOwnIncompleteCleanup() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["own-incomplete-cleanup", user?.id],
+    queryFn: async () => {
+      const { data, error } = await invokeServerTask<OwnIncompleteCleanup>("get-own-incomplete-cleanup");
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+}
+
+export function useOwnCoachLicense() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["own-coach-license", user?.id],
+    queryFn: async () => {
+      const { data, error } = await invokeServerTask<OwnCoachLicense>("get-own-coach-license");
+      if (error) throw error;
+      return data ?? { license_type: null, license_number: null };
+    },
+    enabled: !!user,
+  });
+}
+
 export function useProfile() {
   const { user } = useAuth();
 

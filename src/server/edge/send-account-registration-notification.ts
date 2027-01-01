@@ -1,7 +1,10 @@
 import { createClient } from "@/server/edge-runtime";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator.ts";
 import { buildAccountRegistrationNotification } from "@/lib/accountRegistration";
+import { buildAdminNewAccountNotification } from "@/lib/adminNotifications";
 import { resolveCaller } from "./_shared/authorization.ts";
+import { dispatchAdminWhatsAppFanout } from "./_shared/admin-whatsapp-fanout";
+import { resolveNotificationAppOrigin } from "./_shared/notification-origin";
 import {
   getActiveWhatsAppProvider,
   sendWhatsAppTemplate,
@@ -36,7 +39,7 @@ export const handler = async (request: Request): Promise<Response> => {
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("full_name, email, requested_role, registration_status, kabupaten_kota_id")
+      .select("full_name, email, requested_role, registration_status, kabupaten_kota_id, created_at")
       .eq("id", userId)
       .maybeSingle(),
     supabase
@@ -56,9 +59,46 @@ export const handler = async (request: Request): Promise<Response> => {
   }
   if (!profile || !delivery)
     return jsonResponse({ success: false, error: "REGISTRATION_NOTIFICATION_NOT_FOUND" }, 404);
-  if (profile.registration_status !== "pending" || delivery.whatsapp_status !== "pending") {
+  if (profile.registration_status !== "pending") {
     return jsonResponse({ success: true, skipped: true });
   }
+
+  let regionName = "belum ditentukan";
+  if (profile.kabupaten_kota_id) {
+    try {
+      const { data: region } = await supabase
+        .from("kabupaten_kota")
+        .select("name")
+        .eq("id", profile.kabupaten_kota_id)
+        .maybeSingle();
+      regionName = region?.name ?? regionName;
+    } catch {
+      regionName = "belum ditentukan";
+    }
+  }
+
+  try {
+    const content = buildAdminNewAccountNotification({
+      fullName: profile.full_name,
+      requestedRole: profile.requested_role ?? "",
+      regionName,
+      submittedAt: profile.created_at,
+      reviewUrl: new URL("/user-approvals", resolveNotificationAppOrigin(request)).toString(),
+    });
+    await dispatchAdminWhatsAppFanout({
+      supabase,
+      notificationType: "account_registration_pending",
+      entityId: userId,
+      kabupatenKotaId: profile.kabupaten_kota_id,
+      content,
+      metaTemplateName: "afp_sulsel_admin_account_pending",
+      onegateTemplateId: process.env.ONEGATE_ADMIN_ACCOUNT_PENDING_TEMPLATE_ID?.trim() || undefined,
+    });
+  } catch {
+    console.warn("Admin account registration WhatsApp fan-out failed");
+  }
+
+  if (delivery.whatsapp_status !== "pending") return jsonResponse({ success: true, skipped: true });
 
   const phone = normalizeWhatsAppNumber(contact?.whatsapp_number);
   if (!phone) {
@@ -90,20 +130,11 @@ export const handler = async (request: Request): Promise<Response> => {
   let messageId: string | null = null;
   try {
     provider = await getActiveWhatsAppProvider(supabase);
-    const regionResult = profile.kabupaten_kota_id
-      ? await supabase
-          .from("kabupaten_kota")
-          .select("name")
-          .eq("id", profile.kabupaten_kota_id)
-          .maybeSingle()
-      : { data: null, error: null };
-    if (regionResult.error) throw new Error("REGISTRATION_REGION_LOOKUP_FAILED");
-
     const content = buildAccountRegistrationNotification({
       fullName: profile.full_name,
       email: profile.email ?? caller.user.email ?? "",
       requestedRole: profile.requested_role ?? "",
-      regionName: regionResult.data?.name ?? "belum ditentukan",
+      regionName,
     });
     const result = await sendWhatsAppTemplate(provider, {
       phone,

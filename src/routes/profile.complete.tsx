@@ -33,6 +33,8 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { supabase } from "@/integrations/supabase/client";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { useRegistrationDossier } from "@/hooks/useRegistrations";
+import { useOwnIncompleteCleanup } from "@/hooks/useProfile";
+import { IncompleteCleanupWarning } from "@/components/dashboard/IncompleteCleanupWarning";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   findUniqueSchoolByNpsn,
@@ -95,6 +97,7 @@ function ProfileComplete() {
   const navigate = useNavigate();
   const { user, role, requestedRole, refreshProfile, isAdmin, isProfileComplete, registrationStatus } = useAuth();
   const { data: profile, isLoading: profileLoading } = useProfile();
+  const cleanup = useOwnIncompleteCleanup();
   const { data: kabupatenKotaList = [] } = useKabupatenKotaList();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
@@ -884,6 +887,12 @@ function ProfileComplete() {
         <p className="text-sm text-primary-foreground/80">
           {getRoleLabel()} - Langkah {step} dari {totalSteps}
         </p>
+
+        {!cleanup.data?.isProfileComplete && cleanup.data?.cleanupAfter && (
+          <div className="mx-auto mt-4 max-w-xl text-left">
+            <IncompleteCleanupWarning cleanupAfter={cleanup.data.cleanupAfter} destination="/profile/complete" />
+          </div>
+        )}
 
         {/* Progress Indicator */}
         <div className="flex items-center justify-center gap-2 mt-4">

@@ -93,6 +93,7 @@ import { Route as AdminOnegateWhatsappSecurityRouteImport } from './routes/admin
 import { Route as AdminOnegateWhatsappTemplatesRouteImport } from './routes/admin.onegate-whatsapp.templates'
 import { Route as ApiFunctionsNameRouteImport } from './routes/api/functions.$name'
 import { Route as ApiPublicBackupRunRouteImport } from './routes/api/public/backup-run'
+import { Route as ApiPublicIncompleteAccountsCleanupRouteImport } from './routes/api/public/incomplete-accounts-cleanup'
 import { Route as ApiPublicLicenseExpiryCheckRouteImport } from './routes/api/public/license-expiry-check'
 import { Route as ApiPublicMetaWhatsappWebhookRouteImport } from './routes/api/public/meta-whatsapp-webhook'
 import { Route as ApiPublicOnegateWebhookRouteImport } from './routes/api/public/onegate-webhook'
@@ -557,6 +558,12 @@ const ApiPublicBackupRunRoute = ApiPublicBackupRunRouteImport.update({
   path: '/api/public/backup-run',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicIncompleteAccountsCleanupRoute =
+  ApiPublicIncompleteAccountsCleanupRouteImport.update({
+    id: '/api/public/incomplete-accounts-cleanup',
+    path: '/api/public/incomplete-accounts-cleanup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicLicenseExpiryCheckRoute =
   ApiPublicLicenseExpiryCheckRouteImport.update({
     id: '/api/public/license-expiry-check',
@@ -816,6 +823,7 @@ export interface FileRoutesByFullPath {
   '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
+  '/api/public/incomplete-accounts-cleanup': typeof ApiPublicIncompleteAccountsCleanupRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
@@ -935,6 +943,7 @@ export interface FileRoutesByTo {
   '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
+  '/api/public/incomplete-accounts-cleanup': typeof ApiPublicIncompleteAccountsCleanupRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
@@ -1055,6 +1064,7 @@ export interface FileRoutesById {
   '/admin/onegate-whatsapp/templates': typeof AdminOnegateWhatsappTemplatesRoute
   '/api/functions/$name': typeof ApiFunctionsNameRoute
   '/api/public/backup-run': typeof ApiPublicBackupRunRoute
+  '/api/public/incomplete-accounts-cleanup': typeof ApiPublicIncompleteAccountsCleanupRoute
   '/api/public/license-expiry-check': typeof ApiPublicLicenseExpiryCheckRoute
   '/api/public/meta-whatsapp-webhook': typeof ApiPublicMetaWhatsappWebhookRoute
   '/api/public/onegate-webhook': typeof ApiPublicOnegateWebhookRoute
@@ -1176,6 +1186,7 @@ export interface FileRouteTypes {
     | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
+    | '/api/public/incomplete-accounts-cleanup'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/api/public/onegate-webhook'
@@ -1295,6 +1306,7 @@ export interface FileRouteTypes {
     | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
+    | '/api/public/incomplete-accounts-cleanup'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/api/public/onegate-webhook'
@@ -1414,6 +1426,7 @@ export interface FileRouteTypes {
     | '/admin/onegate-whatsapp/templates'
     | '/api/functions/$name'
     | '/api/public/backup-run'
+    | '/api/public/incomplete-accounts-cleanup'
     | '/api/public/license-expiry-check'
     | '/api/public/meta-whatsapp-webhook'
     | '/api/public/onegate-webhook'
@@ -1525,6 +1538,7 @@ export interface RootRouteChildren {
   SchoolsIndexRoute: typeof SchoolsIndexRoute
   ApiFunctionsNameRoute: typeof ApiFunctionsNameRoute
   ApiPublicBackupRunRoute: typeof ApiPublicBackupRunRoute
+  ApiPublicIncompleteAccountsCleanupRoute: typeof ApiPublicIncompleteAccountsCleanupRoute
   ApiPublicLicenseExpiryCheckRoute: typeof ApiPublicLicenseExpiryCheckRoute
   ApiPublicMetaWhatsappWebhookRoute: typeof ApiPublicMetaWhatsappWebhookRoute
   ApiPublicOnegateWebhookRoute: typeof ApiPublicOnegateWebhookRoute
@@ -2150,6 +2164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBackupRunRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/incomplete-accounts-cleanup': {
+      id: '/api/public/incomplete-accounts-cleanup'
+      path: '/api/public/incomplete-accounts-cleanup'
+      fullPath: '/api/public/incomplete-accounts-cleanup'
+      preLoaderRoute: typeof ApiPublicIncompleteAccountsCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/license-expiry-check': {
       id: '/api/public/license-expiry-check'
       path: '/api/public/license-expiry-check'
@@ -2487,6 +2508,8 @@ const rootRouteChildren: RootRouteChildren = {
   SchoolsIndexRoute: SchoolsIndexRoute,
   ApiFunctionsNameRoute: ApiFunctionsNameRoute,
   ApiPublicBackupRunRoute: ApiPublicBackupRunRoute,
+  ApiPublicIncompleteAccountsCleanupRoute:
+    ApiPublicIncompleteAccountsCleanupRoute,
   ApiPublicLicenseExpiryCheckRoute: ApiPublicLicenseExpiryCheckRoute,
   ApiPublicMetaWhatsappWebhookRoute: ApiPublicMetaWhatsappWebhookRoute,
   ApiPublicOnegateWebhookRoute: ApiPublicOnegateWebhookRoute,
