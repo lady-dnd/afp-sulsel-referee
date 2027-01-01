@@ -101,6 +101,7 @@ function RefereeAssignment() {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [applyTemplateOpen, setApplyTemplateOpen] = useState(false);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [resendMode, setResendMode] = useState<"new_or_failed" | "all">("new_or_failed");
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
     action: "assign" | "remove";
@@ -351,7 +352,10 @@ function RefereeAssignment() {
                 Template
               </Button>
               <Button
-                onClick={() => setFinalizeOpen(true)}
+                onClick={() => {
+                  setResendMode("new_or_failed");
+                  setFinalizeOpen(true);
+                }}
                 disabled={finalizeMutation.isPending || assignmentsLoading}
               >
                 <FileText className="h-4 w-4 mr-2" />
@@ -412,7 +416,7 @@ function RefereeAssignment() {
                   <p className="text-muted-foreground">Surat Tugas belum diterbitkan.</p>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   onClick={() => issueAssignmentLetterMutation.mutate({ eventId: eventId || "" })}
@@ -956,7 +960,10 @@ function RefereeAssignment() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={finalizeOpen} onOpenChange={setFinalizeOpen}>
+      <AlertDialog open={finalizeOpen} onOpenChange={(open) => {
+        if (open) setResendMode("new_or_failed");
+        setFinalizeOpen(open);
+      }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Selesaikan Penugasan Wasit?</AlertDialogTitle>
@@ -965,6 +972,18 @@ function RefereeAssignment() {
               menerbitkan atau memperbarui Surat Rekomendasi dan Surat Tugas Wasit, lalu mengirim notifikasi akhir
               ke penyelenggara beserta tautan Surat Tugas Wasit melalui WhatsApp pribadi masing-masing wasit.
               Penugasan yang dibatalkan atau ditolak tidak dimasukkan.
+              <span className="mt-3 block">
+                WhatsApp hanya dikirim ke wasit baru atau yang sebelumnya gagal terkirim agar tidak terjadi pesan ganda.
+              </span>
+              <label className="mt-3 flex items-start gap-2 text-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4"
+                  checked={resendMode === "all"}
+                  onChange={(event) => setResendMode(event.target.checked ? "all" : "new_or_failed")}
+                />
+                <span>Kirim ulang WhatsApp ke semua wasit (termasuk yang sudah terkirim)</span>
+              </label>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -973,6 +992,7 @@ function RefereeAssignment() {
               disabled={finalizeMutation.isPending}
               onClick={() => finalizeMutation.mutate({
                 eventId: eventId || "",
+                resendMode,
                 referees: (assignments ?? []).map((assignment) => ({
                   ...assignment,
                   referee_id: assignment.referee_id,

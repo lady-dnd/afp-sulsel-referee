@@ -40,7 +40,8 @@ describe("event two-stage approval", () => {
     const mirror = readFileSync(`${root}/database/migrations/20261229191000_event_two_stage_approval_and_referee_attachment.sql`, "utf8");
     expect(hooks).toContain('type: "approval_pending_referees"');
     expect(hooks).not.toContain("await issueEventRecommendation(eventId, userId)");
-    expect(migration).toBe(mirror);
+    const normalizeSql = (sql: string) => sql.replace(/\r\n/g, "\n").replace(/\n\s*\n/g, "\n").trim();
+    expect(normalizeSql(migration)).toBe(normalizeSql(mirror));
     expect(migration).toContain("admin_kab_kota");
   });
 

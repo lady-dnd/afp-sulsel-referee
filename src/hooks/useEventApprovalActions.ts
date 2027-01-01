@@ -265,6 +265,7 @@ export function useReissueEventRecommendation() {
 
 export interface FinalizeRefereeAssignmentInput {
   eventId: string;
+  resendMode?: "new_or_failed" | "all";
   referees: Array<{
     id: string;
     referee_id: string;
@@ -286,14 +287,14 @@ export function useFinalizeEventRefereeAssignments() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ eventId }: FinalizeRefereeAssignmentInput) => {
+    mutationFn: async ({ eventId, resendMode = "new_or_failed" }: FinalizeRefereeAssignmentInput) => {
       const { data: finalizationResult, error: finalizationError } = await invokeServerTask("finalize-event-referee-assignment", {
-        body: { eventId },
+        body: { eventId, resendMode },
       });
       if (finalizationError) throw new Error(finalizationError.message);
       return finalizationResult;
     },
-    onSuccess: async (_, variables) => {
+    onSuccess: async (finalizationResult, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["events"] }),
         queryClient.invalidateQueries({ queryKey: ["event-recommendation-document"] }),
@@ -303,8 +304,14 @@ export function useFinalizeEventRefereeAssignments() {
         queryClient.invalidateQueries({ queryKey: ["event-assignments"] }),
         queryClient.invalidateQueries({ queryKey: ["event-assignments", variables.eventId] }),
         queryClient.invalidateQueries({ queryKey: ["organizer-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["event-whatsapp-status", variables.eventId] }),
       ]);
-      toast.success("Penugasan selesai, Surat Rekomendasi, Surat Tugas Wasit, dan notifikasi telah diproses.");
+      const whatsappSent = typeof finalizationResult?.whatsappSent === "number" ? finalizationResult.whatsappSent : 0;
+      const whatsappFailed = typeof finalizationResult?.whatsappFailed === "number" ? finalizationResult.whatsappFailed : 0;
+      const whatsappSkipped = typeof finalizationResult?.whatsappSkipped === "number" ? finalizationResult.whatsappSkipped : 0;
+      const whatsappAlreadySent = typeof finalizationResult?.whatsappAlreadySent === "number" ? finalizationResult.whatsappAlreadySent : 0;
+      const alreadySentDetail = whatsappAlreadySent > 0 ? `; ${whatsappAlreadySent} sudah pernah terkirim` : "";
+      toast.success(`Penugasan selesai: ${whatsappSent} terkirim, ${whatsappFailed} gagal, ${whatsappSkipped} dilewati${alreadySentDetail}.`);
     },
     onError: (error) => {
       toast.error("Gagal menyelesaikan penugasan: " + error.message);

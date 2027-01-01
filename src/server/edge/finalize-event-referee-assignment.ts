@@ -7,7 +7,9 @@ import { buildEventAssignmentWhatsApp, filterEligibleRefereesForAttachment } fro
 import { computeDocumentHash } from "@/lib/officialDocument";
 import { filterEligibleOfficialsForAssignmentLetter } from "@/lib/pdf/refereeAssignmentLetterPdf";
 
-function resolveAppOrigin(req: Request): string {
+const DEFAULT_PUBLIC_APP_URL = "https://afp-sulsel-referee.lovable.app";
+
+export function resolveAppOrigin(req: Request): string {
   const origin = req.headers.get("origin")?.trim();
   if (origin) {
     try {
@@ -34,7 +36,7 @@ function resolveAppOrigin(req: Request): string {
       if ((url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) && url.hostname !== "internal.task") return url.origin;
     } catch {}
   }
-  return "https://afpsulsel.com";
+  return DEFAULT_PUBLIC_APP_URL;
 }
 
 const corsHeaders = {
@@ -61,8 +63,15 @@ export const handler = async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
     }
 
-    const { eventId } = await req.json();
-    if (!isPostgresUuid(eventId)) return new Response(JSON.stringify({ error: "Invalid eventId" }), { status: 400, headers: corsHeaders });
+    const body = await req.json().catch(() => null) as {
+      eventId?: string;
+      resendMode?: "new_or_failed" | "all";
+    } | null;
+    const eventId = body?.eventId;
+    const resendMode = body?.resendMode === "all" ? "all" : "new_or_failed";
+    if (!isPostgresUuid(eventId)) {
+      return new Response(JSON.stringify({ error: "Invalid eventId" }), { status: 400, headers: corsHeaders });
+    }
 
     const { data: event, error: eventError } = await supabase
       .from("events")
@@ -132,13 +141,16 @@ export const handler = async (req: Request): Promise<Response> => {
       document = existing as { document_number: string; verification_token: string };
     }
 
-    await supabase.from("events").update({
+    const { error: eventUpdateError } = await supabase.from("events").update({
       recommendation_token: document.verification_token,
       recommendation_number: document.document_number,
       recommendation_status: "issued",
       referee_assignment_finalized_at: new Date().toISOString(),
       referee_assignment_finalized_by: caller.user.id,
     }).eq("id", eventId);
+    if (eventUpdateError) {
+      throw new Error(`Gagal memperbarui status penerbitan event: ${eventUpdateError.message}`);
+    }
 
     const assignmentLetterOfficials = filterEligibleOfficialsForAssignmentLetter(assignments ?? []);
     const assignmentLetterSnapshot = {
@@ -177,15 +189,21 @@ export const handler = async (req: Request): Promise<Response> => {
       : `${new Date(`${startDate}T12:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })} s.d. ${new Date(`${endDate}T12:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}`;
 
     let organizerEmailStatus = "skipped";
-    await supabase.from("notifications").insert({
-      user_id: event.organizer_user_id || event.created_by,
-      title: "Surat Rekomendasi Resmi Telah Terbit",
-      message: `Surat Rekomendasi "${event.name}" No. ${document.document_number} beserta lampiran daftar wasit telah diterbitkan.`,
-      type: "event",
-      entity_type: "events",
-      entity_id: eventId,
-      action: "approved",
-    }).then(({ error }) => { if (error) console.error("Organizer in-app notification failed:", error.message); });
+    const organizerRecipientId = event.organizer_user_id || event.created_by || null;
+    if (organizerRecipientId) {
+      const { error: inAppError } = await supabase.from("notifications").insert({
+        user_id: organizerRecipientId,
+        title: "Surat Rekomendasi Resmi Telah Terbit",
+        message: `Surat Rekomendasi "${event.name}" No. ${document.document_number} beserta lampiran daftar wasit telah diterbitkan.`,
+        type: "event",
+        entity_type: "events",
+        entity_id: eventId,
+        action: "approved",
+      });
+      if (inAppError) console.error("Organizer in-app notification failed:", inAppError.message);
+    } else {
+      console.warn("Organizer in-app notification skipped: recipient missing", { event_id: eventId });
+    }
 
     const notificationDispatch = await supabase.functions.invoke("send-event-notification", {
       body: { eventId, type: "approval", notificationStage: "issued" },
@@ -207,11 +225,42 @@ export const handler = async (req: Request): Promise<Response> => {
     let whatsappSent = 0;
     let whatsappFailed = 0;
     let whatsappSkipped = 0;
+    let whatsappAlreadySent = 0;
     const refereeResults: Array<Record<string, unknown>> = [];
     const provider = await getActiveWhatsAppProvider(supabase);
 
+    const eligibleAssignmentIds = (assignments ?? [])
+      .filter((assignment) => assignment.deleted_at == null && ["confirmed", "pending"].includes(assignment.status))
+      .map((assignment) => assignment.id);
+
+    const existingNotificationByAssignment = new Map<string, { whatsapp_status: string | null }>();
+    if (eligibleAssignmentIds.length > 0) {
+      const { data: existingNotifs, error: existingNotifsError } = await supabase
+        .from("assignment_notifications")
+        .select("assignment_id, whatsapp_status")
+        .in("assignment_id", eligibleAssignmentIds);
+      if (existingNotifsError) {
+        console.error("Failed to load existing assignment notifications:", existingNotifsError.message);
+      } else {
+        for (const row of existingNotifs ?? []) {
+          existingNotificationByAssignment.set(row.assignment_id, { whatsapp_status: row.whatsapp_status ?? null });
+        }
+      }
+    }
+
     for (const assignment of assignments ?? []) {
       if (assignment.deleted_at != null || !["confirmed", "pending"].includes(assignment.status)) continue;
+      const existingNotif = existingNotificationByAssignment.get(assignment.id);
+      if (resendMode === "new_or_failed" && existingNotif?.whatsapp_status === "sent") {
+        whatsappSkipped++;
+        whatsappAlreadySent++;
+        refereeResults.push({
+          assignment_id: assignment.id,
+          status: "skipped",
+          reason: "ALREADY_SENT",
+        });
+        continue;
+      }
       const referee = assignment.referee as { id?: string; full_name?: string; license_level?: string; kabupaten_kota?: { name?: string } } | null;
       if (!referee?.full_name) {
         whatsappSkipped++;
@@ -293,7 +342,7 @@ export const handler = async (req: Request): Promise<Response> => {
       if (persistError) console.error("Assignment letter status persistence failed:", persistError.message);
     }
 
-    await supabase.from("audit_logs").insert({
+    const { error: auditError } = await supabase.from("audit_logs").insert({
       action: "EVENT_REFEREE_ASSIGNMENT_FINALIZED",
       entity_type: "event",
       entity_id: eventId,
@@ -303,6 +352,7 @@ export const handler = async (req: Request): Promise<Response> => {
         whatsapp_sent: whatsappSent,
         whatsapp_failed: whatsappFailed,
         whatsapp_skipped: whatsappSkipped,
+        whatsapp_already_sent: whatsappAlreadySent,
         assignment_letter_number: assignmentLetterNumber,
         assignment_letter_token: assignmentLetterToken,
         provider: provider,
@@ -312,6 +362,7 @@ export const handler = async (req: Request): Promise<Response> => {
         referee_results: refereeResults,
       },
     });
+    if (auditError) console.error("Audit log insert failed:", auditError.message);
 
     return new Response(JSON.stringify({
       success: true,
@@ -323,6 +374,7 @@ export const handler = async (req: Request): Promise<Response> => {
       whatsappSent,
       whatsappFailed,
       whatsappSkipped,
+      whatsappAlreadySent,
       organizerNotification: organizerEmailStatus,
       refereeResults,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
