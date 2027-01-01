@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarIcon } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatDateForInput, parseDisplayDate } from "@/lib/dateInput";
+import { formatDateForInput, maskDisplayDateInput, parseDisplayDate } from "@/lib/dateInput";
 import { cn } from "@/lib/utils";
+
+const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 interface DateInputProps {
   id?: string;
@@ -49,8 +51,16 @@ export function DateInput({
   const formattedValue = formatDateForInput(value);
   const [draft, setDraft] = useState(formattedValue);
   const [touched, setTouched] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pendingCaretPosition = useRef<number | null>(null);
 
   useEffect(() => setDraft(formattedValue), [formattedValue]);
+  useBrowserLayoutEffect(() => {
+    const caretPosition = pendingCaretPosition.current;
+    if (caretPosition === null) return;
+    inputRef.current?.setSelectionRange(caretPosition, caretPosition);
+    pendingCaretPosition.current = null;
+  }, [draft]);
 
   const isoValue = parseDisplayDate(draft);
   const outsideBounds = Boolean(
@@ -59,7 +69,20 @@ export function DateInput({
   const invalid = draft !== "" && (!isoValue || outsideBounds);
   const errorId = id ? `${id}-error` : undefined;
 
-  const handleInput = (nextValue: string) => {
+  const handleInput = (rawValue: string, selectionStart: number | null) => {
+    const nextValue = maskDisplayDateInput(rawValue);
+    const digitCount = Math.min(rawValue.replace(/\D/g, "").length, 8);
+    const digitsBeforeCaret = Math.min(
+      rawValue.slice(0, selectionStart ?? rawValue.length).replace(/\D/g, "").length,
+      digitCount,
+    );
+    const separatorsBeforeCaret =
+      Number(digitCount > 2 && digitsBeforeCaret >= 2) +
+      Number(digitCount > 4 && digitsBeforeCaret >= 4);
+    pendingCaretPosition.current = Math.min(
+      digitsBeforeCaret + separatorsBeforeCaret,
+      nextValue.length,
+    );
     setDraft(nextValue);
     if (nextValue === "") {
       onChange("");
@@ -72,6 +95,7 @@ export function DateInput({
   const selectDate = (date?: Date) => {
     if (!date) return;
     const nextValue = format(date, "yyyy-MM-dd");
+    pendingCaretPosition.current = null;
     setDraft(format(date, "dd/MM/yyyy"));
     setTouched(false);
     onChange(nextValue);
@@ -85,13 +109,14 @@ export function DateInput({
     <div className="space-y-1">
       <div className="flex gap-1">
         <Input
+          ref={inputRef}
           id={id}
           type="text"
           inputMode="numeric"
           autoComplete="off"
           placeholder="DD/MM/YYYY"
           value={draft}
-          onChange={(event) => handleInput(event.target.value)}
+          onChange={(event) => handleInput(event.target.value, event.target.selectionStart)}
           onBlur={() => setTouched(true)}
           required={required}
           disabled={disabled}
@@ -140,7 +165,7 @@ export function DateTimeInput({ id, value, onChange, disabled, className, "aria-
   const time = value?.slice(11, 16) ?? "";
 
   return (
-    <div className={cn("grid grid-cols-[minmax(0,1fr)_8rem] gap-2", className)}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)_minmax(6.5rem,8rem)] gap-2", className)}>
       <DateInput
         id={id ? `${id}-date` : undefined}
         value={date}
