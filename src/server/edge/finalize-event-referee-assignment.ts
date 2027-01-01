@@ -132,7 +132,7 @@ export const handler = async (req: Request): Promise<Response> => {
       document = data as { document_number: string; verification_token: string };
     } else {
       if (existing.status === "revoked") return new Response(JSON.stringify({ error: "Recommendation document is revoked" }), { status: 409, headers: corsHeaders });
-      const { error } = await supabase.rpc("reissue_event_recommendation_rpc", {
+      const { error } = await supabaseUser.rpc("reissue_event_recommendation_rpc", {
         p_event_id: eventId,
         p_new_document_hash: contentHash,
         p_new_metadata: snapshot,

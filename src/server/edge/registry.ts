@@ -24,6 +24,7 @@ export const serverTasks: Record<string, Loader> = {
   "finalize-match-sheet": () => import("./finalize-match-sheet"),
   "finalize-event-referee-assignment": () => import("./finalize-event-referee-assignment"),
   "get-honor-bank-details": () => import("./get-honor-bank-details"),
+  "get-incomplete-profiles": () => import("./get-incomplete-profiles"),
   "get-own-coach-license": () => import("./get-own-coach-license"),
   "get-own-incomplete-cleanup": () => import("./get-own-incomplete-cleanup"),
   "get-own-bank-account": () => import("./get-own-bank-account"),

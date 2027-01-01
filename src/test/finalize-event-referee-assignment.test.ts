@@ -14,6 +14,12 @@ describe("finalize event referee assignment", () => {
     expect(source.indexOf("eventUpdateError")).toBeLessThan(source.indexOf('rpc("issue_referee_assignment_letter_rpc"'));
   });
 
+  it("reissues an existing recommendation with the authenticated caller", () => {
+    const source = readFileSync(finalizerPath, "utf8");
+    expect(source).toContain('await supabaseUser.rpc("reissue_event_recommendation_rpc"');
+    expect(source).not.toContain('await supabase.rpc("reissue_event_recommendation_rpc"');
+  });
+
   it("guards missing organizer recipients and keeps notification optional", () => {
     const source = readFileSync(finalizerPath, "utf8");
     expect(source).toContain("const organizerRecipientId = event.organizer_user_id || event.created_by || null");
