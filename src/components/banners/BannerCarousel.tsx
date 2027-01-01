@@ -219,8 +219,13 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
                       {banner.is_sponsor && banner.sponsor_label && (
                         <span className="mb-1 block text-xs text-muted-foreground">{banner.sponsor_label}</span>
                       )}
+<<<<<<< Updated upstream
                       <h2 className="line-clamp-2 text-base font-semibold">{banner.title}</h2>
                       {banner.summary && <p className="mt-1 line-clamp-4 text-sm text-muted-foreground">{banner.summary}</p>}
+=======
+                      <h2 className="text-base font-semibold">{banner.title}</h2>
+                      {banner.summary && <p className="mt-1 text-sm text-muted-foreground">{banner.summary}</p>}
+>>>>>>> Stashed changes
                     </div>
                     <div className="mt-auto flex flex-wrap justify-end gap-2">
                       <Button

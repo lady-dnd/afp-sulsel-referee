@@ -34,6 +34,7 @@ describe("banner presets", () => {
     expect(carousel).toContain("document.visibilityState === \"visible\"");
     expect(carousel).toContain("afp-banner-popup-shown:");
   });
+<<<<<<< Updated upstream
 
   it("keeps announcement cards bounded and separates detail from automatic popup dismissal", () => {
     const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
@@ -43,4 +44,6 @@ describe("banner presets", () => {
     expect(carousel).toContain("const [detailBanner, setDetailBanner]");
     expect(carousel).toContain('recordBannerMetric(popup.id, "dismiss", placement)');
   });
+=======
+>>>>>>> Stashed changes
 });
