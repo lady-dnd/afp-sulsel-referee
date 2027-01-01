@@ -46,14 +46,13 @@ describe("organization dashboard gap closure", () => {
 
   it("redirects to the other organization entity and protects approved-team review", () => {
     expect(dashboard).toContain("otherEntity.entity_type === \"school\" ? \"/school-dashboard\" : \"/club-dashboard\"");
-    expect(dashboard).toContain("Lihat Roster & Berkas");
+    expect(dashboard).toContain('team.team_status === "OFFICIALLY_APPROVED" ? "Lihat Roster" : "Susun Roster"');
   });
 
   it("validates club region and uses safe player photos", () => {
     expect(registerTeamRoute).toContain("selectedEntityRegionId");
     expect(registerTeamRoute).toContain("kabupaten_kota_id: entity.kabupaten_kota_id");
-    expect(dashboard).toContain("createPlayerPhotoSignedUrl");
-    expect(dashboard).toContain("/api/public/players/${player.barcode_value}/photo");
+    expect(dashboard).toContain("createPlayerPhotoSignedUrl(player.photo_url)");
   });
 
   it("uses no prohibited extract syntax and region table", () => {

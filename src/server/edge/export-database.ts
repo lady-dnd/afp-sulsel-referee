@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { serializeRecordsToCsv } from "@/lib/database-csv";

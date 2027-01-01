@@ -8,7 +8,16 @@ function ObserverDashboard() {
     <AppLayout>
       <main className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
         <div><h1 className="text-2xl font-bold">Dashboard Pemantau</h1><p className="mt-1 text-sm text-muted-foreground">Pemantauan teknis, bakat, pengawasan pertandingan, dan laporan resmi.</p></div>
-        <Card><CardHeader><CardTitle>Agenda & Laga</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">Belum ada penugasan event. Modul laporan aktif pada Slice 4.</CardContent></Card>
+        <Card>
+          <CardHeader><CardTitle>Agenda & Laga</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Data penugasan belum tersedia pada dashboard ini.</p>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-md border p-3"><dt className="text-xs text-muted-foreground">Ringkasan penugasan event</dt><dd className="mt-1 text-sm font-medium">Belum dapat ditampilkan</dd></div>
+              <div className="rounded-md border p-3"><dt className="text-xs text-muted-foreground">Kesiapan laporan</dt><dd className="mt-1 text-sm font-medium">Belum dapat dinilai tanpa data penugasan</dd></div>
+            </dl>
+          </CardContent>
+        </Card>
       </main>
     </AppLayout>
   );

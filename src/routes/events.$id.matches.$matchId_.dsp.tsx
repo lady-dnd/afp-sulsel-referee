@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -38,4 +39,4 @@ function DspPage() {
   </div></AppLayout>;
 }
 
-export const Route = createFileRoute("/events/$id/matches/$matchId_/dsp")({ ssr: false, component: () => <ProtectedRoute requireRole={["manajer_klub", "official_sekolah"]}><DspPage /></ProtectedRoute> });
+export const Route = createFileRoute("/events/$id/matches/$matchId_/dsp")({ ssr: false, head: () => createContentRouteHead("Dokumen DSP Pertandingan - AFP Sulsel", "Tinjau dan kelola dokumen daftar susunan pemain pertandingan."), component: () => <ProtectedRoute requireRole={["manajer_klub", "official_sekolah"]}><DspPage /></ProtectedRoute> });

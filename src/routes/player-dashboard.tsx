@@ -13,7 +13,7 @@ import { useAffiliationRequests, useCreateAffiliationRequest, useRespondAffiliat
 import { toast } from "sonner";
 
 function PlayerDashboard() {
-  const { kabupatenKotaId } = useAuth();
+  const { user, kabupatenKotaId } = useAuth();
   const clubs = useVerifiedClubs(kabupatenKotaId || undefined);
   const schools = useVerifiedSchools(kabupatenKotaId || undefined);
   const requests = useAffiliationRequests();
@@ -24,6 +24,18 @@ function PlayerDashboard() {
   const [note, setNote] = useState("");
 
   const organizations = organizationType === "club" ? clubs.data ?? [] : schools.data ?? [];
+  const playerRequests = (requests.data ?? []).filter(
+    (request) => request.subject_type === "player" && request.subject_user_id === user?.id,
+  );
+  const latestAcceptedByType = new Map<"club" | "school", (typeof playerRequests)[number]>();
+  for (const request of [...playerRequests]
+    .filter((item) => item.status === "accepted")
+    .sort((left, right) => right.created_at.localeCompare(left.created_at))) {
+    if (!latestAcceptedByType.has(request.organization_type)) {
+      latestAcceptedByType.set(request.organization_type, request);
+    }
+  }
+  const activeAffiliations = [...latestAcceptedByType.values()];
 
   const submitRequest = async () => {
     if (!organizationId) return toast.error("Pilih klub atau sekolah terverifikasi.");
@@ -54,15 +66,31 @@ function PlayerDashboard() {
         </Card>
 
         <Card>
+          <CardHeader><CardTitle>Afiliasi Aktif</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {activeAffiliations.length === 0 && <p className="text-sm text-muted-foreground">Belum ada afiliasi klub atau sekolah yang disetujui.</p>}
+            {activeAffiliations.map((request) => (
+              <div key={request.id} className="rounded-md border p-3">
+                <p className="font-medium">{request.organization_name ?? `Afiliasi ${request.organization_type === "club" ? "klub" : "sekolah"}`}</p>
+                <p className="text-xs text-muted-foreground">{request.organization_type === "club" ? "Klub Aktif" : "Sekolah Aktif"}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
           <CardHeader><CardTitle>Permintaan & Undangan</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {requests.isLoading && <p className="text-sm text-muted-foreground">Memuat data afiliasi...</p>}
-            {!requests.isLoading && (requests.data?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">Belum ada permintaan atau undangan afiliasi.</p>}
-            {requests.data?.map((request) => (
+            {!requests.isLoading && playerRequests.length === 0 && <p className="text-sm text-muted-foreground">Belum ada permintaan atau undangan afiliasi.</p>}
+            {playerRequests.map((request) => (
               <div key={request.id} className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div><p className="font-medium">Afiliasi {request.organization_type === "club" ? "klub" : "sekolah"}</p><p className="text-xs text-muted-foreground">Status: {request.status} · Dari: {request.initiated_by === "subject" ? "Pemain" : "Organisasi"}</p></div>
+                <div><p className="font-medium">{request.organization_name ?? `Afiliasi ${request.organization_type === "club" ? "klub" : "sekolah"}`}</p><p className="text-xs text-muted-foreground">{request.organization_type === "club" ? "Klub" : "Sekolah"} · Status: {request.status} · Dari: {request.initiated_by === "subject" ? "Pemain" : "Organisasi"}</p>{request.note && <p className="mt-1 text-sm text-muted-foreground">Catatan: {request.note}</p>}</div>
                 {request.status === "pending" && request.initiated_by === "organization" && (
                   <div className="flex gap-2"><Button size="sm" onClick={() => void respondRequest.mutateAsync({ requestId: request.id, decision: "accepted" }).catch((error) => toast.error(error.message))}>Terima</Button><Button size="sm" variant="outline" onClick={() => void respondRequest.mutateAsync({ requestId: request.id, decision: "rejected" }).catch((error) => toast.error(error.message))}>Tolak</Button></div>
+                )}
+                {request.status === "pending" && request.initiated_by === "subject" && (
+                  <Button size="sm" variant="outline" disabled={respondRequest.isPending} onClick={() => void respondRequest.mutateAsync({ requestId: request.id, decision: "cancelled" }).then(() => toast.success("Permintaan afiliasi dibatalkan.")).catch((error) => toast.error(error instanceof Error ? error.message : "Permintaan gagal dibatalkan."))}>Batalkan</Button>
                 )}
               </div>
             ))}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,4 +36,4 @@ function AdminQuizResultsPage() {
   </div></AppLayout>;
 }
 
-export const Route=createFileRoute("/admin/quiz-results")({ssr:false,component:()=> <ProtectedRoute requireRole={["super_admin","admin_provinsi","admin_kab_kota"]} requireProfileComplete><AdminQuizResultsPage/></ProtectedRoute>});
+export const Route=createFileRoute("/admin/quiz-results")({ssr:false,head:()=>createContentRouteHead("Analitik Kuis Wasit - AFP Sulsel","Analisis hasil kuis, performa peserta, dan kualitas soal."),component:()=> <ProtectedRoute requireRole={["super_admin","admin_provinsi","admin_kab_kota"]} requireProfileComplete><AdminQuizResultsPage/></ProtectedRoute>});

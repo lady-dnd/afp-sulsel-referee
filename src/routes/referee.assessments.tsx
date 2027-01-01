@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +23,7 @@ function RefereeAssessmentsPage() {
 }
 
 export const Route = createFileRoute("/referee/assessments")({
+  head: () => createContentRouteHead("Penilaian Wasit - AFP Sulsel", "Tinjau penugasan dan hasil penilaian performa wasit."),
   ssr: false,
   component: () => (
     <ProtectedRoute requireRole="wasit" requireProfileComplete>

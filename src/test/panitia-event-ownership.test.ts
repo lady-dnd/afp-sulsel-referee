@@ -15,7 +15,7 @@ describe("panitia event ownership", () => {
   });
 
   it("removes the all-organizers scope option from the panitia route", () => {
-    expect(eventsRoute).toContain("const [scope, setScope] = useState<\"my_events\">(\"my_events\")");
+    expect(eventsRoute).toContain("organizerUserId: role === \"panitia\" ? user?.id : null");
     expect(eventsRoute).not.toContain("label: \"Semua Turnamen\"");
   });
 });

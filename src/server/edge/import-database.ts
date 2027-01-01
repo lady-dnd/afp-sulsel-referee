@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported from the original project's Deno server functions.
 import { Deno } from "@/server/edge-runtime";
 import { createClient } from "@/server/edge-runtime";
 import { hasAnyRole, resolveCaller } from "./_shared/authorization.ts";
@@ -60,6 +59,31 @@ interface ImportResult {
   warnings: string[];
 }
 
+interface ImportQueryResult {
+  data?: unknown;
+  error: unknown;
+}
+
+interface ImportQuery extends PromiseLike<ImportQueryResult> {
+  select(column: string): ImportQuery;
+  eq(column: string, value: unknown): ImportQuery;
+  maybeSingle(): PromiseLike<ImportQueryResult>;
+  insert(record: Record<string, unknown>): ImportQuery;
+  upsert(record: Record<string, unknown>, options: { onConflict: string }): ImportQuery;
+}
+
+interface ImportDatabase {
+  from(table: ImportableTable): ImportQuery;
+}
+
+interface ImportBatchResult {
+  results: ImportResult[];
+  totalSuccess: number;
+  totalFailed: number;
+  totalSkipped: number;
+  partial: boolean;
+}
+
 function sanitizeRecord(record: Record<string, unknown>, table: ImportableTable): Record<string, unknown> {
   const allowedColumns = ALLOWED_IMPORT_COLUMNS[table];
   const sanitized: Record<string, unknown> = {};
@@ -116,6 +140,79 @@ export function validateImportPayload(input: unknown): ValidatedImportPayload {
     format: 'json',
     conflictStrategy: (body.conflictStrategy as ConflictStrategy | undefined) ?? 'skip',
     dryRun: body.dryRun === true,
+  };
+}
+
+export async function runImportBatch(
+  database: ImportDatabase,
+  importData: ValidatedImportTable[],
+  conflictStrategy: ConflictStrategy,
+  dryRun: boolean,
+): Promise<ImportBatchResult> {
+  const results: ImportResult[] = [];
+  let totalSuccess = 0;
+  let totalFailed = 0;
+
+  for (const { table, records, ignoredColumns } of importData) {
+    const tableResult: ImportResult = {
+      table,
+      success: 0,
+      failed: 0,
+      skipped: 0,
+      errors: [],
+      warnings: ignoredColumns.length ? [`Kolom diabaikan: ${ignoredColumns.join(", ")}`] : [],
+    };
+
+    for (const record of records) {
+      if (dryRun) {
+        tableResult.success += 1;
+        continue;
+      }
+      try {
+        if (conflictStrategy === "update" && record.id) {
+          const { error } = await database.from(table).upsert(record, { onConflict: "id" });
+          if (error) throw error;
+          tableResult.success += 1;
+        } else if (conflictStrategy === "skip" && record.id) {
+          const { data: existing, error: lookupError } = await database
+            .from(table)
+            .select("id")
+            .eq("id", record.id)
+            .maybeSingle();
+          if (lookupError) throw lookupError;
+          if (existing) {
+            tableResult.skipped += 1;
+          } else {
+            const { error } = await database.from(table).insert(record);
+            if (error) throw error;
+            tableResult.success += 1;
+          }
+        } else {
+          const recordWithoutId = { ...record };
+          delete recordWithoutId.id;
+          const { error } = await database.from(table).insert(recordWithoutId);
+          if (error) throw error;
+          tableResult.success += 1;
+        }
+      } catch (error) {
+        tableResult.failed += 1;
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        if (tableResult.errors.length < 5) tableResult.errors.push(`Record error: ${errorMessage}`);
+      }
+    }
+
+    totalSuccess += tableResult.success;
+    totalFailed += tableResult.failed;
+    results.push(tableResult);
+  }
+
+  const totalSkipped = results.reduce((sum, result) => sum + result.skipped, 0);
+  return {
+    results,
+    totalSuccess,
+    totalFailed,
+    totalSkipped,
+    partial: totalSuccess > 0 && totalFailed > 0,
   };
 }
 
@@ -213,81 +310,13 @@ export const handler = (async (req) => {
 
     console.log(`Import request: ${importData.length} tables, format: ${format}, strategy: ${conflictStrategy}, dryRun=${dryRun}`);
 
-    const results: ImportResult[] = [];
-    let totalSuccess = 0;
-    let totalFailed = 0;
-
-    for (const { table, records, ignoredColumns } of importData) {
-      const tableResult: ImportResult = {
-        table,
-        success: 0,
-        failed: 0,
-        skipped: 0,
-        errors: [],
-        warnings: ignoredColumns.length ? [`Kolom diabaikan: ${ignoredColumns.join(', ')}`] : [],
-      };
-
-      for (const record of records) {
-        if (dryRun) {
-          tableResult.success++;
-          continue;
-        }
-        try {
-          const sanitizedRecord = record;
-          
-          if (conflictStrategy === 'update' && sanitizedRecord.id) {
-            // Upsert - update if exists, insert if not
-            const { error } = await supabase
-              .from(table)
-              .upsert(sanitizedRecord, { onConflict: 'id' });
-            
-            if (error) throw error;
-            tableResult.success++;
-          } else if (conflictStrategy === 'skip' && sanitizedRecord.id) {
-            // Check if exists first
-            const { data: existing, error: lookupError } = await supabase
-              .from(table)
-              .select('id')
-              .eq('id', sanitizedRecord.id)
-              .maybeSingle();
-            if (lookupError) throw lookupError;
-            
-            if (existing) {
-              tableResult.skipped++;
-            } else {
-              const { error } = await supabase
-                .from(table)
-                .insert(sanitizedRecord);
-              
-              if (error) throw error;
-              tableResult.success++;
-            }
-          } else {
-            // Insert new records (remove id to let DB generate it)
-            const recordWithoutId = { ...sanitizedRecord };
-            delete recordWithoutId.id;
-            
-            const { error } = await supabase
-              .from(table)
-              .insert(recordWithoutId);
-            
-            if (error) throw error;
-            tableResult.success++;
-          }
-        } catch (err) {
-          tableResult.failed++;
-          const errorMessage = err instanceof Error ? err.message : String(err);
-          if (tableResult.errors.length < 5) {
-            tableResult.errors.push(`Record error: ${errorMessage}`);
-          }
-          console.error(`Import error for ${table}:`, errorMessage);
-        }
-      }
-
-      totalSuccess += tableResult.success;
-      totalFailed += tableResult.failed;
-      results.push(tableResult);
-    }
+    const batch = await runImportBatch(
+      supabase as unknown as ImportDatabase,
+      importData,
+      conflictStrategy,
+      dryRun,
+    );
+    const { results, totalSuccess, totalFailed, totalSkipped, partial } = batch;
 
     // Log to audit
     if (!dryRun) {
@@ -311,13 +340,13 @@ export const handler = (async (req) => {
     return new Response(
       JSON.stringify({
         success: totalFailed === 0,
-        partial: totalSuccess > 0 && totalFailed > 0,
+        partial,
         dry_run: dryRun,
         results,
         summary: {
           total_success: totalSuccess,
           total_failed: totalFailed,
-          total_skipped: results.reduce((sum, result) => sum + result.skipped, 0),
+          total_skipped: totalSkipped,
         },
         imported_at: new Date().toISOString(),
         imported_by: user.email,

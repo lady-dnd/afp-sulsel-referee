@@ -21,6 +21,13 @@ describe("send-whatsapp security", () => {
     expect(sharedDeliverySource).toContain("process.env.ONEGATE_DEVICE_KEY");
   });
 
+  it("does not retain the misspelled OneGate API key variable", () => {
+    const testConfigSource = fs.readFileSync(path.join(process.cwd(), "src/server/edge/test-whatsapp-config.ts"), "utf8");
+    const misspelledKey = ["ONEGAET", "API_KEY"].join("_");
+    expect(sharedDeliverySource).not.toContain(misspelledKey);
+    expect(testConfigSource).not.toContain(misspelledKey);
+  });
+
   it("fails closed for unsupported providers", () => {
     expect(source).toContain("Provider WhatsApp tidak didukung");
     expect(source).toContain('activeProvider === "onegate"');

@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DocumentUpload } from "@/components/ui/document-upload";
+import { EventPublicInfoFields } from "@/components/events/EventPublicInfoFields";
 import { ArrowLeft, CalendarIcon, MapPin, Loader2, Save, FileText, AlertTriangle, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { format, parseISO, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
@@ -21,11 +22,13 @@ import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useAuth } from "@/contexts/AuthContext";
 import { findRangeConflict, isDateBooked } from "@/lib/eventBooking";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
+import { getPublicEventFlyerUrl } from "@/hooks/usePublicEvents";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { writeAuditLog } from "@/lib/authAudit";
+import { uploadEventFlyer, removeEventFlyer } from "@/lib/eventFlyer";
 
 // Disable dates before today
 const today = startOfDay(new Date());
@@ -56,6 +59,9 @@ const EventEdit = () => {
   const [endDate, setEndDate] = useState<Date | undefined>();
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [documentPreview, setDocumentPreview] = useState<string | null>(null);
+  const [flyerFile, setFlyerFile] = useState<File | null>(null);
+  const [publicDescription, setPublicDescription] = useState("");
+  const [removeFlyer, setRemoveFlyer] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const isHistoricalEvent = Boolean(event?.start_date && event.start_date < format(today, "yyyy-MM-dd"));
@@ -80,6 +86,12 @@ const EventEdit = () => {
       }
     }
   }, [event]);
+
+  useEffect(() => {
+    setPublicDescription(event?.public_description ?? "");
+    setRemoveFlyer(false);
+    setFlyerFile(null);
+  }, [event?.id, event?.public_description]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -166,17 +178,33 @@ const EventEdit = () => {
     try {
       setIsUploading(true);
 
-      await updateEvent.mutateAsync({
-        id: eventId,
-        name: formData.eventName,
-        start_date: format(startDate, "yyyy-MM-dd"),
-        end_date: format(endDate, "yyyy-MM-dd"),
-        location: formData.location,
-        description: formData.description || null,
-        category: formData.category || null,
-        kabupaten_kota_id: formData.kabupatenKotaId || null,
-        ...(isHistoricalEvent ? { historicalAuthorization: { password: stepUpPassword } } : {}),
-      });
+      const previousFlyerPath = event?.flyer_path ?? null;
+      let uploadedFlyerPath: string | null = null;
+      if (flyerFile) uploadedFlyerPath = await uploadEventFlyer(eventId, flyerFile);
+      const nextFlyerPath = removeFlyer ? null : uploadedFlyerPath ?? previousFlyerPath;
+
+      try {
+        await updateEvent.mutateAsync({
+          id: eventId,
+          name: formData.eventName,
+          start_date: format(startDate, "yyyy-MM-dd"),
+          end_date: format(endDate, "yyyy-MM-dd"),
+          location: formData.location,
+          description: formData.description || null,
+          category: formData.category || null,
+          kabupaten_kota_id: formData.kabupatenKotaId || null,
+          flyer_path: nextFlyerPath,
+          public_description: publicDescription.trim().slice(0, 2000) || null,
+          ...(isHistoricalEvent ? { historicalAuthorization: { password: stepUpPassword } } : {}),
+        });
+      } catch (error) {
+        if (uploadedFlyerPath) await removeEventFlyer(uploadedFlyerPath).catch(() => undefined);
+        throw error;
+      }
+
+      if (previousFlyerPath && previousFlyerPath !== nextFlyerPath) {
+        await removeEventFlyer(previousFlyerPath).catch(() => toast.error("Event tersimpan, tetapi flyer lama belum terhapus."));
+      }
       
       setShowConfirmation(false);
       setShowStepUp(false);
@@ -460,6 +488,25 @@ const EventEdit = () => {
                   rows={5}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Flyer &amp; Deskripsi Publik</CardTitle>
+              <CardDescription>Informasi yang ditampilkan pada halaman turnamen publik.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <EventPublicInfoFields
+                description={publicDescription}
+                onDescriptionChange={setPublicDescription}
+                file={flyerFile}
+                onFileChange={(file) => { setFlyerFile(file); if (file) setRemoveFlyer(false); }}
+                currentFlyerUrl={getPublicEventFlyerUrl(event)}
+                removeCurrentFlyer={removeFlyer}
+                onRemoveCurrentFlyer={() => setRemoveFlyer(true)}
+                onRestoreCurrentFlyer={() => setRemoveFlyer(false)}
+              />
             </CardContent>
           </Card>
 

@@ -16,17 +16,19 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DocumentUpload } from "@/components/ui/document-upload";
+import { EventPublicInfoFields } from "@/components/events/EventPublicInfoFields";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, CalendarIcon, Check, ChevronsUpDown, MapPin, Trophy, CheckCircle2, FileText } from "lucide-react";
 import { format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { useCreateEvent, useKabupatenBookedDates, useSearchEventOrganizers } from "@/hooks/useEvents";
+import { useCreateEvent, useUpdateEvent, useKabupatenBookedDates, useSearchEventOrganizers } from "@/hooks/useEvents";
 import { useKabupatenKotaList } from "@/hooks/useOrganization";
 import { useProfile } from "@/hooks/useProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getInitialEventStatusForRole } from "@/lib/eventPermissions";
+import { uploadEventFlyer, removeEventFlyer, validateEventFlyer } from "@/lib/eventFlyer";
 import { findRangeConflict, isDateBooked } from "@/lib/eventBooking";
 import { toast } from "sonner";
 
@@ -38,6 +40,7 @@ const EventSubmission = () => {
   const { user, role, kabupatenKotaId, isAdmin, isAdminProvinsi } = useAuth();
   const { data: profile } = useProfile();
   const createEvent = useCreateEvent();
+  const updateEvent = useUpdateEvent();
   const { data: kabupatenKotaList } = useKabupatenKotaList();
   
   const [currentStep, setCurrentStep] = useState(1);
@@ -88,6 +91,8 @@ const EventSubmission = () => {
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
   const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [flyerFile, setFlyerFile] = useState<File | null>(null);
+  const [publicDescription, setPublicDescription] = useState("");
   const [documentPreview, setDocumentPreview] = useState<string | null>(null);
   const [tempDocumentPath, setTempDocumentPath] = useState<string | null>(null);
   const [organizerSearch, setOrganizerSearch] = useState("");
@@ -223,6 +228,13 @@ const EventSubmission = () => {
       return;
     }
     if (!startDate || !endDate || !user || !isStep3Valid) return;
+    if (flyerFile) {
+      const flyerValidationError = validateEventFlyer(flyerFile);
+      if (flyerValidationError) {
+        toast.error(flyerValidationError);
+        return;
+      }
+    }
 
     try {
       setIsUploading(true);
@@ -271,6 +283,21 @@ const EventSubmission = () => {
         allowed_regency_ids: tournamentScope === "LINTAS_WILAYAH" ? allowedRegencyIds : null,
         document_path: documentPath || null,
       });
+
+      if (eventData && (flyerFile || publicDescription.trim())) {
+        let uploadedFlyerPath: string | null = null;
+        try {
+          if (flyerFile) uploadedFlyerPath = await uploadEventFlyer(eventData.id, flyerFile);
+          await updateEvent.mutateAsync({
+            id: eventData.id,
+            flyer_path: uploadedFlyerPath,
+            public_description: publicDescription.trim().slice(0, 2000) || null,
+          });
+        } catch {
+          if (uploadedFlyerPath) await removeEventFlyer(uploadedFlyerPath).catch(() => undefined);
+          toast.error("Event tersimpan, tetapi flyer atau deskripsi publik belum tersimpan.");
+        }
+      }
 
       // Send email notification for event submission
       if (eventData) {
@@ -873,6 +900,13 @@ const EventSubmission = () => {
                   rows={4}
                 />
               </div>
+
+              <EventPublicInfoFields
+                description={publicDescription}
+                onDescriptionChange={setPublicDescription}
+                file={flyerFile}
+                onFileChange={setFlyerFile}
+              />
 
               <DocumentUpload
                 value={documentPreview}

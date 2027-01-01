@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -219,6 +220,7 @@ function RefereeQuiz() {
 }
 
 export const Route = createFileRoute("/referee/quiz/$id")({
+  head: () => createContentRouteHead("Kuis Wasit - AFP Sulsel", "Kerjakan kuis pembelajaran dan evaluasi peraturan futsal."),
   ssr: false,
   component: () => (
     <ProtectedRoute requireRole="wasit" requireProfileComplete>

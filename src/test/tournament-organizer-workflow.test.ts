@@ -83,7 +83,7 @@ describe("tournament organizer workflow", () => {
   it("hides association governance tabs and exposes panitia-specific event navigation", () => {
     expect(detailRoute).toContain("const isOrganizerOfEvent");
     expect(detailRoute).toContain("const isPurePanitia = role === \"panitia\"");
-    expect(eventsRoute).toContain("const [scope, setScope] = useState<\"my_events\">(\"my_events\")");
+    expect(eventsRoute).toContain("organizerUserId: role === \"panitia\" ? user?.id : null");
     expect(eventsRoute).toContain("event.organizer_user_id === user?.id || event.created_by === user?.id");
     expect(eventsRoute).toContain("Penyelenggara Anda");
     expect(sidebar).toContain('label: "Ajukan Turnamen"');

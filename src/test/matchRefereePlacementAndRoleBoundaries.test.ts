@@ -9,21 +9,23 @@ const eventRouteSource = readFileSync(`${process.cwd()}/src/routes/events.$id.in
 const matchesSource = readFileSync(`${process.cwd()}/src/components/events/EventMatchesTab.tsx`, "utf8");
 const drawRouteSource = readFileSync(`${process.cwd()}/src/routes/events.$id.tournament-draw.tsx`, "utf8");
 const matchSheetSource = readFileSync(`${process.cwd()}/src/hooks/useMatchSheet.ts`, "utf8");
+const controlCenterSource = readFileSync(`${process.cwd()}/src/routes/tournament-control-center.tsx`, "utf8");
 
 describe("match referee placement and role boundaries", () => {
   it("ensures Admin AFP/AFK cannot see team registration CTA", () => {
     expect(canManageTournamentOperations("admin_provinsi", "admin-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(false);
     expect(canManageTournamentOperations("admin_kab_kota", "admin-afk-1", { status: "DISETUJUI", organizer_user_id: "panitia-1" })).toBe(false);
     expect(eventRouteSource).toContain("role === \"panitia\" && isOrganizerOfEvent");
-    expect(eventRouteSource).toContain("role === \"panitia\" && canManageTournament");
+    expect(eventRouteSource).toContain("Buka Pusat Kendali Turnamen");
   });
 
   it("ensures Panitia organizer can access screening and tournament draw", () => {
     const event = { status: "DISETUJUI", organizer_user_id: "panitia-1", created_by: "creator-1" };
     expect(isEventOrganizer("panitia", "panitia-1", event)).toBe(true);
     expect(canManageTournamentOperations("panitia", "panitia-1", event)).toBe(true);
-    expect(eventRouteSource).toContain("Meja Screening");
-    expect(eventRouteSource).toContain("Studio Undian &amp; Jadwal");
+    expect(controlCenterSource).toContain("Meja Keabsahan");
+    expect(controlCenterSource).toContain("Studio Undian & Bagan");
+    expect(drawRouteSource).toContain('requireRole={["admin_provinsi", "admin_kab_kota", "panitia"]}');
   });
 
   it("allows scheduling matches without forcing referee assignment immediately", () => {

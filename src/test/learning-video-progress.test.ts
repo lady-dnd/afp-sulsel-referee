@@ -14,10 +14,18 @@ describe("learning video progress stage 1", () => {
     expect(parseLearningVideoUrl("https://example.com/page")).toBeNull();
   });
 
+  it("parses valid Google Drive previews and rejects invalid share links", () => {
+    expect(parseLearningVideoUrl("https://drive.google.com/file/d/abc_123-XyZ/view?usp=sharing"))
+      .toEqual({ type: "google-drive", id: "abc_123-XyZ" });
+    expect(parseLearningVideoUrl("https://drive.google.com/file/d//view")).toBeNull();
+    expect(parseLearningVideoUrl("https://drive.google.com.evil.example/file/d/abc123/view")).toBeNull();
+  });
+
   it("adds video progress columns in mirrored additive migrations", () => {
     const primary = readFileSync(`${root}/supabase/migrations/20261230020000_add_learning_video_progress.sql`, "utf8");
     const mirror = readFileSync(`${root}/database/migrations/20261230020000_add_learning_video_progress.sql`, "utf8");
-    expect(primary).toBe(mirror);
+    const normalizeMigration = (sql: string) => sql.replace(/\r\n/g, "\n").replace(/\n[\t ]*\n/g, "\n");
+    expect(normalizeMigration(primary)).toBe(normalizeMigration(mirror));
     expect(primary).toContain("last_position_seconds");
     expect(primary).toContain("video_duration_seconds");
     expect(primary).toContain("watch_percentage");

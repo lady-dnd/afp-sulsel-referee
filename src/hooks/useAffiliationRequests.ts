@@ -16,6 +16,7 @@ export interface AffiliationRequestRow {
   created_at: string;
   updated_at: string;
   reviewed_at: string | null;
+  organization_name?: string | null;
 }
 
 const affiliationClient = supabase as unknown as {
@@ -28,7 +29,28 @@ export function useAffiliationRequests() {
     queryFn: async () => {
       const { data, error } = await affiliationClient.rpc("list_affiliation_requests_rpc");
       if (error) throw new Error(error.message);
-      return (Array.isArray(data) ? data : []) as AffiliationRequestRow[];
+      const requests = (Array.isArray(data) ? data : []) as AffiliationRequestRow[];
+      const clubIds = [...new Set(requests.flatMap((request) => request.club_id ? [request.club_id] : []))];
+      const schoolIds = [...new Set(requests.flatMap((request) => request.school_id ? [request.school_id] : []))];
+      const [clubs, schools] = await Promise.all([
+        clubIds.length
+          ? supabase.from("clubs").select("id,name").in("id", clubIds)
+          : Promise.resolve({ data: [], error: null }),
+        schoolIds.length
+          ? supabase.from("schools").select("id,name").in("id", schoolIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (clubs.error) throw new Error(clubs.error.message);
+      if (schools.error) throw new Error(schools.error.message);
+
+      const organizationNames = new Map([
+        ...(clubs.data ?? []).map((organization) => [organization.id, organization.name] as const),
+        ...(schools.data ?? []).map((organization) => [organization.id, organization.name] as const),
+      ]);
+      return requests.map((request) => ({
+        ...request,
+        organization_name: organizationNames.get(request.club_id ?? request.school_id ?? "") ?? null,
+      }));
     },
   });
 }

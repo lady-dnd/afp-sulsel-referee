@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -19,4 +20,4 @@ function ResultPage() {
   </div></AppLayout>;
 }
 
-export const Route = createFileRoute("/events/$id/matches/$matchId_/result")({ ssr: false, component: () => <ProtectedRoute requireRole={["manajer_klub", "official_sekolah"]}><ResultPage /></ProtectedRoute> });
+export const Route = createFileRoute("/events/$id/matches/$matchId_/result")({ ssr: false, head: () => createContentRouteHead("Hasil Pertandingan - AFP Sulsel", "Tinjau hasil dan catatan resmi pertandingan futsal."), component: () => <ProtectedRoute requireRole={["manajer_klub", "official_sekolah"]}><ResultPage /></ProtectedRoute> });

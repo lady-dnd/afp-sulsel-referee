@@ -18,7 +18,7 @@ describe("offline course and CPD stage 3", () => {
   });
 
   it("uses guarded admin RPCs, audit, summary, and private evidence storage", () => {
-    const migration = readFileSync(`${root}/supabase/migrations/20261230040000_add_learning_courses_cpd_stage3.sql`, "utf8");
+    const migration = readFileSync(`${root}/supabase/migrations/20261230085638_repair_learning_courses_cpd_stage3.sql`, "utf8");
     expect(migration).toContain("cpd_is_administrator");
     expect(migration).toContain("cpd_create_record");
     expect(migration).toContain("cpd_verify_record");

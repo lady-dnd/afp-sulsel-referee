@@ -28,6 +28,7 @@ declare global {
 export function parseLearningVideoUrl(url: string):
   | { type: "youtube"; id: string }
   | { type: "vimeo"; id: string; hash?: string }
+  | { type: "google-drive"; id: string }
   | { type: "mp4" }
   | null {
   const trimmed = url.trim();
@@ -42,6 +43,10 @@ export function parseLearningVideoUrl(url: string):
     if (host === "youtube.com" || host === "m.youtube.com") {
       const id = parsed.searchParams.get("v") || parsed.pathname.match(/^\/embed\/([^/]+)/)?.[1];
       return id ? { type: "youtube", id } : null;
+    }
+    if (host === "drive.google.com") {
+      const id = parsed.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)\/view\/?$/)?.[1];
+      return id ? { type: "google-drive", id } : null;
     }
     if (host === "vimeo.com" || host.endsWith(".vimeo.com")) {
       const id = parsed.pathname.split("/").filter(Boolean).find((segment) => /^\d+$/.test(segment));
@@ -187,6 +192,21 @@ export function LearningVideoPlayer({ url, resumeSeconds = 0, seekSeconds = 0, o
             allowFullScreen
             title="Pemutar video Vimeo"
           />
+        </div>
+      )}
+      {parsed.type === "google-drive" && (
+        <div className="space-y-2">
+          <div className="aspect-video overflow-hidden rounded-lg bg-muted">
+            <iframe
+              src={`https://drive.google.com/file/d/${encodeURIComponent(parsed.id)}/preview`}
+              className="h-full w-full"
+              allow="autoplay; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              title="Pemutar video Google Drive"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">Jika video tidak tampil, file mungkin memerlukan izin akses dari pemiliknya.</p>
         </div>
       )}
       {parsed.type === "mp4" && (

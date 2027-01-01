@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -19,6 +20,7 @@ function OnboardingEntry() {
 }
 
 export const Route = createFileRoute("/onboarding")({
+  head: () => createContentRouteHead("Penyelesaian Pendaftaran - AFP Sulsel", "Lengkapi profil dan dokumen pendaftaran AFP Sulsel."),
   ssr: false,
   component: () => (
     <ProtectedRoute>

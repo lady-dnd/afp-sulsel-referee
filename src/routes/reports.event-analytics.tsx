@@ -101,7 +101,7 @@ function EventAnalyticsReport() {
 
   // Status distribution
   const statusDist = analyticsData?.reduce((acc, e) => {
-    acc[e.status] = (acc[e.status] || 0) + 1;
+    if (e.status) acc[e.status] = (acc[e.status] || 0) + 1;
     return acc;
   }, {} as Record<string, number>) || {};
 

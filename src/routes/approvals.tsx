@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { useDeferredValue, useEffect, useState } from "react";
  import { ArrowLeft, Search, Calendar, MapPin, CheckCircle, XCircle, Clock, Users, FileText, ChevronRight, Loader2, CheckSquare, Square } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -777,6 +778,7 @@ export function EventApprovalWorkspace() {
 }
 
 export const Route = createFileRoute("/approvals")({
+  head: () => createContentRouteHead("Persetujuan Event - AFP Sulsel", "Tinjau pengajuan event dan kelengkapan persetujuan."),
   ssr: false,
   component: () => <Navigate to="/events?view=review" replace />,
 });

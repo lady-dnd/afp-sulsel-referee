@@ -44,7 +44,6 @@ const handler = async (req: Request): Promise<Response> => {
     const senderNumber = body.senderNumber?.trim() || "";
     let apiKey = body.secretValue?.trim()
       || Deno.env.get("ONEGATE_API_KEY")?.trim()
-      || Deno.env.get("ONEGAET_API_KEY")?.trim()
       || Deno.env.get("ONEGATE_DEVICE_KEY")?.trim()
       || "";
 

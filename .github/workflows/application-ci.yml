@@ -70,8 +70,18 @@ jobs:
       - name: Apply migrations to isolated PostgreSQL
         run: supabase db reset --local
       - name: Run PostgreSQL role-matrix tests
+        # Draft-dependent fixtures stay out of the CLI baseline until promoted after disposable PostgreSQL validation:
+        # incomplete_account_cleanup_test.sql -> database/migrations/20270101050000_incomplete_account_cleanup_and_admin_whatsapp.sql
+        # user_roles_regional_scope_test.sql -> database/migrations/20270101060000_scope_admin_user_roles_by_region.sql
+        # registration_resumable_submission_test.sql -> database/migrations/202612312100_registration_resumable_submission.sql (no CLI mirror)
         run: >-
           supabase test db
+          supabase/tests/affiliation_requests_two_way_test.sql
+          supabase/tests/banner_announcements_access_test.sql
+          supabase/tests/coach_player_account_workflow_test.sql
           supabase/tests/match_player_checkin_test.sql
           supabase/tests/hybrid_tournament_registration_test.sql
           supabase/tests/player_registration_boundaries_test.sql
+          supabase/tests/match_sheet_referee_approvals_test.sql
+          supabase/tests/organization_resubmission_contract_test.sql
+          supabase/tests/registration_review_role_support_test.sql

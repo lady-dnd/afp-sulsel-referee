@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -197,6 +198,7 @@ function AdminLearningQuizzes() {
 }
 
 export const Route = createFileRoute("/admin/learning-quizzes")({
+  head: () => createContentRouteHead("Kuis Pembelajaran Wasit - AFP Sulsel", "Kelola kuis pembelajaran dan materi untuk wasit."),
   ssr: false,
   component: () => (
     <ProtectedRoute requireRole={["super_admin","admin_provinsi"]} requireProfileComplete>

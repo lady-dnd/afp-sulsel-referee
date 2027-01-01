@@ -226,7 +226,6 @@ async function sendOneGateTemplate(
   const rawBaseUrl = process.env.ONEGATE_API_BASE_URL?.trim();
   const validatedUrl = validateOneGateBaseUrl(rawBaseUrl);
   const apiKey = (process.env.ONEGATE_API_KEY?.trim()
-    || process.env.ONEGAET_API_KEY?.trim()
     || process.env.ONEGATE_DEVICE_KEY?.trim());
   if (!validatedUrl.ok || !apiKey) {
     return { ok: false, provider: "onegate", errorCode: "WHATSAPP_NOT_CONFIGURED" };

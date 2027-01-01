@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -196,6 +197,7 @@ function AdminCpd() {
 }
 
 export const Route = createFileRoute("/admin/cpd")({
+  head: () => createContentRouteHead("Administrasi CPD Wasit - AFP Sulsel", "Kelola pendidikan berkelanjutan dan catatan CPD wasit."),
   ssr: false,
   component: () => (
     <ProtectedRoute requireRole={["super_admin","admin_provinsi"]} requireProfileComplete>

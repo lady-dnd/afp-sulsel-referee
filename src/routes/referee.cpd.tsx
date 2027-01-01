@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -205,6 +206,7 @@ function RefereeCpd() {
 }
 
 export const Route = createFileRoute("/referee/cpd")({
+  head: () => createContentRouteHead("Riwayat CPD Wasit - AFP Sulsel", "Tinjau aktivitas pendidikan berkelanjutan dan kredit CPD."),
   ssr: false,
   component: () => (
     <ProtectedRoute requireRole="wasit" requireProfileComplete>

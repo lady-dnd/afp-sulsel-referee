@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { subDays } from "date-fns";
@@ -22,8 +21,8 @@ export interface RefereePerformance {
 export interface EventAnalytics {
   event_id: string;
   event_name: string;
-  status: string;
-  submitted_at: string;
+  status: string | null;
+  submitted_at: string | null;
   event_date?: string | null;
   approved_at: string | null;
   approval_time_hours: number | null;
@@ -227,7 +226,7 @@ export function useEventAnalytics(filters?: DateRangeFilter & { kabupatenKotaId?
         const approvals = (event.event_approvals as any) || [];
         const approvedApproval = approvals.find((a: any) => a.status === "approved");
         
-        let approvalTimeHours = null;
+        let approvalTimeHours: number | null = null;
         if (approvedApproval && event.created_at) {
           const submittedTime = new Date(event.created_at).getTime();
           const approvedTime = new Date(approvedApproval.created_at).getTime();

@@ -1,4 +1,3 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -47,9 +46,9 @@ export function useDashboardSummary(filters?: ReportFilters) {
     queryKey: ['dashboard-summary', filters],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_admin_dashboard_summary', {
-        _kabupaten_kota_id: filters?.kabupatenKotaId || null,
-        _start_date: filters?.startDate || null,
-        _end_date: filters?.endDate || null,
+        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _start_date: filters?.startDate || undefined,
+        _end_date: filters?.endDate || undefined,
       });
 
       if (error) throw error;
@@ -67,9 +66,9 @@ export function useRefereeIncomeSummary(filters?: ReportFilters) {
     queryKey: ['referee-income-summary', filters],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_referee_income_summary', {
-        _kabupaten_kota_id: filters?.kabupatenKotaId || null,
-        _start_date: filters?.startDate || null,
-        _end_date: filters?.endDate || null,
+        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _start_date: filters?.startDate || undefined,
+        _end_date: filters?.endDate || undefined,
       });
 
       if (error) throw error;
@@ -84,9 +83,9 @@ export function useRefereeEventCount(filters?: ReportFilters) {
     queryKey: ['referee-event-count', filters],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_referee_event_count', {
-        _kabupaten_kota_id: filters?.kabupatenKotaId || null,
-        _start_date: filters?.startDate || null,
-        _end_date: filters?.endDate || null,
+        _kabupaten_kota_id: filters?.kabupatenKotaId || undefined,
+        _start_date: filters?.startDate || undefined,
+        _end_date: filters?.endDate || undefined,
       });
 
       if (error) throw error;

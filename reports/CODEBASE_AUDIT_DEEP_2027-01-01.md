@@ -11,8 +11,8 @@ Codebase memiliki cakupan produk luas dan banyak tes kontrak/domain, tetapi belu
 - Typecheck: lulus.
 - Build produksi: lulus; artefak `.output` dibuat dan proses berakhir normal.
 - `lint:pilot`: lulus. Lint seluruh repo masih gagal, tetapi konfigurasi Prettier `endOfLine: auto` menurunkan masalah dari 116.758 menjadi 27.620 (27.589 error, 31 warning); sisa utamanya format debt yang tidak diformat massal.
-- Vitest penuh: gagal, 30 file / 43 tes gagal; 119 file / 746 tes lulus; 2 file / 11 tes dilewati.
-- Slice tindak lanjut: 6 file / 32 tes lulus, 15 tes lain di file tersebut dilewati oleh filter fokus. Typecheck dan build produksi lulus.
+- Vitest penuh terakhir: gagal, 30 file / 43 tes gagal; 119 file / 747 tes lulus; 2 file / 11 tes dilewati (801 tes total).
+- Slice tindak lanjut terakhir: 6 file / 32 tes lulus, 15 tes lain di file tersebut dilewati oleh filter fokus. Typecheck dan build produksi lulus.
 - Parser SQL: 382/382 file ter-parse. Ini bukan validasi eksekusi PostgreSQL.
 - pgTAP dan migration draft terbaru tidak dijalankan. Stack Docker Supabase lokal sudah berjalan dan tidak terbukti disposable; `.env.local` untuk kredensial test terisolasi tidak tersedia. Stack tersebut tidak di-reset.
 
@@ -22,7 +22,7 @@ Temuan release-blocking utama tetap suite tes penuh yang gagal. Migration cleanu
 
 ### P1 - Suite aplikasi penuh merah
 
-Pada audit awal `bun run test` menghasilkan 46 tes gagal. Tindak lanjut memperbaiki kontrak label CTA, navigasi Admin Kab/Kota, dan lokasi helper storage; suite sekarang masih menghasilkan 43 tes gagal di 30 file (746 lulus, 11 skip). Sebagian besar temuan awal adalah assertion migration mirror yang benar-benar berbeda atau source assertion yang tertinggal. Tidak semua 43 failure dapat ditriase satu per satu dari output runner yang tersimpan.
+Pada audit awal `bun run test` menghasilkan 46 tes gagal. Tindak lanjut memperbaiki kontrak label CTA, navigasi Admin Kab/Kota, lokasi helper storage, dan role guard reset password; suite terakhir masih menghasilkan 43 tes gagal di 30 file (747 lulus, 11 skip). Sebagian besar temuan adalah assertion migration mirror yang benar-benar berbeda atau source assertion yang tertinggal. Tidak semua 43 failure dapat ditriase satu per satu dari output runner yang tersimpan.
 
 CI menjalankan suite yang sama, sehingga merge gate saat ini masih gagal. Triase setiap failure yang tersisa dengan reporter stabil, pertahankan migration historis yang tidak identik sebagai drift untuk review, lalu pulihkan gate hijau tanpa menutupi test.
 
@@ -108,10 +108,14 @@ Typecheck global lulus, tetapi ditemukan 19 `@ts-nocheck` di source/test selain 
 
 ## Status Tindak Lanjut
 
-- Selesai pada source/test lokal: klaim cleanup/outbox punya recovery lease/retry terbatas; draft mengecualikan evaluator; dokumen hanya dihapus setelah Auth delete berhasil; task ganti email menolak target istimewa untuk regional admin; helper UI mencegah edit Super Admin; tes kontrak label, navigasi, multi-role, dan helper storage diperbarui.
+- Selesai pada source/test lokal: klaim cleanup/outbox punya recovery lease/retry terbatas; draft mengecualikan evaluator; dokumen hanya dihapus setelah Auth delete berhasil; task ganti email menolak target istimewa untuk regional admin; helper UI mencegah edit Super Admin; reset password mendukung Super Admin sesuai route; tes kontrak label, navigasi, multi-role, dan helper storage diperbarui.
 - Draft siap review, belum diterapkan: migration cleanup yang diperluas dan migration scope user roles beserta preflight, verifier, fixture pgTAP, dan runbook.
 - Belum tertutup: 43 kegagalan Vitest, 27.620 masalah lint penuh, drift mirror migration historis, coverage 3/10 pgTAP CI, import parsial, cakupan history cleanup yang belum lengkap, T-30 DSP tidak ada di CLI migration, dan verifikasi runtime/operasional.
 - Gerbang database: jangan promosikan atau deploy migration draft sampai Docker Testcontainer baru, preflight, migration, verify, role/RLS tests, serta tes aplikasi lulus sesuai instruksi repo. Jangan memakai stack lokal yang sedang berjalan.
+
+## Catatan Insiden Validasi Lokal
+
+Pada tindak lanjut berikutnya, percobaan membuat stack disposable dengan workdir/port berbeda ternyata tetap diberi label project dan volume Docker yang sama dengan stack lokal utama (`heuhemxbmxpkwyltdzfu`). `supabase db reset` sempat mulai; proses dihentikan ketika PostgreSQL masih unhealthy dan sebelum ada log replay migration. Pemeriksaan read-only sesudahnya tidak menemukan `supabase_migrations.schema_migrations` pada DB di port test. Karena volume bernama sama terpasang, keadaan data lokal sebelumnya tidak dapat dipastikan dan kemungkinan database lokal telah direinisialisasi. Tidak ada query ke tabel domain dan tidak ada tindakan pada database remote. Jangan jalankan perintah Supabase lagi pada stack ini sampai pemilik memeriksa/memulihkan lingkungan lokal atau menyediakan stack/volume disposable yang identitasnya terverifikasi.
 
 ## Batas Audit
 

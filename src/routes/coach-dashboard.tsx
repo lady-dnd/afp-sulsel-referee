@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -13,6 +14,7 @@ import { useOwnCoachLicense } from "@/hooks/useProfile";
 import { toast } from "sonner";
 
 function CoachDashboard() {
+  const { user } = useAuth();
   const coachLicenseQuery = useOwnCoachLicense();
   const clubs = useVerifiedClubs();
   const schools = useVerifiedSchools();
@@ -24,10 +26,11 @@ function CoachDashboard() {
   const [note, setNote] = useState("");
 
   const organizations = organizationType === "club" ? clubs.data ?? [] : schools.data ?? [];
-  const organizationNames = new Map([
-    ...(clubs.data ?? []).map((organization) => [organization.id, organization.name] as const),
-    ...(schools.data ?? []).map((organization) => [organization.id, organization.name] as const),
-  ]);
+  const coachRequests = (requests.data ?? []).filter(
+    (request) => request.subject_type === "coach" && request.subject_user_id === user?.id,
+  );
+  const activeAffiliations = coachRequests.filter((request) => request.status === "accepted");
+  const pendingAffiliations = coachRequests.filter((request) => request.status !== "accepted");
   const coachLicense = coachLicenseQuery.data?.license_type || "Belum diatur";
   const coachLicenseNumber = coachLicenseQuery.data?.license_number;
 
@@ -48,7 +51,7 @@ function CoachDashboard() {
         <div><h1 className="text-2xl font-bold">Dashboard Pelatih</h1><p className="mt-1 text-sm text-muted-foreground">Afiliasi organisasi, lisensi, skuad, jadwal, dan hasil laga.</p></div>
 
         <Card>
-          <CardHeader><CardTitle>Afiliasi Aktif & Lisensi</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Lisensi Kepelatihan</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-md border p-3 text-sm"><span className="text-muted-foreground">Lisensi kepelatihan:</span> <span className="ml-1 font-medium">{coachLicense}</span>{coachLicenseNumber && <p className="mt-1"><span className="text-muted-foreground">Nomor lisensi:</span> <span className="ml-1 font-medium">{coachLicenseNumber}</span></p>}</div>
             <div className="grid gap-3 md:grid-cols-3">
@@ -61,14 +64,27 @@ function CoachDashboard() {
         </Card>
 
         <Card>
+          <CardHeader><CardTitle>Afiliasi Aktif</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {activeAffiliations.length === 0 && <p className="text-sm text-muted-foreground">Belum ada afiliasi aktif.</p>}
+            {activeAffiliations.map((request) => (
+              <div key={request.id} className="rounded-md border p-3">
+                <p className="font-medium">{request.organization_name ?? `Afiliasi ${request.organization_type === "club" ? "klub" : "sekolah"}`}</p>
+                <p className="text-xs text-muted-foreground">{request.organization_type === "club" ? "Klub" : "Sekolah"} · Aktif sejak permintaan disetujui</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
           <CardHeader><CardTitle>Permintaan & Undangan</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {requests.isLoading && <p className="text-sm text-muted-foreground">Memuat data afiliasi...</p>}
-            {!requests.isLoading && (requests.data?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">Belum ada permintaan atau undangan afiliasi.</p>}
-            {requests.data?.map((request) => (
+            {!requests.isLoading && pendingAffiliations.length === 0 && <p className="text-sm text-muted-foreground">Belum ada permintaan atau undangan afiliasi.</p>}
+            {pendingAffiliations.map((request) => (
               <div key={request.id} className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-medium">{organizationNames.get(request.club_id ?? request.school_id ?? "") ?? `Afiliasi ${request.organization_type === "club" ? "klub" : "sekolah"}`}</p>
+                  <p className="font-medium">{request.organization_name ?? `Afiliasi ${request.organization_type === "club" ? "klub" : "sekolah"}`}</p>
                   <p className="text-xs text-muted-foreground">{request.organization_type === "club" ? "Klub" : "Sekolah"} · Status: {request.status} · Dari: {request.initiated_by === "subject" ? "Pelatih" : "Organisasi"}</p>
                   {request.note && <p className="mt-1 text-sm text-muted-foreground">Catatan: {request.note}</p>}
                 </div>

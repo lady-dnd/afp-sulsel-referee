@@ -34,4 +34,13 @@ describe("banner presets", () => {
     expect(carousel).toContain("document.visibilityState === \"visible\"");
     expect(carousel).toContain("afp-banner-popup-shown:");
   });
+
+  it("keeps announcement cards bounded and separates detail from automatic popup dismissal", () => {
+    const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
+    expect(carousel).toContain("line-clamp-2");
+    expect(carousel).toContain("line-clamp-4");
+    expect(carousel).toContain("Lihat Detail");
+    expect(carousel).toContain("const [detailBanner, setDetailBanner]");
+    expect(carousel).toContain('recordBannerMetric(popup.id, "dismiss", placement)');
+  });
 });

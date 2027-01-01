@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { createContentRouteHead } from "@/lib/route-metadata";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -92,4 +93,4 @@ function RefereeAssessmentPage() {
   );
 }
 
-export const Route=createFileRoute("/referee/assessment/$assignmentId")({ssr:false,component:()=> <ProtectedRoute requireRole="wasit" requireProfileComplete><RefereeAssessmentPage/></ProtectedRoute>});
+export const Route=createFileRoute("/referee/assessment/$assignmentId")({ssr:false,head:()=>createContentRouteHead("Detail Penilaian Wasit - AFP Sulsel","Kerjakan dan tinjau penilaian performa dari penugasan wasit."),component:()=> <ProtectedRoute requireRole="wasit" requireProfileComplete><RefereeAssessmentPage/></ProtectedRoute>});

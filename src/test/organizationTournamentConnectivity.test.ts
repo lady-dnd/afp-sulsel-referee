@@ -40,8 +40,8 @@ describe("organization tournament connectivity contract", () => {
     expect(dashboard).toContain("team.roster_count");
     expect(dashboard).toContain('team.is_approved ? "Disetujui" : team.team_status');
     expect(dashboard).toContain("team.screening_notes");
-    expect(dashboard).toContain("/tournament-draw");
     expect(dashboard).toContain("/standings");
-    expect(dashboard).toContain("navigate(`/events/${team.event_id}`)");
+    expect(dashboard).toContain("navigate(`/events/${team.event_id}/team/${team.team_id}`)");
+    expect(dashboard).not.toContain("/tournament-draw");
   });
 });
