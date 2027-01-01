@@ -16,7 +16,28 @@ describe("public event flyer hybrid", () => {
 
   it("returns the public flyer URL only when a flyer is available", () => {
     expect(getPublicEventFlyerUrl({ id: "00000000-0000-4000-8000-000000000201", flyer_path: null, has_flyer: false })).toBeNull();
-    expect(getPublicEventFlyerUrl({ id: "00000000-0000-4000-8000-000000000201", flyer_path: "event/flyer.jpg", has_flyer: true })).toBe("/api/public/event-flyer/00000000-0000-4000-8000-000000000201");
+    expect(getPublicEventFlyerUrl({ id: "00000000-0000-4000-8000-000000000201", flyer_path: "event/flyer v2.jpg", has_flyer: true })).toBe("/api/public/event-flyer/00000000-0000-4000-8000-000000000201?v=event%2Fflyer%20v2.jpg");
+    expect(getPublicEventFlyerUrl({ id: "00000000-0000-4000-8000-000000000201", has_flyer: true })).toBe("/api/public/event-flyer/00000000-0000-4000-8000-000000000201");
+  });
+
+  it("exposes public flyers only for approved or completed events", () => {
+    const route = read("src/routes/api/public/event-flyer.$.ts");
+    expect(route).toContain('.in("status", ["DISETUJUI", "SELESAI"])');
+    expect(route).not.toContain('"DIAJUKAN"');
+    expect(route).toContain('"Vary": "Accept"');
+  });
+
+  it("keeps the admin assignment hook free of its old type suppression and dead import", () => {
+    const hook = read("src/hooks/useAdminEventAssignments.ts");
+    expect(hook).not.toContain("@ts-nocheck");
+    expect(hook).not.toContain("useTransitionAssignmentStatus");
+  });
+
+  it("recognizes the four new canonical application roles", () => {
+    const authorization = read("src/server/edge/_shared/authorization.ts");
+    for (const role of ["manajer_klub", "official_sekolah", "pemantau", "pemain"]) {
+      expect(authorization).toContain(`"${role}"`);
+    }
   });
 
   it("keeps the rail on quick-view and public detail routes", () => {

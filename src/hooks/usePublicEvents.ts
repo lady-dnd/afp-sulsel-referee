@@ -80,6 +80,9 @@ export interface PublicEventDetail extends Omit<PublicEvent, "kabupaten_kota"> {
 
 export function getPublicEventFlyerUrl(event: { id: string; flyer_path?: string | null; has_flyer?: boolean }): string | null {
   if (!event.has_flyer && !event.flyer_path) return null;
+  if (event.flyer_path) {
+    return `/api/public/event-flyer/${event.id}?v=${encodeURIComponent(event.flyer_path)}`;
+  }
   return `/api/public/event-flyer/${event.id}`;
 }
 

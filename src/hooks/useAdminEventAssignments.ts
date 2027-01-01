@@ -1,9 +1,7 @@
-// @ts-nocheck -- carried over from the imported project with loose database typings; remove after tightening types.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  useTransitionAssignmentStatus,
   type AssignmentStatus,
   type EventAssignment,
 } from "@/hooks/useEventAssignments";
@@ -119,7 +117,7 @@ export function useChangeAdminAssignmentStatus() {
       const { data, error } = await supabase.rpc("transition_event_assignment_status", {
         p_assignment_id: assignmentId,
         p_target_status: nextStatus,
-        p_reason: nextStatus === "cancelled" ? (reason?.trim() || null) : null,
+        p_reason: nextStatus === "cancelled" ? (reason?.trim() || undefined) : undefined,
       });
 
       if (error) {

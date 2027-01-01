@@ -56,7 +56,7 @@ function PublicTournamentPage() {
   return (
     <>
       <PublicHeader />
-      <main className="container pb-28 pt-5 sm:pt-8">
+      <main className="container pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 sm:pt-8">
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost" size="sm"><Link to="/"><ArrowLeft className="mr-2 h-4 w-4" />Beranda</Link></Button>
           <Button asChild variant="ghost" size="sm"><Link to="/#kalender-publik">Kalender Publik</Link></Button>
@@ -69,15 +69,15 @@ function PublicTournamentPage() {
 
           <section className="space-y-5">
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-2"><Badge variant="outline">{status.label}</Badge>{event.category && <Badge variant="secondary">{event.category}</Badge>}</div>
-              <h1 className="text-2xl font-bold sm:text-4xl">{event.name}</h1>
+              <div className="flex flex-wrap gap-2"><Badge variant="outline">{status.label}</Badge>{event.category && <Badge className="break-words" variant="secondary">{event.category}</Badge>}</div>
+              <h1 className="break-words text-2xl font-bold sm:text-4xl">{event.name}</h1>
               <div className="space-y-2 text-sm text-muted-foreground">
                 <p>{startDate}{event.end_date && event.end_date !== startDate ? ` s/d ${event.end_date}` : ""}</p>
                 {event.location && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{event.location}</p>}
                 {event.kabupaten_kota_name && <p>{event.kabupaten_kota_name}</p>}
               </div>
             </div>
-            {event.public_description && <p className="rounded-lg border border-border bg-card p-4 text-sm leading-6 text-muted-foreground">{event.public_description}</p>}
+            {event.public_description && <p className="break-words rounded-lg border border-border bg-card p-4 text-sm leading-6 text-muted-foreground">{event.public_description}</p>}
 
             <section>
               <h2 className="mb-3 text-lg font-bold">Kategori Pertandingan</h2>
@@ -87,7 +87,7 @@ function PublicTournamentPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {event.categories.map((category) => (
                     <article key={category.id} className="rounded-lg border border-border bg-card p-4">
-                      <h3 className="font-semibold">{category.name}</h3>
+                      <h3 className="break-words font-semibold">{category.name}</h3>
                       {category.gender && <p className="mt-1 text-xs text-muted-foreground">Kelompok: {category.gender}</p>}
                       <p className="mt-2 text-sm">{category.registered_teams_count}/{category.max_teams ?? 0} tim terdaftar</p>
                       {category.registration_fee !== null && <p className="text-sm text-muted-foreground">Biaya: Rp{Number(category.registration_fee).toLocaleString("id-ID")}</p>}
@@ -101,15 +101,15 @@ function PublicTournamentPage() {
         </div>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="container flex gap-2 py-3">
-          <Button asChild className="flex-1"><Link to={registerHref}><Users className="mr-2 h-4 w-4" />Daftarkan Tim</Link></Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Salin tautan" onClick={() => void copyLink()}><Copy className="h-4 w-4" /></Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Bagikan ke WhatsApp" onClick={shareWhatsApp}><Share2 className="h-4 w-4" /></Button>
+          <Button asChild className="min-h-10 flex-1"><Link to={registerHref}><Users className="mr-2 h-4 w-4" />Daftarkan Tim</Link></Button>
+          <Button className="h-10 w-10 shrink-0" type="button" variant="outline" size="icon" aria-label="Salin tautan" onClick={() => void copyLink()}><Copy className="h-4 w-4" /></Button>
+          <Button className="h-10 w-10 shrink-0" type="button" variant="outline" size="icon" aria-label="Bagikan ke WhatsApp" onClick={shareWhatsApp}><Share2 className="h-4 w-4" /></Button>
         </div>
       </div>
 
-      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}><DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto"><DialogTitle className="sr-only">Flyer {event.name}</DialogTitle><PublicEventFlyer event={event} /></DialogContent></Dialog>
+      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}><DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-4xl overflow-y-auto overscroll-contain sm:w-[calc(100%-2rem)]"><DialogTitle className="sr-only">Flyer {event.name}</DialogTitle><PublicEventFlyer event={event} /></DialogContent></Dialog>
     </>
   );
 }

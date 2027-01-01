@@ -7,7 +7,11 @@ export type CanonicalRole =
   | "panitia"
   | "wasit"
   | "pelatih"
-  | "evaluator";
+  | "evaluator"
+  | "manajer_klub"
+  | "official_sekolah"
+  | "pemantau"
+  | "pemain";
 
 export interface AuthorizedCaller {
   user: User;
@@ -48,7 +52,11 @@ export async function resolveCaller(
       role === "panitia" ||
       role === "wasit" ||
       role === "pelatih" ||
-      role === "evaluator"
+      role === "evaluator" ||
+      role === "manajer_klub" ||
+      role === "official_sekolah" ||
+      role === "pemantau" ||
+      role === "pemain"
     );
 
   return {

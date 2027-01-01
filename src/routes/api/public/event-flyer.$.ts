@@ -30,7 +30,7 @@ export const Route = createFileRoute("/api/public/event-flyer/$")({
           .select("flyer_path,deleted_at,status")
           .eq("id", eventId)
           .is("deleted_at", null)
-          .in("status", ["DIAJUKAN", "DISETUJUI", "SELESAI"])
+          .in("status", ["DISETUJUI", "SELESAI"])
           .maybeSingle();
 
         if (error || !event?.flyer_path) return new Response("Not found", { status: 404 });
@@ -45,6 +45,7 @@ export const Route = createFileRoute("/api/public/event-flyer/$")({
             "Content-Type": data.type || "image/jpeg",
             "Cache-Control": "public, max-age=300",
             "X-Content-Type-Options": "nosniff",
+            "Vary": "Accept",
           },
         });
       },

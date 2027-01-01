@@ -332,13 +332,13 @@ function RefereeAssignment() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-background border-b border-border">
-        <div className="flex items-center justify-between p-4 max-w-7xl mx-auto">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div>
-              <h1 className="text-lg font-bold">Penugasan Wasit</h1>
+            <div className="min-w-0">
+              <h1 className="break-words text-lg font-bold">Penugasan Wasit</h1>
               <p className="text-xs text-muted-foreground">
                 {isApproved ? "Tugaskan wasit untuk event" : "Event belum disetujui"}
               </p>
@@ -346,12 +346,13 @@ function RefereeAssignment() {
           </div>
 
           {isApproved && (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setApplyTemplateOpen(true)}>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+              <Button className="min-h-10 w-full sm:w-auto" variant="outline" onClick={() => setApplyTemplateOpen(true)}>
                 <FileText className="h-4 w-4 mr-2" />
                 Template
               </Button>
               <Button
+                className="min-h-10 w-full sm:w-auto"
                 onClick={() => {
                   setResendMode("new_or_failed");
                   setFinalizeOpen(true);
@@ -404,7 +405,7 @@ function RefereeAssignment() {
               <CardDescription>Dokumen resmi terpisah dengan nomor surat dan QR verifikasi sendiri.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <div className="text-sm">
+              <div className="min-w-0 break-words text-sm">
                 {assignmentLetterDocument.data ? (
                   <>
                     <p className="font-medium">{assignmentLetterDocument.data.document_number}</p>
@@ -416,8 +417,9 @@ function RefereeAssignment() {
                   <p className="text-muted-foreground">Surat Tugas belum diterbitkan.</p>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
                 <Button
+                  className="min-h-10 w-full sm:w-auto"
                   variant="outline"
                   onClick={() => issueAssignmentLetterMutation.mutate({ eventId: eventId || "" })}
                   disabled={issueAssignmentLetterMutation.isPending}
@@ -427,6 +429,7 @@ function RefereeAssignment() {
                 </Button>
                 {assignmentLetterDocument.data && (
                   <Button
+                    className="min-h-10 w-full sm:w-auto"
                     onClick={() => {
                       const document = assignmentLetterDocument.data;
                       if (!document) return;
@@ -531,18 +534,18 @@ function RefereeAssignment() {
                     {assignments?.map((assignment) => (
                       <div
                         key={assignment.id}
-                        className="flex items-center justify-between p-3 bg-primary/5 border border-primary/20 rounded-lg"
+                        className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3"
                       >
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-10 w-10">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <Avatar className="h-10 w-10 shrink-0">
                             <AvatarImage src={assignment.referee?.profile_photo_url || undefined} />
                             <AvatarFallback className="bg-primary/10 text-primary font-semibold">
                               {getInitials(assignment.referee?.full_name || "?")}
                             </AvatarFallback>
                           </Avatar>
-                          <div>
-                            <p className="font-medium text-sm">{assignment.referee?.full_name}</p>
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-sm font-medium">{assignment.referee?.full_name}</p>
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
                               {assignment.referee?.license_level && (
                                 <Badge
                                   variant="outline"
@@ -558,7 +561,7 @@ function RefereeAssignment() {
                                   handleRoleChange(assignment.id, value)
                                 }
                               >
-                                <SelectTrigger disabled={updateMutation.isPending} className="h-6 w-auto text-xs px-2 border-none bg-transparent">
+                                <SelectTrigger disabled={updateMutation.isPending} className="h-6 w-auto shrink-0 border-none bg-transparent px-2 text-xs">
                                   <div className="flex items-center gap-1">
                                     {assignment.role === "UTAMA" ? (
                                       <Crown className="h-3 w-3" />
@@ -589,7 +592,7 @@ function RefereeAssignment() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                          className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                           onClick={() => handleRemove(assignment)}
                           disabled={removeMutation.isPending || updateMutation.isPending}
                         >
