@@ -54,4 +54,18 @@ describe("banner presets", () => {
     expect(carousel).toContain('banner.is_sponsor || banner.category === "sponsorship"');
     expect(carousel).toContain("Belum ada sponsor aktif saat ini.");
   });
+
+  it("keeps banner management and carousel surfaces within mobile bounds", () => {
+    const admin = readFileSync("src/routes/admin.banners.tsx", "utf8");
+    const alertDialog = readFileSync("src/components/ui/alert-dialog.tsx", "utf8");
+    const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
+
+    expect(admin).toContain("max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)]");
+    expect(admin).toContain("grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5");
+    expect(admin).toContain("renderActions(row, true)");
+    expect(admin).toContain("formatScheduleRange(row.start_at, row.end_at)");
+    expect(alertDialog).toContain("w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)]");
+    expect(carousel).toContain("min-h-[320px] w-full flex-1 flex-col");
+    expect(carousel).toContain("max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain");
+  });
 });

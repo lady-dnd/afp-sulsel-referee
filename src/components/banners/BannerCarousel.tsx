@@ -187,7 +187,7 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
       <picture
         className={popupMedia
           ? "block w-full max-h-[min(55vh,420px)] overflow-hidden bg-muted"
-          : "block h-[clamp(140px,32vw,260px)] w-full overflow-hidden bg-muted sm:h-[220px] lg:h-[260px]"
+          : "block h-[clamp(140px,28vw,220px)] w-full shrink-0 overflow-hidden bg-muted sm:h-[200px] lg:h-[240px]"
         }
       >
         {mobileUrl && (
@@ -220,7 +220,7 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
       >
         <CarouselContent className="-ml-3">
           {rows.map((banner) => (
-            <CarouselItem key={banner.id} className="basis-[84%] pl-3 sm:basis-[68%] lg:basis-[48%]">
+            <CarouselItem key={banner.id} className="flex basis-[84%] pl-3 sm:basis-[68%] lg:basis-[48%]">
               <article
                 role={banner.cta_url ? "link" : undefined}
                 tabIndex={banner.cta_url ? 0 : undefined}
@@ -228,24 +228,25 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
                 onKeyDown={(event) => {
                   if (banner.cta_url && (event.key === "Enter" || event.key === " ")) openBanner(banner);
                 }}
-                className="relative mx-auto flex h-[420px] max-h-[70vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+                className="relative mx-auto flex min-h-[320px] w-full flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm"
               >
                 {renderMedia(banner)}
-                <span className="absolute left-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
+                <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-background/90 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
                   {banner.is_sponsor ? "Sponsor" : categoryLabel[banner.category]}
                 </span>
                   <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
                     <div className="min-w-0">
                       {banner.is_sponsor && banner.sponsor_label && (
-                        <span className="mb-1 block text-xs text-muted-foreground">{banner.sponsor_label}</span>
+                        <span className="mb-1 block truncate text-xs text-muted-foreground">{banner.sponsor_label}</span>
                       )}
-                      <h2 className="line-clamp-2 text-base font-semibold">{banner.title}</h2>
-                      {banner.summary && <p className="mt-1 line-clamp-4 text-sm text-muted-foreground">{banner.summary}</p>}
+                      <h2 className="line-clamp-2 break-words text-base font-semibold">{banner.title}</h2>
+                      {banner.summary && <p className="mt-1 line-clamp-4 break-words text-sm text-muted-foreground">{banner.summary}</p>}
                     </div>
-                    <div className="mt-auto flex flex-wrap justify-end gap-2">
+                    <div className="mt-auto flex flex-wrap justify-end gap-2 pt-1">
                       <Button
                         size="sm"
                         variant="outline"
+                        className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-center"
                         onClick={(event) => { event.stopPropagation(); setDetailBanner(banner); }}
                       >
                         Lihat Detail
@@ -253,7 +254,7 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
                     {banner.cta_url && banner.cta_label && (
                       <Button
                         size="sm"
-                        className="shrink-0"
+                        className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-center"
                         onClick={(event) => { event.stopPropagation(); openBanner(banner); }}
                       >
                         {banner.cta_label}
@@ -283,7 +284,7 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
       )}
 
       <Dialog open={Boolean(popup)} onOpenChange={(open) => { if (!open) closePopup(); }}>
-        <DialogContent className="max-w-[calc(100%-2rem)] overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain p-0 sm:max-w-xl" aria-describedby={undefined}>
           <DialogTitle className="sr-only">{popup?.title}</DialogTitle>
           {popup && (
             <>
@@ -291,11 +292,11 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
               <div className="space-y-3 p-4">
                 <div className="pr-8">
                   <p className="text-xs font-semibold text-primary">{popup.is_sponsor ? "Sponsor" : categoryLabel[popup.category]}</p>
-                  <h2 className="mt-1 text-lg font-semibold">{popup.title}</h2>
-                  {popup.summary && <p className="mt-1 text-sm text-muted-foreground">{popup.summary}</p>}
+                  <h2 className="mt-1 break-words whitespace-normal text-lg font-semibold">{popup.title}</h2>
+                  {popup.summary && <p className="mt-1 break-words whitespace-normal text-sm text-muted-foreground">{popup.summary}</p>}
                 </div>
                 {popup.cta_url && popup.cta_label && (
-                  <Button className="w-full" onClick={() => openBanner(popup)}>
+                  <Button className="h-auto min-h-10 w-full whitespace-normal break-words py-2 text-center" onClick={() => openBanner(popup)}>
                     {popup.cta_label}
                     {/^https:\/\//.test(popup.cta_url) && <ExternalLink className="ml-2 h-4 w-4" />}
                   </Button>
@@ -310,7 +311,7 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
       </Dialog>
 
       <Dialog open={Boolean(detailBanner)} onOpenChange={(open) => { if (!open) setDetailBanner(null); }}>
-        <DialogContent className="max-w-[calc(100%-2rem)] overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain p-0 sm:max-w-xl" aria-describedby={undefined}>
           <DialogTitle className="sr-only">{detailBanner?.title}</DialogTitle>
           {detailBanner && (
             <>
@@ -319,13 +320,13 @@ export function BannerCarousel({ placement, regionId, role, className = "", mode
                 <div className="max-h-[min(35vh,280px)] overflow-y-auto pr-2">
                   <p className="text-xs font-semibold text-primary">{detailBanner.is_sponsor ? "Sponsor" : categoryLabel[detailBanner.category]}</p>
                   {detailBanner.is_sponsor && detailBanner.sponsor_label && (
-                    <p className="mt-1 text-sm text-muted-foreground">{detailBanner.sponsor_label}</p>
+                    <p className="mt-1 break-words text-sm text-muted-foreground">{detailBanner.sponsor_label}</p>
                   )}
-                  <h2 className="mt-1 text-lg font-semibold">{detailBanner.title}</h2>
-                  {detailBanner.summary && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{detailBanner.summary}</p>}
+                  <h2 className="mt-1 break-words text-lg font-semibold">{detailBanner.title}</h2>
+                  {detailBanner.summary && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{detailBanner.summary}</p>}
                 </div>
                 {detailBanner.cta_url && detailBanner.cta_label && (
-                  <Button className="w-full" onClick={() => openBanner(detailBanner)}>
+                  <Button className="h-auto min-h-10 w-full whitespace-normal break-words py-2 text-center" onClick={() => openBanner(detailBanner)}>
                     {detailBanner.cta_label}
                     {/^https:\/\//.test(detailBanner.cta_url) && <ExternalLink className="ml-2 h-4 w-4" />}
                   </Button>

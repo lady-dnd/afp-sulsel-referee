@@ -1,0 +1,406 @@
+{
+  "version": 1,
+  "targets": [
+    "src/routes/admin.banners.tsx",
+    "src/components/ui/alert-dialog.tsx",
+    "src/components/banners/BannerCarousel.tsx"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/routes/admin.banners.tsx",
+      "file": "src/routes/admin.banners.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick openPreview",
+      "line": 270,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick startEditing",
+      "line": 271,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDeletingBanner",
+      "line": 272,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick reviewBanner.mutate",
+      "line": 274,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setRejectingBanner",
+      "line": 275,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBannerStatus.mutate",
+      "line": 278,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setBannerStatus.mutate",
+      "line": 283,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setOpen",
+      "line": 295,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setEditingBanner",
+      "line": 296,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 301,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 302,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange applyCategoryPreset",
+      "line": 303,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick applyCategoryPreset",
+      "line": 305,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 307,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 310,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 311,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 313,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 315,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 316,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 318,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCheckedChange setForm",
+      "line": 320,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setForm",
+      "line": 323,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCheckedChange setForm",
+      "line": 327,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCheckedChange setForm",
+      "line": 334,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCheckedChange setForm",
+      "line": 347,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCheckedChange setForm",
+      "line": 359,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDesktopFile",
+      "line": 372,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setExistingDesktopPath",
+      "line": 372,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setMobileFile",
+      "line": 373,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setExistingMobilePath",
+      "line": 373,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick createBanner",
+      "line": 378,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick createBanner",
+      "line": 379,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick createBanner",
+      "line": 380,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSearchFilter",
+      "line": 388,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCategoryFilter",
+      "line": 388,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setPlacementFilter",
+      "line": 388,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setStatusFilter",
+      "line": 388,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSearchFilter",
+      "line": 388,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setGuideOpen",
+      "line": 389,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setPreview",
+      "line": 405,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPreviewMode",
+      "line": 406,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPreviewMode",
+      "line": 406,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPreviewMode",
+      "line": 406,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setDeletingBanner",
+      "line": 409,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick deleteBanner.mutate",
+      "line": 422,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setRejectingBanner",
+      "line": 434,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setReviewNotes",
+      "line": 438,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setRejectingBanner",
+      "line": 440,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick reviewBanner.mutate",
+      "line": 441,
+      "file": "src/routes/admin.banners.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ui/alert-dialog.tsx",
+      "file": "src/components/ui/alert-dialog.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/banners/BannerCarousel.tsx",
+      "file": "src/components/banners/BannerCarousel.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onPointerEnter setPaused",
+      "line": 216,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onPointerLeave setPaused",
+      "line": 217,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTouchStart setPaused",
+      "line": 218,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTouchEnd setPaused",
+      "line": 219,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick openBanner",
+      "line": 227,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown openBanner",
+      "line": 228,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDetailBanner",
+      "line": 249,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick openBanner",
+      "line": 257,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick carouselApi.scrollTo",
+      "line": 278,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange closePopup",
+      "line": 285,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick openBanner",
+      "line": 298,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick closePopup",
+      "line": 304,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setDetailBanner",
+      "line": 312,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick openBanner",
+      "line": 328,
+      "file": "src/components/banners/BannerCarousel.tsx"
+    }
+  ]
+}
