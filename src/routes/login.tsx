@@ -55,7 +55,7 @@ function Login() {
       loginSchema.parse({ email, password });
     } catch (err) {
       if (err instanceof z.ZodError) {
-        setError(err.errors[0]?.message ?? "Data login tidak valid");
+        setError(err.issues[0]?.message ?? "Data login tidak valid");
         return;
       }
     }

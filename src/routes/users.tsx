@@ -253,7 +253,7 @@ function UserManagement() {
       });
     } catch (err) {
       if (err instanceof z.ZodError) {
-        setFormError(err.errors[0].message);
+        setFormError(err.issues[0].message);
         return;
       }
     }
@@ -404,7 +404,7 @@ function UserManagement() {
       passwordSchema.parse(newPassword);
     } catch (err) {
       if (err instanceof z.ZodError) {
-        setFormError(err.errors[0].message);
+        setFormError(err.issues[0].message);
         return;
       }
     }

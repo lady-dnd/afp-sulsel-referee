@@ -67,7 +67,7 @@ function PublicHomePage() {
       </section>
 
       <main className="container flex-1 space-y-8 py-5 sm:py-8">
-        <BannerCarousel placement="home" regionId={regionId} />
+        <BannerCarousel placement="home" regionId={regionId} mode="non-sponsors" />
         <UpcomingEventsRail regionId={regionId} />
         <section id="kalender-publik" className="scroll-mt-20">
           <PublicEventCalendar

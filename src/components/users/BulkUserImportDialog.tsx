@@ -62,7 +62,7 @@ const bulkUserRowSchema = z.object({
     .regex(/[0-9]/, "Password harus ada angka"),
   full_name: z.string().min(1, "Nama wajib diisi").max(100, "Nama maksimal 100 karakter"),
   role: z.enum(["admin_provinsi", "admin_kab_kota", "panitia", "wasit", "evaluator"], {
-    errorMap: () => ({ message: "Role tidak valid" }),
+    error: "Role tidak valid",
   }),
   kabupaten_kota_name: z.string().optional(),
 });
@@ -146,7 +146,7 @@ export function BulkUserImportDialog({ open, onOpenChange }: BulkUserImportDialo
       // Validate with zod
       const result = bulkUserRowSchema.safeParse(cleanedRow);
       if (!result.success) {
-        result.error.errors.forEach((e) => {
+        result.error.issues.forEach((e) => {
           if (!errors.includes(e.message)) {
             errors.push(e.message);
           }

@@ -47,7 +47,7 @@ export const signupSchema = z.object({
     "Nomor WhatsApp harus menggunakan nomor Indonesia yang valid",
   ),
   requested_role: z.enum(["wasit", "panitia", "manajer_klub", "official_sekolah", "pelatih", "pemantau", "pemain"], {
-    required_error: "Pilih peran yang diinginkan",
+    error: "Pilih peran yang diinginkan",
   }),
 });
 

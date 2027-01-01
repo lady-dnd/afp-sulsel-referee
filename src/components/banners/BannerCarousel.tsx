@@ -21,6 +21,8 @@ interface BannerCarouselProps {
   regionId?: string;
   role?: string;
   className?: string;
+  mode?: "all" | "sponsors" | "non-sponsors";
+  title?: string;
 }
 
 const categoryLabel: Record<ActiveBanner["category"], string> = {
@@ -33,11 +35,16 @@ const categoryLabel: Record<ActiveBanner["category"], string> = {
 
 const emptyBanners: ActiveBanner[] = [];
 
-export function BannerCarousel({ placement, regionId, role, className = "" }: BannerCarouselProps) {
+export function BannerCarousel({ placement, regionId, role, className = "", mode = "all", title }: BannerCarouselProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const banners = useActiveBanners(placement, regionId, role);
-  const rows = banners.data ?? emptyBanners;
+  const activeRows = banners.data ?? emptyBanners;
+  const rows = mode === "sponsors"
+    ? activeRows.filter((banner) => banner.is_sponsor || banner.category === "sponsorship")
+    : mode === "non-sponsors"
+      ? activeRows.filter((banner) => !banner.is_sponsor && banner.category !== "sponsorship")
+      : activeRows;
   const [popup, setPopup] = useState<ActiveBanner | null>(null);
   const [detailBanner, setDetailBanner] = useState<ActiveBanner | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -156,10 +163,21 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
   };
 
   if (banners.isLoading) {
-    return <Skeleton className={`h-[220px] w-[84%] rounded-lg ${className}`} />;
+    const skeleton = <Skeleton className={`h-[220px] w-[84%] rounded-lg ${className}`} />;
+    return title ? <div className="space-y-3"><h2 className="text-base font-semibold">{title}</h2>{skeleton}</div> : skeleton;
   }
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    if (!title) return null;
+    return (
+      <section aria-label={title} className="space-y-2">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p role="status" className="text-sm text-muted-foreground">
+          {banners.isError ? "Sponsor belum dapat dimuat." : "Belum ada sponsor aktif saat ini."}
+        </p>
+      </section>
+    );
+  }
 
   const renderMedia = (banner: ActiveBanner, popupMedia = false) => {
     const desktopUrl = mediaUrls[`${banner.id}:desktop`];
@@ -189,8 +207,10 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
 
   return (
     <>
+      {title && <h2 className="text-base font-semibold">{title}</h2>}
       <Carousel
         className={className}
+        aria-label={title ?? "Banner"}
         setApi={(api) => setCarouselApi(api as unknown as BannerCarouselApi)}
         opts={{ align: "start", loop: rows.length > 1 }}
         onPointerEnter={() => setPaused(true)}
@@ -219,13 +239,8 @@ export function BannerCarousel({ placement, regionId, role, className = "" }: Ba
                       {banner.is_sponsor && banner.sponsor_label && (
                         <span className="mb-1 block text-xs text-muted-foreground">{banner.sponsor_label}</span>
                       )}
-<<<<<<< Updated upstream
                       <h2 className="line-clamp-2 text-base font-semibold">{banner.title}</h2>
                       {banner.summary && <p className="mt-1 line-clamp-4 text-sm text-muted-foreground">{banner.summary}</p>}
-=======
-                      <h2 className="text-base font-semibold">{banner.title}</h2>
-                      {banner.summary && <p className="mt-1 text-sm text-muted-foreground">{banner.summary}</p>}
->>>>>>> Stashed changes
                     </div>
                     <div className="mt-auto flex flex-wrap justify-end gap-2">
                       <Button

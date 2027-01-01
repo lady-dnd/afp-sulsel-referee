@@ -34,8 +34,6 @@ describe("banner presets", () => {
     expect(carousel).toContain("document.visibilityState === \"visible\"");
     expect(carousel).toContain("afp-banner-popup-shown:");
   });
-<<<<<<< Updated upstream
-
   it("keeps announcement cards bounded and separates detail from automatic popup dismissal", () => {
     const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
     expect(carousel).toContain("line-clamp-2");
@@ -44,6 +42,16 @@ describe("banner presets", () => {
     expect(carousel).toContain("const [detailBanner, setDetailBanner]");
     expect(carousel).toContain('recordBannerMetric(popup.id, "dismiss", placement)');
   });
-=======
->>>>>>> Stashed changes
+
+  it("separates homepage sponsor banners from the public event agenda slot", () => {
+    const home = readFileSync("src/routes/index.tsx", "utf8");
+    const calendar = readFileSync("src/components/home/PublicEventCalendar.tsx", "utf8");
+    const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
+    expect(home).toContain('mode="non-sponsors"');
+    expect(calendar).toContain('mode="sponsors"');
+    expect(calendar).toContain('title="Sponsor"');
+    expect(calendar).not.toContain("Monthly Event Agenda");
+    expect(carousel).toContain('banner.is_sponsor || banner.category === "sponsorship"');
+    expect(carousel).toContain("Belum ada sponsor aktif saat ini.");
+  });
 });

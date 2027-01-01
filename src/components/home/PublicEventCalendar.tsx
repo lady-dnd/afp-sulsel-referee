@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "@/lib/navigation";
+import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -446,54 +447,12 @@ export function PublicEventCalendar({ regionId, onRegionChange }: { regionId?: s
         </Card>
       </div>
 
-      {/* Monthly Event Agenda */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">
-            Agenda Event — {format(currentMonth, "MMMM yyyy", { locale: localeId })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {summary.monthEvents.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">
-              Belum ada event terdaftar pada bulan ini untuk {selectedRegionName}.
-            </p>
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {summary.monthEvents.map((event) => {
-                const statusInfo = getPublicEventStatusLabel(event.status);
-                return (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => setSelectedDate(parseISO(event.start_date ?? event.date))}
-                    className="text-left rounded-lg border p-3.5 hover:border-primary/50 hover:bg-secondary/40 transition-colors space-y-1.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-semibold text-sm text-foreground line-clamp-1">
-                        {event.name}
-                      </span>
-                      <Badge
-                        variant="outline"
-                        className={cn("shrink-0 text-[10px]", STATUS_BADGE_CLASSES[statusInfo.variant])}
-                      >
-                        {statusInfo.label}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{formatEventDateRange(event)}</p>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1">
-                      <MapPin className="h-3 w-3 shrink-0 text-primary" />
-                      <span className="truncate">
-                        {event.kabupaten_kota?.name ?? event.location ?? "Sulawesi Selatan"}
-                      </span>
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <BannerCarousel
+        placement="home"
+        regionId={regionFilter === "all" ? undefined : regionFilter}
+        mode="sponsors"
+        title="Sponsor"
+      />
     </div>
   );
 }

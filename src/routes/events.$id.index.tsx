@@ -37,11 +37,8 @@ import { useOrganizationCompetitionDetail } from "@/hooks/useOrganizationCompeti
 import { useMyOrganizationSummary } from "@/hooks/useOrganizationSummary";
 import { BannerCarousel } from "@/components/banners/BannerCarousel";
 import { supabase } from "@/integrations/supabase/client";
-<<<<<<< Updated upstream
 import { getPublicEventFlyerUrl } from "@/hooks/usePublicEvents";
 import { uploadEventFlyer, removeEventFlyer, validateEventFlyer } from "@/lib/eventFlyer";
-=======
->>>>>>> Stashed changes
 
 function EventDetail() {
   const { id: eventId } = useParams();
@@ -95,10 +92,7 @@ function EventDetail() {
   const [cancelReason, setCancelReason] = useState("");
   const [publicDescription, setPublicDescription] = useState("");
   const [flyerFile, setFlyerFile] = useState<File | null>(null);
-<<<<<<< Updated upstream
   const [removeFlyer, setRemoveFlyer] = useState(false);
-=======
->>>>>>> Stashed changes
   const [isSavingPublicInfo, setIsSavingPublicInfo] = useState(false);
   const updateEvent = useUpdateEvent();
 
@@ -190,7 +184,6 @@ function EventDetail() {
     );
   }
 
-<<<<<<< Updated upstream
   const savePublicEventInfo = async () => {
     if (!event?.id) return;
     if (flyerFile) {
@@ -207,35 +200,11 @@ function EventDetail() {
     try {
       if (flyerFile) uploadedFlyerPath = await uploadEventFlyer(event.id, flyerFile);
       const flyerPath = removeFlyer ? null : uploadedFlyerPath ?? previousFlyerPath;
-=======
-  const savePublicEventInfo = async (removeFlyer = false) => {
-    if (!event?.id) return;
-    if (flyerFile && !["image/jpeg", "image/png", "image/webp"].includes(flyerFile.type)) {
-      toast.error("Flyer harus berformat JPG, PNG, atau WebP.");
-      return;
-    }
-    if (flyerFile && flyerFile.size > 10 * 1024 * 1024) {
-      toast.error("Ukuran flyer maksimal 10 MB.");
-      return;
-    }
-
-    setIsSavingPublicInfo(true);
-    try {
-      let flyerPath = removeFlyer ? null : event.flyer_path ?? null;
-      if (flyerFile) {
-        const extension = flyerFile.type === "image/png" ? "png" : flyerFile.type === "image/webp" ? "webp" : "jpg";
-        const path = `${event.id}/flyer.${extension}`;
-        const { error } = await supabase.storage.from("event-flyers").upload(path, flyerFile, { cacheControl: "300", upsert: true, contentType: flyerFile.type });
-        if (error) throw error;
-        flyerPath = path;
-      }
->>>>>>> Stashed changes
       await updateEvent.mutateAsync({
         id: event.id,
         flyer_path: flyerPath,
         public_description: publicDescription.trim().slice(0, 2000) || null,
       });
-<<<<<<< Updated upstream
       if (previousFlyerPath && previousFlyerPath !== flyerPath) {
         await removeEventFlyer(previousFlyerPath).catch(() => toast.error("Informasi tersimpan, tetapi flyer lama belum terhapus."));
       }
@@ -244,11 +213,6 @@ function EventDetail() {
       toast.success(removeFlyer ? "Flyer publik dihapus" : "Informasi publik event disimpan");
     } catch (error) {
       if (uploadedFlyerPath) await removeEventFlyer(uploadedFlyerPath).catch(() => undefined);
-=======
-      setFlyerFile(null);
-      toast.success(removeFlyer ? "Flyer publik dihapus" : "Informasi publik event disimpan");
-    } catch (error) {
->>>>>>> Stashed changes
       toast.error(error instanceof Error ? error.message : "Gagal menyimpan informasi publik event");
     } finally {
       setIsSavingPublicInfo(false);
@@ -661,7 +625,6 @@ function EventDetail() {
           <TabsContent value="history" className="mt-4 space-y-3">
             {canManageCategories && (
               <Card><CardContent className="space-y-3 p-4">
-<<<<<<< Updated upstream
                 <div><p className="font-semibold">Flyer &amp; Deskripsi Publik</p></div>
                 <EventPublicInfoFields
                   description={publicDescription}
@@ -674,13 +637,6 @@ function EventDetail() {
                   onRestoreCurrentFlyer={() => setRemoveFlyer(false)}
                 />
                 <Button size="sm" disabled={isSavingPublicInfo} onClick={() => void savePublicEventInfo()}>{isSavingPublicInfo ? "Menyimpan..." : "Simpan Flyer &amp; Deskripsi"}</Button>
-=======
-                <div><p className="font-semibold">Flyer &amp; Deskripsi Publik</p><p className="text-xs text-muted-foreground">JPG, PNG, atau WebP maksimal 10 MB. Flyer disimpan ke bucket flyer publik terkontrol.</p></div>
-                <label className="block space-y-1 text-sm font-medium">Deskripsi singkat publik<Textarea maxLength={2000} value={publicDescription} onChange={(event) => setPublicDescription(event.target.value)} placeholder="Ringkasan turnamen, lokasi, atau informasi pendaftaran" /></label>
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(uploadEvent) => setFlyerFile(uploadEvent.target.files?.[0] ?? null)} />
-                {flyerFile && <p className="text-xs text-muted-foreground">Flyer baru: {flyerFile.name}</p>}
-                <div className="flex flex-wrap gap-2"><Button size="sm" disabled={isSavingPublicInfo} onClick={() => void savePublicEventInfo(false)}>{isSavingPublicInfo ? "Menyimpan..." : "Simpan Flyer &amp; Deskripsi"}</Button>{event.flyer_path && <Button size="sm" variant="outline" disabled={isSavingPublicInfo} onClick={() => void savePublicEventInfo(true)}>Hapus Flyer</Button>}</div>
->>>>>>> Stashed changes
               </CardContent></Card>
             )}
             {approvals && approvals.length > 0 ? (
