@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useParams } from "@/lib/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAssignRefereesForEvent } from "@/lib/eventPermissions";
 import { useRefereeEligibility, type RefereeEligibilitySnapshot } from "@/hooks/useRefereeLogbook";
 import { useFinalizeEventRefereeAssignments, useRefereeAssignmentLetterDocument, useIssueRefereeAssignmentLetter } from "@/hooks/useEventApprovalActions";
+import { matchesRefereeRegionFilter, UNASSIGNED_REGION_FILTER } from "@/lib/fetchAllActiveReferees";
+
+
+const INITIAL_VISIBLE_REFEREES = 40;
 import { buildRefereeAssignmentLetterPayload, downloadRefereeAssignmentLetterPdf } from "@/lib/pdf/refereeAssignmentLetterPdf";
 
 function matchesEligibilityFilters(
@@ -98,6 +102,7 @@ function RefereeAssignment() {
   const [filterLicenseStatus, setFilterLicenseStatus] = useState("all");
   const [filterFitnessStatus, setFilterFitnessStatus] = useState("all");
   const [filterRegionId, setFilterRegionId] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_REFEREES);
   const [cancellationReason, setCancellationReason] = useState("");
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [applyTemplateOpen, setApplyTemplateOpen] = useState(false);
@@ -161,6 +166,11 @@ function RefereeAssignment() {
   const isNonLocalEvent = ["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(eventScope);
   const isProvinceWideViewer = (role === "admin_provinsi" || role === "super_admin") && isNonLocalEvent;
 
+  const hasUnassignedRegion = useMemo(() =>
+    [...(availableReferees ?? []), ...(smartSuggestions ?? [])]
+      .some((referee) => !referee.kabupaten_kota_id),
+  [availableReferees, smartSuggestions]);
+
   const regionOptions = useMemo(() => {
     const regions = new Map<string, string>();
     for (const referee of [...(availableReferees ?? []), ...(smartSuggestions ?? [])]) {
@@ -185,7 +195,9 @@ function RefereeAssignment() {
     }
 
     if (filterRegionId !== "all") {
-      filtered = filtered.filter((referee) => referee.kabupaten_kota_id === filterRegionId);
+      filtered = filtered.filter((referee) =>
+        matchesRefereeRegionFilter(referee.kabupaten_kota_id, filterRegionId)
+      );
     }
 
     filtered = filtered.filter((referee) => matchesEligibilityFilters(
@@ -202,7 +214,7 @@ function RefereeAssignment() {
   const filteredReferees = useMemo(() => {
     return (availableReferees || []).filter((ref) =>
       ref.full_name.toLowerCase().includes(searchQuery.toLowerCase())
-      && (filterRegionId === "all" || ref.kabupaten_kota_id === filterRegionId)
+      && matchesRefereeRegionFilter(ref.kabupaten_kota_id, filterRegionId)
       && matchesEligibilityFilters(
         ref.id,
         refereeEligibility.data,
@@ -214,6 +226,10 @@ function RefereeAssignment() {
 
   const refereesWithoutConflict = filteredReferees.filter((r) => !r.has_conflict);
   const refereesWithConflict = filteredReferees.filter((r) => r.has_conflict);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_REFEREES);
+  }, [searchQuery, filterRegionId, filterLicenseStatus, filterFitnessStatus, filterRecommendation, activeTab]);
 
   // Selected referees info for template saving
   const selectedRefereesInfo = useMemo(() => {
@@ -708,11 +724,11 @@ function RefereeAssignment() {
                         <TabsList>
                           <TabsTrigger value="smart" className="flex items-center gap-1.5">
                             <Sparkles className="h-4 w-4" />
-                            Rekomendasi
+                            Rekomendasi ({filteredSmartSuggestions.length})
                           </TabsTrigger>
                           <TabsTrigger value="all" className="flex items-center gap-1.5">
                             <Users className="h-4 w-4" />
-                            Semua
+                            Semua ({filteredReferees.length})
                           </TabsTrigger>
                         </TabsList>
 
@@ -734,6 +750,9 @@ function RefereeAssignment() {
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="all">Semua Wilayah</SelectItem>
+                                {hasUnassignedRegion && (
+                                  <SelectItem value={UNASSIGNED_REGION_FILTER}>Belum ditetapkan</SelectItem>
+                                )}
                                 {regionOptions.map((region) => (
                                   <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>
                                 ))}
@@ -803,7 +822,7 @@ function RefereeAssignment() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-3">
-                      {filteredSmartSuggestions.map((referee) => (
+                      {filteredSmartSuggestions.slice(0, visibleCount).map((referee) => (
                         <div key={referee.id} className="space-y-2">
                           <SmartSuggestionCard
                             referee={referee}
@@ -816,6 +835,20 @@ function RefereeAssignment() {
                           <EligibilityWarnings summary={refereeEligibility.data?.[referee.id]} loading={refereeEligibility.isLoading} />
                         </div>
                       ))}
+                      {filteredSmartSuggestions.length > visibleCount && (
+                        <div className="flex flex-col items-center gap-2 pt-2">
+                          <p className="text-xs text-muted-foreground">
+                            Menampilkan {Math.min(visibleCount, filteredSmartSuggestions.length)} dari {filteredSmartSuggestions.length} wasit
+                          </p>
+                          <Button
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                            onClick={() => setVisibleCount((count) => count + INITIAL_VISIBLE_REFEREES)}
+                          >
+                            Muat lebih banyak (+40)
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )
                 ) : (
@@ -834,7 +867,7 @@ function RefereeAssignment() {
                   ) : (
                     <>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {refereesWithoutConflict.map((referee) => (
+                        {refereesWithoutConflict.slice(0, visibleCount).map((referee) => (
                           <Card
                             key={referee.id}
                             className={`border-border hover:border-primary/30 transition-colors ${
@@ -893,6 +926,21 @@ function RefereeAssignment() {
                         ))}
                       </div>
 
+                      {refereesWithoutConflict.length > visibleCount && (
+                        <div className="flex flex-col items-center gap-2 pt-3">
+                          <p className="text-xs text-muted-foreground">
+                            Menampilkan {Math.min(visibleCount, refereesWithoutConflict.length)} dari {filteredReferees.length} wasit
+                          </p>
+                          <Button
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                            onClick={() => setVisibleCount((count) => count + INITIAL_VISIBLE_REFEREES)}
+                          >
+                            Muat lebih banyak (+40)
+                          </Button>
+                        </div>
+                      )}
+
                       {refereesWithoutConflict.length === 0 && refereesWithConflict.length === 0 && (
                         <div className="text-center py-12 text-muted-foreground">
                           <Users className="h-12 w-12 mx-auto mb-3 opacity-30" />
@@ -917,7 +965,7 @@ function RefereeAssignment() {
                             Wasit dengan Jadwal Bentrok ({refereesWithConflict.length})
                           </h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {refereesWithConflict.map((referee) => (
+                            {refereesWithConflict.slice(0, visibleCount).map((referee) => (
                               <Card
                                 key={referee.id}
                                 className="border-border bg-muted/30 opacity-60"

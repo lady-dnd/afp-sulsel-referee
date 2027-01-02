@@ -4,6 +4,7 @@ import { supabase } from "../integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
 import { createNotification } from "../hooks/useNotifications";
+import { fetchAllActiveReferees, partitionActiveAssignmentRefereeIds, type ActiveRefereeRpcRow } from "@/lib/fetchAllActiveReferees";
 
 export type RefereeRole = "UTAMA" | "CADANGAN";
 export type AssignmentStatus = "pending" | "confirmed" | "cancelled" | "declined";
@@ -103,11 +104,11 @@ interface EventAssignmentResponse {
 
 // Get assignments for a specific event
 export function useEventAssignments(eventId: string) {
-  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const { user, activeRole, kabupatenKotaId, hasRole } = useAuth();
   const isAfkOnly = hasRole("admin_kab_kota") && !hasRole("admin_provinsi") && !hasRole("super_admin");
 
   return useQuery({
-    queryKey: ["event-assignments", eventId, user?.id ?? null, kabupatenKotaId, isAfkOnly],
+    queryKey: ["event-assignments", eventId, user?.id ?? null, activeRole ?? null, kabupatenKotaId, isAfkOnly],
     queryFn: async () => {
       if (isAfkOnly) {
         const { data: event, error: eventError } = await supabase
@@ -192,11 +193,11 @@ export function useEventAssignments(eventId: string) {
 
 // Get available referees for assignment (active wasit without conflicts)
 export function useAvailableReferees(eventId: string) {
-  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const { user, activeRole, kabupatenKotaId, hasRole } = useAuth();
   const isAfkOnly = hasRole("admin_kab_kota") && !hasRole("admin_provinsi") && !hasRole("super_admin");
 
   return useQuery({
-    queryKey: ["available-referees", eventId, user?.id ?? null, kabupatenKotaId, isAfkOnly],
+    queryKey: ["available-referees", eventId, user?.id ?? null, activeRole ?? null, kabupatenKotaId, isAfkOnly],
     queryFn: async () => {
       // Get event date first
       const { data: event, error: eventError } = await supabase
@@ -218,12 +219,13 @@ export function useAvailableReferees(eventId: string) {
       // Get all active referees (wasit role)
       const provinceWideScope = (hasRole("admin_provinsi") || hasRole("super_admin"))
         && (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN";
-      const { data: referees, error: refError } = await supabase.rpc("get_referees", {
-        _is_active: true,
-        _kabupaten_kota_id: provinceWideScope ? undefined : event.kabupaten_kota_id ?? undefined,
+      const referees = await fetchAllActiveReferees({
+        kabupatenKotaId: provinceWideScope ? undefined : event.kabupaten_kota_id ?? undefined,
+        fetchPage: async (args) => {
+          const result = await supabase.rpc("get_referees", args);
+          return { data: result.data as ActiveRefereeRpcRow[] | null, error: result.error };
+        },
       });
-
-      if (refError) throw refError;
 
       // Get existing assignments for this event date (excluding cancelled)
       const { data: conflictingAssignments, error: conflictError } = await supabase
@@ -266,19 +268,14 @@ export function useAvailableReferees(eventId: string) {
       );
 
       // Get already assigned referees for this event
-      const { data: existingAssignments } = await supabase
+      const { data: existingAssignments, error: existingAssignmentsError } = await supabase
         .from("event_assignments")
         .select("referee_id, status")
         .eq("event_id", eventId)
-        .is("deleted_at", null)
-        .in("status", ["pending", "confirmed"]);
+        .is("deleted_at", null);
+      if (existingAssignmentsError) throw existingAssignmentsError;
 
-      const assignedRefereeIds = new Set((existingAssignments || [])
-        .filter(a => ["pending", "confirmed"].includes(a.status ?? ""))
-        .map(a => a.referee_id));
-      const reassignRefereeIds = new Set((existingAssignments || [])
-        .filter(a => ["declined", "cancelled"].includes(a.status ?? ""))
-        .map(a => a.referee_id));
+      const { assignedRefereeIds, reassignRefereeIds } = partitionActiveAssignmentRefereeIds(existingAssignments ?? []);
 
       // Filter out already assigned referees and mark conflicts
       const availableReferees: AvailableReferee[] = (referees || [])

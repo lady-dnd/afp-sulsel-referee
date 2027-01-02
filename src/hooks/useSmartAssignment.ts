@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createNotification } from "./useNotifications";
 import { useAuth } from "@/contexts/AuthContext";
 import { isRefereeRegionLocked } from "@/lib/refereeRegionAccess";
+import { fetchAllActiveReferees, type ActiveRefereeRpcRow } from "@/lib/fetchAllActiveReferees";
 import {
   getFitnessDaysRemaining,
   getRefereeAssignmentWarnings,
@@ -74,14 +75,14 @@ export function useSmartRefereeSuggestions(
   eventKabupatenKotaId: string | null,
   eventCategory: string | null
 ) {
-  const { user, kabupatenKotaId, hasRole } = useAuth();
+  const { user, activeRole, kabupatenKotaId, hasRole } = useAuth();
   const isAfkOnly = isRefereeRegionLocked(
     hasRole("admin_kab_kota"),
     hasRole("admin_provinsi") || hasRole("super_admin"),
   );
 
   return useQuery({
-    queryKey: ["smart-referee-suggestions", eventId, eventKabupatenKotaId, eventCategory, user?.id ?? null, kabupatenKotaId, isAfkOnly],
+    queryKey: ["smart-referee-suggestions", eventId, eventKabupatenKotaId, eventCategory, user?.id ?? null, activeRole ?? null, kabupatenKotaId, isAfkOnly],
     queryFn: async () => {
       // Get event details for date overlap checking
       const { data: event, error: eventError } = await supabase
@@ -103,19 +104,21 @@ export function useSmartRefereeSuggestions(
         && (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN";
 
       // Get all active referees
-      const { data: referees, error: refError } = await supabase.rpc("get_referees", {
-        _is_active: true,
-        _kabupaten_kota_id: isProvinceWide ? undefined : eventRegionId,
+      const referees = await fetchAllActiveReferees({
+        kabupatenKotaId: isProvinceWide ? undefined : eventRegionId,
+        fetchPage: async (args) => {
+          const result = await supabase.rpc("get_referees", args);
+          return { data: result.data as ActiveRefereeRpcRow[] | null, error: result.error };
+        },
       });
-
-      if (refError) throw refError;
 
       // Get existing assignments for this event
       const { data: existingAssignments, error: existingAssignmentsError } = await supabase
         .from("event_assignments")
         .select("referee_id")
         .eq("event_id", eventId)
-        .neq("status", "cancelled");
+        .is("deleted_at", null)
+        .in("status", ["pending", "confirmed"]);
       if (existingAssignmentsError) throw existingAssignmentsError;
 
       const assignedRefereeIds = new Set(
@@ -134,19 +137,23 @@ export function useSmartRefereeSuggestions(
       const readinessByReferee = new Map(
         readinessRows.map((readiness) => [readiness.referee_id, readiness] as const),
       );
+      const missingReadinessCount = referees.filter((referee) =>
+        !assignedRefereeIds.has(referee.id) && !readinessByReferee.has(referee.id)
+      ).length;
+      if (missingReadinessCount > 0) {
+        console.warn("Smart assignment readiness rows are missing for candidates", { count: missingReadinessCount });
+      }
 
       // Score and rank referees
       const smartReferees: SmartReferee[] = (referees ?? [])
         .filter((referee) => !assignedRefereeIds.has(referee.id))
         .flatMap((referee) => {
           const readiness = readinessByReferee.get(referee.id);
-          if (!readiness) return [];
-
-          const fitnessStatus = readiness.fitness_clearance_status;
+          const fitnessStatus = readiness?.fitness_clearance_status ?? "missing";
           const fitnessScore = calculateFitnessScore(fitnessStatus);
           const hasFitnessConflict = fitnessStatus === "failed";
-          const hasScheduleConflict = readiness.has_schedule_conflict;
-          const licenseLevel = readiness.license_level ?? referee.license_level;
+          const hasScheduleConflict = readiness?.has_schedule_conflict ?? false;
+          const licenseLevel = readiness?.license_level ?? referee.license_level;
           const licenseLevelScore = calculateLicenseLevelScore(licenseLevel, eventCategory);
           const proximityScore =
             eventKabupatenKotaId && referee.kabupaten_kota_id === eventKabupatenKotaId ? 100 : 50;
@@ -157,11 +164,11 @@ export function useSmartRefereeSuggestions(
             licenseLevelScore,
             proximityScore,
           });
-          const fitnessTests = readiness.latest_fitness_date && readiness.latest_fitness_status
+          const fitnessTests = readiness?.latest_fitness_date && readiness.latest_fitness_status
             ? [{ test_date: readiness.latest_fitness_date, status: readiness.latest_fitness_status }]
             : [];
           const eligibilityWarnings = getRefereeAssignmentWarnings({
-            licenses: licenseLevel ? [{ is_active: readiness.is_license_active }] : [],
+            licenses: licenseLevel ? [{ is_active: readiness?.is_license_active ?? false }] : [],
             fitnessTests,
           }, new Date().toISOString().slice(0, 10));
 
@@ -169,16 +176,16 @@ export function useSmartRefereeSuggestions(
             totalScore,
             hasScheduleConflict,
             fitnessStatus,
-            licenseActive: readiness.is_license_active,
+            licenseActive: readiness?.is_license_active ?? false,
           });
 
           return [{
             id: referee.id,
-            full_name: readiness.full_name || referee.full_name,
+            full_name: readiness?.full_name || referee.full_name,
             license_level: licenseLevel,
             profile_photo_url: referee.profile_photo_url,
-            kabupaten_kota_id: readiness.kabupaten_kota_id ?? referee.kabupaten_kota_id,
-            kabupaten_kota_name: readiness.kabupaten_kota_name,
+            kabupaten_kota_id: readiness?.kabupaten_kota_id ?? referee.kabupaten_kota_id,
+            kabupaten_kota_name: readiness?.kabupaten_kota_name ?? referee.kabupaten_kota_name,
             is_active: referee.is_active,
             proximityScore,
             licenseLevelScore,
