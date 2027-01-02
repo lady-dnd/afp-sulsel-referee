@@ -248,14 +248,31 @@ export function useSetBannerDeliveryStatus() {
 }
 
 export async function uploadBannerImage(userId: string, bannerId: string, variant: "desktop" | "mobile", file: File) {
-  const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+  const contentType = file.type === "image/jpg" ? "image/jpeg" : file.type;
+  const extension = contentType === "image/jpeg"
+    ? "jpg"
+    : contentType === "image/webp"
+      ? "webp"
+      : contentType === "image/png"
+        ? "png"
+        : null;
+  if (!extension) throw new Error("Gambar harus berformat JPG, PNG, atau WebP.");
+
+  const normalizedFile = file.type === contentType
+    ? file
+    : new File([file], `${variant}.${extension}`, { type: contentType, lastModified: file.lastModified });
   const path = `${userId}/${bannerId}/${variant}.${extension}`;
-  const { error } = await supabase.storage.from("app-banners").upload(path, file, {
+  const { error } = await supabase.storage.from("app-banners").upload(path, normalizedFile, {
     cacheControl: "3600",
     upsert: true,
-    contentType: file.type,
+    contentType,
   });
-  if (error) throw error;
+  if (error) {
+    const storageError = error as Error & { statusCode?: string; status?: number };
+    throw new Error(
+      `Gagal mengunggah gambar banner (${storageError.statusCode ?? storageError.status ?? "400"}): ${storageError.message || "Permintaan Storage ditolak."}`,
+    );
+  }
   return path;
 }
 

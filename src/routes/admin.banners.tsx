@@ -112,7 +112,11 @@ const formatScheduleRange = (startAt: string | null, endAt: string | null) => {
 };
 
 const formatBannerActionError = (error: unknown) => {
-  const message = error instanceof Error ? error.message : "Terjadi kesalahan.";
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message?: unknown }).message ?? "Terjadi kesalahan.")
+      : "Terjadi kesalahan.";
   if (message.includes("BANNER_EXPIRED")) return "Jadwal tayang sudah berakhir. Perbarui tanggal selesai sebelum mengaktifkan banner ini.";
   if (message.includes("BANNER_NOT_ACTIVATABLE")) return "Banner ini tidak berada pada status yang bisa diaktifkan langsung.";
   if (message.includes("BANNER_NOT_SUBMITTABLE")) return "Banner hanya bisa diajukan dari status Draf atau Ditolak oleh pembuatnya.";

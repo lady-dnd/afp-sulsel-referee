@@ -26,6 +26,12 @@ describe("banner presets", () => {
     expect(BANNER_IMAGE_GUIDANCE.maxSizeMb).toBe(10);
   });
 
+  it("normalizes banner uploads and reports storage errors clearly", () => {
+    const hook = readFileSync("src/hooks/useAppBanners.ts", "utf8");
+    expect(hook).toContain('file.type === "image/jpg" ? "image/jpeg" : file.type');
+    expect(hook).toContain('Gagal mengunggah gambar banner');
+  });
+
   it("adds public media and impression session contracts", () => {
     const hook = readFileSync("src/hooks/useAppBanners.ts", "utf8");
     const carousel = readFileSync("src/components/banners/BannerCarousel.tsx", "utf8");
