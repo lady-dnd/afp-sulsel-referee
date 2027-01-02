@@ -3,7 +3,7 @@ import { hasAnyRole, resolveCaller } from "./_shared/authorization";
 import { getActiveWhatsAppProvider, sendWhatsAppTemplate } from "./_shared/whatsapp-template-delivery";
 import { isPostgresUuid } from "@/lib/postgresUuid";
 import { normalizeWhatsAppNumber } from "@/lib/notificationOrchestrator";
-import { buildEventAssignmentWhatsApp, filterEligibleRefereesForAttachment } from "@/lib/eventRecommendation";
+import { buildEventAssignmentWhatsApp, filterEligibleRefereesForAttachment, formatAssignedRefereesList } from "@/lib/eventRecommendation";
 import { computeDocumentHash } from "@/lib/officialDocument";
 import { filterEligibleOfficialsForAssignmentLetter } from "@/lib/pdf/refereeAssignmentLetterPdf";
 
@@ -232,6 +232,10 @@ export const handler = async (req: Request): Promise<Response> => {
       ? new Date(`${startDate}T12:00:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
       : `${new Date(`${startDate}T12:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })} s.d. ${new Date(`${endDate}T12:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}`;
 
+    const assignedTeamList = formatAssignedRefereesList(
+      eligible.map((referee) => ({ name: referee.fullName, role: referee.role })),
+    );
+
     let organizerEmailStatus = "skipped";
     const organizerRecipientId = event.organizer_user_id || event.created_by || null;
     if (organizerRecipientId) {
@@ -250,7 +254,7 @@ export const handler = async (req: Request): Promise<Response> => {
     }
 
     const notificationDispatch = await supabase.functions.invoke("send-event-notification", {
-      body: { eventId, type: "approval", notificationStage: "issued" },
+      body: { eventId, type: "assignment_finalized" },
       headers: {
         Authorization: authorization,
         "x-app-origin": appOrigin,
@@ -359,6 +363,7 @@ export const handler = async (req: Request): Promise<Response> => {
               documentNumber: assignmentLetterNumber,
               confirmationStatus: "confirmed",
               verificationUrl: assignmentLetterVerificationUrl,
+              assignedTeamList,
               onegateTemplateId: Deno.env.get("ONEGATE_REFEREE_ASSIGNMENT_LETTER_TEMPLATE_ID")?.trim() || undefined,
             })
           : {
@@ -380,8 +385,9 @@ export const handler = async (req: Request): Promise<Response> => {
                 event_dates: eventDates,
                 venue: event.location || "Lokasi belum ditentukan",
                 confirmation_url: confirmationUrl,
+                assigned_team_list: assignedTeamList,
               },
-              text: `Halo *${referee.full_name}*, Anda menerima penugasan sebagai *${assignment.role}* pada kegiatan "${event.name}".\nPelaksanaan: ${eventDates}\nLokasi: ${event.location || "Lokasi belum ditentukan"}\nSilakan konfirmasi atau tolak penugasan di: ${confirmationUrl}\nSurat Tugas Wasit resmi dapat diunduh setelah penugasan Anda dikonfirmasi.`,
+              text: `Halo *${referee.full_name}*, Anda menerima penugasan sebagai *${assignment.role}* pada kegiatan "${event.name}".\nPelaksanaan: ${eventDates}\nLokasi: ${event.location || "Lokasi belum ditentukan"}\nDaftar Wasit Bersama:\n${assignedTeamList}\nSilakan konfirmasi atau tolak penugasan di: ${confirmationUrl}\nSurat Tugas Wasit resmi dapat diunduh setelah penugasan Anda dikonfirmasi.`,
             };
         const result = await sendWhatsAppTemplate(provider, { phone, ...template });
         if (result.ok) {
@@ -449,6 +455,7 @@ export const handler = async (req: Request): Promise<Response> => {
       whatsappSkipped,
       whatsappAlreadySent,
       organizerNotification: organizerEmailStatus,
+      associationNotification: organizerEmailStatus,
       refereeResults,
     }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {

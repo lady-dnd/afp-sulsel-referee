@@ -810,16 +810,21 @@ export function useApproveEvent() {
       });
       if (error) throw new Error(error.message);
 
-      // Surat rekomendasi sengaja ditahan sampai penugasan wasit selesai.
+      try {
+        await issueEventRecommendation(eventId, userId);
+      } catch (issueError) {
+        console.error("Recommendation issuance during event approval failed:", issueError);
+        throw new Error("Event disetujui, tetapi Surat Rekomendasi gagal diterbitkan. Silakan gunakan tindakan terbitkan ulang.");
+      }
 
-      // Send approval notification email to event creator
       try {
         const { error: notifyError } = await invokeServerTask(
           "send-event-notification",
           {
             body: {
               eventId,
-              type: "approval_pending_referees",
+              type: "approval",
+              notificationStage: "issued",
               approvalNotes: notes
             },
           }
@@ -846,8 +851,8 @@ export function useApproveEvent() {
           userId,
           type: "event",
           action: "approved",
-          title: "Event Disetujui · Menunggu Penugasan Wasit",
-          message: `Pengajuan "${event?.name ?? "Event"}" telah disetujui. Surat Rekomendasi Resmi beserta lampiran daftar wasit akan diterbitkan setelah penugasan wasit selesai.`,
+          title: "Surat Rekomendasi Telah Terbit",
+          message: `Pengajuan "${event?.name ?? "Event"}" telah disetujui. Surat Rekomendasi Resmi telah diterbitkan dan dikirim ke pemohon.`,
           entityType: "events",
           entityId: variables.eventId,
         }).catch((error: unknown) => {
@@ -855,7 +860,7 @@ export function useApproveEvent() {
         })),
       );
       
-      toast.success("Event berhasil disetujui");
+      toast.success("Event disetujui dan Surat Rekomendasi telah diterbitkan");
     },
     onSettled: async () => {
       await Promise.all([

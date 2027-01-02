@@ -13,6 +13,22 @@ import {
 import { buildAdminNewEventNotification } from "@/lib/adminNotifications";
 import { dispatchAdminWhatsAppFanout } from "./_shared/admin-whatsapp-fanout";
 import { resolveNotificationAppOrigin } from "./_shared/notification-origin";
+import {
+  buildRecommendationPdfPayload,
+  generateEventRecommendationPdf,
+  type VerifiedRecommendationDocument,
+} from "@/lib/pdf/eventRecommendationPdf";
+import {
+  buildRefereeAssignmentLetterPayload,
+  generateRefereeAssignmentLetterPdf,
+  type VerifiedRefereeAssignmentDocument,
+} from "@/lib/pdf/refereeAssignmentLetterPdf";
+import {
+  buildEventSubmissionEmail,
+  buildEventApprovalEmail,
+  buildAssignmentFinalizedAssociationEmail,
+  buildEventRejectionEmail,
+} from "@/lib/email/eventEmailTemplates";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,10 +37,17 @@ const corsHeaders = {
 
 interface EventNotificationRequest {
   eventId: string;
-  type: "submission" | "approval" | "approval_pending_referees" | "rejection";
+  type: "submission" | "approval" | "approval_pending_referees" | "assignment_finalized" | "rejection";
   approvalNotes?: string;
   rejectionReason?: string;
   notificationStage?: "waiting_referee_assignment" | "issued";
+}
+
+interface EmailAttachment {
+  filename: string;
+  content: string;
+  encoding: "base64";
+  contentType: "application/pdf" | "application/octet-stream";
 }
 
 interface EmailSettings {
@@ -40,13 +63,54 @@ interface EmailSettings {
   sender_email_address: string;
 }
 
+export function bytesToBase64(bytes: Uint8Array): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let result = "";
+  const chunkSize = 32 * 1024;
+  let carry: number[] = [];
+
+  const encodeTriplet = (first: number, second: number, third: number) => {
+    result += alphabet[(first >> 2) & 0x3f];
+    result += alphabet[((first & 0x03) << 4) | ((second >> 4) & 0x0f)];
+    result += alphabet[((second & 0x0f) << 2) | ((third >> 6) & 0x03)];
+    result += alphabet[third & 0x3f];
+  };
+
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const end = Math.min(offset + chunkSize, bytes.length);
+    for (let index = offset; index < end; index++) {
+      carry.push(bytes[index]);
+      if (carry.length === 3) {
+        encodeTriplet(carry[0], carry[1], carry[2]);
+        carry = [];
+      }
+    }
+  }
+
+  if (carry.length === 1) {
+    const first = carry[0];
+    result += alphabet[(first >> 2) & 0x3f];
+    result += alphabet[(first & 0x03) << 4];
+    result += "==";
+  } else if (carry.length === 2) {
+    const first = carry[0];
+    const second = carry[1];
+    result += alphabet[(first >> 2) & 0x3f];
+    result += alphabet[((first & 0x03) << 4) | ((second >> 4) & 0x0f)];
+    result += alphabet[(second & 0x0f) << 2];
+    result += "=";
+  }
+
+  return result;
+}
+
 async function sendWithResend(
   apiKey: string,
   from: string,
   to: string,
   subject: string,
   html: string,
-  attachments?: { filename: string; content: string }[]
+  attachments?: EmailAttachment[]
 ) {
   const resend = new Resend(apiKey);
   const payload = { from, to: [to], subject, html, ...(attachments?.length ? { attachments } : {}) };
@@ -60,7 +124,7 @@ async function sendWithSMTP(
   to: string,
   subject: string,
   html: string,
-  attachments?: { filename: string; content: string }[]
+  attachments?: EmailAttachment[]
 ) {
   const client = new SMTPClient({
     connection: {
@@ -81,15 +145,6 @@ async function sendWithSMTP(
   } finally {
     await client.close();
   }
-}
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 const handler = async (req: Request): Promise<Response> => {
@@ -261,11 +316,10 @@ const handler = async (req: Request): Promise<Response> => {
     let recipientEmail: string | null;
     let emailSubject: string;
     let emailHtml: string;
-    let attachments: { filename: string; content: string }[] = [];
+    let attachments: EmailAttachment[] = [];
 
     if (type === "submission") {
       recipientEmail = emailSettings.association_email;
-      emailSubject = `[Pengajuan Event] ${event.name}`;
 
       // Download document if exists
       if (event.document_path) {
@@ -277,85 +331,33 @@ const handler = async (req: Request): Promise<Response> => {
           console.error("Failed to download document:", downloadError);
         } else if (fileData) {
           const arrayBuffer = await fileData.arrayBuffer();
-          const base64Content = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+          const base64Content = bytesToBase64(new Uint8Array(arrayBuffer));
           const filename = event.document_path.split("/").pop() || "surat-permohonan";
           
           attachments.push({
             filename,
             content: base64Content,
+            encoding: "base64",
+            contentType: filename.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream",
           });
         }
       }
 
-      emailHtml = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: #1a56db; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
-            .content { background: #f9fafb; padding: 20px; border: 1px solid #e5e7eb; }
-            .footer { background: #f3f4f6; padding: 15px; text-align: center; font-size: 12px; color: #6b7280; border-radius: 0 0 8px 8px; }
-            .info-row { display: flex; margin-bottom: 10px; padding: 10px; background: white; border-radius: 4px; }
-            .info-label { font-weight: bold; width: 150px; color: #374151; }
-            .info-value { flex: 1; }
-            h1 { margin: 0; font-size: 24px; }
-            h2 { color: #1f2937; margin-top: 0; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <div class="header">
-              <h1>🏆 Pengajuan Event Baru</h1>
-            </div>
-            <div class="content">
-              <h2>Detail Event</h2>
-              <div class="info-row">
-                <span class="info-label">Nama Event:</span>
-                <span class="info-value">${event.name}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Tanggal:</span>
-                <span class="info-value">${eventDate}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Lokasi:</span>
-                <span class="info-value">${event.location || "-"}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Kabupaten/Kota:</span>
-                <span class="info-value">${event.kabupaten_kota?.name || "-"}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Kategori:</span>
-                <span class="info-value">${event.category || "-"}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Diajukan oleh:</span>
-                <span class="info-value">${event.creator?.full_name || "-"}</span>
-              </div>
-              ${event.description ? `
-              <div class="info-row" style="flex-direction: column;">
-                <span class="info-label">Deskripsi:</span>
-                <span class="info-value" style="margin-top: 5px;">${event.description}</span>
-              </div>
-              ` : ""}
-              ${attachments.length > 0 ? `
-              <p style="margin-top: 15px; padding: 10px; background: #dbeafe; border-radius: 4px; color: #1e40af;">
-                📎 Surat permohonan terlampir dalam email ini.
-              </p>
-              ` : ""}
-            </div>
-            <div class="footer">
-              <p>Email ini dikirim otomatis dari Sistem Manajemen Wasit AFP Sulsel</p>
-              <p>© ${new Date().getFullYear()} Asosiasi Futsal Provinsi - Sulawesi Selatan</p>
-            </div>
-          </div>
-        </body>
-        </html>
-      `;
+      const submissionTemplate = buildEventSubmissionEmail({
+        eventName: event.name,
+        organizerName: event.creator?.full_name || "Penyelenggara tidak diketahui",
+        category: event.category || undefined,
+        kabupatenKota: event.kabupaten_kota?.name || undefined,
+        dateRange: eventDate,
+        venue: event.location || undefined,
+        applicationLetterNumber: event.request_letter_number || undefined,
+        attachmentNote: attachments.length > 0
+          ? "Surat Pengajuan Pemohon terlampir dalam email ini."
+          : "Surat Pengajuan Pemohon tidak tersedia sebagai lampiran.",
+        reviewUrl: new URL(`/events/${encodeURIComponent(eventId)}`, resolveNotificationAppOrigin(req)).toString(),
+      });
+      emailSubject = submissionTemplate.subject;
+      emailHtml = submissionTemplate.html;
     } else if (type === "approval" || type === "approval_pending_referees") {
       recipientEmail = applicantEmail?.trim() || null;
       const recipientUserId = eventWithRecommendation.organizer_user_id || event.created_by;
@@ -364,47 +366,138 @@ const handler = async (req: Request): Promise<Response> => {
         recipientEmail = userData?.user?.email ?? null;
       }
 
-      emailSubject = effectiveNotificationStage === "waiting_referee_assignment"
-        ? `[Disetujui - Menunggu Penugasan Wasit] ${event.name}`
-        : `[Surat Rekomendasi Terbit] ${event.name}`;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
       const verificationUrl = eventWithRecommendation.recommendation_token
         ? new URL(`/verify/${encodeURIComponent(eventWithRecommendation.recommendation_token)}`, resolveNotificationAppOrigin(req)).toString()
         : "";
-      const safeVerificationUrl = escapeHtml(verificationUrl);
-      emailHtml = effectiveNotificationStage === "waiting_referee_assignment" ? `
-        <!DOCTYPE html>
-        <html lang="id">
-        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6;">
-          <main style="max-width: 600px; margin: 0 auto; padding: 24px;">
-            <h1>Event Disetujui · Menunggu Penugasan Wasit</h1>
-            <p>Halo <strong>${escapeHtml(applicantName)}</strong>,</p>
-            <p>Pengajuan kegiatan "<strong>${escapeHtml(event.name)}</strong>" telah <strong>DISETUJUI</strong> oleh Asosiasi Futsal Provinsi (AFP) Sulawesi Selatan.</p>
-            <p>Pelaksanaan: ${escapeHtml(eventDate)}<br>Lokasi: ${escapeHtml(event.location || "Lokasi belum ditentukan")}</p>
-            <p><strong>Status: Menunggu Penugasan Wasit</strong></p>
-            <p>Saat ini kami sedang menyiapkan penetapan perangkat wasit untuk dilampirkan pada Surat Rekomendasi Resmi. Anda tidak perlu mengajukan ulang — surat beserta tautan unduh PDF akan dikirimkan otomatis ke WhatsApp dan email ini setelah penugasan wasit selesai.</p>
-            <p>Terima kasih.<br>AFP Sulawesi Selatan</p>
-          </main>
-        </body>
-        </html>
-      ` : `
-        <!DOCTYPE html>
-        <html lang="id">
-        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6;">
-          <main style="max-width: 600px; margin: 0 auto; padding: 24px;">
-            <h1>Event Telah Disetujui</h1>
-            <p>Halo <strong>${escapeHtml(applicantName)}</strong>, pengajuan event <strong>${escapeHtml(event.name)}</strong> telah resmi disetujui oleh AFP Sulawesi Selatan.</p>
-            <p>Nomor Surat Rekomendasi Resmi: <strong>${escapeHtml(eventWithRecommendation.recommendation_number || "Belum tersedia")}</strong></p>
-            <p><a href="${safeVerificationUrl}">Unduh dan verifikasi Surat Rekomendasi PDF</a></p>
-            ${verificationUrl ? `<p>Tautan verifikasi: <a href="${safeVerificationUrl}">${safeVerificationUrl}</a></p>` : ""}
-            ${approvalNotes ? `<p>Catatan Admin: ${escapeHtml(approvalNotes)}</p>` : ""}
-            <p>Salam,<br>Asosiasi Futsal Provinsi Sulawesi Selatan</p>
-          </main>
-        </body>
-        </html>
-      `;
+      if (effectiveNotificationStage === "issued") {
+        const { data: recommendationDocument, error: recommendationDocumentError } = await supabase
+          .from("issued_documents")
+          .select("document_number, issued_at, content_hash, snapshot")
+          .eq("source_entity_type", "events")
+          .eq("source_entity_id", eventId)
+          .eq("document_type", "event_recommendation")
+          .maybeSingle();
+        if (recommendationDocumentError) throw recommendationDocumentError;
+        if (recommendationDocument) {
+          const payload = buildRecommendationPdfPayload(
+            recommendationDocument as unknown as VerifiedRecommendationDocument,
+            eventWithRecommendation.recommendation_token || "",
+            verificationUrl,
+          );
+          const pdf = await generateEventRecommendationPdf(payload);
+          attachments.push({
+            filename: `Surat-Rekomendasi-${eventWithRecommendation.recommendation_number || eventId}.pdf`,
+            content: bytesToBase64(pdf),
+            encoding: "base64",
+            contentType: "application/pdf",
+          });
+        }
+      }
+      const approvalTemplate = buildEventApprovalEmail({
+        eventName: event.name,
+        organizerName: applicantName,
+        recommendationNumber: eventWithRecommendation.recommendation_number || undefined,
+        dateRange: eventDate,
+        venue: event.location || undefined,
+        approvalNotes: approvalNotes || undefined,
+        waitingRefereeAssignment: effectiveNotificationStage === "waiting_referee_assignment",
+        verificationUrl,
+      });
+      emailSubject = approvalTemplate.subject;
+      emailHtml = approvalTemplate.html;
+    } else if (type === "assignment_finalized") {
+      recipientEmail = emailSettings.association_email;
+
+      const { data: recommendationDocument, error: recommendationDocumentError } = await supabase
+        .from("issued_documents")
+        .select("document_number, verification_token, issued_at, content_hash, snapshot")
+        .eq("source_entity_type", "events")
+        .eq("source_entity_id", eventId)
+        .eq("document_type", "event_recommendation")
+        .maybeSingle();
+      if (recommendationDocumentError) throw recommendationDocumentError;
+
+      const { data: assignmentDocument, error: assignmentDocumentError } = await supabase
+        .from("issued_documents")
+        .select("document_number, verification_token, issued_at, content_hash, snapshot")
+        .eq("source_entity_type", "events")
+        .eq("source_entity_id", eventId)
+        .eq("document_type", "referee_assignment_letter")
+        .maybeSingle();
+      if (assignmentDocumentError) throw assignmentDocumentError;
+
+      if (recommendationDocument) {
+        const recommendationUrl = new URL(`/verify/${encodeURIComponent(recommendationDocument.verification_token)}`, resolveNotificationAppOrigin(req)).toString();
+        const payload = buildRecommendationPdfPayload(
+          recommendationDocument as unknown as VerifiedRecommendationDocument,
+          recommendationDocument.verification_token,
+          recommendationUrl,
+        );
+        const pdf = await generateEventRecommendationPdf(payload);
+        attachments.push({
+          filename: `Surat-Rekomendasi-${recommendationDocument.document_number}.pdf`,
+          content: bytesToBase64(pdf),
+          encoding: "base64",
+          contentType: "application/pdf",
+        });
+      }
+
+      if (assignmentDocument) {
+        const assignmentUrl = new URL(`/verify/${encodeURIComponent(assignmentDocument.verification_token)}`, resolveNotificationAppOrigin(req)).toString();
+        const payload = buildRefereeAssignmentLetterPayload(
+          assignmentDocument as unknown as VerifiedRefereeAssignmentDocument,
+          assignmentDocument.verification_token,
+          assignmentUrl,
+        );
+        const pdf = await generateRefereeAssignmentLetterPdf(payload);
+        attachments.push({
+          filename: `Surat-Tugas-Wasit-${assignmentDocument.document_number}.pdf`,
+          content: bytesToBase64(pdf),
+          encoding: "base64",
+          contentType: "application/pdf",
+        });
+      }
+
+      const { data: assignmentRows, error: assignmentRowsError } = await supabase
+        .from("event_assignments")
+        .select("role, status, deleted_at, referee:referee_id(full_name)")
+        .eq("event_id", eventId)
+        .is("deleted_at", null)
+        .in("status", ["confirmed", "pending"]);
+      if (assignmentRowsError) throw assignmentRowsError;
+
+      const referees = (assignmentRows ?? []).flatMap((assignment) => {
+        const referee = assignment.referee && typeof assignment.referee === "object"
+          ? assignment.referee as { full_name?: string }
+          : null;
+        const name = referee?.full_name?.trim();
+        if (!name) return [];
+        return [{
+          name,
+          roleLabel: typeof assignment.role === "string" ? assignment.role : undefined,
+          status: assignment.status as "confirmed" | "pending" | string,
+        }];
+      });
+
+      const verificationUrl = assignmentDocument?.verification_token
+        ? new URL(`/verify/${encodeURIComponent(assignmentDocument.verification_token)}`, resolveNotificationAppOrigin(req)).toString()
+        : recommendationDocument?.verification_token
+          ? new URL(`/verify/${encodeURIComponent(recommendationDocument.verification_token)}`, resolveNotificationAppOrigin(req)).toString()
+          : undefined;
+      const assignmentTemplate = buildAssignmentFinalizedAssociationEmail({
+        eventName: event.name,
+        organizerName: eventWithRecommendation.applicant_organization || event.creator?.full_name || "Penyelenggara tidak diketahui",
+        kabupatenKota: event.kabupaten_kota?.name || undefined,
+        dateRange: eventDate,
+        venue: event.location || undefined,
+        recommendationNumber: recommendationDocument?.document_number || undefined,
+        assignmentLetterNumber: assignmentDocument?.document_number || undefined,
+        referees,
+        verificationUrl,
+      });
+      emailSubject = assignmentTemplate.subject;
+      emailHtml = assignmentTemplate.html;
     } else {
       recipientEmail = applicantEmail?.trim() || null;
       const recipientUserId = eventWithRecommendation.organizer_user_id || event.created_by;
@@ -413,26 +506,51 @@ const handler = async (req: Request): Promise<Response> => {
         recipientEmail = userData?.user?.email ?? null;
       }
 
-      emailSubject = `[Event Ditolak] ${event.name}`;
       const applicantName = eventWithRecommendation.applicant_name || event.creator?.full_name || "Panitia";
-      emailHtml = `
-        <!DOCTYPE html>
-        <html lang="id">
-        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6;">
-          <main style="max-width: 600px; margin: 0 auto; padding: 24px;">
-            <h1>Pengajuan Event Belum Disetujui</h1>
-            <p>Halo <strong>${escapeHtml(applicantName)}</strong>, pengajuan event <strong>${escapeHtml(event.name)}</strong> belum dapat disetujui.</p>
-            <p>Alasan: ${escapeHtml(rejectionReason || "Tidak ada alasan yang diberikan.")}</p>
-            <p>Salam,<br>Asosiasi Futsal Provinsi Sulawesi Selatan</p>
-          </main>
-        </body>
-        </html>
-      `;
+      const rejectionTemplate = buildEventRejectionEmail({
+        eventName: event.name,
+        organizerName: applicantName,
+        rejectionReason: rejectionReason || undefined,
+        dashboardUrl: new URL("/events", resolveNotificationAppOrigin(req)).toString(),
+      });
+      emailSubject = rejectionTemplate.subject;
+      emailHtml = rejectionTemplate.html;
     }
 
     let emailId: string | null = null;
     let emailStatus: "sent" | "failed" | "skipped" = "skipped";
+    let emailClaimId: string | null = null;
+    let notificationKind: "submission_association" | "approval_applicant" | "assignment_finalized_association" | null = null;
+
+    if (type === "submission") notificationKind = "submission_association";
+    if (type === "approval" && effectiveNotificationStage === "issued") notificationKind = "approval_applicant";
+    if (type === "assignment_finalized") notificationKind = "assignment_finalized_association";
+
+    if (notificationKind && recipientEmail) {
+      const { data: claimRows, error: claimError } = await supabase.rpc("claim_event_email_notification", {
+        p_event_id: eventId,
+        p_notification_kind: notificationKind,
+        p_recipient_email: recipientEmail,
+      });
+      if (claimError) throw claimError;
+      const claim = Array.isArray(claimRows) ? claimRows[0] : null;
+      if (!claim?.claimed) {
+        if (claim?.current_status === "sent") {
+          return new Response(JSON.stringify({ success: true, emailStatus: "already_sent", skippedDuplicate: true }), {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (claim?.current_status === "processing") {
+          return new Response(JSON.stringify({ success: true, emailStatus: "in_progress", skippedDuplicate: true }), {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+      emailClaimId = typeof claim?.id === "string" ? claim.id : null;
+    }
+
     if (isEmailConfigured && recipientEmail) {
       try {
         const emailResult = emailSettings.email_provider === "smtp"
@@ -451,6 +569,17 @@ const handler = async (req: Request): Promise<Response> => {
         emailStatus = "failed";
         console.error("Event notification email failed:", error instanceof Error ? error.message : "unknown");
       }
+    }
+
+    if (emailClaimId) {
+      const { error: finalizeError } = await supabase.rpc("finalize_event_email_notification", {
+        p_id: emailClaimId,
+        p_status: emailStatus,
+        p_provider: emailStatus === "skipped" ? null : emailSettings.email_provider,
+        p_provider_message_id: emailId,
+        p_last_error: emailStatus === "failed" ? "Email service failed to deliver the notification." : null,
+      });
+      if (finalizeError) console.error("Email notification finalization failed:", finalizeError.message);
     }
 
     if (type === "submission") {

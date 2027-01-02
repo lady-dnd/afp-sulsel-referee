@@ -159,11 +159,34 @@ export interface EventAssignmentWhatsAppInput {
   documentNumber: string;
   confirmationStatus: "confirmed" | "pending";
   verificationUrl: string;
+  assignedTeamList?: string;
   onegateTemplateId?: string;
 }
 
+export function formatAssignedRefereesList(
+  referees: Array<{ name: string; role: string }>,
+  maxItems = 15,
+): string {
+  const cleanReferees = referees
+    .map((referee) => ({
+      name: referee.name.trim(),
+      role: referee.role.trim() || "CADANGAN",
+    }))
+    .filter((referee) => referee.name);
+
+  if (cleanReferees.length === 0) return "Belum ada daftar wasit yang ditugaskan.";
+
+  const visible = cleanReferees.slice(0, maxItems);
+  const lines = visible.map((referee, index) => `${index + 1}. ${referee.name} (${referee.role})`);
+  if (cleanReferees.length > maxItems) {
+    lines.push(`...dan ${cleanReferees.length - maxItems} wasit lainnya (lihat daftar lengkap di Surat Tugas).`);
+  }
+  return lines.join("\n");
+}
+
 export function buildEventAssignmentWhatsApp(input: EventAssignmentWhatsAppInput) {
-  const text = `Halo *${input.refereeName}*, Anda tercatat sebagai *${input.role}* untuk kegiatan "${input.eventName}".\nPelaksanaan: ${input.eventDates}\nLokasi: ${input.venue}\nNomor Surat Tugas Wasit: ${input.documentNumber}\nStatus Konfirmasi: ${input.confirmationStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu Konfirmasi"}\nVerifikasi/unduh Surat Tugas: ${input.verificationUrl}`;
+  const assignedTeamList = input.assignedTeamList?.trim() || "Belum ada daftar wasit yang ditugaskan.";
+  const text = `Halo *${input.refereeName}*, Anda tercatat sebagai *${input.role}* untuk kegiatan "${input.eventName}".\nPelaksanaan: ${input.eventDates}\nLokasi: ${input.venue}\nNomor Surat Tugas Wasit: ${input.documentNumber}\nStatus Konfirmasi: ${input.confirmationStatus === "confirmed" ? "Terkonfirmasi" : "Menunggu Konfirmasi"}\nDaftar Wasit Bersama:\n${assignedTeamList}\nVerifikasi/unduh Surat Tugas: ${input.verificationUrl}`;
   return {
     metaTemplateName: "afp_sulsel_event_referee_assignment",
     metaTemplateLanguage: "id",
@@ -186,6 +209,7 @@ export function buildEventAssignmentWhatsApp(input: EventAssignmentWhatsAppInput
       venue: input.venue,
       document_number: input.documentNumber,
       confirmation_status: input.confirmationStatus,
+      assigned_team_list: assignedTeamList,
       verify_url: input.verificationUrl,
     },
     text,
