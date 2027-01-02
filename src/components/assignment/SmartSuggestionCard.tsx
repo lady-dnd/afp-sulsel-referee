@@ -112,12 +112,10 @@ export function SmartSuggestionCard({
                       {referee.license_level}
                     </Badge>
                   )}
-                  {referee.kabupaten_kota_name && (
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <MapPin className="h-3 w-3" />
-                      {referee.kabupaten_kota_name}
-                    </span>
-                  )}
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <MapPin className="h-3 w-3" />
+                    {referee.kabupaten_kota_name ?? "Belum ditetapkan"}
+                  </span>
                   <StatusBadge status={fitnessPresentation.status} className="text-[10px]">
                     {fitnessPresentation.label}
                   </StatusBadge>

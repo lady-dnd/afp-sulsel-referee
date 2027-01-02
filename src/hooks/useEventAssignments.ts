@@ -104,7 +104,7 @@ interface EventAssignmentResponse {
 // Get assignments for a specific event
 export function useEventAssignments(eventId: string) {
   const { user, kabupatenKotaId, hasRole } = useAuth();
-  const isAfkOnly = hasRole("admin_kab_kota") && !hasRole("admin_provinsi");
+  const isAfkOnly = hasRole("admin_kab_kota") && !hasRole("admin_provinsi") && !hasRole("super_admin");
 
   return useQuery({
     queryKey: ["event-assignments", eventId, user?.id ?? null, kabupatenKotaId, isAfkOnly],
@@ -112,11 +112,13 @@ export function useEventAssignments(eventId: string) {
       if (isAfkOnly) {
         const { data: event, error: eventError } = await supabase
           .from("events")
-          .select("kabupaten_kota_id")
+          .select("kabupaten_kota_id, tournament_scope")
           .eq("id", eventId)
           .maybeSingle();
         if (eventError) throw eventError;
-        if (!event || event.kabupaten_kota_id !== kabupatenKotaId) return [];
+        if (!event
+          || event.kabupaten_kota_id !== kabupatenKotaId
+          || (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN") return [];
       }
 
       // Optimized: Use nested joins to get all data in single query
@@ -191,7 +193,7 @@ export function useEventAssignments(eventId: string) {
 // Get available referees for assignment (active wasit without conflicts)
 export function useAvailableReferees(eventId: string) {
   const { user, kabupatenKotaId, hasRole } = useAuth();
-  const isAfkOnly = hasRole("admin_kab_kota") && !hasRole("admin_provinsi");
+  const isAfkOnly = hasRole("admin_kab_kota") && !hasRole("admin_provinsi") && !hasRole("super_admin");
 
   return useQuery({
     queryKey: ["available-referees", eventId, user?.id ?? null, kabupatenKotaId, isAfkOnly],
@@ -209,11 +211,13 @@ export function useAvailableReferees(eventId: string) {
       if (event.status !== "DISETUJUI") {
         throw new Error("Hanya event yang disetujui yang bisa ditugaskan wasit");
       }
-      if (isAfkOnly && event.kabupaten_kota_id !== kabupatenKotaId) return [];
+      if (isAfkOnly
+        && (event.kabupaten_kota_id !== kabupatenKotaId
+          || (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN")) return [];
 
       // Get all active referees (wasit role)
-      const provinceWideScope = hasRole("admin_provinsi")
-        && event.tournament_scope !== "LOKAL_KABUPATEN";
+      const provinceWideScope = (hasRole("admin_provinsi") || hasRole("super_admin"))
+        && (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN";
       const { data: referees, error: refError } = await supabase.rpc("get_referees", {
         _is_active: true,
         _kabupaten_kota_id: provinceWideScope ? undefined : event.kabupaten_kota_id ?? undefined,
@@ -401,6 +405,10 @@ export function useAssignReferee() {
         if (error.message.includes("inactive referee")) {
           throw new Error("Wasit tidak aktif");
         }
+        if (error.message.includes("NON_LOCAL_SCOPE_REQUIRES_PROVINCE_ADMIN")
+          || error.message.includes("new row violates row-level security policy")) {
+          throw new Error("Penugasan untuk event lintas wilayah, provinsi, atau nasional hanya dapat dikelola oleh Admin Provinsi.");
+        }
         if (error.message.includes("REFEREE_FITNESS_FAILED")) {
           throw new Error("Wasit tidak dapat ditugaskan karena tes fisik terakhir tidak lulus");
         }
@@ -522,6 +530,9 @@ export function useTransitionAssignmentStatus() {
 
       if (error) {
         const message = error.message || "Transisi status assignment gagal";
+        if (message.includes("NON_LOCAL_SCOPE_REQUIRES_PROVINCE_ADMIN")) {
+          throw new Error("Perubahan penugasan untuk event lintas wilayah, provinsi, atau nasional hanya dapat dilakukan oleh Admin Provinsi.");
+        }
         if (message.includes("INVALID_TRANSITION")) {
           throw new Error("Transisi status ini tidak diizinkan untuk assignment saat ini.");
         }

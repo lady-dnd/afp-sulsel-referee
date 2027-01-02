@@ -96,6 +96,16 @@ describe("event WhatsApp retry UUID regression", () => {
     expect(updates).not.toHaveBeenCalled();
   });
 
+  it("allows super admin and admin provinsi for the status route", async () => {
+    mocks.resolveCaller.mockResolvedValue({ roles: ["super_admin"], user: { id: "test-super" }, kabupatenKotaId: null });
+    const response = await retry({});
+    expect(response.status).not.toBe(403);
+
+    mocks.resolveCaller.mockResolvedValue({ roles: ["admin_provinsi"], user: { id: "test-prov" }, kabupatenKotaId: null });
+    const provinceResponse = await retry({});
+    expect(provinceResponse.status).not.toBe(403);
+  });
+
   it("still requires an authenticated caller", async () => {
     mocks.resolveCaller.mockResolvedValue(null);
     expect((await retry({ notificationType: "completion", refereeId: "a0000005-0000-0000-0000-000000000005" })).status).toBe(401);

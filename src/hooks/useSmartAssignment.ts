@@ -77,7 +77,7 @@ export function useSmartRefereeSuggestions(
   const { user, kabupatenKotaId, hasRole } = useAuth();
   const isAfkOnly = isRefereeRegionLocked(
     hasRole("admin_kab_kota"),
-    hasRole("admin_provinsi"),
+    hasRole("admin_provinsi") || hasRole("super_admin"),
   );
 
   return useQuery({
@@ -86,7 +86,7 @@ export function useSmartRefereeSuggestions(
       // Get event details for date overlap checking
       const { data: event, error: eventError } = await supabase
         .from("events")
-        .select("start_date, end_date, status, kabupaten_kota_id")
+        .select("start_date, end_date, status, kabupaten_kota_id, tournament_scope")
         .eq("id", eventId)
         .single();
 
@@ -94,15 +94,18 @@ export function useSmartRefereeSuggestions(
       if (!event || event.status !== "DISETUJUI") {
         return [];
       }
-      if (isAfkOnly && event.kabupaten_kota_id !== kabupatenKotaId) {
+      if (isAfkOnly && (event.kabupaten_kota_id !== kabupatenKotaId
+        || (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN")) {
         return [];
       }
       const eventRegionId = event.kabupaten_kota_id ?? eventKabupatenKotaId ?? undefined;
+      const isProvinceWide = (hasRole("admin_provinsi") || hasRole("super_admin"))
+        && (event.tournament_scope ?? "LOKAL_KABUPATEN") !== "LOKAL_KABUPATEN";
 
       // Get all active referees
       const { data: referees, error: refError } = await supabase.rpc("get_referees", {
         _is_active: true,
-        _kabupaten_kota_id: eventRegionId,
+        _kabupaten_kota_id: isProvinceWide ? undefined : eventRegionId,
       });
 
       if (refError) throw refError;

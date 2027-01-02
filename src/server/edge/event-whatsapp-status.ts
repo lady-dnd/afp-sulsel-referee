@@ -141,7 +141,7 @@ export const handler = async (req: Request): Promise<Response> => {
 
   const caller = await resolveCaller(req, supabase);
   if (!caller) return jsonResponse({ success: false, error: "Unauthorized" }, 401);
-  if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota"])) {
+  if (!hasAnyRole(caller, ["admin_provinsi", "admin_kab_kota", "super_admin"])) {
     return jsonResponse({ success: false, error: "Forbidden" }, 403);
   }
 
@@ -160,7 +160,7 @@ export const handler = async (req: Request): Promise<Response> => {
 
   const { data: event } = await supabase
     .from("events")
-    .select("id, kabupaten_kota_id")
+    .select("id, kabupaten_kota_id, tournament_scope")
     .eq("id", eventId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -169,8 +169,16 @@ export const handler = async (req: Request): Promise<Response> => {
     return jsonResponse({ success: false, error: "Event tidak ditemukan" }, 404);
   }
 
-  if (!caller.roles.includes("admin_provinsi")) {
-    if (!caller.kabupatenKotaId || event.kabupaten_kota_id !== caller.kabupatenKotaId) {
+  if (!caller.roles.includes("admin_provinsi") && !caller.roles.includes("super_admin")) {
+    if (caller.roles.includes("admin_kab_kota")) {
+      const eventScope = (event.tournament_scope as string | null) ?? "LOKAL_KABUPATEN";
+      if (eventScope !== "LOKAL_KABUPATEN") {
+        return jsonResponse({ success: false, error: "Forbidden", detail: "Event cakupan lintas wilayah, provinsi, atau nasional hanya dapat melihat atau mengirim ulang status WhatsApp penugasan oleh Admin Provinsi." }, 403);
+      }
+      if (!caller.kabupatenKotaId || event.kabupaten_kota_id !== caller.kabupatenKotaId) {
+        return jsonResponse({ success: false, error: "Forbidden" }, 403);
+      }
+    } else {
       return jsonResponse({ success: false, error: "Forbidden" }, 403);
     }
   }

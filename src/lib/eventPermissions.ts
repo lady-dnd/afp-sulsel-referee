@@ -58,10 +58,13 @@ export function canAddRegionalAdvisory(
 export function canAccessAssignRefereesForEvent(
   role: AppRole | null,
   userKabupatenKotaId: string | null | undefined,
-  event: Pick<EventPermissionTarget, "kabupaten_kota_id">,
+  event: Pick<EventPermissionTarget, "kabupaten_kota_id" | "tournament_scope">,
 ): boolean {
   if (role === "super_admin" || role === "admin_provinsi") return true;
   if (role === "admin_kab_kota") {
+    if (["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(event.tournament_scope ?? "LOKAL_KABUPATEN")) {
+      return false;
+    }
     return isRegionalEventMatch(userKabupatenKotaId, event.kabupaten_kota_id);
   }
   return false;

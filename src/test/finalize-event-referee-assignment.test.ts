@@ -10,6 +10,7 @@ describe("finalize event referee assignment", () => {
   it("issues assignment letter before marking the event issued", () => {
     const source = readFileSync(finalizerPath, "utf8");
     expect(source).toContain("Minimal 1 wasit aktif");
+    expect(source).toContain("Event cakupan lintas wilayah, provinsi, atau nasional hanya dapat diselesaikan penugasannya oleh Admin Provinsi.");
     expect(source).toContain("request_letter_number: event.request_letter_number ?? null");
     expect(source).toContain("const { error: eventUpdateError } = await supabase.from(\"events\").update");
     expect(source.indexOf('rpc("issue_referee_assignment_letter_rpc"')).toBeLessThan(source.indexOf("eventUpdateError"));

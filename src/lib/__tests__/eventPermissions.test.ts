@@ -43,6 +43,31 @@ describe("eventPermissions", () => {
     expect(getInitialEventStatusForRole("admin_kab_kota")).toBe("DIAJUKAN");
   });
 
+  it("allows province and super admins for every tournament scope", () => {
+    const scopes = ["LOKAL_KABUPATEN", "LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"] as const;
+    for (const tournament_scope of scopes) {
+      const event = { status: "DISETUJUI", kabupaten_kota_id: GOWA, tournament_scope };
+      expect(canAccessAssignRefereesForEvent("admin_provinsi", MAKASSAR, event)).toBe(true);
+      expect(canAssignRefereesToEvent("admin_provinsi", MAKASSAR, event)).toBe(true);
+      expect(canAccessAssignRefereesForEvent("super_admin", MAKASSAR, event)).toBe(true);
+      expect(canAssignRefereesToEvent("super_admin", MAKASSAR, event)).toBe(true);
+    }
+  });
+
+  it("restricts Kabupaten/Kota admins to local events in their own region", () => {
+    const local = { status: "DISETUJUI", kabupaten_kota_id: MAKASSAR, tournament_scope: "LOKAL_KABUPATEN" as const };
+    expect(canAccessAssignRefereesForEvent("admin_kab_kota", MAKASSAR, local)).toBe(true);
+    expect(canAssignRefereesToEvent("admin_kab_kota", MAKASSAR, local)).toBe(true);
+
+    for (const tournament_scope of ["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"] as const) {
+      const event = { status: "DISETUJUI", kabupaten_kota_id: MAKASSAR, tournament_scope };
+      expect(canAccessAssignRefereesForEvent("admin_kab_kota", MAKASSAR, event)).toBe(false);
+      expect(canAssignRefereesToEvent("admin_kab_kota", MAKASSAR, event)).toBe(false);
+    }
+
+    expect(canAccessAssignRefereesForEvent("admin_kab_kota", GOWA, local)).toBe(false);
+  });
+
   it("identifies event organizers and separates tournament operations from admin referee authority", () => {
     const approved = { status: "DISETUJUI", organizer_user_id: "panitia-1", created_by: "creator-1" };
 

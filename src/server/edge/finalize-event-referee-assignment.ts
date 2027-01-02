@@ -92,7 +92,7 @@ export const handler = async (req: Request): Promise<Response> => {
 
     const { data: event, error: eventError } = await supabase
       .from("events")
-      .select("*, kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey(name)")
+      .select("*, tournament_scope, kabupaten_kota:kabupaten_kota!events_kabupaten_kota_id_fkey(name)")
       .eq("id", eventId)
       .single();
     if (eventError || !event) return new Response(JSON.stringify({ error: "Event not found" }), { status: 404, headers: corsHeaders });
@@ -101,12 +101,20 @@ export const handler = async (req: Request): Promise<Response> => {
     }
     if (!caller.roles.includes("super_admin")
       && !caller.roles.includes("admin_provinsi")
-      && caller.roles.includes("admin_kab_kota")
-      && event.kabupaten_kota_id !== caller.kabupatenKotaId) {
-      return new Response(JSON.stringify({
-        error: "Forbidden",
-        detail: "Admin Kabupaten/Kota hanya dapat menyelesaikan penugasan event di wilayahnya sendiri.",
-      }), { status: 403, headers: corsHeaders });
+      && caller.roles.includes("admin_kab_kota")) {
+      const eventScope = event.tournament_scope ?? "LOKAL_KABUPATEN";
+      if (eventScope !== "LOKAL_KABUPATEN") {
+        return new Response(JSON.stringify({
+          error: "Forbidden",
+          detail: "Event cakupan lintas wilayah, provinsi, atau nasional hanya dapat diselesaikan penugasannya oleh Admin Provinsi.",
+        }), { status: 403, headers: corsHeaders });
+      }
+      if (event.kabupaten_kota_id !== caller.kabupatenKotaId) {
+        return new Response(JSON.stringify({
+          error: "Forbidden",
+          detail: "Admin Kabupaten/Kota hanya dapat menyelesaikan penugasan event di wilayahnya sendiri.",
+        }), { status: 403, headers: corsHeaders });
+      }
     }
 
     const { data: assignments, error: assignmentsError } = await supabase

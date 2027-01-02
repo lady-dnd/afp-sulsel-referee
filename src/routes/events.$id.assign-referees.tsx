@@ -97,6 +97,7 @@ function RefereeAssignment() {
   const [filterRecommendation, setFilterRecommendation] = useState<string>("all");
   const [filterLicenseStatus, setFilterLicenseStatus] = useState("all");
   const [filterFitnessStatus, setFilterFitnessStatus] = useState("all");
+  const [filterRegionId, setFilterRegionId] = useState("all");
   const [cancellationReason, setCancellationReason] = useState("");
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [applyTemplateOpen, setApplyTemplateOpen] = useState(false);
@@ -156,6 +157,20 @@ function RefereeAssignment() {
   };
 
   // Filter smart suggestions
+  const eventScope = event?.tournament_scope ?? "LOKAL_KABUPATEN";
+  const isNonLocalEvent = ["LINTAS_WILAYAH", "PROVINSI", "NASIONAL_OPEN"].includes(eventScope);
+  const isProvinceWideViewer = (role === "admin_provinsi" || role === "super_admin") && isNonLocalEvent;
+
+  const regionOptions = useMemo(() => {
+    const regions = new Map<string, string>();
+    for (const referee of [...(availableReferees ?? []), ...(smartSuggestions ?? [])]) {
+      if (referee.kabupaten_kota_id) {
+        regions.set(referee.kabupaten_kota_id, referee.kabupaten_kota_name ?? "Belum ditetapkan");
+      }
+    }
+    return [...regions.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [availableReferees, smartSuggestions]);
+
   const filteredSmartSuggestions = useMemo(() => {
     let filtered = smartSuggestions || [];
 
@@ -169,6 +184,10 @@ function RefereeAssignment() {
       filtered = filtered.filter((r) => r.recommendation === filterRecommendation);
     }
 
+    if (filterRegionId !== "all") {
+      filtered = filtered.filter((referee) => referee.kabupaten_kota_id === filterRegionId);
+    }
+
     filtered = filtered.filter((referee) => matchesEligibilityFilters(
       referee.id,
       refereeEligibility.data,
@@ -177,19 +196,21 @@ function RefereeAssignment() {
     ));
 
     return filtered;
-  }, [smartSuggestions, searchQuery, filterRecommendation, filterLicenseStatus, filterFitnessStatus, refereeEligibility.data]);
+  }, [smartSuggestions, searchQuery, filterRecommendation, filterRegionId, filterLicenseStatus, filterFitnessStatus, refereeEligibility.data]);
 
   // Filter available referees (for "all" tab)
   const filteredReferees = useMemo(() => {
     return (availableReferees || []).filter((ref) =>
-      ref.full_name.toLowerCase().includes(searchQuery.toLowerCase()) && matchesEligibilityFilters(
+      ref.full_name.toLowerCase().includes(searchQuery.toLowerCase())
+      && (filterRegionId === "all" || ref.kabupaten_kota_id === filterRegionId)
+      && matchesEligibilityFilters(
         ref.id,
         refereeEligibility.data,
         filterLicenseStatus,
         filterFitnessStatus,
       )
     );
-  }, [availableReferees, searchQuery, filterLicenseStatus, filterFitnessStatus, refereeEligibility.data]);
+  }, [availableReferees, searchQuery, filterRegionId, filterLicenseStatus, filterFitnessStatus, refereeEligibility.data]);
 
   const refereesWithoutConflict = filteredReferees.filter((r) => !r.has_conflict);
   const refereesWithConflict = filteredReferees.filter((r) => r.has_conflict);
@@ -320,7 +341,9 @@ function RefereeAssignment() {
         <div className="text-center max-w-md space-y-3" role="alert">
           <h2 className="text-xl font-semibold">Akses Penugasan Ditolak</h2>
           <p className="text-sm text-muted-foreground">
-            Penugasan wasit hanya dapat dilakukan oleh Admin Provinsi (semua wilayah) atau Admin Kabupaten/Kota sesuai wilayah event.
+            {isNonLocalEvent
+              ? "Penugasan wasit untuk event lintas wilayah, provinsi, atau nasional hanya dapat dilakukan oleh Admin Provinsi. Admin Kabupaten/Kota tidak dapat menambah, mengubah, membatalkan, mengaktifkan ulang, atau memfinalisasi penugasan event ini."
+              : "Penugasan wasit hanya dapat dilakukan oleh Admin Provinsi atau Admin Kabupaten/Kota sesuai wilayah event."}
           </p>
           <Button variant="outline" onClick={() => navigate(`/events/${event.id}`)}>
             Kembali ke Detail Event
@@ -346,6 +369,19 @@ function RefereeAssignment() {
               <p className="text-xs text-muted-foreground">
                 {isApproved ? "Tugaskan wasit untuk event" : "Event belum disetujui"}
               </p>
+              <Badge variant="outline" className="mt-1 w-fit text-xs">
+                {{
+                  LOKAL_KABUPATEN: "Lokal Kabupaten",
+                  LINTAS_WILAYAH: "Lintas Wilayah",
+                  PROVINSI: "Provinsi",
+                  NASIONAL_OPEN: "Nasional Open",
+                }[eventScope] ?? "Lokal Kabupaten"}
+              </Badge>
+              {isProvinceWideViewer && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Wasit dari seluruh kabupaten/kota dapat ditugaskan.
+                </p>
+              )}
             </div>
           </div>
 
@@ -691,6 +727,19 @@ function RefereeAssignment() {
                             />
                           </div>
 
+                          {isProvinceWideViewer && (
+                            <Select value={filterRegionId} onValueChange={setFilterRegionId}>
+                              <SelectTrigger aria-label="Filter asal kabupaten kota">
+                                <SelectValue placeholder="Semua Wilayah" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">Semua Wilayah</SelectItem>
+                                {regionOptions.map((region) => (
+                                  <SelectItem key={region.id} value={region.id}>{region.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
                           <Select value={filterLicenseStatus} onValueChange={setFilterLicenseStatus}>
                             <SelectTrigger aria-label="Filter status lisensi"><SelectValue placeholder="Semua lisensi" /></SelectTrigger>
                             <SelectContent>
@@ -821,11 +870,9 @@ function RefereeAssignment() {
                                           {referee.license_level}
                                         </Badge>
                                       )}
-                                      {referee.kabupaten_kota_name && (
-                                        <span className="text-xs text-muted-foreground">
-                                          {referee.kabupaten_kota_name}
-                                        </span>
-                                      )}
+                                      <span className="text-xs text-muted-foreground">
+                                        {referee.kabupaten_kota_name ?? "Belum ditetapkan"}
+                                      </span>
                                     </div>
                                   </div>
                                 </div>
